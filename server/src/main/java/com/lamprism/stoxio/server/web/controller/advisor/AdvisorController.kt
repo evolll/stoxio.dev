@@ -11,7 +11,6 @@ import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
-import tools.jackson.databind.ObjectMapper
 import jakarta.validation.Valid
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
@@ -23,11 +22,14 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import tech.rollw.common.web.CommonErrorCode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Investment advisor endpoints. Chat delegates to the advisory service, scoping the conversation
  * to the authenticated user so multi-user deployments never share context; the history endpoints
  * expose that user's own conversations and transcripts. Restricted to authenticated users.
+ *
+ * @author RollW
  */
 @Api
 class AdvisorController(

@@ -22,13 +22,13 @@ import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
 import com.lamprism.stoxio.market.persistence.QuoteResourceKind
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Read-side market API backed by persisted data with real-time fallback.
@@ -41,6 +41,8 @@ import java.time.OffsetDateTime
  * selected deterministically instead of being guessed by trying every type. Storage rows are keyed
  * by the canonical id ("TYPE.code"), so the same key serves lookup and persistence. Resolution
  * accepts either a canonical id or a bare code paired with the type stored on the instrument row.
+ *
+ * @author RollW
  */
 @Service
 class MarketQueryImpl(

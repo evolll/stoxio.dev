@@ -9,6 +9,8 @@ import org.springframework.web.client.RestClient
  * This is the same API used by AKShare and EastMoney's web search box. It returns matching
  * instruments by code or name with market/exchange metadata, without needing to fetch the
  * entire catalog upfront.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyDiscoveryClient(

@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.config.source
 
-import tools.jackson.dataformat.toml.TomlMapper
 import com.lamprism.stoxio.config.ConfigPath
 import com.lamprism.stoxio.config.ConfigReader
 import com.lamprism.stoxio.config.ConfigSource
@@ -9,10 +8,13 @@ import com.lamprism.stoxio.config.ConfigType
 import com.lamprism.stoxio.config.ConfigValue
 import com.lamprism.stoxio.config.SnapshotConfigValue
 import java.io.InputStream
+import tools.jackson.dataformat.toml.TomlMapper
 
 /**
  * Reads configuration values from a TOML file.
  * Supports layered resolution with environment variable overrides.
+ *
+ * @author RollW
  */
 class TomlConfigReader(inputStream: InputStream) : ConfigReader {
     override val metadata: ConfigReader.Metadata = ConfigReader.Metadata(
@@ -28,7 +30,9 @@ class TomlConfigReader(inputStream: InputStream) : ConfigReader {
         }
     }
     private fun readRaw(key: String): Any? {
-        if (key.isEmpty()) return null
+        if (key.isEmpty()) {
+            return null
+        }
         values[key]?.let { return it }
         var current: Map<*, *> = values
         for (part in key.split('.')) {

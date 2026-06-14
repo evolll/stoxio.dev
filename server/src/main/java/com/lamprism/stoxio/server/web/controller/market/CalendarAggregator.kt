@@ -8,6 +8,8 @@ import java.time.temporal.TemporalAdjusters
 /**
  * Aggregates a daily change series into week/month/year buckets. Each bucket's changePercent is
  * the compound return over the period (first open to last close), not a simple sum.
+ *
+ * @author RollW
  */
 object CalendarAggregator {
 

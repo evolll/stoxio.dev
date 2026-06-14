@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.security.authentication.adapter;
 
+import com.lamprism.stoxio.security.authorization.PrivilegedUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
-import com.lamprism.stoxio.security.authorization.PrivilegedUser;
 
 /**
  * Provide a base class for authentication providers based

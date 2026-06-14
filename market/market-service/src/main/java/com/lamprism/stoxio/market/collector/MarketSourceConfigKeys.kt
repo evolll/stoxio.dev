@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component
  * support through its collector's supportsQuote/supportsCandles, which return false when the key is
  * blank, so an unconfigured source is skipped by [CollectorRegistry] without raising an error. An
  * admin can paste a key at runtime to light the source up without a restart.
+ *
+ * @author RollW
  */
 @Component
 class MarketSourceConfigKeys : ConfigSpecificationSupplier {

@@ -6,6 +6,8 @@ import java.time.LocalDate
 
 /**
  * One board's end-of-day value, backing a board trend view.
+ *
+ * @author RollW
  */
 data class BoardDailyView(
     val date: LocalDate,

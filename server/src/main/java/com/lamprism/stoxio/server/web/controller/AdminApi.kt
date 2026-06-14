@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * Composed annotation for admin API controllers. Binds the controller to the /api/v1/admin base
  * path and marks it as a REST controller.
+ *
+ * @author RollW
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)

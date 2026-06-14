@@ -8,6 +8,8 @@ import java.time.LocalDate
  *
  * Reads come from persisted data rather than upstream sources so that callers stay fast and are
  * insulated from upstream outages; collection into storage is a separate concern.
+ *
+ * @author RollW
  */
 interface MarketQuery {
 

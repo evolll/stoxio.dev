@@ -16,6 +16,11 @@
 
 package com.lamprism.stoxio.security.authentication.registration.repository
 
+import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.TimeAttributed
+import com.lamprism.stoxio.security.authentication.VerifiableToken
+import com.lamprism.stoxio.security.authentication.registration.RegisterTokenResourceKind
+import com.lamprism.stoxio.security.authentication.registration.RegisterVerificationToken
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -23,13 +28,8 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
-import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.TimeAttributed
-import com.lamprism.stoxio.security.authentication.VerifiableToken
-import com.lamprism.stoxio.security.authentication.registration.RegisterTokenResourceKind
-import com.lamprism.stoxio.security.authentication.registration.RegisterVerificationToken
-import tech.rollw.common.web.system.SystemResourceKind
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * @author RollW

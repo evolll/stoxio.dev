@@ -7,12 +7,12 @@ import com.lamprism.stoxio.portfolio.persistence.DailyPnlEntity
 import com.lamprism.stoxio.portfolio.persistence.DailyPnlRepository
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordEntity
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordRepository
+import java.math.BigDecimal
+import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
-import java.math.BigDecimal
-import java.time.LocalDate
 
 /**
  * Asynchronously rebuilds the portfolio_daily_pnl table per instrument from the transaction history.
@@ -23,6 +23,8 @@ import java.time.LocalDate
  * the timeline of held quantity is reconstructed from signed trades, and a fully sold instrument
  * still keeps the history of the days it was held. Each row stores native-currency P/L so conversion
  * happens only at query time.
+ *
+ * @author RollW
  */
 @Component
 class DailyPnlBackfiller(

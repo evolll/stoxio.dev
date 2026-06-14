@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional
  * Collection goes through [NewsCollection], which fetches from every supporting source and stores
  * what it fetched in the same call. Scheduled and on-demand collection therefore share one
  * fetch-and-store path, so this scheduler only has to drive the cadence and category set.
+ *
+ * @author RollW
  */
 @Service
 class NewsCollectScheduler(

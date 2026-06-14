@@ -10,6 +10,8 @@ import dev.langchain4j.service.UserMessage
  * This interface is used by langchain4j's AiServices builder to create a proxy at runtime. The
  * system prompt is supplied per request by a systemMessageProvider (see InvestmentAdvisorProducer),
  * not by a static @SystemMessage, so it stays runtime-configurable and can interpolate context.
+ *
+ * @author RollW
  */
 interface InvestmentAdvisor {
 

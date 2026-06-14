@@ -11,6 +11,8 @@ import com.lamprism.stoxio.market.news.NewsCategory
  * in 2026-06; see `.agents/memory/data-source-reachability.md` for the verification notes and the
  * gotchas (CNBC id-based feeds work though the index page is Akamai-blocked; MarketWatch uses the
  * Dow Jones host).
+ *
+ * @author RollW
  */
 object RssFeedRegistry {
 

@@ -1,16 +1,17 @@
 package com.lamprism.stoxio.market.news.collector.people
 
+import java.net.URI
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
 
 /**
  * HTTP client for people.com.cn (People's Daily Online).
  *
  * Scrapes channel listing pages for article links and fetches individual article bodies from
  * the #rm_txt_zw container.
+ *
+ * @author RollW
  */
 @Service
 class PeopleNewsClient(
@@ -26,7 +27,9 @@ class PeopleNewsClient(
         }.getOrNull()
 
     fun fetchArticleContent(url: String): String? {
-        if (url.isEmpty()) return null
+        if (url.isEmpty()) {
+            return null
+        }
         val html = runCatching {
             restClient.get()
                 .uri(URI(url))
@@ -42,7 +45,9 @@ class PeopleNewsClient(
             val body = document.selectFirst(selector) ?: continue
             body.select(NOISE_SELECTOR).forEach { it.remove() }
             val text = body.text().trim()
-            if (text.length > MIN_CONTENT_LENGTH) return text
+            if (text.length > MIN_CONTENT_LENGTH) {
+                return text
+            }
         }
         return null
     }

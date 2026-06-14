@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import {computed} from 'vue'
 import MarkdownIt from 'markdown-it'
 
 const props = defineProps<{
@@ -14,7 +14,9 @@ const md = new MarkdownIt({
 })
 
 const rendered = computed(() => {
-  if (props.role === 'user') return ''
+  if (props.role === 'user') {
+      return ''
+  }
   return md.render(props.text)
 })
 </script>

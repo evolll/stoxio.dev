@@ -6,10 +6,10 @@ import com.lamprism.stoxio.market.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.persistence.BoardDailyId
 import com.lamprism.stoxio.market.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.persistence.BoardRepository
+import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Stores one end-of-day close row per board per day after the close.
@@ -20,6 +20,8 @@ import java.time.LocalDate
  *
  * Like the instrument scheduler this is intentionally not @Transactional: it makes blocking upstream
  * calls and each save commits on its own, so the network work stays outside any transaction.
+ *
+ * @author RollW
  */
 @Service
 class BoardDailyScheduler(

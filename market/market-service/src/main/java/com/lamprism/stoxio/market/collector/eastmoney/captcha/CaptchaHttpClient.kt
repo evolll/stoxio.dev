@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
+import java.net.URI
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
-import java.net.URI
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import org.springframework.web.client.body
 
 /**
@@ -21,6 +21,8 @@ import org.springframework.web.client.body
  * `queryParam` would leave `+` unescaped (the server then reads it as a space and the ciphertext is
  * corrupted), so the full URL is built with the request value percent-encoded by hand and passed as a
  * pre-formed [URI] so the client does not re-encode it.
+ *
+ * @author RollW
  */
 @Service
 class CaptchaHttpClient(

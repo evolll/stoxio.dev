@@ -1,5 +1,5 @@
-import { apiGet, getStoredToken } from '../api'
-import type { ConversationView, ChatMessageView, Page } from '../types'
+import {apiGet, getStoredToken} from '../api'
+import type {ChatMessageView, ConversationView, Page} from '../types'
 
 export interface ToolEvent {
   phase: 'start' | 'end'
@@ -44,7 +44,9 @@ export const advisorApi = {
     let buffer = ''
 
     const dispatch = (json: string) => {
-      if (!json.trim()) return
+      if (!json.trim()) {
+          return
+      }
       try {
         const event = JSON.parse(json)
         switch (event.type) {
@@ -75,13 +77,17 @@ export const advisorApi = {
     try {
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
+        if (done) {
+            break
+        }
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
         for (const rawLine of lines) {
           const line = rawLine.replace(/\r$/, '')
-          if (line === '' || line.startsWith(':')) continue
+          if (line === '' || line.startsWith(':')) {
+              continue
+          }
           if (line.startsWith('data:')) {
             dispatch(line.slice(5))
           }

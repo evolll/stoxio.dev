@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.user.event;
 
+import com.lamprism.stoxio.user.AttributedUser;
 import org.springframework.context.ApplicationEvent;
 import space.lingu.NonNull;
-import com.lamprism.stoxio.user.AttributedUser;
 
 /**
  * Only published when a new user is created. Including user creation by admin

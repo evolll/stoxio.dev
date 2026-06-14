@@ -12,6 +12,8 @@ import java.security.MessageDigest
  *
  * @param type the board kind, which prefixes the canonical id
  * @param slug the stable name-derived slug
+ *
+ * @author RollW
  */
 data class BoardId(
     val type: BoardType,

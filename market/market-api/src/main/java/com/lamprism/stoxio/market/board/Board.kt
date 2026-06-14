@@ -11,6 +11,8 @@ package com.lamprism.stoxio.market.board
  * @param type the board kind
  * @param name the display name
  * @param sourceCodes per-source upstream board codes, keyed by source name
+ *
+ * @author RollW
  */
 data class Board(
     val id: String,

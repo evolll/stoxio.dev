@@ -2,23 +2,23 @@
 // Normalized multi-instrument comparison: each series is rebased to 0% at the window start so
 // instruments at very different price levels are visually comparable. Built directly on
 // lightweight-charts (PriceChart is single-series) with the same CSS-variable theming approach.
-import { onMounted, onBeforeUnmount, ref, shallowRef, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { Loader2 } from 'lucide-vue-next'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {Loader2} from 'lucide-vue-next'
 import {
-  createChart,
-  LineSeries,
-  ColorType,
-  LineStyle,
-  type IChartApi,
-  type ISeriesApi,
-  type LineData,
-  type Time,
+    ColorType,
+    createChart,
+    type IChartApi,
+    type ISeriesApi,
+    type LineData,
+    LineSeries,
+    LineStyle,
+    type Time,
 } from 'lightweight-charts'
-import { marketApi } from '@/lib/services'
-import type { Candle } from '@/lib/types'
-import { splitInstrumentId } from '@/lib/instrument'
-import { Card, CardContent } from '@/components/ui/card'
+import {marketApi} from '@/lib/services'
+import type {Candle} from '@/lib/types'
+import {splitInstrumentId} from '@/lib/instrument'
+import {Card, CardContent} from '@/components/ui/card'
 
 const props = defineProps<{
   instrumentIds: string[]

@@ -8,6 +8,8 @@ import java.time.OffsetDateTime
  *
  * Price fields use [Money] (amount + currency). [changePercent] stays Double (dimensionless).
  * [volume] stays Long.
+ *
+ * @author RollW
  */
 data class Quote(
     val instrumentId: String,

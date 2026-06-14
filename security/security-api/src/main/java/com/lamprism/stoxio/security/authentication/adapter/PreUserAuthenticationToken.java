@@ -17,8 +17,8 @@
 package com.lamprism.stoxio.security.authentication.adapter;
 
 import com.google.common.base.Verify;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
 import com.lamprism.stoxio.user.UserTrait;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 import java.util.List;
 

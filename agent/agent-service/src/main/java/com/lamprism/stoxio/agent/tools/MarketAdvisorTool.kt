@@ -4,9 +4,12 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
-import org.springframework.stereotype.Component
 import kotlin.math.round
+import org.springframework.stereotype.Component
 
+/**
+ * @author RollW
+ */
 @Component
 class MarketAdvisorTool(
     private val marketQuery: MarketQuery,

@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service
  *
  * The collector is a pure fetcher: it returns data points and never persists, so the scheduler owns
  * storage. Mirrors the MarketDataCollector/NewsCollector seam.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyMacroCollector(

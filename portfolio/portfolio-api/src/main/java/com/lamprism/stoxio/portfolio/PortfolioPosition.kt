@@ -6,6 +6,8 @@ import java.math.BigDecimal
 /**
  * A holding enriched with its live quote, exposing market value and profit/loss in two dimensions:
  * today (single-day move) and total (vs cost basis).
+ *
+ * @author RollW
  */
 data class PortfolioPosition(
     val instrumentId: String,

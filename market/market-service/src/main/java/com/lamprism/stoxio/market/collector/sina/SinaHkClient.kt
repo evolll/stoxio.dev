@@ -14,6 +14,8 @@ import org.springframework.web.client.RestClient
  * The endpoint rejects requests whose Referer is not a Sina host, so the shared client's default
  * EastMoney Referer is overridden per call here. This is the same upstream behind AKShare's
  * stock_hk realtime helpers.
+ *
+ * @author RollW
  */
 @Service
 class SinaHkClient(

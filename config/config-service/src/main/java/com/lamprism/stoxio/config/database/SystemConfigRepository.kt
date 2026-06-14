@@ -1,13 +1,15 @@
 package com.lamprism.stoxio.config.database
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import java.time.OffsetDateTime
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.time.OffsetDateTime
 
 /**
  * Repository for the system_config table.
  * Provides find, upsert, and delete operations for configuration entries.
+ *
+ * @author RollW
  */
 @Repository
 class SystemConfigRepository(

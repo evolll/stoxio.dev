@@ -1,26 +1,30 @@
 <script setup lang="ts">
 // Instrument detail page — Robinhood-style, no cards, clean sections.
-import { onMounted, ref, computed, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { Star, Sparkles } from 'lucide-vue-next'
-import { marketApi, newsApi, portfolioApi } from '@/lib/services'
-import type { Candle, NewsItem, Quote, Position, CalendarPoint, FundHolding, FundValuation, BoardItem } from '@/lib/types'
-import { formatMoney, formatPercent, formatNumber, formatSignedMoney, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
-import { useChatStore } from '@/stores/chat'
+import {computed, onMounted, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {Sparkles, Star} from 'lucide-vue-next'
+import {marketApi, newsApi, portfolioApi} from '@/lib/services'
+import type {BoardItem, CalendarPoint, Candle, FundHolding, FundValuation, NewsItem, Position, Quote} from '@/lib/types'
+import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
+import {useChatStore} from '@/stores/chat'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
 import TradeDialog from '@/components/TradeDialog.vue'
-import { Button } from '@/components/ui/button'
+import {Button} from '@/components/ui/button'
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
 } from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
+import {Badge} from '@/components/ui/badge'
 
-import { splitInstrumentId } from '@/lib/instrument'
+import {splitInstrumentId} from '@/lib/instrument'
 
 const props = defineProps<{ instrumentId: string }>()
 const router = useRouter()

@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.authentication.registration.repository
 
-import org.springframework.stereotype.Repository
 import com.lamprism.stoxio.common.data.CommonRepository
 import java.util.Optional
+import org.springframework.stereotype.Repository
 
 /**
  * @author RollW

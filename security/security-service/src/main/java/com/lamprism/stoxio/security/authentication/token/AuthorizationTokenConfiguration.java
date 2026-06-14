@@ -16,8 +16,6 @@
 
 package com.lamprism.stoxio.security.authentication.token;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHierarchy;
 import com.lamprism.stoxio.security.token.AuthorizationTokenManagerService;
 import com.lamprism.stoxio.security.token.AuthorizationTokenProvider;
@@ -33,6 +31,8 @@ import com.lamprism.stoxio.security.token.TokenSubjectScopeProvider;
 import com.lamprism.stoxio.security.token.UserTokenSubject;
 import com.lamprism.stoxio.user.UserProvider;
 import com.lamprism.stoxio.user.UserSignatureProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 

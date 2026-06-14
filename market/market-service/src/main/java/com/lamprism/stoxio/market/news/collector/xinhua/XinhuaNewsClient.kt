@@ -1,15 +1,17 @@
 package com.lamprism.stoxio.market.news.collector.xinhua
 
+import java.net.URI
 import org.jsoup.Jsoup
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
 
 /**
  * HTTP client for news.cn (Xinhua News Agency).
  *
  * Scrapes channel index.htm pages for article links and fetches individual article bodies from
  * the #detailContent container.
+ *
+ * @author RollW
  */
 @Service
 class XinhuaNewsClient(
@@ -25,7 +27,9 @@ class XinhuaNewsClient(
         }.getOrNull()
 
     fun fetchArticleContent(url: String): String? {
-        if (url.isEmpty()) return null
+        if (url.isEmpty()) {
+            return null
+        }
         val html = runCatching {
             restClient.get()
                 .uri(URI(url))
@@ -41,7 +45,9 @@ class XinhuaNewsClient(
             val body = document.selectFirst(selector) ?: continue
             body.select(NOISE_SELECTOR).forEach { it.remove() }
             val text = body.text().trim()
-            if (text.length > MIN_CONTENT_LENGTH) return text
+            if (text.length > MIN_CONTENT_LENGTH) {
+                return text
+            }
         }
         return null
     }

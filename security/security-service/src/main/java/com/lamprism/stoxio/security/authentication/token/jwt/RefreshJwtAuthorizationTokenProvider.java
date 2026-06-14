@@ -16,12 +16,7 @@
 
 package com.lamprism.stoxio.security.authentication.token.jwt;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jws;
-import io.jsonwebtoken.JwtBuilder;
-import org.jetbrains.annotations.NotNull;
-import org.springframework.stereotype.Service;
-import space.lingu.NonNull;
+import com.lamprism.stoxio.config.ConfigReader;
 import com.lamprism.stoxio.security.authorization.AuthorizationScope;
 import com.lamprism.stoxio.security.authorization.AuthorizationScopeProvider;
 import com.lamprism.stoxio.security.token.AuthorizationToken;
@@ -31,7 +26,12 @@ import com.lamprism.stoxio.security.token.TokenSubject;
 import com.lamprism.stoxio.security.token.TokenSubjectProvider;
 import com.lamprism.stoxio.security.token.TokenSubjectSignKeyProvider;
 import com.lamprism.stoxio.security.token.TokenType;
-import com.lamprism.stoxio.config.ConfigReader;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtBuilder;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Service;
+import space.lingu.NonNull;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;

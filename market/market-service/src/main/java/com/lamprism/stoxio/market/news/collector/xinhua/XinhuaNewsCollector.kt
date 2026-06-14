@@ -4,16 +4,18 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /**
  * Collects news from news.cn (Xinhua News Agency).
  *
  * Supports GENERAL, POLICY, and DOMESTIC categories by scraping the fortune and politics channel
  * index pages. Per-stock news is not supported.
+ *
+ * @author RollW
  */
 @Service
 class XinhuaNewsCollector(

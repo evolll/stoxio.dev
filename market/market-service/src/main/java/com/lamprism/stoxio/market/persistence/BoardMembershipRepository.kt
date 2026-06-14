@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component
 /**
  * Access to the board_membership table: the boards an instrument belongs to, and the idempotent
  * lookup used when refreshing memberships.
+ *
+ * @author RollW
  */
 @Component
 class BoardMembershipRepository(

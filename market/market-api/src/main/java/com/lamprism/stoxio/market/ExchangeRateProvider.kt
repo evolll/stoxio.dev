@@ -11,6 +11,8 @@ import java.time.OffsetDateTime
  *
  * Used to aggregate a multi-currency portfolio into one display currency, both at the latest rate
  * for live valuation and at a historical rate for trade-time accounting.
+ *
+ * @author RollW
  */
 interface ExchangeRateProvider {
 

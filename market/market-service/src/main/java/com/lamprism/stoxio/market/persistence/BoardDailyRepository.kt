@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 /**
  * Access to the board_daily table. Uses a composite (board, date) key, so it is a plain
  * JpaRepository, but queries go through a Specification and the generated metamodel rather than JPQL.
+ *
+ * @author RollW
  */
 interface BoardDailyRepository : JpaRepository<BoardDailyEntity, BoardDailyId>, JpaSpecificationExecutor<BoardDailyEntity> {
 

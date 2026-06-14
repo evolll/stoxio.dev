@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.collector.finnhub
 
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 
 /**
  * REST client for the FinnHub stock API (finnhub.io).
@@ -12,6 +12,8 @@ import java.net.URLEncoder
  * endpoints are free; the candle endpoints became premium and return 403 on a free key, so candles
  * are served by other collectors instead. The API key is supplied per call rather than held on the
  * client so a runtime config change takes effect without rebuilding the bean.
+ *
+ * @author RollW
  */
 @Service
 class FinnHubClient(

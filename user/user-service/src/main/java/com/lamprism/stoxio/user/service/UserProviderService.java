@@ -16,9 +16,6 @@
 
 package com.lamprism.stoxio.user.service;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import space.lingu.NonNull;
 import com.lamprism.stoxio.user.AttributedUser;
 import com.lamprism.stoxio.user.User;
 import com.lamprism.stoxio.user.UserResourceKind;
@@ -26,6 +23,9 @@ import com.lamprism.stoxio.user.UserViewException;
 import com.lamprism.stoxio.user.filter.UserInfoFilter;
 import com.lamprism.stoxio.user.repository.UserEntity;
 import com.lamprism.stoxio.user.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import space.lingu.NonNull;
 import tech.rollw.common.web.CommonRuntimeException;
 import tech.rollw.common.web.UserErrorCode;
 import tech.rollw.common.web.system.SystemResource;

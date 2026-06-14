@@ -1,12 +1,5 @@
-import { apiGet, apiPost, apiDelete } from '../api'
-import type {
-  WatchlistItem,
-  Position,
-  PortfolioSummary,
-  Holding,
-  TradeRequest,
-  PortfolioCalendarEntry,
-} from '../types'
+import {apiDelete, apiGet, apiPost} from '../api'
+import type {Holding, PortfolioCalendarEntry, PortfolioSummary, Position, TradeRequest, WatchlistItem,} from '../types'
 
 export const portfolioApi = {
   summary: () => apiGet<PortfolioSummary>('/portfolio/summary'),

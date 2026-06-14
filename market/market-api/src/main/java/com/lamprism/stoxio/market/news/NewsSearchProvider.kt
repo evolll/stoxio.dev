@@ -7,6 +7,8 @@ package com.lamprism.stoxio.market.news
  * HoldingProvider and ExchangeRateProvider conventions. The default implementation ranks portable
  * SQL LIKE candidates in memory; a future embedding or pgvector backed implementation can satisfy
  * the same contract by providing semantic ranking instead.
+ *
+ * @author RollW
  */
 interface NewsSearchProvider {
 

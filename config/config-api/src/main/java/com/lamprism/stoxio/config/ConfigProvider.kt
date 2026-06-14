@@ -18,5 +18,7 @@ package com.lamprism.stoxio.config
 
 /**
  * Combined read/write config interface. Inject this to access configuration values.
+ *
+ * @author RollW
  */
 interface ConfigProvider : ConfigReader, ConfigWriter

@@ -2,6 +2,8 @@ package com.lamprism.stoxio.config
 
 /**
  * A typed configuration key pairing a dotted name with its [ConfigType].
+ *
+ * @author RollW
  */
 data class ConfigKey<T, V>(
     val name: String,

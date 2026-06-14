@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { Bot } from 'lucide-vue-next'
+import {useI18n} from 'vue-i18n'
+import {Bot} from 'lucide-vue-next'
 
 const { t } = useI18n()
 

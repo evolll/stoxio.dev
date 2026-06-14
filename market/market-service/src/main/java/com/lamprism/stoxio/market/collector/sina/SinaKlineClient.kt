@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClient
  * Symbol format follows hq.sinajs.cn conventions (e.g. sh600519, sz000001).
  *
  * Scale values: 5=5min, 15=15min, 30=30min, 60=60min, 240=daily.
+ *
+ * @author RollW
  */
 @Service
 class SinaKlineClient(

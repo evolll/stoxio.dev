@@ -11,6 +11,7 @@ import com.lamprism.stoxio.common.http.HttpResponse;
 import com.lamprism.stoxio.market.MarketErrorCode;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ValidationException;
 import org.slf4j.Logger;
@@ -32,6 +33,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import tech.rollw.common.web.CommonErrorCode;
@@ -40,10 +43,6 @@ import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.ErrorCodeFinder;
 import tech.rollw.common.web.UserErrorCode;
 import tech.rollw.common.web.WebCommonErrorCode;
-
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -58,6 +57,8 @@ import java.util.Locale;
  * Global exception handler.
  * Maps exceptions to the unified {@link HttpResponse} envelope with proper error codes
  * and localized messages via {@link MessageSource}.
+ *
+ * @author RollW
  */
 @ControllerAdvice
 @RestController

@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.server.web.configuration;
 
+import com.lamprism.stoxio.config.ConfigProvider;
+import com.lamprism.stoxio.server.web.StoxioEnvKeys;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import com.lamprism.stoxio.config.ConfigProvider;
-import com.lamprism.stoxio.server.web.StoxioEnvKeys;
 
 /**
  * @author RollW

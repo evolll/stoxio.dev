@@ -1,9 +1,5 @@
-import axios, {
-  type AxiosInstance,
-  type AxiosResponse,
-  type InternalAxiosRequestConfig,
-} from 'axios'
-import type { ApiEnvelope } from './types'
+import axios, {type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig,} from 'axios'
+import type {ApiEnvelope} from './types'
 import i18n from '@/i18n'
 
 // Unified backend success code.
@@ -15,7 +11,9 @@ export function getStoredToken(): string | null {
 }
 
 export function setStoredToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token)
+  if (token) {
+      localStorage.setItem(TOKEN_KEY, token)
+  }
   else localStorage.removeItem(TOKEN_KEY)
 }
 

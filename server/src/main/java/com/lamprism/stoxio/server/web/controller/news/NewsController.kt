@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.server.web.controller.news
 
-import tech.rollw.common.web.CommonErrorCode
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.news.MarketNewsQuery
@@ -10,9 +9,12 @@ import com.lamprism.stoxio.server.web.controller.news.model.MarketNewsView
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
+import tech.rollw.common.web.CommonErrorCode
 
 /**
  * Market news endpoints backed by the persisted read API. Restricted to authenticated users.
+ *
+ * @author RollW
  */
 @Api
 class NewsController(

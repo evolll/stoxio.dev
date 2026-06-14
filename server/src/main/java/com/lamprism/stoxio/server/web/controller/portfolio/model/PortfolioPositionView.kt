@@ -5,6 +5,9 @@ import com.lamprism.stoxio.portfolio.PortfolioPosition
 import com.lamprism.stoxio.portfolio.ProfitLoss
 import java.math.BigDecimal
 
+/**
+ * @author RollW
+ */
 data class PortfolioPositionView(
     val instrumentId: String,
     val name: String,

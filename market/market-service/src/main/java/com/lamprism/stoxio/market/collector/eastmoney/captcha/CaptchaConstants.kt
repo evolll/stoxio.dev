@@ -1,11 +1,16 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
+import com.lamprism.stoxio.market.collector.eastmoney.captcha.CaptchaConstants.KEY
+
+
 /**
  * Fixed values for the EastMoney "Titan" captcha endpoints, reversed from the captcha scripts.
  *
  * These come straight from the obfuscated client config (`main.js`) and the captured `get` traffic.
  * The `appid` and `account` are constant for the quote-API captcha gate; the `password` is empty.
  * The XXTEA [KEY] is the shared key both `get` and `Validate` use to encrypt their `request` param.
+ *
+ * @author RollW
  */
 object CaptchaConstants {
 

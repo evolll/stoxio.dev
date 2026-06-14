@@ -1,17 +1,19 @@
 package com.lamprism.stoxio.agent.config
 
+import com.lamprism.stoxio.agent.service.AdvisorSystemPrompt
 import com.lamprism.stoxio.config.AttributedConfigSpecification
 import com.lamprism.stoxio.config.ConfigKey
 import com.lamprism.stoxio.config.ConfigSource
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
-import com.lamprism.stoxio.agent.service.AdvisorSystemPrompt
 import org.springframework.stereotype.Component
 
 /**
  * Configuration keys for the AI provider. Model and provider selection live here, in the
  * self-built config system, so they are user-tunable at runtime and never exposed through
  * Spring Boot's langchain4j properties.
+ *
+ * @author RollW
  */
 @Component
 class AgentConfigKeys : ConfigSpecificationSupplier {

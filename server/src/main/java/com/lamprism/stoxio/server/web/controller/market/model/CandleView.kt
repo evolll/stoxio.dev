@@ -3,6 +3,9 @@ package com.lamprism.stoxio.server.web.controller.market.model
 import com.lamprism.stoxio.market.Candle
 import java.time.LocalDate
 
+/**
+ * @author RollW
+ */
 data class CandleView(
     val date: LocalDate,
     val open: Double,

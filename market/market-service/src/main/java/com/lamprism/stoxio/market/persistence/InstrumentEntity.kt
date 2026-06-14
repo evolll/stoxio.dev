@@ -12,10 +12,10 @@ import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import java.time.OffsetDateTime
 import org.hibernate.annotations.Generated
 import org.hibernate.generator.EventType
 import tech.rollw.common.web.system.SystemResourceKind
-import java.time.OffsetDateTime
 
 /**
  * Persistent storage for a tracked instrument. Maps to table instrument.
@@ -24,6 +24,8 @@ import java.time.OffsetDateTime
  * [resourceId] for external exposure and relations. The resource id is the instrument's canonical
  * identifier ("TYPE.code", for example "STOCK_HK.00700"), which is also stored verbatim in [code]
  * and used by quote, candle and portfolio rows to refer to this instrument.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "instrument")

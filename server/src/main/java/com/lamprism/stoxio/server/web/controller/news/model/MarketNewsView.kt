@@ -6,6 +6,8 @@ import java.time.OffsetDateTime
 
 /**
  * Web-layer projection of a [MarketNews].
+ *
+ * @author RollW
  */
 data class MarketNewsView(
     val id: String,

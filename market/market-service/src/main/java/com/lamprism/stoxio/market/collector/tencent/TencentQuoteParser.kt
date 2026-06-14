@@ -2,8 +2,9 @@ package com.lamprism.stoxio.market.collector.tencent
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
+import com.lamprism.stoxio.market.collector.tencent.TencentQuoteParser.Companion.TIMESTAMP_PATTERN
 import java.time.OffsetDateTime
+import org.springframework.stereotype.Component
 
 /**
  * Parses the single-line quote payload from qt.gtimg.cn into a [Quote].
@@ -25,6 +26,8 @@ import java.time.OffsetDateTime
  *
  * The change percent field is already a percentage value (e.g. 1.58 means +1.58%), so it is used
  * verbatim. Parsing returns null on any structural problem so the caller can decide how to react.
+ *
+ * @author RollW
  */
 @Component
 class TencentQuoteParser {

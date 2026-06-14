@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.security.authentication.token;
 
-import org.springframework.stereotype.Service;
 import com.lamprism.stoxio.security.authorization.AuthorizationScope;
 import com.lamprism.stoxio.security.authorization.PrivilegedUser;
 import com.lamprism.stoxio.security.authorization.PrivilegedUserProvider;
 import com.lamprism.stoxio.security.token.SubjectType;
 import com.lamprism.stoxio.security.token.TokenSubject;
 import com.lamprism.stoxio.security.token.TokenSubjectScopeProvider;
+import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 

@@ -3,10 +3,10 @@ package com.lamprism.stoxio.portfolio.service
 import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
-import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import org.springframework.stereotype.Component
 
 /**
  * Resolves the unit price for a virtual buy from a buy instant, so a user can record a purchase by
@@ -17,6 +17,8 @@ import java.time.OffsetDateTime
  * otherwise the day close is used. Free upstream sources only retain minute bars for the last few
  * days, so a historical buy naturally falls back to the day close, which is the honest best estimate
  * for an old date.
+ *
+ * @author RollW
  */
 @Component
 class BuyPriceResolver(

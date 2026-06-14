@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Stores chat messages. Uses a plain EntityManager (no Spring Data) to stay consistent with the
  * base repository pattern.
+ *
+ * @author RollW
  */
 @Repository
 class ChatMessageRepository(

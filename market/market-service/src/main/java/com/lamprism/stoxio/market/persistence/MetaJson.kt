@@ -9,7 +9,10 @@ import tools.jackson.databind.ObjectMapper
  * A plain helper rather than a Spring bean: it is a pure conversion with no injected collaborators.
  * Parsing is defensive so a malformed or absent column yields an empty map instead of failing a
  * read.
+ *
+ * @author RollW
  */
+// TODO: remove, no need
 object MetaJson {
 
     private val mapper = ObjectMapper()

@@ -2,6 +2,8 @@ package com.lamprism.stoxio.config
 
 /**
  * Fluent builder for [DefaultAttributedConfigSpecification].
+ *
+ * @author RollW
  */
 class ConfigSpecificationBuilder<T, V>(private val key: ConfigKey<T, V>) {
     private var defaults: List<Int> = emptyList()

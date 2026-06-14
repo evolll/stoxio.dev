@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { ChevronDown, ChevronRight, Brain } from 'lucide-vue-next'
+import {ref} from 'vue'
+import {Brain, ChevronDown, ChevronRight} from 'lucide-vue-next'
 
 defineProps<{
   text: string

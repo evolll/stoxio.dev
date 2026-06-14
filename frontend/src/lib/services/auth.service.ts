@@ -1,5 +1,5 @@
-import { apiPost } from '../api'
-import type { AuthResult, UserVo, LoginRequest, RegisterRequest } from '../types'
+import {apiPost} from '../api'
+import type {AuthResult, LoginRequest, RegisterRequest, UserVo} from '../types'
 
 export const authApi = {
   login: (body: LoginRequest) => apiPost<AuthResult>('/user/login', body),

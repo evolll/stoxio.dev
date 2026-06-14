@@ -5,6 +5,8 @@ import tech.rollw.common.web.ErrorCode
 /**
  * Unified API response envelope. Every controller method returns this so the client sees a
  * consistent shape: code + message + data.
+ *
+ * @author RollW
  */
 data class HttpResponse<T>(
     val code: String,

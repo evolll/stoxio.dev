@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PostMapping
 
 /**
  * Admin endpoints for market data collection: a freshness view and a manual trigger.
+ *
+ * @author RollW
  */
 @AdminApi
 class AdminCollectionController(

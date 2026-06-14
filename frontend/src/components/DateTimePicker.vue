@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { CalendarIcon } from 'lucide-vue-next'
-import { CalendarDate, type DateValue } from '@internationalized/date'
-import { Calendar } from '@/components/ui/calendar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {computed, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {CalendarIcon} from 'lucide-vue-next'
+import {CalendarDate, type DateValue} from '@internationalized/date'
+import {Calendar} from '@/components/ui/calendar'
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover'
+import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
 
 const props = defineProps<{
   modelValue?: string
@@ -35,7 +35,9 @@ watch(() => props.modelValue, (val) => {
     return
   }
   const d = new Date(val)
-  if (isNaN(d.getTime())) return
+  if (isNaN(d.getTime())) {
+      return
+  }
   calendarValue.value = new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
   hour.value = String(d.getHours()).padStart(2, '0')
   minute.value = String(d.getMinutes()).padStart(2, '0')
@@ -84,7 +86,9 @@ function setNow() {
 }
 
 const displayText = computed(() => {
-  if (!calendarValue.value) return ''
+  if (!calendarValue.value) {
+      return ''
+  }
   const y = calendarValue.value.year
   const m = String(calendarValue.value.month).padStart(2, '0')
   const d = String(calendarValue.value.day).padStart(2, '0')

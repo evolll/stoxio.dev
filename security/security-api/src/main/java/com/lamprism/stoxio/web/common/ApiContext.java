@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.web.common;
 
+import com.lamprism.stoxio.user.AttributedUser;
 import org.springframework.http.HttpMethod;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
-import com.lamprism.stoxio.user.AttributedUser;
 import tech.rollw.common.web.system.SystemContext;
 
 import java.time.OffsetDateTime;

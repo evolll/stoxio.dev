@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { Loader2, ChevronDown } from 'lucide-vue-next'
-import { portfolioApi } from '@/lib/services'
-import { formatMoney, formatNumber } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+import {computed, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {ChevronDown, Loader2} from 'lucide-vue-next'
+import {portfolioApi} from '@/lib/services'
+import {formatMoney, formatNumber} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
+import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
+import {Dialog, DialogContent, DialogHeader, DialogTitle,} from '@/components/ui/dialog'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
 import DateTimePicker from '@/components/DateTimePicker.vue'
 
 const props = defineProps<{
@@ -49,7 +45,9 @@ const effectiveCurrency = computed(() => currency.value || props.currentCurrency
 const estimatedShares = computed(() => {
   const amt = Number(amount.value)
   const price = manualPrice.value ? Number(manualPrice.value) : props.currentPrice
-  if (!amt || !price || price <= 0) return null
+  if (!amt || !price || price <= 0) {
+      return null
+  }
   return amt / price
 })
 
@@ -76,7 +74,9 @@ watch(manualPrice, (val) => {
 
 async function submit() {
   const amt = Number(amount.value)
-  if (!amt || amt <= 0 || submitting.value) return
+  if (!amt || amt <= 0 || submitting.value) {
+      return
+  }
 
   if (side.value === 'sell' && props.maxSellQty != null) {
     const price = manualPrice.value ? Number(manualPrice.value) : props.currentPrice

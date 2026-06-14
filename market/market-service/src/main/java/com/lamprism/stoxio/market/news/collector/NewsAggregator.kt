@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service
  * via [NewsIngestion]. Storing here rather than at each caller means a body fetched once is never
  * re-fetched on the next read. Deduplication is by URL (the same identity used for persistence);
  * articles without a URL are excluded since they cannot be persisted.
+ *
+ * @author RollW
  */
 @Service
 class NewsAggregator(
@@ -66,7 +68,9 @@ class NewsAggregator(
         val byUrl = LinkedHashMap<String, MarketNews>()
         for (item in items) {
             val url = item.url
-            if (url.isNullOrBlank()) continue
+            if (url.isNullOrBlank()) {
+                continue
+            }
             val existing = byUrl[url]
             byUrl[url] = if (existing == null || item.publishedAt.isBefore(existing.publishedAt)) {
                 item.copy(symbol = item.symbol ?: existing?.symbol)

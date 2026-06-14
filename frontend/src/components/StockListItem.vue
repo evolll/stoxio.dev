@@ -2,13 +2,13 @@
 // Unified stock list item for positions and watchlist.
 // 'compact' mode: used in right panel (less columns).
 // 'full' mode: used in portfolio page (all columns).
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { Candle, Money } from '@/lib/types'
-import { formatMoney, formatPercent, formatNumber, formatSignedMoney, trendClass } from '@/lib/format'
+import {computed, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import type {Candle, Money} from '@/lib/types'
+import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import SparkLine from './SparkLine.vue'
 
-import { splitInstrumentId } from '@/lib/instrument'
+import {splitInstrumentId} from '@/lib/instrument'
 
 const { t } = useI18n()
 

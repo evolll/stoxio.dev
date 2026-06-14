@@ -9,18 +9,18 @@ import com.lamprism.stoxio.market.TradingCalendar
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.portfolio.Holding
 import com.lamprism.stoxio.portfolio.HoldingProvider
-import com.lamprism.stoxio.portfolio.TransactionType
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
+import com.lamprism.stoxio.portfolio.TransactionType
 import com.lamprism.stoxio.portfolio.persistence.HoldingEntity
 import com.lamprism.stoxio.portfolio.persistence.HoldingRepository
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordEntity
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordRepository
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Default holding provider backed by the holding and transaction_record tables. Each buy creates a
@@ -30,6 +30,8 @@ import java.time.OffsetDateTime
  * resolved from market data and the quantity is computed on the backend. A lot is stored in its
  * instrument's native currency. When a trade is entered in another currency, the amount is converted
  * at the trade-date rate and the transaction record keeps the entered currency and the locked rate.
+ *
+ * @author RollW
  */
 @Service
 class HoldingProviderImpl(

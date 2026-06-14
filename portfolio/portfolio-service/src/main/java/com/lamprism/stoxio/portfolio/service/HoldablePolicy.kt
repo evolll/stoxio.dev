@@ -8,6 +8,8 @@ import com.lamprism.stoxio.market.InstrumentType
  * An index is a computed level, not a tradable security, so it has no shares to own and must not
  * enter the book; the same is true for a raw currency or macro series. Centralizing the rule here
  * keeps the buy path and any future validation in agreement on one definition of "holdable".
+ *
+ * @author RollW
  */
 object HoldablePolicy {
 

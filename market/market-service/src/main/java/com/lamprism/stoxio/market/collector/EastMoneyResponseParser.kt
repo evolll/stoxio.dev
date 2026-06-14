@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.collector
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Translates EastMoney push2 JSON into domain models.
@@ -26,6 +26,8 @@ import java.time.OffsetDateTime
  *
  * Parsing is defensive: a missing or malformed field yields a sensible default rather than an
  * exception, because one bad upstream payload should not crash collection.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyResponseParser(
@@ -101,7 +103,9 @@ class EastMoneyResponseParser(
     private fun parseCandleLine(line: String, currency: String): Candle? {
         val parts = line.split(",")
         // A valid candle carries at least date, open, close, high, low, volume.
-        if (parts.size < CANDLE_MIN_FIELDS) return null
+        if (parts.size < CANDLE_MIN_FIELDS) {
+            return null
+        }
         val date = runCatching { LocalDate.parse(parts[0]) }.getOrNull() ?: return null
         return Candle(
             date = date,

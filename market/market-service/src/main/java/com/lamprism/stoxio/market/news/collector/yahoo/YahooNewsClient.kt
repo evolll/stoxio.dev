@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.yahoo
 
+import java.net.URI
+import java.net.URLEncoder
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
-import java.net.URLEncoder
 
 /**
  * REST client for the Yahoo Finance per-symbol headline RSS feed (feeds.finance.yahoo.com).
@@ -14,6 +14,8 @@ import java.net.URLEncoder
  * The headline feed returns the latest news for a single ticker as an RSS XML document, keyless. Each
  * item carries a real `<description>` body, so unlike Google News there is usually no need for a
  * follow-up article fetch.
+ *
+ * @author RollW
  */
 @Service
 class YahooNewsClient(

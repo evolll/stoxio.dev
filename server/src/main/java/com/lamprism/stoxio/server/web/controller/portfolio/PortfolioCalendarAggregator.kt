@@ -9,6 +9,8 @@ import java.time.temporal.TemporalAdjusters
 
 /**
  * Aggregates daily portfolio P/L entries into week/month/year buckets.
+ *
+ * @author RollW
  */
 object PortfolioCalendarAggregator {
 

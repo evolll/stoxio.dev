@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.server.web.controller.user
 
-import tech.rollw.common.web.CommonErrorCode
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
@@ -14,10 +13,13 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import tech.rollw.common.web.CommonErrorCode
 
 /**
  * Self-service profile endpoints scoped to the authenticated caller. The user identity is read from
  * the token, so a caller can only ever read or change their own account.
+ *
+ * @author RollW
  */
 @Api
 class UserController(

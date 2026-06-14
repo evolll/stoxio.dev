@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Wrench, Loader2, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-vue-next'
+import {ref} from 'vue'
+import {CheckCircle2, ChevronDown, ChevronRight, Loader2, Wrench} from 'lucide-vue-next'
 
 const props = defineProps<{
   name: string

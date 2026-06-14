@@ -1,26 +1,19 @@
 <script setup lang="ts">
 // Search instruments, show quotes, and a small movers list.
-import { onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { Search, Loader2, Plus } from 'lucide-vue-next'
-import { marketApi, portfolioApi } from '@/lib/services'
-import type { Quote, Instrument, WatchlistItem } from '@/lib/types'
-import { formatMoney, formatPercent, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
-import { useInfiniteScroll } from '@/lib/useInfiniteScroll'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import {onMounted, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {Loader2, Plus, Search} from 'lucide-vue-next'
+import {marketApi, portfolioApi} from '@/lib/services'
+import type {Instrument, Quote, WatchlistItem} from '@/lib/types'
+import {formatMoney, formatPercent, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
+import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
+import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
+import {Input} from '@/components/ui/input'
+import {Button} from '@/components/ui/button'
+import {Badge} from '@/components/ui/badge'
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -70,7 +63,9 @@ function resetAndSearch() {
 }
 
 watch(keyword, () => {
-  if (debounce) clearTimeout(debounce)
+  if (debounce) {
+      clearTimeout(debounce)
+  }
   debounce = setTimeout(resetAndSearch, 300)
 })
 

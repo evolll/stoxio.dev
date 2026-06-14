@@ -95,7 +95,9 @@ public class SimpleCommandSpecification implements CommandSpecification {
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof SimpleCommandSpecification that)) return false;
+        if (!(o instanceof SimpleCommandSpecification that)) {
+            return false;
+        }
         return hidden == that.hidden && Objects.equals(names, that.names) && Objects.equals(description, that.description) && Objects.equals(header, that.header) && Objects.equals(group, that.group) && Objects.equals(aliases, that.aliases) && Objects.equals(options, that.options);
     }
 

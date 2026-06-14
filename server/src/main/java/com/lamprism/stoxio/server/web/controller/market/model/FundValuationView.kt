@@ -8,6 +8,8 @@ import java.time.LocalDate
  * A fund's valuation shown two ways: EastMoney's official last NAV and intraday estimate, plus a
  * self-computed constituent-weighted estimate. [constituentCoverage] tells the user how much of the
  * fund's net value the self estimate is based on.
+ *
+ * @author RollW
  */
 data class FundValuationView(
     val navDate: LocalDate?,

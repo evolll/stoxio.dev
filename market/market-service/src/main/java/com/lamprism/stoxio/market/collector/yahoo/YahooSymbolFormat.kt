@@ -10,6 +10,8 @@ import com.lamprism.stoxio.market.InstrumentType
  * prefix such as `^GSPC`. US stock tickers pass through unchanged. A null result means Yahoo has no
  * mapping for the instrument, so the collector advertises no support rather than sending a request
  * that would 404.
+ *
+ * @author RollW
  */
 object YahooSymbolFormat {
 

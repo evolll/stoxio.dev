@@ -15,6 +15,8 @@ import com.lamprism.stoxio.common.StoxioException
  *
  * @param type the instrument type, which selects the collector and the upstream routing
  * @param code the market code (upstream ticker), kept verbatim so the canonical form is reversible
+ *
+ * @author RollW
  */
 data class InstrumentId(
     val type: InstrumentType,

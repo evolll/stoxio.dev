@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.token;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.user.UserIdentity;
 import com.lamprism.stoxio.user.UserProvider;
+import space.lingu.NonNull;
 
 /**
  * Token subject for user-based tokens.

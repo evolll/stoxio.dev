@@ -6,15 +6,15 @@ import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
+import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.collector.eastmoney.EastMoneyConstants
-import com.lamprism.stoxio.market.MarketErrorCode
+import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Collects foreign-exchange rates from EastMoney.
@@ -27,6 +27,8 @@ import java.time.LocalDate
  * payload shares the equities column order (date, open, close, high, low, ...), so the existing
  * [EastMoneyResponseParser] is reused unchanged. The rate's quote currency is the second leg of the
  * pair (the last three letters of the symbol, "CNH"/"CNYC" normalized to "CNY").
+ *
+ * @author RollW
  */
 @Service
 @Order(10)

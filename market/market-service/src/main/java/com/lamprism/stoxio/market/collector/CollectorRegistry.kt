@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.collector
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.common.StoxioException
 import org.springframework.stereotype.Component
 
 /**
@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component
  * Collectors are ordered by Spring's @Order annotation. Each collector's supportsQuote/supportsCandles
  * reflects its own health state, so the registry simply picks the first available one without
  * hardcoding any fallback logic.
+ *
+ * @author RollW
  */
 @Component
 class CollectorRegistry(

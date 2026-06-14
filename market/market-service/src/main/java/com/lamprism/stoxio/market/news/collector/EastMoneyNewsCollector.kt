@@ -1,18 +1,19 @@
 package com.lamprism.stoxio.market.news.collector
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.collector.EastMoneyNewsCollector.Companion.SUMMARY_MAX_CHARS
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Collects market news from EastMoney.
@@ -26,6 +27,8 @@ import java.time.format.DateTimeFormatter
  * Parsing is defensive: the EastMoney news payload shape is not contractually stable, so a missing
  * or malformed field yields a skipped item and an unreadable body yields an empty list rather than
  * an exception. One bad upstream payload must not abort collection.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyNewsCollector(
@@ -49,7 +52,9 @@ class EastMoneyNewsCollector(
 
     private fun fetch(keyword: String, category: NewsCategory, symbol: String?, limit: Int): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
-        if (safeLimit == 0) return emptyList()
+        if (safeLimit == 0) {
+            return emptyList()
+        }
         val body = runCatching {
             client.searchNews(keyword, safeLimit)
         }.onFailure { e ->
@@ -67,7 +72,9 @@ class EastMoneyNewsCollector(
 
     private fun parseItem(node: JsonNode, category: NewsCategory, symbol: String?): MarketNews? {
         val title = stripHighlight(node.path("title").asString("").trim())
-        if (title.isEmpty()) return null
+        if (title.isEmpty()) {
+            return null
+        }
         // The search payload's "content" is only the article's opening paragraph, not a real
         // abstract, so it is treated as a fallback body rather than the summary directly.
         val searchSnippet = stripHighlight(node.path("content").asString("").trim())

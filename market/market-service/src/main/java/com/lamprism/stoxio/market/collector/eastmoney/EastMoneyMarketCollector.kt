@@ -11,10 +11,10 @@ import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
+import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Collects market data from EastMoney for every EastMoney-backed instrument type.
@@ -23,6 +23,8 @@ import java.time.LocalDate
  * difference is the secid prefix, which lives in [SecidResolver]. Foreign exchange (CURRENCY) and
  * open-ended funds (FUND) are served by dedicated collectors because their secid schemes and
  * endpoints differ.
+ *
+ * @author RollW
  */
 @Service
 @Order(10)

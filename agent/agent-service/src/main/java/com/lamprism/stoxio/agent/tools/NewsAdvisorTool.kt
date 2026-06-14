@@ -8,6 +8,9 @@ import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import org.springframework.stereotype.Component
 
+/**
+ * @author RollW
+ */
 @Component
 class NewsAdvisorTool(
     private val marketNewsQuery: MarketNewsQuery,
@@ -56,7 +59,9 @@ class NewsAdvisorTool(
         val seenTitles = stored.map { it.title }.toMutableSet()
         val merged = stored.toMutableList()
         for (item in upstream) {
-            if (merged.size >= limit) break
+            if (merged.size >= limit) {
+                break
+            }
             if (seenTitles.add(item.title)) {
                 merged.add(item)
             }

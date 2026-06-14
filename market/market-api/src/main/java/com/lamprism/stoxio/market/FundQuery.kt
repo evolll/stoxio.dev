@@ -6,6 +6,8 @@ package com.lamprism.stoxio.market
  *
  * Kept separate from [MarketQuery] because these reads only apply to funds and have their own
  * upstream endpoints (the fund archive pages), so the generic market read API stays type-agnostic.
+ *
+ * @author RollW
  */
 interface FundQuery {
 

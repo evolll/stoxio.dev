@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.user.filter;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.user.common.UserChecker;
+import space.lingu.NonNull;
 import tech.rollw.common.web.CommonErrorCode;
 import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.UserErrorCode;

@@ -1,13 +1,15 @@
 package com.lamprism.stoxio.common.i18n
 
-import org.springframework.stereotype.Component
 import java.util.Locale
 import java.util.MissingResourceException
 import java.util.ResourceBundle
+import org.springframework.stereotype.Component
 
 /**
  * Resolves localized messages from the "messages" resource bundle. ResourceBundle already caches
  * loaded bundles per locale, so no extra caching is layered on here.
+ *
+ * @author RollW
  */
 @Component
 class MessageResolver {

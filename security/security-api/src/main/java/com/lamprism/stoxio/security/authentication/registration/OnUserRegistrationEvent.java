@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.security.authentication.registration;
 
-import org.springframework.context.ApplicationEvent;
 import com.lamprism.stoxio.user.AttributedUser;
+import org.springframework.context.ApplicationEvent;
 
 import java.util.Locale;
 

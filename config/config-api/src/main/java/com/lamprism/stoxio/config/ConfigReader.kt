@@ -18,6 +18,8 @@ package com.lamprism.stoxio.config
 
 /**
  * Read side of the configuration system. Each source (TOML, env, database) implements this.
+ *
+ * @author RollW
  */
 interface ConfigReader {
     val metadata: Metadata

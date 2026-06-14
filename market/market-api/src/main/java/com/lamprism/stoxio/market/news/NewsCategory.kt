@@ -7,6 +7,8 @@ package com.lamprism.stoxio.market.news
  * to one instrument, MARKET is broad market commentary, ANNOUNCEMENT covers issuer disclosures,
  * RESEARCH is analyst coverage, INTERNATIONAL and DOMESTIC split coverage by region, and POLICY is
  * regulatory or macro policy news.
+ *
+ * @author RollW
  */
 enum class NewsCategory {
     GENERAL,

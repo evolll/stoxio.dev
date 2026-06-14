@@ -6,6 +6,9 @@ import jakarta.persistence.Converter
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
+/**
+ * @author RollW
+ */
 @Converter
 @Component
 class ChatMessageMetadataConverter(
@@ -16,7 +19,9 @@ class ChatMessageMetadataConverter(
         attribute?.let { objectMapper.writeValueAsString(it) }
 
     override fun convertToEntityAttribute(dbData: String?): ChatMessageMetadata? {
-        if (dbData.isNullOrBlank()) return null
+        if (dbData.isNullOrBlank()) {
+            return null
+        }
         return objectMapper.readValue(dbData, ChatMessageMetadata::class.java)
     }
 }

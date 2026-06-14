@@ -7,14 +7,14 @@ import com.lamprism.stoxio.market.collector.finnhub.FinnHubClient
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.springframework.stereotype.Service
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Collects overseas financial news from FinnHub.
@@ -27,6 +27,8 @@ import java.time.format.DateTimeFormatter
  *
  * Parsing is defensive: a missing field skips that item and an unreadable body yields an empty list,
  * so one bad upstream payload never aborts collection.
+ *
+ * @author RollW
  */
 @Service
 class FinnHubNewsCollector(

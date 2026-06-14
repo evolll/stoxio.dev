@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.security.authentication.registration;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.DataEntity;
 import com.lamprism.stoxio.EntityBuilder;
 import com.lamprism.stoxio.security.authentication.VerifiableToken;
+import space.lingu.NonNull;
 import tech.rollw.common.web.system.SystemResourceKind;
 
 import java.time.OffsetDateTime;

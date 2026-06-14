@@ -16,18 +16,22 @@
 
 package com.lamprism.stoxio.security.authentication.login;
 
-import com.google.common.io.ByteStreams;
+import com.lamprism.stoxio.user.AttributedUserDetails;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-// TODO: push module not yet available in stoxio
-// import org.springframework.boot.autoconfigure.mail.MailProperties;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
+import tech.rollw.common.web.AuthErrorCode;
+import tech.rollw.common.web.ErrorCode;
+
+import java.io.IOException;
+
+// TODO: push module not yet available in stoxio
+// import org.springframework.boot.autoconfigure.mail.MailProperties;
 // TODO: push module not yet available in stoxio
 // import com.lamprism.stoxio.push.MessageMimeType;
 // import com.lamprism.stoxio.push.PushMessageStrategy;
@@ -35,16 +39,6 @@ import space.lingu.Nullable;
 // import com.lamprism.stoxio.push.PushType;
 // import com.lamprism.stoxio.push.SimplePushMessageBody;
 // import com.lamprism.stoxio.push.mail.MailPushUser;
-import com.lamprism.stoxio.user.AttributedUser;
-import com.lamprism.stoxio.user.AttributedUserDetails;
-import tech.rollw.common.web.AuthErrorCode;
-import tech.rollw.common.web.ErrorCode;
-
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.text.MessageFormat;
-import java.util.Locale;
 
 /**
  * 5-character random alphanumeric string, non case-sensitive.

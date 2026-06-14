@@ -20,6 +20,8 @@ import java.time.LocalDate
  * @param selfEstimatePercent the constituent-weighted estimated change percent
  * @param constituentCoverage the share of net value covered by the disclosed constituents used in
  *        the self estimate, as a percent, so the UI can convey how complete the estimate is
+ *
+ * @author RollW
  */
 data class FundValuation(
     val navDate: LocalDate?,

@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.security.token;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.user.UserSignatureProvider;
+import space.lingu.NonNull;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;

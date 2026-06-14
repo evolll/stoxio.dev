@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.authentication.login;
 
+import com.lamprism.stoxio.security.authentication.VerifiableToken;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
-import com.lamprism.stoxio.security.authentication.VerifiableToken;
 
 /**
  * @author RollW

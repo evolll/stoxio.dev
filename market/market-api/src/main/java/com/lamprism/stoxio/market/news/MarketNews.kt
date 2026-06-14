@@ -17,6 +17,8 @@ import java.time.OffsetDateTime
  * @param source the upstream source name, for example "eastmoney"
  * @param url the canonical link to the full article, or null when none is available
  * @param publishedAt when the source published the item
+ *
+ * @author RollW
  */
 data class MarketNews(
     val id: String,

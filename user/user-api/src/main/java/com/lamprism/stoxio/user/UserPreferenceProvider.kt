@@ -18,6 +18,8 @@ package com.lamprism.stoxio.user
 
 /**
  * Key-value preference store. Each user has zero or more (key, value) pairs.
+ *
+ * @author RollW
  */
 interface UserPreferenceProvider {
 

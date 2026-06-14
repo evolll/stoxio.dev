@@ -22,6 +22,8 @@ import java.util.Set;
 /**
  * Represents a command specification for the console system.
  * Provides metadata and configuration for a command.
+ *
+ * @author RollW
  */
 public interface CommandSpecification {
     String getName();

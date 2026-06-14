@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.common.data;
 
+import com.lamprism.stoxio.DataEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.repository.NoRepositoryBean;
-import com.lamprism.stoxio.DataEntity;
 
 /**
  * @author RollW

@@ -11,11 +11,11 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import java.math.BigDecimal
+import java.time.OffsetDateTime
 import org.hibernate.annotations.Generated
 import org.hibernate.generator.EventType
 import tech.rollw.common.web.system.SystemResourceKind
-import java.math.BigDecimal
-import java.time.OffsetDateTime
 
 /**
  * Persistent storage for a price snapshot. Maps to table quote, indexed on code so the latest
@@ -25,6 +25,8 @@ import java.time.OffsetDateTime
  * for external exposure. A quote is a time-series row (many per instrument), so its resource id is a
  * generated ULID rather than the instrument's canonical id. The [code] column carries the canonical
  * instrument id ("TYPE.code") this snapshot belongs to.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "quote", indexes = [Index(name = "idx_quote_code_ts", columnList = "code,ts")])

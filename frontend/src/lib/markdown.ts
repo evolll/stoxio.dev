@@ -10,6 +10,8 @@ const md = new MarkdownIt({
 })
 
 export function renderMarkdown(source: string | null | undefined): string {
-  if (!source) return ''
+  if (!source) {
+      return ''
+  }
   return md.render(source)
 }

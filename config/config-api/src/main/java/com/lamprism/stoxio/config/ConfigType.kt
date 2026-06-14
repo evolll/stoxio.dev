@@ -3,6 +3,8 @@ package com.lamprism.stoxio.config
 /**
  * Typed value tokens for configuration items. Each token pairs a raw storage type [T] with a
  * serialized form [V] so the config system can round-trip values through strings.
+ *
+ * @author RollW
  */
 sealed class ConfigType<T, V>(val name: String) {
     data object STRING : ConfigType<String, String>("STRING")

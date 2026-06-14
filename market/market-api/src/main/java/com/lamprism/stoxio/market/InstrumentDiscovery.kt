@@ -3,6 +3,8 @@ package com.lamprism.stoxio.market
 /**
  * Discovers available instruments from upstream sources. Used for browsing and searching the full
  * instrument catalog before the user adds them to the watchlist.
+ *
+ * @author RollW
  */
 interface InstrumentDiscovery {
 

@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Size
 /**
  * Request to change the caller's own password. The current password is verified before the new one
  * is stored, so both are required and the new one is length-checked on the boundary.
+ *
+ * @author RollW
  */
 data class ChangePasswordRequest(
     @field:NotBlank

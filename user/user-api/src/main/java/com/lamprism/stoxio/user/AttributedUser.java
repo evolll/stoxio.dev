@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.user;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.TimeAttributed;
+import space.lingu.NonNull;
 
 import java.time.OffsetDateTime;
 

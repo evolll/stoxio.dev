@@ -1,11 +1,11 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.util.concurrent.ThreadLocalRandom
 import javax.imageio.ImageIO
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Drives EastMoney's "Titan" slider captcha end to end in pure Java so that a blocked source IP can
@@ -32,6 +32,8 @@ import javax.imageio.ImageIO
  * allows only one slide submission, a miss is consumed; [solve] therefore retries with a fresh
  * context id, pausing a few seconds with jitter between attempts so the access pattern stays close
  * to a human reloading the widget rather than hammering the endpoint.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyCaptchaSolver(

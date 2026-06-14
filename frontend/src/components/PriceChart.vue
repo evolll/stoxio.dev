@@ -18,26 +18,26 @@
 // MutationObserver re-applies the palette when the theme toggles. A
 // ResizeObserver keeps the chart matched to its container width, and the chart
 // instance is remove()-d on unmount to avoid leaks.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {
-  createChart,
-  AreaSeries,
-  CandlestickSeries,
-  HistogramSeries,
-  ColorType,
-  CrosshairMode,
-  LineStyle,
-  type IChartApi,
-  type ISeriesApi,
-  type AreaData,
-  type CandlestickData,
-  type HistogramData,
-  type Time,
+    type AreaData,
+    AreaSeries,
+    type CandlestickData,
+    CandlestickSeries,
+    ColorType,
+    createChart,
+    CrosshairMode,
+    type HistogramData,
+    HistogramSeries,
+    type IChartApi,
+    type ISeriesApi,
+    LineStyle,
+    type Time,
 } from 'lightweight-charts'
-import { marketApi } from '@/lib/services'
-import type { Candle, CandlePeriod } from '@/lib/types'
-import { Card } from '@/components/ui/card'
+import {marketApi} from '@/lib/services'
+import type {Candle, CandlePeriod} from '@/lib/types'
+import {Card} from '@/components/ui/card'
 
 const props = withDefaults(
   defineProps<{
@@ -98,12 +98,16 @@ const hasData = computed(() => candles.value.length > 0)
 // Trend color: green/red depending on first→last close (respects user trend pref).
 const up = computed(() => {
   const data = candles.value
-  if (data.length < 2) return true
+  if (data.length < 2) {
+      return true
+  }
   return data[data.length - 1].close >= data[0].close
 })
 
 function rangeDates(months: number | null): { start?: string; end?: string } {
-  if (months == null) return {}
+  if (months == null) {
+      return {}
+  }
   const end = new Date()
   const start = new Date()
   start.setMonth(start.getMonth() - months)
@@ -112,7 +116,9 @@ function rangeDates(months: number | null): { start?: string; end?: string } {
 }
 
 async function reload() {
-  if (!props.symbol) return
+  if (!props.symbol) {
+      return
+  }
   loading.value = true
   try {
     const range = RANGES.find((r) => r.key === activeRange.value)
@@ -133,20 +139,26 @@ async function reload() {
 }
 
 function selectPeriod(p: CandlePeriod) {
-  if (activePeriod.value === p) return
+  if (activePeriod.value === p) {
+      return
+  }
   activePeriod.value = p
   emit('periodChange', p)
   reload()
 }
 
 function selectRange(r: string) {
-  if (activeRange.value === r) return
+  if (activeRange.value === r) {
+      return
+  }
   activeRange.value = r
   reload()
 }
 
 function selectType(tp: ChartType) {
-  if (activeType.value === tp) return
+  if (activeType.value === tp) {
+      return
+  }
   activeType.value = tp
   rebuildSeries()
 }
@@ -224,7 +236,9 @@ function withAlpha(color: string, alpha: number): string {
 
 function applyTheme() {
   const c = chart.value
-  if (!c) return
+  if (!c) {
+      return
+  }
   const p = readPalette()
   c.applyOptions({
     layout: {
@@ -271,7 +285,9 @@ function styleSeries(p: Palette) {
     }
   }
   const v = volumeSeries.value
-  if (v) v.applyOptions({ color: withAlpha(p.line, 0.4) })
+  if (v) {
+      v.applyOptions({ color: withAlpha(p.line, 0.4) })
+  }
 }
 
 /** Map a Candle[] into the series-specific data shapes. lightweight-charts
@@ -280,7 +296,9 @@ function dedup(data: Candle[]): Candle[] {
   const sorted = [...data].sort((a, b) => a.date.localeCompare(b.date))
   const seen = new Set<string>()
   return sorted.filter((c) => {
-    if (seen.has(c.date)) return false
+    if (seen.has(c.date)) {
+        return false
+    }
     seen.add(c.date)
     return true
   })
@@ -314,7 +332,9 @@ function toVolumeData(data: Candle[], p: Palette): HistogramData<Time>[] {
 /** (Re)create the price + volume series for the current chart type, then feed data. */
 function rebuildSeries() {
   const c = chart.value
-  if (!c) return
+  if (!c) {
+      return
+  }
   // Drop existing series before adding new ones.
   if (priceSeries.value) {
     c.removeSeries(priceSeries.value)
@@ -361,7 +381,9 @@ function rebuildSeries() {
 
 /** Push the current candle set into the mounted series. */
 function feedData(p = readPalette()) {
-  if (!priceSeries.value) return
+  if (!priceSeries.value) {
+      return
+  }
   const data = candles.value
   if (activeType.value === 'candles') {
     ;(priceSeries.value as ISeriesApi<'Candlestick'>).setData(toCandleData(data))
@@ -375,7 +397,9 @@ function feedData(p = readPalette()) {
 }
 
 function createChartInstance() {
-  if (!chartEl.value || chart.value) return
+  if (!chartEl.value || chart.value) {
+      return
+  }
   chart.value = createChart(chartEl.value, {
     height: props.height,
     autoSize: false,
@@ -398,7 +422,9 @@ function createChartInstance() {
   // Match container width; height stays fixed via the `height` prop.
   resizeObserver = new ResizeObserver((entries) => {
     const w = entries[0]?.contentRect.width
-    if (w && chart.value) chart.value.applyOptions({ width: Math.floor(w) })
+    if (w && chart.value) {
+        chart.value.applyOptions({ width: Math.floor(w) })
+    }
   })
   resizeObserver.observe(chartEl.value)
 
@@ -422,8 +448,12 @@ function destroyChart() {
 }
 
 onMounted(() => {
-  if (hasData.value) createChartInstance()
-  if (props.symbol) reload()
+  if (hasData.value) {
+      createChartInstance()
+  }
+  if (props.symbol) {
+      reload()
+  }
 })
 
 onBeforeUnmount(destroyChart)

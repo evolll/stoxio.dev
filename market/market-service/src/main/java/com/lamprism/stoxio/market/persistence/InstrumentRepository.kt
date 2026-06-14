@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Access to the instrument table, including the keyword search that backs instrument lookup.
+ *
+ * @author RollW
  */
 @Component
 class InstrumentRepository(

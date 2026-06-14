@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Minimal sparkline — tiny inline chart for list views.
 // Shows the close-price trend as a thin line + subtle fill.
-import { computed } from 'vue'
-import type { Candle } from '@/lib/types'
+import {computed} from 'vue'
+import type {Candle} from '@/lib/types'
 
 const props = withDefaults(
   defineProps<{
@@ -15,7 +15,9 @@ const props = withDefaults(
 
 const points = computed(() => {
   const data = props.candles
-  if (!data.length) return null
+  if (!data.length) {
+      return null
+  }
   const closes = data.map((c) => c.close)
   const min = Math.min(...closes)
   const max = Math.max(...closes)

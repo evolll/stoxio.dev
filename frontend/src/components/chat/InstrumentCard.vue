@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { marketApi, newsApi } from '@/lib/services'
-import type { Candle, Quote, NewsItem } from '@/lib/types'
-import { formatMoney, formatPercent, trendClass } from '@/lib/format'
-import { splitInstrumentId } from '@/lib/instrument'
-import { usePrefsStore } from '@/stores/prefs'
+import {computed, onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {marketApi, newsApi} from '@/lib/services'
+import type {Candle, NewsItem, Quote} from '@/lib/types'
+import {formatMoney, formatPercent, trendClass} from '@/lib/format'
+import {splitInstrumentId} from '@/lib/instrument'
+import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import {Card, CardContent} from '@/components/ui/card'
+import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string

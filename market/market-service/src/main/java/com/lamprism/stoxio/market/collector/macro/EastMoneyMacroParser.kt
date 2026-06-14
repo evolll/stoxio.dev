@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.collector.macro
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
-import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.LocalDate
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Translates EastMoney datacenter macro-economic JSON into [MacroDataPoint] domain objects.
@@ -20,6 +20,8 @@ import java.time.LocalDate
  *
  * Parsing is defensive: a missing or malformed field yields a skipped entry rather than an
  * exception, because one bad upstream payload should not crash collection.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyMacroParser(
@@ -52,7 +54,9 @@ class EastMoneyMacroParser(
 
     private fun parseDate(node: JsonNode): LocalDate? {
         val raw = node.path("REPORT_DATE").asString("")
-        if (raw.length < DATE_LENGTH) return null
+        if (raw.length < DATE_LENGTH) {
+            return null
+        }
         return runCatching { LocalDate.parse(raw.substring(0, DATE_LENGTH)) }.getOrNull()
     }
 
@@ -74,7 +78,9 @@ class EastMoneyMacroParser(
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         val result = root.path("result").takeUnless { it.isMissingNode } ?: return null
         val data = result.path("data").takeUnless { it.isMissingNode } ?: return null
-        if (!data.isArray) return null
+        if (!data.isArray) {
+            return null
+        }
         return data.toList()
     }
 

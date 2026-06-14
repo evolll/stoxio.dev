@@ -17,13 +17,15 @@ import com.lamprism.stoxio.server.web.controller.auth.model.RegisterRequest
 import com.lamprism.stoxio.server.web.controller.user.model.UserView
 import com.lamprism.stoxio.user.Role
 import jakarta.validation.Valid
+import java.time.Duration
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import java.time.Duration
 
 /**
  * Authentication endpoints. Login and register are open to anonymous callers; every other
  * controller requires an authenticated user.
+ *
+ * @author RollW
  */
 @Api
 class AuthController(

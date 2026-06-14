@@ -1,15 +1,17 @@
 package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import java.time.LocalDate
 
 /**
  * Access to the candle table, including the recent-bars lookup that backs the read API, the
  * idempotent insert that keeps scheduled collection free of duplicate rows, and retention cleanup
  * that bounds table growth. Rows are keyed by the canonical instrument code ("TYPE.code").
+ *
+ * @author RollW
  */
 @Component
 class CandleRepository(

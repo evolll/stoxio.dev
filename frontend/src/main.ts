@@ -1,10 +1,10 @@
-import { createApp } from 'vue'
-import { createPinia } from 'pinia'
+import {createApp} from 'vue'
+import {createPinia} from 'pinia'
 import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
-import { usePrefsStore } from './stores/prefs'
-import { useAuthStore } from './stores/auth'
+import {usePrefsStore} from './stores/prefs'
+import {useAuthStore} from './stores/auth'
 import './assets/index.css'
 
 const app = createApp(App)

@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import {defineStore} from 'pinia'
+import {ref, watch} from 'vue'
 
 const STORAGE_KEY = 'stoxio_chat'
 const CHANNEL_NAME = 'stoxio_chat_sync'
@@ -27,7 +27,9 @@ export const useChatStore = defineStore('chat', () => {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const saved: PersistedState = JSON.parse(raw)
-        if (saved.conversationId) conversationId.value = saved.conversationId
+        if (saved.conversationId) {
+            conversationId.value = saved.conversationId
+        }
       }
     } catch { /* ignore corrupt data */ }
   }
@@ -41,7 +43,9 @@ export const useChatStore = defineStore('chat', () => {
   let channel: BroadcastChannel | null = null
 
   function initChannel() {
-    if (typeof BroadcastChannel === 'undefined') return
+    if (typeof BroadcastChannel === 'undefined') {
+        return
+    }
     channel = new BroadcastChannel(CHANNEL_NAME)
     channel.onmessage = (e) => {
       const msg = e.data
@@ -65,7 +69,9 @@ export const useChatStore = defineStore('chat', () => {
   // ── Actions ──
 
   function submit(question: string, context?: string) {
-    if (sending.value) return
+    if (sending.value) {
+        return
+    }
     pendingQuestion.value = question
     pendingContext.value = context ?? null
   }
@@ -75,7 +81,9 @@ export const useChatStore = defineStore('chat', () => {
     const c = pendingContext.value
     pendingQuestion.value = null
     pendingContext.value = null
-    if (!q) return null
+    if (!q) {
+        return null
+    }
     return { question: q, context: c }
   }
 

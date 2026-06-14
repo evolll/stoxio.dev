@@ -25,13 +25,13 @@ import ch.qos.logback.core.CoreConstants;
 import ch.qos.logback.core.helpers.NOPAppender;
 import ch.qos.logback.core.spi.ScanException;
 import ch.qos.logback.core.util.OptionHelper;
+import com.lamprism.stoxio.server.logging.ColorConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
 import org.springframework.boot.context.logging.LoggingApplicationListener;
 import org.springframework.context.ApplicationListener;
 import org.springframework.core.Ordered;
-import com.lamprism.stoxio.server.logging.ColorConverter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;

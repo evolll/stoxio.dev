@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { Loader2 } from 'lucide-vue-next'
-import { marketApi } from '@/lib/services'
-import type { CalendarPoint } from '@/lib/types'
-import { splitInstrumentId } from '@/lib/instrument'
+import {computed, onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {Loader2} from 'lucide-vue-next'
+import {marketApi} from '@/lib/services'
+import type {CalendarPoint} from '@/lib/types'
+import {splitInstrumentId} from '@/lib/instrument'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import {Card, CardContent} from '@/components/ui/card'
+import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string

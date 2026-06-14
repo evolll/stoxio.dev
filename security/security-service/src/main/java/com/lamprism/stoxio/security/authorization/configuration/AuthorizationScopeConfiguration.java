@@ -16,9 +16,6 @@
 
 package com.lamprism.stoxio.security.authorization.configuration;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import com.lamprism.stoxio.security.authorization.AuthorizationScopeProvider;
 import com.lamprism.stoxio.security.authorization.AuthorizationScopeSupplier;
 import com.lamprism.stoxio.security.authorization.CompositedAuthorizationScopeProvider;
@@ -28,9 +25,15 @@ import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHi
 import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHierarchyService;
 import com.lamprism.stoxio.security.authorization.hierarchy.LineAuthorizationScopeHierarchyProvider;
 import com.lamprism.stoxio.security.token.RefreshTokenAuthorizationScope;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 import java.util.List;
 
+/**
+ * @author RollW
+ */
 @Configuration
 public class AuthorizationScopeConfiguration {
 

@@ -1,5 +1,8 @@
 package com.lamprism.stoxio
 
+/**
+ * @author RollW
+ */
 object Version {
     const val VERSION = "1.0.0"
     const val GIT = "https://github.com/stoxio/stoxio"

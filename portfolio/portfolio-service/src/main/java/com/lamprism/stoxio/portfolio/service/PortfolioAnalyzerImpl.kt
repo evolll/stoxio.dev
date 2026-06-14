@@ -10,10 +10,10 @@ import com.lamprism.stoxio.portfolio.PortfolioSummary
 import com.lamprism.stoxio.portfolio.ProfitLoss
 import com.lamprism.stoxio.portfolio.persistence.DailyPnlRepository
 import com.lamprism.stoxio.portfolio.persistence.HoldingRepository
-import java.time.LocalDate
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
+import org.springframework.stereotype.Service
 
 /**
  * Default portfolio analyzer. Joins each stored holding with its latest quote to derive market value
@@ -23,6 +23,8 @@ import java.math.RoundingMode
  * Converting before summing fixes the cross-currency error of adding raw values across markets (for
  * example CNY and USD). When no rate to the display currency is available the position stays in its
  * native currency.
+ *
+ * @author RollW
  */
 @Service
 class PortfolioAnalyzerImpl(

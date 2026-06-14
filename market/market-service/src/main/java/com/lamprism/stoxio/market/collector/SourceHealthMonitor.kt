@@ -1,15 +1,18 @@
 package com.lamprism.stoxio.market.collector
 
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Component
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor.Companion.COOLDOWN_MS
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
 
 /**
  * Tracks upstream source health by counting consecutive failures and temporarily marking a source
  * as unavailable after a threshold is breached. Recovers automatically after a cooldown period so
  * the system retries the primary source without manual intervention.
+ *
+ * @author RollW
  */
 @Component
 class SourceHealthMonitor {
@@ -71,7 +74,9 @@ class SourceHealthMonitor {
 
         fun isHealthy(): Boolean {
             val since = unhealthySince.get()
-            if (since == 0L) return true
+            if (since == 0L) {
+                return true
+            }
             if (System.currentTimeMillis() - since > COOLDOWN_MS) {
                 // Cooldown elapsed: allow one retry cycle.
                 consecutiveFailures.set(0)

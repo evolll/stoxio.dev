@@ -16,17 +16,17 @@
 
 package com.lamprism.stoxio.server.system.console.cli;
 
-import org.apache.commons.lang3.StringUtils;
-import org.jline.utils.AttributedString;
-import picocli.CommandLine;
-import picocli.CommandLine.Model.CommandSpec;
-import picocli.CommandLine.Model.OptionSpec;
 import com.lamprism.stoxio.server.Version;
 import com.lamprism.stoxio.server.system.console.CommandGroups;
 import com.lamprism.stoxio.server.system.console.CommandSpecification;
 import com.lamprism.stoxio.server.system.console.CommandTree;
 import com.lamprism.stoxio.server.system.console.HelpRenderer;
 import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification;
+import org.apache.commons.lang3.StringUtils;
+import org.jline.utils.AttributedString;
+import picocli.CommandLine;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Model.OptionSpec;
 
 import java.util.ArrayList;
 import java.util.Comparator;

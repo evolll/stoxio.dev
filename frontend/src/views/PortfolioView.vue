@@ -1,12 +1,22 @@
 <script setup lang="ts">
 // Portfolio detail page — Robinhood-style, no cards, clean sections.
-import { computed, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { portfolioApi, marketApi, newsApi, macroApi } from '@/lib/services'
-import type { PortfolioSummary, Position, WatchlistItem, Quote, Candle, NewsItem, MacroDataPoint, PortfolioCalendarEntry, TradingDay } from '@/lib/types'
-import { formatMoney, formatPercent, formatSignedMoney, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
+import {computed, onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
+import type {
+    Candle,
+    MacroDataPoint,
+    NewsItem,
+    PortfolioCalendarEntry,
+    PortfolioSummary,
+    Position,
+    Quote,
+    TradingDay,
+    WatchlistItem
+} from '@/lib/types'
+import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
@@ -72,7 +82,9 @@ async function load() {
     const qMap = new Map<string, Quote>()
     const cMap = new Map<string, Candle[]>()
     quotes.forEach((q, i) => {
-      if (q) qMap.set(uniqueSymbols[i], q)
+      if (q) {
+          qMap.set(uniqueSymbols[i], q)
+      }
       cMap.set(uniqueSymbols[i], candlesResults[i] ?? [])
     })
     watchlistQuotes.value = qMap

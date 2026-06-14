@@ -3,7 +3,6 @@ package com.lamprism.stoxio.agent.config
 import com.lamprism.stoxio.config.ConfigProvider
 import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
-import dev.langchain4j.model.chat.response.ChatResponse
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel
 import java.time.Duration
@@ -11,6 +10,8 @@ import java.time.Duration
 /**
  * Streaming variant of [DynamicChatModel]. Uses [OpenAiStreamingChatModel] which also speaks
  * the DeepSeek protocol.
+ *
+ * @author RollW
  */
 class DynamicStreamingChatModel(
     private val configProvider: ConfigProvider,
@@ -36,7 +37,9 @@ class DynamicStreamingChatModel(
     private fun resolve(): StreamingChatModel {
         val key = currentKey()
         val current = delegate
-        if (current != null && key == cachedKey) return current
+        if (current != null && key == cachedKey) {
+            return current
+        }
         return synchronized(lock) {
             if (delegate == null || key != cachedKey) {
                 delegate = build(key)

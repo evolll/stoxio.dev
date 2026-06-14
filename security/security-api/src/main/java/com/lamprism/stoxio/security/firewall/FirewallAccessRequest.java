@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.security.firewall;
 
-import space.lingu.Nullable;
 import com.lamprism.stoxio.user.UserIdentity;
+import space.lingu.Nullable;
 
 /**
  * @author RollW

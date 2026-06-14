@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.GetMapping
 
 /**
  * Admin dashboard endpoint reporting aggregate counts across the system.
+ *
+ * @author RollW
  */
 @AdminApi
 class AdminOverviewController(

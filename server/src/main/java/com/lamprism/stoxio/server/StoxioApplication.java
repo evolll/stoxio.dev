@@ -25,6 +25,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 import java.util.List;
 
+/**
+ * @author RollW
+ */
 @SpringBootApplication(scanBasePackages = "com.lamprism.stoxio")
 public class StoxioApplication {
 

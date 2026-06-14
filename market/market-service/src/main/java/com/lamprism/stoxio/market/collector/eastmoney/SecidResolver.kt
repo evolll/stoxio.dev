@@ -15,6 +15,8 @@ import com.lamprism.stoxio.market.collector.futures.GlobalFuturesExchangeResolve
  * This routing was previously duplicated across one collector per instrument type. Centralizing it
  * lets a single provider collector serve every EastMoney-backed type. It is a plain helper held by
  * the collector rather than a Spring bean, since it is an internal detail of the EastMoney source.
+ *
+ * @author RollW
  */
 class SecidResolver(
     private val exchangeResolver: ExchangeResolver,

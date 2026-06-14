@@ -15,13 +15,13 @@
  */
 package com.lamprism.stoxio.config.event
 
-import org.springframework.context.ApplicationEventPublisher
 import com.lamprism.stoxio.config.AttributedConfigSpecification
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.config.ConfigSource
 import com.lamprism.stoxio.config.ConfigSpecification
 import com.lamprism.stoxio.config.ConfigSpecificationHelper.deserialize
 import com.lamprism.stoxio.config.ConfigSpecificationProvider
+import org.springframework.context.ApplicationEventPublisher
 
 /**
  * @author RollW

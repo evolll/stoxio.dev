@@ -12,6 +12,8 @@ import java.util.List;
 
 /**
  * Error codes for the portfolio module.
+ *
+ * @author RollW
  */
 public enum PortfolioErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeMessageProvider {
     ERROR_HOLDING_NOT_FOUND("P5001", 404),

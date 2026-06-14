@@ -2,10 +2,10 @@ package com.lamprism.stoxio.market.news.collector.sec
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
-import java.time.Duration
 
 /**
  * Resolves a US stock ticker to its zero-padded 10-digit SEC CIK and registered company title.
@@ -14,6 +14,8 @@ import java.time.Duration
  * the parsed map is cached for a day behind a single key and refreshed on miss — the same
  * load-and-cache shape used elsewhere (for example the candle series cache in MarketQueryImpl). A
  * lookup never hits the network once the table is warm.
+ *
+ * @author RollW
  */
 @Component
 class SecTickerCikResolver(

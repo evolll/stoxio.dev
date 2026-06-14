@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 
+/**
+ * @author RollW
+ */
 @AdminApi
 class AdminUserController(
     private val userManageService: UserManageService,

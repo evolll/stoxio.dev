@@ -1,8 +1,7 @@
 package com.lamprism.stoxio.agent.history.persistence
 
-import com.lamprism.stoxio.agent.history.ConversationSummary
 import com.lamprism.stoxio.DataEntity
-import tech.rollw.common.web.system.SystemResourceKind
+import com.lamprism.stoxio.agent.history.ConversationSummary
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
@@ -10,10 +9,13 @@ import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * A persisted conversation owned by one user. Messages reference it by id; this row only carries the
  * conversation level metadata.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "conversation")

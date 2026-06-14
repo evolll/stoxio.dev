@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.news.collector.gdelt
 
 import com.lamprism.stoxio.market.collector.RateLimiter
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 
 /**
  * REST client for the GDELT DOC 2.0 article-search API (api.gdeltproject.org).
@@ -12,6 +12,8 @@ import java.net.URLEncoder
  * GDELT indexes global news in 65+ languages with no API key. The DOC endpoint in ArtList mode
  * returns matching articles as JSON. GDELT rate-limits aggressively (HTTP 429 with "limit requests
  * to one every 5 seconds"), so a per-client throttle keeps the cadence under that ceiling.
+ *
+ * @author RollW
  */
 @Service
 class GdeltClient(

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Repository
 /**
  * Stores conversations. Uses a plain EntityManager (no Spring Data) to stay consistent with the
  * base repository pattern.
+ *
+ * @author RollW
  */
 @Repository
 class ConversationRepository(

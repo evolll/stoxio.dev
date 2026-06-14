@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.server.system.console.cli;
 
+import com.lamprism.stoxio.server.system.console.CommandTree;
 import picocli.CommandLine;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Model.OptionSpec;
-import com.lamprism.stoxio.server.system.console.CommandTree;
 
 import java.util.ArrayList;
 import java.util.Arrays;

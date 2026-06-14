@@ -16,11 +16,11 @@
 
 package com.lamprism.stoxio.common.data
 
+import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.common.data.PageUtils.toPage
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.repository.NoRepositoryBean
-import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.common.data.PageUtils.toPage
 import tech.rollw.common.web.page.Page
 
 /**

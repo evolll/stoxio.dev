@@ -7,6 +7,9 @@ import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import org.springframework.stereotype.Service
 
+/**
+ * @author RollW
+ */
 @Service
 class AdvisoryService(
     private val streamingAdvisor: StreamingInvestmentAdvisor,
@@ -98,7 +101,9 @@ class AdvisoryService(
             ?: conversationHistory.startConversation(userId, question.take(TITLE_MAX_LENGTH)).id
 
     private fun buildInput(question: String, context: String?): String {
-        if (context.isNullOrBlank()) return question
+        if (context.isNullOrBlank()) {
+            return question
+        }
         return "Context the user is viewing: ${context.trim()}\n\nQuestion: $question"
     }
 

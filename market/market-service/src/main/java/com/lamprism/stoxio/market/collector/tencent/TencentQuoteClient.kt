@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.collector.tencent
 
+import java.nio.charset.Charset
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.nio.charset.Charset
 
 /**
  * REST client for the Tencent Finance real-time quote API (qt.gtimg.cn).
@@ -22,6 +22,8 @@ import java.nio.charset.Charset
  * The payload is GBK-encoded because the name field carries Chinese characters. RestClient would
  * decode the body as UTF-8 by default and corrupt those characters, so the body is fetched as raw
  * bytes and decoded with GBK here.
+ *
+ * @author RollW
  */
 @Service
 class TencentQuoteClient(

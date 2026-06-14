@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component
  * Lets the agent read the full body of a single news article. The list tools (stockNews,
  * categoryNews, searchNews) return only headlines to keep token usage low; once the model picks an
  * item worth reading, it fetches the full Markdown body here by the item's id.
+ *
+ * @author RollW
  */
 @Component
 class NewsDetailAdvisorTool(

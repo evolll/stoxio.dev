@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component
 /**
  * Reads and writes configuration values from the system_config database table.
  * Implements [ConfigProvider] backed by JPA persistence.
+ *
+ * @author RollW
  */
 @Component
 class DatabaseConfigProvider(
@@ -52,7 +54,9 @@ class DatabaseConfigProvider(
     }
 
     override fun set(key: String, value: String?): ConfigSource {
-        if (!supports(key)) return ConfigSource.NONE
+        if (!supports(key)) {
+            return ConfigSource.NONE
+        }
         if (value == null) {
             repository.delete(key)
         } else {
@@ -62,7 +66,9 @@ class DatabaseConfigProvider(
     }
 
     override fun <T, V> set(spec: ConfigSpecification<T, V>, value: T?): ConfigSource {
-        if (!supports(spec.key.name)) return ConfigSource.NONE
+        if (!supports(spec.key.name)) {
+            return ConfigSource.NONE
+        }
         if (value == null) {
             repository.delete(spec.key.name)
         } else {
@@ -72,7 +78,9 @@ class DatabaseConfigProvider(
     }
 
     override fun <T, V> reset(spec: ConfigSpecification<T, V>): ConfigSource {
-        if (!supports(spec.key.name)) return ConfigSource.NONE
+        if (!supports(spec.key.name)) {
+            return ConfigSource.NONE
+        }
         return if (repository.delete(spec.key.name)) ConfigSource.DATABASE else ConfigSource.NONE
     }
 

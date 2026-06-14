@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service
  * The RSS feed yields only a headline and a short snippet, so for each item the full article body is
  * fetched from the linked page; when that fetch yields nothing the snippet is kept as the body. The
  * collector stands down when the overseas master switch is off.
+ *
+ * @author RollW
  */
 @Service
 class GoogleNewsCollector(

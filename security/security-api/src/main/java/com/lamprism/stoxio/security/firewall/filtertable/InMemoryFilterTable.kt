@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.security.firewall.filtertable
 
-import inet.ipaddr.IPAddressString
 import com.lamprism.stoxio.security.firewall.IdentifierType
 import com.lamprism.stoxio.security.firewall.RequestIdentifier
 import com.lamprism.stoxio.user.UserTrait
+import inet.ipaddr.IPAddressString
 import java.time.OffsetDateTime
 
 /**

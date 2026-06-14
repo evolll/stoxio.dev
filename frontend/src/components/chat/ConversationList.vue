@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { MessageSquarePlus, MessageSquare, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
-import { advisorApi } from '@/lib/services'
-import type { ConversationView } from '@/lib/types'
+import {computed, onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {MessageSquare, MessageSquarePlus, PanelLeftClose, PanelLeftOpen} from 'lucide-vue-next'
+import {advisorApi} from '@/lib/services'
+import type {ConversationView} from '@/lib/types'
 
 const props = defineProps<{
   activeId?: string
@@ -40,12 +40,20 @@ function formatTime(dateStr: string): string {
   const now = new Date()
   const diffMs = now.getTime() - d.getTime()
   const diffMin = Math.floor(diffMs / 60_000)
-  if (diffMin < 1) return t('chat.time.justNow')
-  if (diffMin < 60) return t('chat.time.minutesAgo', { n: diffMin })
+  if (diffMin < 1) {
+      return t('chat.time.justNow')
+  }
+  if (diffMin < 60) {
+      return t('chat.time.minutesAgo', { n: diffMin })
+  }
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return t('chat.time.hoursAgo', { n: diffHr })
+  if (diffHr < 24) {
+      return t('chat.time.hoursAgo', { n: diffHr })
+  }
   const diffDay = Math.floor(diffHr / 24)
-  if (diffDay < 7) return t('chat.time.daysAgo', { n: diffDay })
+  if (diffDay < 7) {
+      return t('chat.time.daysAgo', { n: diffDay })
+  }
   return d.toLocaleDateString()
 }
 

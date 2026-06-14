@@ -3,6 +3,8 @@ package com.lamprism.stoxio.market
 /**
  * All supported financial instrument types. Each type determines which collector handles it
  * and what metadata fields are relevant.
+ *
+ * @author RollW
  */
 enum class InstrumentType {
     STOCK_CN,

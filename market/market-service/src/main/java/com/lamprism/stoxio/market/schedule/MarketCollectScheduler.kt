@@ -26,6 +26,8 @@ import org.springframework.stereotype.Service
  * Quotes and candles are resolved through separate collectors because a source may serve only one
  * capability for a type (for example Sina quotes vs EastMoney candles for Hong Kong). Stored rows
  * are keyed by the instrument's canonical id ("TYPE.code").
+ *
+ * @author RollW
  */
 @Service
 class MarketCollectScheduler(

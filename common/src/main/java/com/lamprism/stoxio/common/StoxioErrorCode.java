@@ -20,6 +20,8 @@ import java.util.List;
 /**
  * Common stoxio error codes for rate limiting, user, and security errors
  * that don't have equivalents in the web-common library.
+ *
+ * @author RollW
  */
 public enum StoxioErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeMessageProvider {
     ERROR_TOO_MANY_REQUESTS("C1005", 429),

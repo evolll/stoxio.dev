@@ -1,12 +1,14 @@
 package com.lamprism.stoxio.market.news.collector.sina
 
+import java.net.URI
 import org.jsoup.Jsoup
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
 
 /**
  * REST client for Sina Finance's public rolling news feed and article pages.
+ *
+ * @author RollW
  */
 @Service
 class SinaNewsClient(
@@ -40,7 +42,9 @@ class SinaNewsClient(
      * or null when the page cannot be read or the article container is not found.
      */
     fun fetchArticleContent(url: String): String? {
-        if (url.isEmpty()) return null
+        if (url.isEmpty()) {
+            return null
+        }
         val html = runCatching {
             restClient.get()
                 .uri(URI(url))
@@ -56,7 +60,9 @@ class SinaNewsClient(
             val body = document.selectFirst(selector) ?: continue
             body.select(NOISE_SELECTOR).forEach { it.remove() }
             val text = body.text().trim()
-            if (text.isNotEmpty()) return text
+            if (text.isNotEmpty()) {
+                return text
+            }
         }
         return null
     }

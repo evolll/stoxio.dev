@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Access to the board table, keyed by the self-owned canonical board id.
+ *
+ * @author RollW
  */
 @Component
 class BoardRepository(

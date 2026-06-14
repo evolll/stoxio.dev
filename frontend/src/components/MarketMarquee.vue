@@ -8,14 +8,14 @@
 //  - The latest news headlines
 // All data is fetched best-effort; any failing source is silently skipped.
 // Flipping pauses on hover. Respects prefers-reduced-motion (static display).
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { Newspaper, TrendingUp, TrendingDown, Wallet } from 'lucide-vue-next'
-import { marketApi, newsApi, portfolioApi } from '@/lib/services'
-import type { Quote, NewsItem } from '@/lib/types'
-import { formatMoney, formatPercent } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
+import {onBeforeUnmount, onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {Newspaper, TrendingDown, TrendingUp, Wallet} from 'lucide-vue-next'
+import {marketApi, newsApi, portfolioApi} from '@/lib/services'
+import type {NewsItem, Quote} from '@/lib/types'
+import {formatMoney, formatPercent} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -42,7 +42,9 @@ let timer: ReturnType<typeof setInterval> | null = null
 
 function startTimer() {
   stopTimer()
-  if (items.value.length <= 1) return
+  if (items.value.length <= 1) {
+      return
+  }
   timer = setInterval(() => {
     currentIndex.value = (currentIndex.value + 1) % items.value.length
   }, FLIP_INTERVAL_MS)
@@ -104,7 +106,9 @@ async function load() {
 // the current one slides up and out ("above"); everything else waits below.
 // This makes the swap read as an upward page flip.
 function posClass(i: number): 'is-active' | 'is-above' | 'is-below' {
-  if (i === currentIndex.value) return 'is-active'
+  if (i === currentIndex.value) {
+      return 'is-active'
+  }
   const n = items.value.length
   const prev = (currentIndex.value - 1 + n) % n
   return i === prev ? 'is-above' : 'is-below'

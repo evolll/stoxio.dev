@@ -11,6 +11,8 @@ package com.lamprism.stoxio.agent.tools
  * @param publishedAt the publish time rendered as text
  * @param url the canonical link to the original article, or null when none is available
  * @param content the full article body as Markdown
+ *
+ * @author RollW
  */
 data class NewsArticle(
     val id: String,

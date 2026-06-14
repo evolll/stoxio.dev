@@ -3,9 +3,9 @@
 // ```directive fenced JSON blocks; we split the text into ordered markdown / directive segments and
 // render each in place, so a chart lands exactly where the model put it. Streaming-safe: an unclosed
 // trailing fence is withheld by the parser until it completes.
-import { computed } from 'vue'
-import { parseMessageSegments } from '@/lib/directives'
-import { renderMarkdown } from '@/lib/markdown'
+import {computed} from 'vue'
+import {parseMessageSegments} from '@/lib/directives'
+import {renderMarkdown} from '@/lib/markdown'
 import ChartCard from '@/components/chat/ChartCard.vue'
 import InstrumentCard from '@/components/chat/InstrumentCard.vue'
 import PortfolioCard from '@/components/chat/PortfolioCard.vue'

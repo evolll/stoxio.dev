@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.authentication.registration.service;
 
-import space.lingu.Nullable;
 import com.lamprism.stoxio.security.firewall.FirewallAccessRequest;
 import com.lamprism.stoxio.user.UserIdentity;
+import space.lingu.Nullable;
 
 /**
  * A firewall access request for user login.

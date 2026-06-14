@@ -3,10 +3,10 @@ package com.lamprism.stoxio.market.macro.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import java.time.LocalDate
 
 /**
  * Access to the macro_data table, including the latest-value lookup that backs the read API and
@@ -14,6 +14,8 @@ import java.time.LocalDate
  *
  * Every lookup is scoped by (indicator, region) because the same conceptual indicator is stored for
  * more than one region.
+ *
+ * @author RollW
  */
 @Component
 class MacroDataRepository(

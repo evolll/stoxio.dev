@@ -12,6 +12,8 @@ package com.lamprism.stoxio.market.collector.futures
  * Market ids: 113 Shanghai Futures Exchange (SHFE), 114 Dalian Commodity Exchange (DCE),
  * 115 Zhengzhou Commodity Exchange (CZCE), 8 China Financial Futures Exchange (CFFEX),
  * 142 Shanghai International Energy Exchange (INE), 225 Guangzhou Futures Exchange (GFEX).
+ *
+ * @author RollW
  */
 object FuturesExchangeResolver {
 
@@ -39,7 +41,9 @@ object FuturesExchangeResolver {
     }
 
     private fun looksLikeContractMonth(digits: String): Boolean {
-        if (digits.length != 4) return false
+        if (digits.length != 4) {
+            return false
+        }
         return digits.all { it.isDigit() } && digits.substring(2).toIntOrNull() in 1..12
     }
 

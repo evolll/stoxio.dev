@@ -1,5 +1,16 @@
-import { apiGet, apiPost, apiDelete } from '../api'
-import type { Quote, Candle, CalendarPoint, CandlePeriod, Instrument, WatchlistItem, TradingDay, FundHolding, FundValuation, BoardItem } from '../types'
+import {apiDelete, apiGet, apiPost} from '../api'
+import type {
+    BoardItem,
+    CalendarPoint,
+    Candle,
+    CandlePeriod,
+    FundHolding,
+    FundValuation,
+    Instrument,
+    Quote,
+    TradingDay,
+    WatchlistItem
+} from '../types'
 
 /** Optional query for {@link marketApi.candles}. */
 export interface CandlesQuery {

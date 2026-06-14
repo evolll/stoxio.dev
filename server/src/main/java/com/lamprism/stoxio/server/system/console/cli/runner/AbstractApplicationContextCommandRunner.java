@@ -16,6 +16,15 @@
 
 package com.lamprism.stoxio.server.system.console.cli.runner;
 
+import com.lamprism.stoxio.server.StoxioApplication;
+import com.lamprism.stoxio.server.system.console.CommandSpecification;
+import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification;
+import com.lamprism.stoxio.server.system.console.cli.CommandRunContext;
+import com.lamprism.stoxio.server.system.console.cli.CommandRunner;
+import com.lamprism.stoxio.server.system.console.cli.CommonOptions;
+import com.lamprism.stoxio.server.web.BannerPrintListener;
+import com.lamprism.stoxio.server.web.LoggingPostApplicationPreparedEventListener;
+import com.lamprism.stoxio.server.web.StoxioEnvKeys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.Banner;
@@ -28,15 +37,6 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.StandardEnvironment;
-import com.lamprism.stoxio.server.StoxioApplication;
-import com.lamprism.stoxio.server.system.console.CommandSpecification;
-import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification;
-import com.lamprism.stoxio.server.system.console.cli.CommandRunContext;
-import com.lamprism.stoxio.server.system.console.cli.CommandRunner;
-import com.lamprism.stoxio.server.system.console.cli.CommonOptions;
-import com.lamprism.stoxio.server.web.BannerPrintListener;
-import com.lamprism.stoxio.server.web.StoxioEnvKeys;
-import com.lamprism.stoxio.server.web.LoggingPostApplicationPreparedEventListener;
 
 import java.util.HashMap;
 import java.util.List;

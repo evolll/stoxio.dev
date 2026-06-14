@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.config
 
-import org.springframework.cache.Cache
 import com.lamprism.stoxio.config.ConfigSpecification.Companion.keyName
+import org.springframework.cache.Cache
 
 /**
  * @author RollW

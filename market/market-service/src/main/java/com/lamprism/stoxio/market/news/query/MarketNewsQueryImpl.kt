@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service
  *
  * Reads from database first. If no data, falls back to a real-time aggregate across all upstream
  * collectors and persists results for future reads.
+ *
+ * @author RollW
  */
 @Service
 class MarketNewsQueryImpl(
@@ -33,13 +35,17 @@ class MarketNewsQueryImpl(
     override fun recentForSymbol(symbol: String, limit: Int): List<MarketNews> {
         val ids = marketNewsSymbolRepository.newsResourceIdsFor(symbol)
         val stored = marketNewsRepository.recentForSymbol(symbol, ids, limit)
-        if (stored.isNotEmpty()) return stored.map { it.toMarketNews(symbol) }
+        if (stored.isNotEmpty()) {
+            return stored.map { it.toMarketNews(symbol) }
+        }
         return fetchStockNewsFallback(symbol, limit)
     }
 
     override fun recentByCategory(category: NewsCategory, limit: Int): List<MarketNews> {
         val stored = marketNewsRepository.recentByCategory(category, limit)
-        if (stored.isNotEmpty()) return stored.map { it.toMarketNews() }
+        if (stored.isNotEmpty()) {
+            return stored.map { it.toMarketNews() }
+        }
         return fetchCategoryNewsFallback(category, limit)
     }
 
@@ -78,7 +84,9 @@ class MarketNewsQueryImpl(
 
     private fun linkSymbol(newsResourceId: String, symbol: String) {
         val existingLinks = marketNewsSymbolRepository.symbolsFor(newsResourceId)
-        if (symbol in existingLinks) return
+        if (symbol in existingLinks) {
+            return
+        }
         val link = MarketNewsSymbolEntity().also {
             it.newsResourceId = newsResourceId
             it.symbol = symbol

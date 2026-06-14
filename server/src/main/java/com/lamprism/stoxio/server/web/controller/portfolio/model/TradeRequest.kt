@@ -6,6 +6,8 @@ import java.time.OffsetDateTime
 /**
  * Unified trade request body. Positive [amount] = buy, negative = sell. The instrument is
  * identified by the path variable, not in this body.
+ *
+ * @author RollW
  */
 data class TradeRequest(
     val amount: BigDecimal,

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 // App shell: global Ask bar + global Search overlay.
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Search, Send, Loader2 } from 'lucide-vue-next'
-import { useAuthStore } from '@/stores/auth'
-import { useChatStore } from '@/stores/chat'
-import { marketApi } from '@/lib/services'
-import type { Instrument } from '@/lib/types'
-import { useInfiniteScroll } from '@/lib/useInfiniteScroll'
-import { RouterView } from 'vue-router'
-import { Toaster } from '@/components/ui/sonner'
-import { Badge } from '@/components/ui/badge'
+import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {RouterView, useRoute, useRouter} from 'vue-router'
+import {useI18n} from 'vue-i18n'
+import {ArrowLeft, Loader2, Search, Send} from 'lucide-vue-next'
+import {useAuthStore} from '@/stores/auth'
+import {useChatStore} from '@/stores/chat'
+import {marketApi} from '@/lib/services'
+import type {Instrument} from '@/lib/types'
+import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
+import {Toaster} from '@/components/ui/sonner'
+import {Badge} from '@/components/ui/badge'
 import AppNavbar from '@/components/AppNavbar.vue'
 
 const { t } = useI18n()
@@ -21,17 +20,31 @@ const auth = useAuthStore()
 const chat = useChatStore()
 
 const showNavbar = computed(() => {
-  if (!auth.isAuthenticated) return false
-  if (route.meta.public || route.meta.hideShell) return false
-  if (route.path.startsWith('/admin')) return false
+  if (!auth.isAuthenticated) {
+      return false
+  }
+  if (route.meta.public || route.meta.hideShell) {
+      return false
+  }
+  if (route.path.startsWith('/admin')) {
+      return false
+  }
   return true
 })
 
 const showBackButton = computed(() => {
-  if (!auth.isAuthenticated) return false
-  if (route.meta.public || route.meta.hideShell) return false
-  if (route.path.startsWith('/admin')) return false
-  if (route.name === 'agent') return false
+  if (!auth.isAuthenticated) {
+      return false
+  }
+  if (route.meta.public || route.meta.hideShell) {
+      return false
+  }
+  if (route.path.startsWith('/admin')) {
+      return false
+  }
+  if (route.name === 'agent') {
+      return false
+  }
   return true
 })
 
@@ -40,15 +53,23 @@ const askInput = ref('')
 const inputFocused = ref(false)
 
 const showAskBar = computed(() => {
-  if (!auth.isAuthenticated) return false
-  if (route.meta.public || route.meta.hideShell) return false
-  if (route.path.startsWith('/admin')) return false
+  if (!auth.isAuthenticated) {
+      return false
+  }
+  if (route.meta.public || route.meta.hideShell) {
+      return false
+  }
+  if (route.path.startsWith('/admin')) {
+      return false
+  }
   return true
 })
 
 async function submitAsk() {
   const q = askInput.value.trim()
-  if (!q || chat.sending) return
+  if (!q || chat.sending) {
+      return
+  }
   askInput.value = ''
   inputFocused.value = false
   if (route.name === 'agent') {
@@ -113,7 +134,9 @@ async function fetchSearchPage() {
 }
 
 function onSearchInput() {
-  if (searchDebounce) clearTimeout(searchDebounce)
+  if (searchDebounce) {
+      clearTimeout(searchDebounce)
+  }
   searchDebounce = setTimeout(() => {
     const kw = searchQuery.value.trim()
     if (!kw) {

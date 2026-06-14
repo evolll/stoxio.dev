@@ -1,10 +1,9 @@
 package com.lamprism.stoxio.agent.history.persistence
 
+import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
-import com.lamprism.stoxio.DataEntity
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity
@@ -14,11 +13,14 @@ import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * One row of the conversation transcript. Each row is either a user message or an assistant
  * message. The [content] column stores a JSON [ChatMessageContent] containing an ordered list
  * of content blocks.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

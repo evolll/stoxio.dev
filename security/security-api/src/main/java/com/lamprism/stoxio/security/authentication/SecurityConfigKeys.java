@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.authentication;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.config.AttributedConfigSpecification;
 import com.lamprism.stoxio.config.ConfigKey;
 import com.lamprism.stoxio.config.ConfigSource;
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder;
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier;
+import space.lingu.NonNull;
 
 import java.util.List;
 import java.util.Set;

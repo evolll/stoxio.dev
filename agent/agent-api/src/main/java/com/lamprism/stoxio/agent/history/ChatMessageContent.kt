@@ -5,6 +5,8 @@ package com.lamprism.stoxio.agent.history
  *
  * - User message: one text block
  * - Assistant message: thinking, tool_call/tool_result pairs, and a final text block
+ *
+ * @author RollW
  */
 data class ChatMessageContent(
     val blocks: List<ContentBlock> = emptyList(),

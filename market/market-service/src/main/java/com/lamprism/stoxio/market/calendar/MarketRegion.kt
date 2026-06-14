@@ -7,6 +7,8 @@ import com.lamprism.stoxio.market.InstrumentType
  * published holiday calendar; the US and Hong Kong markets each have their own sessions inferred
  * from a representative index. Instrument types that are not exchange-traded sessions (currency,
  * crypto, global futures) are treated as continuous and never blocked as non-trading days.
+ *
+ * @author RollW
  */
 enum class MarketRegion {
     CN,

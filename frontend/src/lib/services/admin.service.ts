@@ -1,11 +1,5 @@
-import { apiGet, apiPut, apiDelete, apiPost } from '../api'
-import type {
-  OverviewVo,
-  CollectionStatusVo,
-  ConfigItemVo,
-  UserVo,
-  UserRole,
-} from '../types'
+import {apiDelete, apiGet, apiPost, apiPut} from '../api'
+import type {CollectionStatusVo, ConfigItemVo, OverviewVo, UserRole, UserVo,} from '../types'
 
 export const adminApi = {
   overview: () => apiGet<OverviewVo>('/admin/overview'),

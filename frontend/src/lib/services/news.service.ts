@@ -1,5 +1,5 @@
-import { apiGet } from '../api'
-import type { NewsItem } from '../types'
+import {apiGet} from '../api'
+import type {NewsItem} from '../types'
 
 export const newsApi = {
   byId: (id: string) =>

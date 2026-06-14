@@ -6,6 +6,8 @@ import com.lamprism.stoxio.market.InstrumentType
  * Converts standard symbols to Tencent Finance API format.
  *
  * Tencent uses prefixes like sh, sz, us, hk before the symbol code.
+ *
+ * @author RollW
  */
 object TencentSymbolFormat {
 
@@ -25,7 +27,9 @@ object TencentSymbolFormat {
 
     private fun formatIndex(symbol: String): String {
         val mapped = INTERNATIONAL_INDEX_MAP[symbol.uppercase()]
-        if (mapped != null) return mapped
+        if (mapped != null) {
+            return mapped
+        }
         return if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
     }
 

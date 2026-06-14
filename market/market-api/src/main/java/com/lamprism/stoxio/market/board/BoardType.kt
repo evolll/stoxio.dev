@@ -8,6 +8,8 @@ package com.lamprism.stoxio.market.board
  * [GENERAL] is the unclassified default: the reachable per-stock membership source does not say
  * whether a board is an industry or a concept, so memberships are stored as GENERAL until a typed
  * board list (reachable from a deployed environment) can promote them to [INDUSTRY] or [CONCEPT].
+ *
+ * @author RollW
  */
 enum class BoardType {
     GENERAL,

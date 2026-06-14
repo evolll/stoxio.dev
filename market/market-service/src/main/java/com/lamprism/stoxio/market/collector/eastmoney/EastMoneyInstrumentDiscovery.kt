@@ -1,18 +1,20 @@
 package com.lamprism.stoxio.market.collector.eastmoney
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Discovers instruments from EastMoney's search suggest API (searchapi.eastmoney.com).
  * This is the same API used by AKShare and EastMoney's web search box — it returns matching
  * instruments by code, name, or pinyin without fetching the entire catalog upfront.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyInstrumentDiscovery(
@@ -45,7 +47,9 @@ class EastMoneyInstrumentDiscovery(
     private fun parseResults(body: String, filterType: InstrumentType?): List<Instrument> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val data = root.path("QuotationCodeTable").path("Data")
-        if (!data.isArray) return emptyList()
+        if (!data.isArray) {
+            return emptyList()
+        }
         return data.mapNotNull { node -> parseInstrument(node) }
             .filter { it.name.isNotEmpty() }
             .filter { filterType == null || it.type == filterType }

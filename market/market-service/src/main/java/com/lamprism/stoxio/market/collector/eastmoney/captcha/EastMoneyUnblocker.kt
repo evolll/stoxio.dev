@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
-import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.stereotype.Component
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.stereotype.Component
 
 /**
  * Attempts to clear an EastMoney IP block in the background by solving the slider captcha, then
@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicLong
  * EastMoney back, it is not on the quote/candle hot path. The work is submitted to an injected
  * [Executor] rather than via `@Async` so the same-bean trigger cannot accidentally run inline (a
  * self-invoked `@Async` method bypasses the Spring proxy and would block the caller).
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyUnblocker(

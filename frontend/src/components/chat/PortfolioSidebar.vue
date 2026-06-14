@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { portfolioApi, marketApi } from '@/lib/services'
-import type { Position, PortfolioSummary, WatchlistItem, Quote } from '@/lib/types'
-import { formatMoney, formatPercent, formatSignedMoney, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {marketApi, portfolioApi} from '@/lib/services'
+import type {PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
+import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
 import StockListItem from '@/components/StockListItem.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
-import { ArrowRight, Newspaper } from 'lucide-vue-next'
+import {ArrowRight, Newspaper} from 'lucide-vue-next'
 
 const emit = defineEmits<{ openSymbol: [symbol: string] }>()
 

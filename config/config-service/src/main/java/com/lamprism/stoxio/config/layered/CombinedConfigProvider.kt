@@ -12,6 +12,8 @@ import com.lamprism.stoxio.config.SnapshotConfigValue
 /**
  * Combines multiple [ConfigReader] and [ConfigWriter] instances into a single [ConfigProvider] with layered source resolution.
  * Higher-priority sources override lower ones.
+ *
+ * @author RollW
  */
 class CombinedConfigProvider(
     private val readers: List<ConfigReader>,
@@ -26,7 +28,9 @@ class CombinedConfigProvider(
     override fun get(key: String): String? {
         for (reader in readers) {
             val value = reader[key]
-            if (value != null) return value
+            if (value != null) {
+                return value
+            }
         }
         return null
     }
@@ -60,14 +64,18 @@ class CombinedConfigProvider(
 
     override fun set(key: String, value: String?): ConfigSource {
         for (writer in writers) {
-            if (writer.supports(key)) return writer.set(key, value)
+            if (writer.supports(key)) {
+                return writer.set(key, value)
+            }
         }
         return ConfigSource.NONE
     }
 
     override fun <T, V> set(spec: ConfigSpecification<T, V>, value: T?): ConfigSource {
         for (writer in writers) {
-            if (writer.supports(spec.key.name)) return writer.set(spec, value)
+            if (writer.supports(spec.key.name)) {
+                return writer.set(spec, value)
+            }
         }
         return ConfigSource.NONE
     }
@@ -75,7 +83,9 @@ class CombinedConfigProvider(
     override fun <T, V> reset(spec: ConfigSpecification<T, V>): ConfigSource {
         var last = ConfigSource.NONE
         for (writer in writers) {
-            if (writer.supports(spec.key.name)) last = writer.reset(spec)
+            if (writer.supports(spec.key.name)) {
+                last = writer.reset(spec)
+            }
         }
         return last
     }

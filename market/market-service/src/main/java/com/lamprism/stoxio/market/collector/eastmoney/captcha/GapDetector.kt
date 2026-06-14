@@ -1,7 +1,9 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
-import org.slf4j.LoggerFactory
+import com.lamprism.stoxio.market.collector.eastmoney.captcha.GapDetector.Companion.DISPLAY_SCALE
+import com.lamprism.stoxio.market.collector.eastmoney.captcha.GapDetector.Companion.EDGE_CORRECTION
 import java.awt.image.BufferedImage
+import org.slf4j.LoggerFactory
 
 /**
  * Locates the puzzle gap in EastMoney's slider captcha and reports the slider travel distance.
@@ -19,6 +21,8 @@ import java.awt.image.BufferedImage
  * Measurements derive from the actual image and slice dimensions (never hard-coded width), so a
  * change in upstream resolution is tolerated. See the captcha package notes / project memory
  * (`eastmoney-captcha.md`) for the calibration story and the known accuracy limitation.
+ *
+ * @author RollW
  */
 class GapDetector {
 

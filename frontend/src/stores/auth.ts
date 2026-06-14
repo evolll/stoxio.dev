@@ -1,8 +1,8 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import { authApi, userApi } from '@/lib/services'
-import { getStoredToken, setStoredToken } from '@/lib/api'
-import type { AuthResult, LoginRequest, RegisterRequest, UserRole, UserVo } from '@/lib/types'
+import {defineStore} from 'pinia'
+import {computed, ref} from 'vue'
+import {authApi, userApi} from '@/lib/services'
+import {getStoredToken, setStoredToken} from '@/lib/api'
+import type {AuthResult, LoginRequest, RegisterRequest, UserRole, UserVo} from '@/lib/types'
 
 const USER_KEY = 'stoxio_user'
 
@@ -14,7 +14,9 @@ interface StoredUser {
 
 function loadUser(): StoredUser | null {
   const raw = localStorage.getItem(USER_KEY)
-  if (!raw) return null
+  if (!raw) {
+      return null
+  }
   try {
     return JSON.parse(raw) as StoredUser
   } catch {
@@ -51,7 +53,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Refresh the cached role/identity from the server (keeps it in sync).
   async function refreshUser() {
-    if (!token.value) return
+    if (!token.value) {
+        return
+    }
     const me = await userApi.me()
     user.value = { userId: me.userId, username: me.username, role: me.role }
     localStorage.setItem(USER_KEY, JSON.stringify(user.value))

@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
+import java.net.URI
+import java.net.URLEncoder
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
-import java.net.URLEncoder
 
 /**
  * REST client for the Google News RSS search feed (news.google.com).
@@ -16,6 +16,8 @@ import java.net.URLEncoder
  * `site:` qualifier folds in outlets the platform does not scrape directly such as Bloomberg and
  * Reuters. The feed carries only headline, link and a short description; the full article body, when
  * wanted, is fetched separately from the linked page.
+ *
+ * @author RollW
  */
 @Service
 class GoogleNewsClient(

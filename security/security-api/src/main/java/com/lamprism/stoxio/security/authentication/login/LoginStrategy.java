@@ -17,9 +17,9 @@
 package com.lamprism.stoxio.security.authentication.login;
 
 
+import com.lamprism.stoxio.user.AttributedUserDetails;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
-import com.lamprism.stoxio.user.AttributedUserDetails;
 import tech.rollw.common.web.ErrorCode;
 
 import java.io.IOException;

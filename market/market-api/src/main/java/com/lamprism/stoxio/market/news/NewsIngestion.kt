@@ -10,6 +10,8 @@ package com.lamprism.stoxio.market.news
  *
  * Persistence is idempotent by URL: an item whose URL is already stored is not duplicated. Items
  * without a URL cannot be persisted and are ignored.
+ *
+ * @author RollW
  */
 interface NewsIngestion {
 

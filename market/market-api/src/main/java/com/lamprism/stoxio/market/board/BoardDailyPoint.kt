@@ -10,6 +10,8 @@ import java.time.LocalDate
  * @param date the trading day
  * @param closeValue the board's index level or aggregate value at close
  * @param changePercent the day's percent change
+ *
+ * @author RollW
  */
 data class BoardDailyPoint(
     val date: LocalDate,

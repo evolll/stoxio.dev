@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.query
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.common.data.ResourceIdGenerator
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.board.Board
@@ -18,7 +19,6 @@ import com.lamprism.stoxio.market.persistence.BoardMembershipRepository
 import com.lamprism.stoxio.market.persistence.BoardMembershipResourceKind
 import com.lamprism.stoxio.market.persistence.BoardRepository
 import com.lamprism.stoxio.market.persistence.MetaJson
-import com.lamprism.stoxio.common.data.ResourceIdGenerator
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -32,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional
  * later typed-list pass can promote them without changing their self-owned ids.
  *
  * Boards apply to A-share stocks, so a non-STOCK_CN instrument resolves to no boards.
+ *
+ * @author RollW
  */
 @Service
 class BoardQueryImpl(

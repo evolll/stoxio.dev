@@ -7,10 +7,13 @@ import com.lamprism.stoxio.user.UserPreferenceProvider
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.service.MemoryId
-import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import kotlin.math.round
+import org.springframework.stereotype.Component
 
+/**
+ * @author RollW
+ */
 @Component
 class PortfolioAdvisorTool(
     private val analyzer: PortfolioAnalyzer,

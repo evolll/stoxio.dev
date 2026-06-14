@@ -11,6 +11,8 @@ import java.time.Duration;
  *   ./gradlew :agent:agent-service:test --tests "com.lamprism.stoxio.agent.ApiConnectivityTest"
  *
  * Or directly from IDE. Set the API_KEY and BASE_URL below before running.
+ *
+ * @author RollW
  */
 public class ApiConnectivityTest {
 

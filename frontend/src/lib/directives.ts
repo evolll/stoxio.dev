@@ -1,4 +1,4 @@
-import type { ChatDirective } from './types'
+import type {ChatDirective} from './types'
 
 /**
  * A parsed segment of an assistant message: either a run of markdown prose, or an inline directive

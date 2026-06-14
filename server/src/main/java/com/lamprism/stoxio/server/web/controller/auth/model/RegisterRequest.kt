@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Size
 /**
  * Registration request body. Mirrors the registrar constraints so a malformed signup is rejected
  * before any service work happens.
+ *
+ * @author RollW
  */
 data class RegisterRequest(
     @field:NotBlank

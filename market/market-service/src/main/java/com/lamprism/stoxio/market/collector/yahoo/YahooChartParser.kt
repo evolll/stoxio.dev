@@ -3,13 +3,13 @@ package com.lamprism.stoxio.market.collector.yahoo
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Translates the Yahoo Finance chart JSON into a unified [Quote] and [Candle] list.
@@ -20,6 +20,8 @@ import java.time.ZoneOffset
  * bars with no trade (holidays, halts), so each bar is validated and skipped when its close is
  * missing rather than persisting a zero. The currency is read from the payload so crypto (USD),
  * indices and US stocks each carry their real currency.
+ *
+ * @author RollW
  */
 @Component
 class YahooChartParser(

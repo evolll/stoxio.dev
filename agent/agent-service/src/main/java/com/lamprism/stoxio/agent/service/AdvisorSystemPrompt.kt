@@ -1,5 +1,8 @@
 package com.lamprism.stoxio.agent.service
 
+/**
+ * @author RollW
+ */
 object AdvisorSystemPrompt {
 
     val TEXT: String = """

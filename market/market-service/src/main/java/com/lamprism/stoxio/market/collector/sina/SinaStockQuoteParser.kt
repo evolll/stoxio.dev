@@ -2,8 +2,8 @@ package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
+import org.springframework.stereotype.Component
 
 /**
  * Parses Sina Finance realtime quote payloads for A-shares, indices, and US stocks.
@@ -15,20 +15,28 @@ import java.time.OffsetDateTime
  * US stock format (gb_ prefix, comma-separated):
  *   "name,last,changePercent,datetime,change,open,high,low,52wHigh,52wLow,volume,..."
  *   Indices 0-1: name, last; 2: changePercent; 5: open; 6: high; 7: low
+ *
+ * @author RollW
  */
 @Component
 class SinaStockQuoteParser {
 
     fun parseCnQuote(code: String, body: String, currency: String): Quote? {
         val payload = extractPayload(body)
-        if (payload.isEmpty()) return null
+        if (payload.isEmpty()) {
+            return null
+        }
         val fields = payload.split(",")
-        if (fields.size < CN_MIN_FIELDS) return null
+        if (fields.size < CN_MIN_FIELDS) {
+            return null
+        }
         val name = fields[0].ifBlank { code }
         val open = fields[1].toDoubleOrNull() ?: 0.0
         val prevClose = fields[2].toDoubleOrNull() ?: 0.0
         val last = fields[3].toDoubleOrNull() ?: return null
-        if (last == 0.0) return null
+        if (last == 0.0) {
+            return null
+        }
         val high = fields[4].toDoubleOrNull() ?: 0.0
         val low = fields[5].toDoubleOrNull() ?: 0.0
         val volume = fields[8].toLongOrNull()
@@ -48,12 +56,18 @@ class SinaStockQuoteParser {
 
     fun parseUsQuote(code: String, body: String): Quote? {
         val payload = extractPayload(body)
-        if (payload.isEmpty()) return null
+        if (payload.isEmpty()) {
+            return null
+        }
         val fields = payload.split(",")
-        if (fields.size < US_MIN_FIELDS) return null
+        if (fields.size < US_MIN_FIELDS) {
+            return null
+        }
         val name = fields[0].ifBlank { code }
         val last = fields[1].toDoubleOrNull() ?: return null
-        if (last == 0.0) return null
+        if (last == 0.0) {
+            return null
+        }
         val changePercent = fields[2].toDoubleOrNull() ?: 0.0
         val open = fields[5].toDoubleOrNull() ?: 0.0
         val high = fields[6].toDoubleOrNull() ?: 0.0
@@ -75,7 +89,9 @@ class SinaStockQuoteParser {
     private fun extractPayload(body: String): String {
         val start = body.indexOf('"')
         val end = body.lastIndexOf('"')
-        if (start < 0 || end <= start) return ""
+        if (start < 0 || end <= start) {
+            return ""
+        }
         return body.substring(start + 1, end)
     }
 

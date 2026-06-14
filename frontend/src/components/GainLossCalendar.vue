@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { formatMoney, formatPercent, trendClass } from '@/lib/format'
+import {computed, onMounted, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {ChevronLeft, ChevronRight} from 'lucide-vue-next'
+import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 
 export interface CalendarEntry {
   date: string

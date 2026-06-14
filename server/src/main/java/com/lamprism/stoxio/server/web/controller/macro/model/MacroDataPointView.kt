@@ -9,6 +9,8 @@ import java.time.LocalDate
 /**
  * Web-layer projection for a macro-economic data point. Provides a stable API contract independent
  * of service-layer changes.
+ *
+ * @author RollW
  */
 data class MacroDataPointView(
     val indicator: MacroIndicator,

@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service
  * Default admin service composing data from multiple domain modules. Each method assembles a
  * metadata object from the relevant repositories, keeping the controller free of persistence
  * concerns.
+ *
+ * @author RollW
  */
 @Service
 class AdminServiceImpl(

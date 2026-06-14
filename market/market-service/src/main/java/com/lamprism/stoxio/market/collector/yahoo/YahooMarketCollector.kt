@@ -11,9 +11,9 @@ import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Collects quotes and candles from Yahoo Finance for the instrument types the domestic sources serve
@@ -28,6 +28,8 @@ import java.time.LocalDate
  * Indices are deliberately excluded: A-share indices dominate that type and are served fastest by
  * EastMoney, while overseas indices are already covered through EastMoney's international mapping.
  * Claiming INDEX here would put a failing Yahoo round-trip in front of the hot A-share index path.
+ *
+ * @author RollW
  */
 @Service
 @Order(7)

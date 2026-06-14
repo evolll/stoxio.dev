@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.security.crypto;
 
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import com.lamprism.stoxio.security.crypto.key.DsaKeyDerivationStrategy;
 import com.lamprism.stoxio.security.crypto.key.EcKeyDerivationStrategy;
 import com.lamprism.stoxio.security.crypto.key.EdDsaKeyDerivationStrategy;
 import com.lamprism.stoxio.security.crypto.key.KeyDerivationException;
 import com.lamprism.stoxio.security.crypto.key.KeyDerivationStrategy;
 import com.lamprism.stoxio.security.crypto.key.RsaKeyDerivationStrategy;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 import java.security.PrivateKey;
 import java.security.PublicKey;

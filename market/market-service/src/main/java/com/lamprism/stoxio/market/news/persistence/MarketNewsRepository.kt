@@ -2,14 +2,16 @@ package com.lamprism.stoxio.market.news.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.news.NewsCategory
+import java.time.OffsetDateTime
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Component
-import java.time.OffsetDateTime
 
 /**
  * Access to the market_news table, including the recent-first lookups that back the read API.
+ *
+ * @author RollW
  */
 @Component
 class MarketNewsRepository(
@@ -22,7 +24,9 @@ class MarketNewsRepository(
      * the matching article rows are then loaded and ordered by publish time.
      */
     fun recentForSymbol(symbol: String, newsResourceIds: Collection<String>, limit: Int): List<MarketNewsEntity> {
-        if (newsResourceIds.isEmpty()) return emptyList()
+        if (newsResourceIds.isEmpty()) {
+            return emptyList()
+        }
         return findAll(
             { root, _, _ -> root.get<String>(MarketNewsEntity_.RESOURCE_ID).`in`(newsResourceIds) },
             // Capping the result keeps the query bounded regardless of how much history is stored.

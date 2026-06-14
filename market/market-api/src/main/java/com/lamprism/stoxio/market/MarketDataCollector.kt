@@ -13,6 +13,8 @@ import java.time.LocalDate
  * Kong quotes but not candles. A collector therefore advertises its quote and candle capabilities
  * separately through [supportsQuote] and [supportsCandles], and [CollectorRegistry] routes each
  * request to a collector that supports the requested capability.
+ *
+ * @author RollW
  */
 interface MarketDataCollector {
 

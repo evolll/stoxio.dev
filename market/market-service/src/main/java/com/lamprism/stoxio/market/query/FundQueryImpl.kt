@@ -13,11 +13,11 @@ import com.lamprism.stoxio.market.collector.fund.EastMoneyFundClient
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundHoldingClient
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundHoldingParser
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundParser
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /**
  * Default fund read API.
@@ -28,6 +28,8 @@ import java.time.Duration
  * constituent contributes its weight times its own change percent, and that aggregate percent is
  * applied to the published NAV. Disclosed holdings lag and omit bonds and cash, so the coverage is
  * reported and the figure is offered only as a complement to EastMoney's own estimate.
+ *
+ * @author RollW
  */
 @Service
 class FundQueryImpl(

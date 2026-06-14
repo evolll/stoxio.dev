@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.collector.stooq
 
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 
 /**
  * REST client for Stooq's daily historical CSV endpoint (stooq.com).
@@ -11,6 +11,8 @@ import java.net.URLEncoder
  * Stooq returns a plain CSV of daily bars (`Date,Open,High,Low,Close,Volume`) with no API key. It is
  * a last-resort historical source: it has no realtime quote feed, so this client serves candles
  * only.
+ *
+ * @author RollW
  */
 @Service
 class StooqClient(

@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component
  * Injecting every collector via Spring keeps source selection open for extension: new sources
  * register as beans and are picked up here without changing callers. Reads fan out across all
  * collectors that support the category so the aggregated result spans every source.
+ *
+ * @author RollW
  */
 @Component
 class NewsCollectorRegistry(

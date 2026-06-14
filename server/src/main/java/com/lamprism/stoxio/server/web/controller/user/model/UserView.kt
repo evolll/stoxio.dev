@@ -4,6 +4,9 @@ import com.lamprism.stoxio.user.AttributedUser
 import com.lamprism.stoxio.user.Role
 import java.time.OffsetDateTime
 
+/**
+ * @author RollW
+ */
 data class UserView(
     val userId: Long,
     val username: String,

@@ -1,4 +1,4 @@
-import type { UserRole } from './common'
+import type {UserRole} from './common'
 
 export type ConfigSource =
   | 'NONE'

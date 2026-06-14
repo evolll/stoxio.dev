@@ -12,6 +12,8 @@ import org.slf4j.Logger
  *
  * This is a stateless helper rather than a bean because it needs no injected collaborators; the
  * caller supplies its own logger so warnings are attributed to the originating scheduler.
+ *
+ * @author RollW
  */
 object IsolatedCollection {
 

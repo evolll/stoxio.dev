@@ -6,6 +6,8 @@ import org.springframework.web.client.RestClient
 
 /**
  * REST client for the EastMoney push2 quote and candle endpoints.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyClient(

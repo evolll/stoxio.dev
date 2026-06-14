@@ -6,12 +6,12 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.jsoup.nodes.Element
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.jsoup.nodes.Element
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /**
  * Collects per-symbol overseas stock news from the Yahoo Finance headline RSS feed.
@@ -23,6 +23,8 @@ import java.util.Locale
  *
  * Parsing is defensive: an item without a title or link is skipped, and an unreadable feed yields an
  * empty list rather than an exception.
+ *
+ * @author RollW
  */
 @Service
 class YahooNewsCollector(

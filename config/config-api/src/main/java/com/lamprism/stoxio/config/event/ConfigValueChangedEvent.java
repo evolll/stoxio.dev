@@ -16,8 +16,8 @@
 
 package com.lamprism.stoxio.config.event;
 
-import org.springframework.context.ApplicationEvent;
 import com.lamprism.stoxio.config.ConfigSpecification;
+import org.springframework.context.ApplicationEvent;
 
 /**
  * @author RollW

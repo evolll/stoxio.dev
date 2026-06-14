@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.firewall.filtertable
 
-import org.slf4j.info
-import org.slf4j.logger
 import com.lamprism.stoxio.security.firewall.IdentifierType
 import com.lamprism.stoxio.security.firewall.RequestIdentifier
 import java.io.File
 import java.time.OffsetDateTime
+import org.slf4j.info
+import org.slf4j.logger
 
 /**
  * Represents a filterlist that is stored in a file.
@@ -196,7 +196,9 @@ class FileFilterTable(
             iterator.forEach {
                 writer.println(
                     "${it.type} ${it.identifier} ${it.mode} ${
-                        if (it.expiration == FilterEntry.INF) "inf"
+                        if (it.expiration == FilterEntry.INF) {
+                            "inf"
+                        }
                         else it.expiration
                     } ${it.reason}"
                 )

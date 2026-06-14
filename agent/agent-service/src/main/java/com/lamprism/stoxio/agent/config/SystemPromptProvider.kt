@@ -9,13 +9,15 @@ import com.lamprism.stoxio.user.PreferenceKeys
 import com.lamprism.stoxio.user.UserPreferenceProvider
 import com.lamprism.stoxio.user.UserProvider
 import dev.langchain4j.model.input.PromptTemplate
-import org.springframework.stereotype.Component
 import java.util.function.Function
+import org.springframework.stereotype.Component
 
 /**
  * Supplies the advisor's system prompt per request. Personalization variables are resolved from
  * the conversation's owning user: preferences from the KV store, memories from the agent memory
  * table.
+ *
+ * @author RollW
  */
 @Component
 class SystemPromptProvider(

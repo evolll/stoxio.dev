@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.news.collector.eastmoney
 
-import tools.jackson.databind.ObjectMapper
 import org.jsoup.Jsoup
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.ObjectMapper
 
 /**
  * REST client for the EastMoney news feed (JSONP endpoint).
@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClient
  *
  * The response is wrapped in a jQuery callback, e.g.:
  * jQuery123({"result":{"cmsArticleWebOld":[...]}})
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyNewsClient(
@@ -63,7 +65,9 @@ class EastMoneyNewsClient(
     private fun unwrapJsonp(text: String): String {
         val start = text.indexOf('(')
         val end = text.lastIndexOf(')')
-        if (start !in 0..<end) return text
+        if (start !in 0..<end) {
+            return text
+        }
         return text.substring(start + 1, end)
     }
 

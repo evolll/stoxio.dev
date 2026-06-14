@@ -6,14 +6,14 @@ import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /**
  * Default exchange-rate provider backed by forex instruments in the market data layer.
@@ -23,6 +23,8 @@ import java.time.OffsetDateTime
  * (inverting the stored rate when the direction is reversed); otherwise the rate is triangulated
  * through USD. Latest rates are cached briefly so a portfolio rollup that converts many positions
  * does not hit the quote store once per position.
+ *
+ * @author RollW
  */
 @Service
 class ExchangeRateProviderImpl(

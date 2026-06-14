@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-import { Loader2, ChevronDown, Check } from 'lucide-vue-next'
-import { userApi } from '@/lib/services'
-import { useAuthStore } from '@/stores/auth'
-import { usePrefsStore } from '@/stores/prefs'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {toast} from 'vue-sonner'
+import {Check, ChevronDown, Loader2} from 'lucide-vue-next'
+import {userApi} from '@/lib/services'
+import {useAuthStore} from '@/stores/auth'
+import {usePrefsStore} from '@/stores/prefs'
+import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
+import {Separator} from '@/components/ui/separator'
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,} from '@/components/ui/dropdown-menu'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -38,7 +36,9 @@ async function loadPreferences() {
 }
 
 async function changeCurrency(currency: string) {
-  if (!currency || currency === displayCurrency.value) return
+  if (!currency || currency === displayCurrency.value) {
+      return
+  }
   updatingCurrency.value = true
   const previous = displayCurrency.value
   displayCurrency.value = currency
@@ -57,7 +57,9 @@ async function changeCurrency(currency: string) {
 
 async function submitEmail() {
   const email = newEmail.value.trim()
-  if (!email || savingEmail.value) return
+  if (!email || savingEmail.value) {
+      return
+  }
   savingEmail.value = true
   try {
     await userApi.updateEmail({ email })
@@ -71,7 +73,9 @@ async function submitEmail() {
 }
 
 async function submitPassword() {
-  if (!oldPassword.value || !newPassword.value || savingPassword.value) return
+  if (!oldPassword.value || !newPassword.value || savingPassword.value) {
+      return
+  }
   savingPassword.value = true
   try {
     await userApi.changePassword({ oldPassword: oldPassword.value, newPassword: newPassword.value })

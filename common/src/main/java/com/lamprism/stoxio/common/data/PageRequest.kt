@@ -2,6 +2,8 @@ package com.lamprism.stoxio.common.data
 
 /**
  * Pagination parameters. Zero-indexed page number.
+ *
+ * @author RollW
  */
 data class PageRequest(
     val page: Int = 0,

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { newsApi } from '@/lib/services'
-import type { NewsItem } from '@/lib/types'
-import { Loader2 } from 'lucide-vue-next'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {newsApi} from '@/lib/services'
+import type {NewsItem} from '@/lib/types'
+import {Loader2} from 'lucide-vue-next'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -31,9 +31,13 @@ function formatTime(dateStr: string): string {
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
   const diffMin = Math.floor(diffMs / 60000)
-  if (diffMin < 60) return `${diffMin}m`
+  if (diffMin < 60) {
+      return `${diffMin}m`
+  }
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return `${diffHr}h`
+  if (diffHr < 24) {
+      return `${diffHr}h`
+  }
   return date.toLocaleDateString()
 }
 

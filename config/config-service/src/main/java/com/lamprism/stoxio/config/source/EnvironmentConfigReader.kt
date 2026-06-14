@@ -11,6 +11,8 @@ import com.lamprism.stoxio.config.SnapshotConfigValue
 /**
  * Reads configuration values from environment variables.
  * Maps config keys to environment variable names by converting dots and hyphens to underscores and uppercasing.
+ *
+ * @author RollW
  */
 class EnvironmentConfigReader(
     private val env: (String) -> String? = System::getenv,

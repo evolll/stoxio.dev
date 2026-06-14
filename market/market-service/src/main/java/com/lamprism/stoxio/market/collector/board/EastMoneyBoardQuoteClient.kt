@@ -8,6 +8,8 @@ import org.springframework.web.client.RestClient
  * REST client for an EastMoney board's latest quote. A board is addressed on push2 as a secid with
  * market 90 (for example "90.BK0896"), and the quote carries the board's index level (f43) and the
  * day's change percent (f170), which become the board's stored end-of-day point.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyBoardQuoteClient(

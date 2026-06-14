@@ -8,6 +8,8 @@ package com.lamprism.stoxio.market.news
  * fetched items — including any article bodies pulled during the fetch — are persisted as part of
  * the same call rather than by a separate follow-up step. Persistence is idempotent by URL, so
  * collecting the same items twice never duplicates rows.
+ *
+ * @author RollW
  */
 interface NewsCollection {
 

@@ -12,6 +12,8 @@ package com.lamprism.stoxio.market.macro
  * [INTEREST_RATE] is the region's headline policy rate — the Loan Prime Rate in China, the Federal
  * Funds Rate in the United States. Not every region serves every indicator (for example the US
  * collector does not provide PMI); the collector advertises which pairs it supports.
+ *
+ * @author RollW
  */
 enum class MacroIndicator(val displayName: String) {
     GDP("国内生产总值"),

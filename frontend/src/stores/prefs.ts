@@ -1,6 +1,6 @@
-import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import i18n, { LOCALE_KEY, type AppLocale } from '@/i18n'
+import {defineStore} from 'pinia'
+import {ref, watch} from 'vue'
+import i18n, {type AppLocale, LOCALE_KEY} from '@/i18n'
 
 export type TrendStyle = 'red-up' | 'green-up'
 

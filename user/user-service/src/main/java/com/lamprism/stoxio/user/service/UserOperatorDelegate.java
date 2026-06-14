@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.user.service;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
 import com.lamprism.stoxio.user.User;
 import com.lamprism.stoxio.user.filter.UserInfoFilter;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Delegate for user operator.

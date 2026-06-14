@@ -11,6 +11,8 @@ package com.lamprism.stoxio.market.collector.forex
  *  - 133: offshore CNH pairs
  *
  * This is plain reference data, not a Spring bean.
+ *
+ * @author RollW
  */
 object ForexMarketMap {
 

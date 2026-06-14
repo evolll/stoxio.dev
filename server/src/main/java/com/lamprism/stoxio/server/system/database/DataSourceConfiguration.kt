@@ -16,21 +16,21 @@
 
 package com.lamprism.stoxio.server.system.database
 
+import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.server.web.ServerInitializeException
+import com.lamprism.stoxio.server.web.configuration.LocalConfigConfiguration
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import javax.sql.DataSource
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties
+import org.springframework.boot.persistence.autoconfigure.EntityScan
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.transaction.annotation.EnableTransactionManagement
-import com.lamprism.stoxio.config.ConfigProvider
-import com.lamprism.stoxio.server.web.ServerInitializeException
-import com.lamprism.stoxio.server.web.configuration.LocalConfigConfiguration
-import org.slf4j.LoggerFactory
-import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties
-import org.springframework.boot.persistence.autoconfigure.EntityScan
-import javax.sql.DataSource
 
 private val logger = LoggerFactory.getLogger(DataSourceConfiguration::class.java)
 

@@ -6,6 +6,9 @@ import jakarta.persistence.Converter
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
+/**
+ * @author RollW
+ */
 @Converter
 @Component
 class ChatMessageContentConverter(

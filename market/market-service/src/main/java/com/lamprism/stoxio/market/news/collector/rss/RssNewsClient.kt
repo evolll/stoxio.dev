@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.rss
 
 import com.lamprism.stoxio.market.collector.RateLimiter
+import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
 
 /**
  * REST client for plain RSS/Atom feeds served by the major financial outlets (CNBC, MarketWatch,
@@ -16,6 +16,8 @@ import java.net.URI
  * [com.lamprism.stoxio.market.news.collector.googlenews.GoogleNewsClient]. These hosts block on
  * request rate, so a shared per-client throttle paces every feed fetch; the feeds are keyless and
  * the global browser fingerprint from MarketHttpConfiguration is enough to be served.
+ *
+ * @author RollW
  */
 @Service
 class RssNewsClient(

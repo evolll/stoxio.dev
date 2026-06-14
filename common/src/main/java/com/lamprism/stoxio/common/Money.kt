@@ -6,6 +6,8 @@ import java.math.RoundingMode
 /**
  * An amount of money in a specific currency. All price and money fields use this type.
  * changePercent (Double) and volume (Long) are NOT Money.
+ *
+ * @author RollW
  */
 data class Money(
     val amount: BigDecimal,

@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.server.system.database
 
-import org.springframework.stereotype.Component
 import com.lamprism.stoxio.config.AttributedConfigSpecification
 import com.lamprism.stoxio.config.ConfigDescription
 import com.lamprism.stoxio.config.ConfigKey
 import com.lamprism.stoxio.config.ConfigSource
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
+import org.springframework.stereotype.Component
 
 /**
  * Configuration keys for database connection and pool settings.

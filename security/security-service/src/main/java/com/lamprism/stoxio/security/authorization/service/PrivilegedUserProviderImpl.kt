@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.authorization.service
 
-import org.springframework.stereotype.Service
 import com.lamprism.stoxio.security.authorization.PrivilegeAttributedUser
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.security.authorization.PrivilegedUserProvider
 import com.lamprism.stoxio.user.UserIdentity
 import com.lamprism.stoxio.user.UserProvider
+import org.springframework.stereotype.Service
 
 /**
  * @author RollW

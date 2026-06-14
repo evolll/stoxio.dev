@@ -14,6 +14,8 @@ import org.springframework.context.annotation.Configuration
  * The bean method does not read config: [DynamicChatModel] resolves it lazily on each call. This
  * keeps context startup free of any database read, which matters because the database is the lowest
  * config layer and is only migrated by Liquibase during startup.
+ *
+ * @author RollW
  */
 @Configuration
 class ConfiguredChatModelProducer(

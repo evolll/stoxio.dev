@@ -5,6 +5,8 @@ import java.time.LocalDate
 
 /**
  * A single daily OHLCV bar. Price fields use [Money]. [volume] stays Long.
+ *
+ * @author RollW
  */
 data class Candle(
     val date: LocalDate,

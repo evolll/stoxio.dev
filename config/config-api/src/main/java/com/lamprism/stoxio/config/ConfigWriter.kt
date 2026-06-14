@@ -18,6 +18,8 @@ package com.lamprism.stoxio.config
 
 /**
  * Write side of the configuration system. Typically only the database layer implements this.
+ *
+ * @author RollW
  */
 interface ConfigWriter {
     /**

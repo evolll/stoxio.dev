@@ -9,6 +9,8 @@ import com.lamprism.stoxio.market.collector.forex.ForexMarketMap
  * the Chinese yuan as the offshore "CNH" pair. This mapping is applied so a "USD to CNY" request
  * resolves to the tradeable "USDCNH" pair. A plain helper rather than a bean: pure string routing
  * over reference data.
+ *
+ * @author RollW
  */
 object CurrencyPairResolver {
 

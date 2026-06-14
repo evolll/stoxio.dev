@@ -16,11 +16,11 @@
 
 package com.lamprism.stoxio.security.firewall
 
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 import com.lamprism.stoxio.security.firewall.filtertable.FileFilterTable
 import com.lamprism.stoxio.security.firewall.filtertable.FilterTable
 import com.lamprism.stoxio.security.firewall.filtertable.FilterTableFirewall
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
 
 /**
  * @author RollW

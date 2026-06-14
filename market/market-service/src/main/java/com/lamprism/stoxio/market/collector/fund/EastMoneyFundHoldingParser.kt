@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.collector.fund
 
 import com.lamprism.stoxio.market.FundHolding
+import java.math.BigDecimal
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.springframework.stereotype.Component
-import java.math.BigDecimal
 
 /**
  * Parses the EastMoney fund archive holdings document into [FundHolding] rows.
@@ -17,6 +17,8 @@ import java.math.BigDecimal
  *
  * Parsing is defensive: a missing field or malformed row is skipped rather than failing the whole
  * document, so one bad row does not drop the rest of the holdings.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyFundHoldingParser {

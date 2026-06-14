@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component
  * Injecting every collector via Spring keeps source selection open for extension: a new region or
  * source registers as a bean and is picked up here without changing callers. Mirrors
  * NewsCollectorRegistry and CollectorRegistry.
+ *
+ * @author RollW
  */
 @Component
 class MacroCollectorRegistry(

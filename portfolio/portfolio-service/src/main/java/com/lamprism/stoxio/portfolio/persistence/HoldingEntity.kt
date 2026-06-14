@@ -2,7 +2,6 @@ package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.portfolio.Holding
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
@@ -13,11 +12,14 @@ import jakarta.persistence.Table
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Persistent storage for one virtual buy record (lot). Maps to table holding, indexed on user so a
  * user's book can be loaded cheaply. Quantity and cost use a fixed 19,4 precision to keep paper
  * accounting exact. Selling reduces quantity; lots with zero remaining are skipped in queries.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "holding", indexes = [Index(name = "idx_holding_user", columnList = "user_id")])

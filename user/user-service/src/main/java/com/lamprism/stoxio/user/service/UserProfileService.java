@@ -1,14 +1,16 @@
 package com.lamprism.stoxio.user.service;
 
-import org.springframework.stereotype.Service;
 import com.lamprism.stoxio.user.AttributedUser;
 import com.lamprism.stoxio.user.UserOperator;
 import com.lamprism.stoxio.user.UserProvider;
+import org.springframework.stereotype.Service;
 import tech.rollw.common.web.system.SystemResourceOperatorFactory;
 
 /**
  * Convenience service for self-service profile operations.
  * Delegates to UserOperator for actual mutations.
+ *
+ * @author RollW
  */
 @Service
 public class UserProfileService {

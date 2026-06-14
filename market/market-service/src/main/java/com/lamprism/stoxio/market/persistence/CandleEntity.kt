@@ -10,12 +10,12 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import org.hibernate.annotations.Generated
-import org.hibernate.generator.EventType
-import tech.rollw.common.web.system.SystemResourceKind
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.hibernate.annotations.Generated
+import org.hibernate.generator.EventType
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Persistent storage for one daily OHLCV bar. Maps to table candle, indexed on (code, trade_date)
@@ -26,6 +26,8 @@ import java.time.OffsetDateTime
  * for external exposure. A bar is a time-series row (many per instrument), so its resource id is a
  * generated ULID rather than the instrument's canonical id. The [code] column carries the canonical
  * instrument id ("TYPE.code") this bar belongs to.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

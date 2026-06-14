@@ -6,11 +6,11 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
 import org.jsoup.nodes.Element
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
 
 /**
  * Collects US company filings from SEC EDGAR as news items — the authoritative source for material
@@ -24,6 +24,8 @@ import java.time.format.DateTimeFormatter
  *
  * Supports STOCK (per-symbol) and ANNOUNCEMENT. The broad category feeds return nothing, since EDGAR
  * is inherently company-scoped.
+ *
+ * @author RollW
  */
 @Service
 class SecEdgarNewsCollector(

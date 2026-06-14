@@ -16,13 +16,12 @@
 
 package com.lamprism.stoxio.security.authentication.adapter;
 
+import com.lamprism.stoxio.security.authorization.RoleBasedAuthorizationScope;
+import com.lamprism.stoxio.security.authorization.adapter.ScopeBasedMethodSecurityExpressionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.expression.spel.support.StandardTypeLocator;
-import com.lamprism.stoxio.security.authorization.RoleBasedAuthorizationScope;
-import com.lamprism.stoxio.security.authorization.adapter.ScopeBasedMethodSecurityExpressionHandler;
-
 
 
 /**

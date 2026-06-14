@@ -11,6 +11,8 @@ import java.time.format.DateTimeParseException
  *
  * Every helper here either resolves the input to a canonical value or reports a clear, model
  * readable rejection that the tool turns into an error brief.
+ *
+ * @author RollW
  */
 object ToolArguments {
 

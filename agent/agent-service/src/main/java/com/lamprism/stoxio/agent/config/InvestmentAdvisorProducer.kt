@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Configuration
  * Tools are collected as the full set of [AdvisorTool] beans so adding a capability is a one-line
  * change (a new @Component implementing the marker) rather than editing this factory; the marker
  * keeps the injected set intentional, limited to classes that opted in.
+ *
+ * @author RollW
  */
 @Configuration
 class InvestmentAdvisorProducer {

@@ -2,6 +2,8 @@ package com.lamprism.stoxio.portfolio
 
 /**
  * Manages a user's watchlist: the set of instruments they track without holding a position.
+ *
+ * @author RollW
  */
 interface PortfolioWatchlistProvider {
 

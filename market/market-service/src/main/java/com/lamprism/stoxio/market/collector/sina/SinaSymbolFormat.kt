@@ -7,6 +7,8 @@ import com.lamprism.stoxio.market.InstrumentType
  *
  * Returns null when the code cannot be mapped to a valid Sina symbol, which signals the caller to
  * skip this source rather than send a request that will inevitably fail.
+ *
+ * @author RollW
  */
 object SinaSymbolFormat {
 

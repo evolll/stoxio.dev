@@ -12,6 +12,8 @@ import java.util.List;
 
 /**
  * Error codes for the market module.
+ *
+ * @author RollW
  */
 public enum MarketErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeMessageProvider {
     ERROR_SYMBOL_NOT_FOUND("M2001", 404),

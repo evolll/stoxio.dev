@@ -8,15 +8,17 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
+import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Collects market data from Tencent Finance (qt.gtimg.cn / proxy.finance.qq.com).
  *
  * Supports A-shares, HK stocks, US stocks, and indices. Coverage is determined by whether
  * [TencentSymbolFormat] can produce a valid symbol for the instrument.
+ *
+ * @author RollW
  */
 @Service
 @Order(30)

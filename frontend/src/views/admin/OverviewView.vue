@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Admin overview: aggregate count cards from GET /admin/overview.
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { Users, Wallet, MessageSquare, LineChart, Newspaper, Loader2 } from 'lucide-vue-next'
-import { adminApi } from '@/lib/services'
-import type { OverviewVo } from '@/lib/types'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {LineChart, Loader2, MessageSquare, Newspaper, Users, Wallet} from 'lucide-vue-next'
+import {adminApi} from '@/lib/services'
+import type {OverviewVo} from '@/lib/types'
 
 const { t } = useI18n()
 

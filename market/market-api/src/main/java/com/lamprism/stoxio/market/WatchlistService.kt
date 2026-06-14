@@ -3,6 +3,8 @@ package com.lamprism.stoxio.market
 /**
  * Manages the global instrument watchlist (symbols the system tracks for data collection).
  * Distinct from the per-user portfolio watchlist in the portfolio module.
+ *
+ * @author RollW
  */
 interface WatchlistService {
 

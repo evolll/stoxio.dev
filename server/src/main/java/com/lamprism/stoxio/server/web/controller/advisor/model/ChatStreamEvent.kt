@@ -8,6 +8,8 @@ import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 /**
  * Unified SSE event for the chat stream. Each SSE data line carries one subtype as JSON,
  * discriminated by the "type" field.
+ *
+ * @author RollW
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 sealed interface ChatStreamEvent {

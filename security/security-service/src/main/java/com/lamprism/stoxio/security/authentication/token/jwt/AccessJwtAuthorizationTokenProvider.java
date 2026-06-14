@@ -16,14 +16,14 @@
 
 package com.lamprism.stoxio.security.authentication.token.jwt;
 
+import com.lamprism.stoxio.config.ConfigReader;
+import com.lamprism.stoxio.security.authorization.AuthorizationScopeProvider;
+import com.lamprism.stoxio.security.token.TokenSubjectProvider;
+import com.lamprism.stoxio.security.token.TokenType;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import com.lamprism.stoxio.security.authorization.AuthorizationScopeProvider;
-import com.lamprism.stoxio.security.token.TokenSubjectProvider;
-import com.lamprism.stoxio.security.token.TokenType;
-import com.lamprism.stoxio.config.ConfigReader;
 
 /**
  * @author RollW

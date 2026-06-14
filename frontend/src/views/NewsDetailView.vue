@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // News detail page — renders full content (Markdown) as sanitized HTML.
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { ExternalLink } from 'lucide-vue-next'
-import { newsApi } from '@/lib/services'
-import { renderMarkdown } from '@/lib/markdown'
-import type { NewsItem } from '@/lib/types'
+import {computed, onMounted, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {ExternalLink} from 'lucide-vue-next'
+import {newsApi} from '@/lib/services'
+import {renderMarkdown} from '@/lib/markdown'
+import type {NewsItem} from '@/lib/types'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()

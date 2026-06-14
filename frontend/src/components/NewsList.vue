@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // News list — click title to go to detail page, click chevron to expand summary.
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { ChevronDown, ExternalLink } from 'lucide-vue-next'
-import type { NewsItem } from '@/lib/types'
+import {ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {ChevronDown, ExternalLink} from 'lucide-vue-next'
+import type {NewsItem} from '@/lib/types'
 
 const props = defineProps<{
   items: NewsItem[]

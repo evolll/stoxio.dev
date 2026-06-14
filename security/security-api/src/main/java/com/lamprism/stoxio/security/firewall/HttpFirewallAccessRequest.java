@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.security.firewall;
 
+import com.lamprism.stoxio.user.UserIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
-import com.lamprism.stoxio.user.UserIdentity;
 
 /**
  * @author RollW

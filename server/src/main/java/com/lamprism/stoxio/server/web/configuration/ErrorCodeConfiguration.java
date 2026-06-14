@@ -17,6 +17,8 @@ import tech.rollw.common.web.ErrorCodeFinderChain;
 /**
  * Wires the {@link ErrorCodeFinderChain} that resolves error codes from all stoxio modules.
  * The chain order matters: the first finder that returns a non-null result wins.
+ *
+ * @author RollW
  */
 @Configuration
 public class ErrorCodeConfiguration {

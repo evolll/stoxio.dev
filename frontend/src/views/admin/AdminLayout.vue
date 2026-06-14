@@ -1,30 +1,34 @@
 <script setup lang="ts">
 // Admin backoffice shell: sidebar-based navigation, separate from the main app.
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router'
 import {
-  LayoutGrid,
-  Users,
-  Settings,
-  Database,
-  ArrowLeft,
-  ArrowUpDown,
-  Moon,
-  Sun,
-  LogOut,
-  Shield,
-  Languages,
-  Check,
-  UserCog,
+    ArrowLeft,
+    ArrowUpDown,
+    Check,
+    Database,
+    Languages,
+    LayoutGrid,
+    LogOut,
+    Moon,
+    Settings,
+    Shield,
+    Sun,
+    UserCog,
+    Users,
 } from 'lucide-vue-next'
-import { usePrefsStore } from '@/stores/prefs'
-import { useAuthStore } from '@/stores/auth'
-import type { AppLocale } from '@/i18n'
-import { Button } from '@/components/ui/button'
+import {usePrefsStore} from '@/stores/prefs'
+import {useAuthStore} from '@/stores/auth'
+import type {AppLocale} from '@/i18n'
+import {Button} from '@/components/ui/button'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
 const { t } = useI18n()

@@ -8,6 +8,8 @@ import java.math.BigDecimal
 /**
  * One constituent stock of a fund's disclosed portfolio. [instrumentId] is the canonical id so the
  * frontend can navigate straight to the constituent's detail page.
+ *
+ * @author RollW
  */
 data class FundHoldingView(
     val instrumentId: String,

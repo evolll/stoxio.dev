@@ -4,6 +4,9 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
 import java.time.OffsetDateTime
 
+/**
+ * @author RollW
+ */
 data class QuoteView(
     val instrumentId: String,
     val name: String,

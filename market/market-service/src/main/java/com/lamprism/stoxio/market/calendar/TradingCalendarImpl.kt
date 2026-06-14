@@ -5,15 +5,14 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.TradingCalendar
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Lazy
 import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
-import java.time.Duration
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Default trading calendar.
@@ -26,6 +25,8 @@ import java.time.format.DateTimeFormatter
  *
  * MarketQuery is injected lazily because it lives in the same module and the calendar is consulted
  * from the read path; the lazy proxy keeps bean wiring free of an initialization cycle.
+ *
+ * @author RollW
  */
 @Service
 class TradingCalendarImpl(

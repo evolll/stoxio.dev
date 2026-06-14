@@ -15,6 +15,11 @@
  */
 package com.lamprism.stoxio.user.repository
 
+import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.user.AttributedUserDetails
+import com.lamprism.stoxio.user.Role
+import com.lamprism.stoxio.user.User
+import com.lamprism.stoxio.user.UserResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -24,17 +29,12 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import java.io.Serializable
+import java.time.OffsetDateTime
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import space.lingu.NonNull
-import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.user.AttributedUserDetails
-import com.lamprism.stoxio.user.Role
-import com.lamprism.stoxio.user.User
-import com.lamprism.stoxio.user.UserResourceKind
 import tech.rollw.common.web.system.SystemResourceKind
-import java.io.Serializable
-import java.time.OffsetDateTime
 
 /**
  * @author RollW

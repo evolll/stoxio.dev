@@ -16,11 +16,11 @@
 
 package com.lamprism.stoxio.server.system.console.cli;
 
+import com.lamprism.stoxio.server.system.console.CommandSpecification;
+import com.lamprism.stoxio.server.system.console.HelpRenderer;
 import org.apache.commons.lang3.StringUtils;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Model.OptionSpec;
-import com.lamprism.stoxio.server.system.console.CommandSpecification;
-import com.lamprism.stoxio.server.system.console.HelpRenderer;
 
 /**
  * @author RollW

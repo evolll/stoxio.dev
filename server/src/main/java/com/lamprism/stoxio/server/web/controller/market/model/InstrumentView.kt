@@ -3,6 +3,9 @@ package com.lamprism.stoxio.server.web.controller.market.model
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentType
 
+/**
+ * @author RollW
+ */
 data class InstrumentView(
     val id: String,
     val code: String,

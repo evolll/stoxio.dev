@@ -91,7 +91,9 @@ public class SimpleCommandOption implements CommandSpecification.Option {
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof SimpleCommandOption that)) return false;
+        if (!(o instanceof SimpleCommandOption that)) {
+            return false;
+        }
         return required == that.required && hidden == that.hidden && global == that.global && Objects.equals(names, that.names) &&
                 Objects.equals(label, that.label) && Objects.equals(description, that.description) &&
                 Objects.equals(defaultValue, that.defaultValue) && Objects.equals(type, that.type);

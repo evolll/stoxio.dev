@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.sec
 
 import com.lamprism.stoxio.market.collector.RateLimiter
+import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.net.URI
 
 /**
  * REST client for SEC EDGAR (sec.gov), the authoritative source for US company filings.
@@ -17,6 +17,8 @@ import java.net.URI
  * standard Atom document parsed with jsoup's XML parser (the same approach as the RSS collectors).
  *
  * @param userAgent supplied by the caller from config so an operator sets a real contact string
+ *
+ * @author RollW
  */
 @Service
 class SecEdgarClient(

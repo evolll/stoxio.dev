@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { SelectTriggerProps } from "reka-ui"
-import type { HTMLAttributes } from "vue"
-import { reactiveOmit } from "@vueuse/core"
-import { SelectTrigger, useForwardProps } from "reka-ui"
-import { cn } from "@/lib/utils"
+import type {SelectTriggerProps} from "reka-ui"
+import {SelectTrigger, useForwardProps} from "reka-ui"
+import type {HTMLAttributes} from "vue"
+import {reactiveOmit} from "@vueuse/core"
+import {cn} from "@/lib/utils"
 
 const props = withDefaults(
   defineProps<SelectTriggerProps & { class?: HTMLAttributes["class"] }>(),

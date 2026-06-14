@@ -2,9 +2,9 @@ package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
-import tools.jackson.databind.ObjectMapper
-import org.springframework.stereotype.Component
 import java.time.LocalDate
+import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Parses Sina Finance K-line JSON responses into [Candle] lists.
@@ -14,6 +14,8 @@ import java.time.LocalDate
  *
  * The JSONP wrapper (everything before the first '[' and after the last ']') is stripped before
  * parsing. Fields are string-typed in the JSON, so each is parsed individually.
+ *
+ * @author RollW
  */
 @Component
 class SinaKlineParser(
@@ -22,9 +24,13 @@ class SinaKlineParser(
 
     fun parseKline(body: String, currency: String): List<Candle> {
         val json = extractJson(body)
-        if (json.isEmpty()) return emptyList()
+        if (json.isEmpty()) {
+            return emptyList()
+        }
         val root = runCatching { objectMapper.readTree(json) }.getOrNull() ?: return emptyList()
-        if (!root.isArray) return emptyList()
+        if (!root.isArray) {
+            return emptyList()
+        }
         return root.mapNotNull { node ->
             val dateStr = node.path("day").asString("")
             val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: return@mapNotNull null
@@ -47,7 +53,9 @@ class SinaKlineParser(
     private fun extractJson(body: String): String {
         val start = body.indexOf('[')
         val end = body.lastIndexOf(']')
-        if (start < 0 || end <= start) return ""
+        if (start < 0 || end <= start) {
+            return ""
+        }
         return body.substring(start, end + 1)
     }
 }

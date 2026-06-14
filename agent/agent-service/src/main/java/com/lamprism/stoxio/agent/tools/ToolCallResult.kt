@@ -13,6 +13,8 @@ package com.lamprism.stoxio.agent.tools
  * @param T the success payload type
  * @param data the result when the call succeeded, otherwise null
  * @param error a model readable explanation when the call was rejected or failed, otherwise null
+ *
+ * @author RollW
  */
 data class ToolCallResult<T>(
     val data: T?,

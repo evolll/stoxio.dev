@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.collector.macro
 
 import com.lamprism.stoxio.market.collector.RateLimiter
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 
 /**
  * REST client for the FRED (St. Louis Fed) series-observations API.
@@ -12,6 +12,8 @@ import java.net.URLEncoder
  * FRED serves authoritative US macro series (GDP, CPI, FEDFUNDS, ...) as JSON. It needs a free API
  * key supplied per call so a runtime config change takes effect without rebuilding the bean. The
  * practical free limit is generous (~120 req/min); a light throttle keeps bursts polite.
+ *
+ * @author RollW
  */
 @Service
 class FredClient(

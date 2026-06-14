@@ -12,6 +12,8 @@ import java.util.List;
 
 /**
  * Error codes for the market news subdomain.
+ *
+ * @author RollW
  */
 public enum NewsErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeMessageProvider {
     ERROR_NEWS_SOURCE_UNAVAILABLE("N6001", 503),

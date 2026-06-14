@@ -10,6 +10,8 @@ import java.time.OffsetDateTime
  * @param role "user" or "assistant"
  * @param content ordered content blocks
  * @param createdAt when the message was recorded
+ *
+ * @author RollW
  */
 data class ChatMessage(
     val id: String,

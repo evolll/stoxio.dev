@@ -6,6 +6,9 @@ import com.lamprism.stoxio.user.repository.UserPreferenceRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
+/**
+ * @author RollW
+ */
 @Service
 class UserPreferenceProviderImpl(
     private val repository: UserPreferenceRepository,

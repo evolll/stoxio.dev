@@ -1,8 +1,11 @@
 package com.lamprism.stoxio.server.web.configuration;
 
-import org.springframework.stereotype.Component;
 import com.lamprism.stoxio.web.ExternalEndpointProvider;
+import org.springframework.stereotype.Component;
 
+/**
+ * @author RollW
+ */
 @Component
 public class ExternalEndpointProviderImpl implements ExternalEndpointProvider {
     @Override

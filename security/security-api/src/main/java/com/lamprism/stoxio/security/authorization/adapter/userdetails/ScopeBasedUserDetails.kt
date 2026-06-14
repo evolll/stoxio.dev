@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.authorization.adapter.userdetails
 
-import org.springframework.security.core.GrantedAuthority
-import org.springframework.security.core.userdetails.UserDetails
 import com.lamprism.stoxio.security.authorization.AuthorityHelper.toAuthorities
 import com.lamprism.stoxio.security.authorization.Privilege
 import com.lamprism.stoxio.security.authorization.RoleBasedPrivilege.Companion.toPrivilege
 import com.lamprism.stoxio.user.AttributedUserDetails
+import org.springframework.security.core.GrantedAuthority
+import org.springframework.security.core.userdetails.UserDetails
 
 /**
  * @author RollW

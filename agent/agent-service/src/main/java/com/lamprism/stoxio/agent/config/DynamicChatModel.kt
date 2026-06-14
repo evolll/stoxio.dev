@@ -20,6 +20,8 @@ import dev.langchain4j.model.openai.OpenAiChatModel
  *
  * DeepSeek speaks the OpenAI protocol, so the same OpenAiChatModel serves both providers; only the
  * base URL, key and model name differ.
+ *
+ * @author RollW
  */
 class DynamicChatModel(
     private val configProvider: ConfigProvider,

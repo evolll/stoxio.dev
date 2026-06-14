@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.firewall
 
+import com.lamprism.stoxio.web.common.ApiContext
+import com.lamprism.stoxio.web.common.ApiContextAware
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.filter.OncePerRequestFilter
-import com.lamprism.stoxio.web.common.ApiContext
-import com.lamprism.stoxio.web.common.ApiContextAware
 import tech.rollw.common.web.system.ContextThreadAware
 
 /**

@@ -15,6 +15,8 @@ import org.jsoup.nodes.TextNode
  * Walking a real DOM (parsed upstream via jsoup) rather than slicing strings is what makes nested
  * containers survive: a paragraph wrapped in several `div`s is walked to its text instead of being
  * cut at the first closing tag.
+ *
+ * @author RollW
  */
 object ArticleMarkdownRenderer {
 

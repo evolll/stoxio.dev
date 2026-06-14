@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component
  *
  * COLLECT_CRON drives the scheduled collection cadence and CATEGORIES lists the categories the
  * scheduler refreshes on each run.
+ *
+ * @author RollW
  */
 @Component
 class NewsConfigKeys : ConfigSpecificationSupplier {

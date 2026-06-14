@@ -11,8 +11,8 @@ import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import tech.rollw.common.web.system.SystemResourceKind
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Persistent storage for a classification board. Maps to table board, keyed by the self-owned
@@ -21,6 +21,8 @@ import java.time.OffsetDateTime
  * The upstream board codes are kept in [sourceCodes] as a JSON object keyed by source name, so the
  * external id never depends on any one platform and adding a source is a new map entry rather than a
  * schema change.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "board")

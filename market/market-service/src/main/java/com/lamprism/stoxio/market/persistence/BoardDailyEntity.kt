@@ -16,6 +16,8 @@ import java.time.OffsetDateTime
  * One board's end-of-day value on a single date. Maps to table board_daily, keyed by (board_id,
  * date) so there is exactly one row per board per day; re-collecting the same day updates the row
  * rather than appending. Indexed on (board_id, date) for the recent-series lookup.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

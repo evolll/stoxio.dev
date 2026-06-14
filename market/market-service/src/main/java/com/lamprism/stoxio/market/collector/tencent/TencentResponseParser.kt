@@ -1,17 +1,19 @@
 package com.lamprism.stoxio.market.collector.tencent
 
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
-import org.springframework.stereotype.Component
 import java.time.LocalDate
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Parses Tencent Finance API responses into domain objects.
  *
  * K-line format: `["date","open","close","high","low","volume",{},...]`
  * Fields at indices: 0=date, 1=open, 2=close, 3=high, 4=low, 5=volume
+ *
+ * @author RollW
  */
 @Component
 class TencentResponseParser(
@@ -25,7 +27,9 @@ class TencentResponseParser(
         val klines = symbolData.path("qfqday").let {
             if (it.isArray && !it.isEmpty) it else symbolData.path("day")
         }
-        if (!klines.isArray) return emptyList()
+        if (!klines.isArray) {
+            return emptyList()
+        }
 
         return klines.mapNotNull { node ->
             if (!node.isArray || node.size() < 6) return@mapNotNull null

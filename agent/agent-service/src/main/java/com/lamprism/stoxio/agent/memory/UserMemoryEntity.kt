@@ -1,18 +1,20 @@
 package com.lamprism.stoxio.agent.memory
 
 import com.lamprism.stoxio.DataEntity
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
-import jakarta.persistence.Table
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
+import jakarta.persistence.Table
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Durable per-user preference recorded by the advisor (for example risk tolerance or favourite
  * sectors). Distinct from chat memory, which is transient conversation context.
+ *
+ * @author RollW
  */
 @Entity
 @Table(name = "user_memory")

@@ -11,6 +11,8 @@ import com.lamprism.stoxio.market.InstrumentId
  *
  * @param instrumentId the resolved identifier when validation succeeded, otherwise null
  * @param error a model readable explanation when validation failed, otherwise null
+ *
+ * @author RollW
  */
 data class InstrumentResolution(
     val instrumentId: InstrumentId?,

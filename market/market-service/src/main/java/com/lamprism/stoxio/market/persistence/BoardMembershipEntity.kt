@@ -8,10 +8,10 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import java.time.OffsetDateTime
 import org.hibernate.annotations.Generated
 import org.hibernate.generator.EventType
 import tech.rollw.common.web.system.SystemResourceKind
-import java.time.OffsetDateTime
 
 /**
  * Persistent storage for one instrument-to-board membership. Maps to table board_membership, with a
@@ -20,6 +20,8 @@ import java.time.OffsetDateTime
  *
  * Both ids are self-owned canonical ids: [boardId] is "BOARD_TYPE.slug" and [instrumentId] is
  * "TYPE.code".
+ *
+ * @author RollW
  */
 @Entity
 @Table(

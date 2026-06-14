@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClient
  *
  * The endpoint rejects requests whose Referer is not a Sina host, so the shared client's default
  * EastMoney Referer is overridden per call. This is the upstream behind AKShare's futures_zh_spot.
+ *
+ * @author RollW
  */
 @Service
 class SinaFuturesClient(

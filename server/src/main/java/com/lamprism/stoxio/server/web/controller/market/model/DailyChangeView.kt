@@ -3,6 +3,9 @@ package com.lamprism.stoxio.server.web.controller.market.model
 import com.lamprism.stoxio.market.DailyChange
 import java.time.LocalDate
 
+/**
+ * @author RollW
+ */
 data class DailyChangeView(
     val date: LocalDate,
     val close: Double,

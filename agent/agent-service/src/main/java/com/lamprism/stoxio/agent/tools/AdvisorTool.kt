@@ -7,5 +7,7 @@ package com.lamprism.stoxio.agent.tools
  * register them uniformly, instead of naming each one twice. Implementations carry methods annotated
  * with langchain4j's @Tool; this interface adds no members, it only makes the capability surface
  * discoverable and uniform.
+ *
+ * @author RollW
  */
 interface AdvisorTool

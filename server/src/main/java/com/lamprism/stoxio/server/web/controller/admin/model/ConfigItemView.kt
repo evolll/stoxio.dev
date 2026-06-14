@@ -9,6 +9,8 @@ import com.lamprism.stoxio.config.ConfigValue
  * Admin view of one configuration item: its key, metadata and the effective value with the source
  * it resolved from. Secret items never carry their value; it is masked so an API key is never
  * exposed over the wire.
+ *
+ * @author RollW
  */
 data class ConfigItemView(
     val key: String,

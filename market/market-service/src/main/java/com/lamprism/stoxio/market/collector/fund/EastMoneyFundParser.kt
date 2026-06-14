@@ -3,13 +3,13 @@ package com.lamprism.stoxio.market.collector.fund
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Parses the EastMoney fund payloads into domain models.
@@ -28,6 +28,8 @@ import java.time.ZoneId
  *
  * Parsing is defensive: a malformed or partial body yields a zero quote or an empty history rather
  * than an exception, so one bad payload does not abort collection.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyFundParser(

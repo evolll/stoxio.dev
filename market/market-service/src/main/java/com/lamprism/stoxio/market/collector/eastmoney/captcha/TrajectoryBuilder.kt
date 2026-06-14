@@ -16,6 +16,8 @@ import java.util.concurrent.ThreadLocalRandom
  *  - Minor vertical wobble and non-uniform time steps so the samples are not perfectly regular.
  *
  * The output pairs with `userresponse` (the final x, i.e. the gap distance) in the Validate request.
+ *
+ * @author RollW
  */
 class TrajectoryBuilder {
 

@@ -6,6 +6,8 @@ import com.lamprism.stoxio.config.ConfigSpecificationSupplier
 
 /**
  * Collects all [ConfigSpecificationSupplier] beans and aggregates their specifications into a single [ConfigSpecificationProvider].
+ *
+ * @author RollW
  */
 class SuppliedConfigSpecificationProvider(
     suppliers: List<ConfigSpecificationSupplier>,

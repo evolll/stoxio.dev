@@ -6,14 +6,14 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.springframework.stereotype.Service
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Collects global news from the GDELT DOC 2.0 search API.
@@ -25,6 +25,8 @@ import java.util.Locale
  *
  * Parsing is defensive: an article without a title or URL is skipped, and an unreadable body yields
  * an empty list. The collector stands down when the overseas master switch is off.
+ *
+ * @author RollW
  */
 @Service
 class GdeltNewsCollector(

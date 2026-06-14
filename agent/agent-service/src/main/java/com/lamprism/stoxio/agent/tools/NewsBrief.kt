@@ -8,6 +8,8 @@ package com.lamprism.stoxio.agent.tools
  * @param title the headline
  * @param source the upstream source name
  * @param publishedAt the publish time rendered as text
+ *
+ * @author RollW
  */
 data class NewsBrief(
     val id: String,

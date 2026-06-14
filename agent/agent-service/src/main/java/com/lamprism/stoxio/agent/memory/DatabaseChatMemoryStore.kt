@@ -10,9 +10,12 @@ import dev.langchain4j.data.message.ChatMessage
 import dev.langchain4j.data.message.ToolExecutionResultMessage
 import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.store.memory.chat.ChatMemoryStore
-import org.springframework.stereotype.Component
 import java.time.Duration
+import org.springframework.stereotype.Component
 
+/**
+ * @author RollW
+ */
 @Component
 class DatabaseChatMemoryStore(
     private val repository: ChatMessageRepository,

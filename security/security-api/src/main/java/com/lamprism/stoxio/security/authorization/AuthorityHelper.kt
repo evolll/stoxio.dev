@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.authorization
 
+import java.util.ArrayDeque
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.SimpleGrantedAuthority
-import java.util.ArrayDeque
 
 /**
  * @author RollW

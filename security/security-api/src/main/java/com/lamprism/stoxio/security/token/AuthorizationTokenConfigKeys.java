@@ -16,15 +16,15 @@
 
 package com.lamprism.stoxio.security.token;
 
-import org.bouncycastle.util.io.pem.PemReader;
-import org.springframework.stereotype.Component;
-import space.lingu.NonNull;
 import com.lamprism.stoxio.config.AttributedConfigSpecification;
-import com.lamprism.stoxio.config.ConfigReader;
 import com.lamprism.stoxio.config.ConfigKey;
+import com.lamprism.stoxio.config.ConfigReader;
 import com.lamprism.stoxio.config.ConfigSource;
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder;
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier;
+import org.bouncycastle.util.io.pem.PemReader;
+import org.springframework.stereotype.Component;
+import space.lingu.NonNull;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;

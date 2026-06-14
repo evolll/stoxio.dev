@@ -16,11 +16,11 @@
 
 package com.lamprism.stoxio.user.event;
 
+import com.lamprism.stoxio.user.AttributedUser;
+import com.lamprism.stoxio.user.Role;
 import org.springframework.context.ApplicationEvent;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
-import com.lamprism.stoxio.user.AttributedUser;
-import com.lamprism.stoxio.user.Role;
 
 
 /**

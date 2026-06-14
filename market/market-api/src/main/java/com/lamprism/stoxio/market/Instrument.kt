@@ -8,6 +8,8 @@ package com.lamprism.stoxio.market
  * @param type the instrument type
  * @param currency ISO 4217 currency code this instrument trades in
  * @param meta type-specific metadata
+ *
+ * @author RollW
  */
 data class Instrument(
     val code: String,

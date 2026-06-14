@@ -17,6 +17,8 @@ import org.springframework.web.client.RestClient
  *
  * Both return JavaScript text rather than JSON, so the bodies are fetched as plain strings and the
  * payload is extracted by [EastMoneyFundParser].
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyFundClient(

@@ -12,6 +12,8 @@ import java.time.LocalDate
  * @param value the primary indicator value
  * @param period human-readable period label, e.g. "2026年第一季度" for GDP quarterly
  * @param unit unit of measurement, e.g. "亿元", "%"
+ *
+ * @author RollW
  */
 data class MacroDataPoint(
     val indicator: MacroIndicator,

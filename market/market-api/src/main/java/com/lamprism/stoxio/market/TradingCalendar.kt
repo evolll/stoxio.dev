@@ -9,6 +9,8 @@ import java.time.LocalDate
  * Markets differ: the mainland China exchanges follow a published holiday calendar, while overseas
  * markets have no clean free holiday feed, so their sessions are inferred from a representative
  * index. The instrument [InstrumentType] selects the market and therefore the source used.
+ *
+ * @author RollW
  */
 interface TradingCalendar {
 

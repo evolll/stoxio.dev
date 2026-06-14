@@ -12,6 +12,8 @@ import java.time.OffsetDateTime
 
 /**
  * One key-value preference row for a user.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

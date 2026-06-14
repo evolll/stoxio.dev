@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
-import { Loader2 } from 'lucide-vue-next'
-import { marketApi } from '@/lib/services'
-import type { Candle } from '@/lib/types'
-import { formatMoney } from '@/lib/format'
-import { splitInstrumentId } from '@/lib/instrument'
+import {computed, ref, watch} from 'vue'
+import {Loader2} from 'lucide-vue-next'
+import {marketApi} from '@/lib/services'
+import type {Candle} from '@/lib/types'
+import {formatMoney} from '@/lib/format'
+import {splitInstrumentId} from '@/lib/instrument'
 import PriceChart from '@/components/PriceChart.vue'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import {Card, CardContent} from '@/components/ui/card'
+import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string
@@ -24,7 +24,9 @@ const latestPrice = computed(() =>
   candles.value.length ? candles.value[candles.value.length - 1].close : null,
 )
 const priceChange = computed(() => {
-  if (candles.value.length < 2) return null
+  if (candles.value.length < 2) {
+      return null
+  }
   const first = candles.value[0].close
   const last = candles.value[candles.value.length - 1].close
   return last >= first ? 'up' : 'down'

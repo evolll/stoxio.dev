@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.collector.sina
 
+import java.nio.charset.Charset
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
-import java.nio.charset.Charset
 
 /**
  * REST client for Sina Finance's stock/index realtime quote feed.
@@ -19,6 +19,8 @@ import java.nio.charset.Charset
  *   - A-shares Shenzhen: sz000001
  *   - US stocks: gb_aapl
  *   - Indices: sh000001, sz399001
+ *
+ * @author RollW
  */
 @Service
 class SinaStockClient(

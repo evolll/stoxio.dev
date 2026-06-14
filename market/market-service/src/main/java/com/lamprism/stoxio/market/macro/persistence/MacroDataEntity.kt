@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.macro.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.macro.MacroDataPoint
-import tech.rollw.common.web.system.SystemResourceKind
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
 import jakarta.persistence.Column
@@ -14,11 +13,12 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import org.hibernate.annotations.Generated
-import org.hibernate.generator.EventType
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.hibernate.annotations.Generated
+import org.hibernate.generator.EventType
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Persistent storage for a macro-economic data observation. Maps to table macro_data, indexed on
@@ -28,6 +28,8 @@ import java.time.OffsetDateTime
  * Follows the dual-key pattern: an auto-increment [id] for internal joins and a stable
  * [resourceId] for external exposure. The macro domain model has no natural identifier, so the
  * resource id is generated at persistence time by a ResourceIdGenerator.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

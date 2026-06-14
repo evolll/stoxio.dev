@@ -13,6 +13,8 @@ import java.util.concurrent.ThreadLocalRandom
  *
  * Each upstream host should hold its OWN instance (eastmoney-push2, eastmoney-fund, tencent, sina) so
  * their cadences are independent rather than contending on a single global gate.
+ *
+ * @author RollW
  */
 class RateLimiter(
     permitsPerSecond: Double,

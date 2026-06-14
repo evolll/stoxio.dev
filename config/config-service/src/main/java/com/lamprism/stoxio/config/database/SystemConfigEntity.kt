@@ -1,13 +1,16 @@
 package com.lamprism.stoxio.config.database
 
 import com.lamprism.stoxio.DataEntity
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
+/**
+ * @author RollW
+ */
 @Entity
 @Table(name = "system_config")
 class SystemConfigEntity : DataEntity<String> {

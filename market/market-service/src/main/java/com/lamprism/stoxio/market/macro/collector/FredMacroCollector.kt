@@ -7,11 +7,11 @@ import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import java.math.BigDecimal
+import java.time.LocalDate
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
-import java.math.BigDecimal
-import java.time.LocalDate
 
 /**
  * Collects US macro-economic data from FRED (St. Louis Fed).
@@ -24,6 +24,8 @@ import java.time.LocalDate
  *
  * PMI is intentionally absent: FRED has no reliable free PMI series, so US PMI is unsupported and the
  * registry skips it rather than returning a wrong series.
+ *
+ * @author RollW
  */
 @Service
 class FredMacroCollector(

@@ -11,6 +11,8 @@ package com.lamprism.stoxio.market.collector.futures
  * Market ids: 101 metals and precious metals, 102 energy, 103 agriculture and financials,
  * 104 China-specific, 108 soft commodities, 109 LME-style L-prefixed, 110 MPM, 111 Japan (J-prefix),
  * 112 single-letter products.
+ *
+ * @author RollW
  */
 object GlobalFuturesExchangeResolver {
 

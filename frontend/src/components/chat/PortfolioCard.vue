@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { portfolioApi } from '@/lib/services'
-import type { Position, PortfolioSummary } from '@/lib/types'
-import { formatMoney, formatPercent, formatSignedMoney, trendClass } from '@/lib/format'
-import { Card, CardContent } from '@/components/ui/card'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {portfolioApi} from '@/lib/services'
+import type {PortfolioSummary, Position} from '@/lib/types'
+import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {Card, CardContent} from '@/components/ui/card'
 
 const emit = defineEmits<{ openPortfolio: [] }>()
 

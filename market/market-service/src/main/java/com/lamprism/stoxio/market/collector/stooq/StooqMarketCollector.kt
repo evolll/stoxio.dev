@@ -12,9 +12,9 @@ import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Last-resort daily-candle source for US stocks, backed by Stooq's keyless CSV history.
@@ -22,6 +22,8 @@ import java.time.LocalDate
  * Ordered last so it runs only when both the native overseas source (Yahoo) and the domestic sources
  * have failed to produce US-stock history. Stooq has no realtime feed, so it serves candles only and
  * never claims quote support. Daily bars are the only period Stooq exposes through this CSV endpoint.
+ *
+ * @author RollW
  */
 @Service
 @Order(60)

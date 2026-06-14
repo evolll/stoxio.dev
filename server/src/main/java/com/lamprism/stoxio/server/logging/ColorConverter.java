@@ -31,6 +31,8 @@ import java.util.Map;
 
 /**
  * Logback {@link CompositeConverter} to color output using the {@link AnsiOutput} class.
+ *
+ * @author RollW
  */
 public class ColorConverter extends CompositeConverter<ILoggingEvent> {
 

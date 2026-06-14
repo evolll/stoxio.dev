@@ -9,6 +9,8 @@ import org.springframework.web.client.RestClient
  * The datacenter-web endpoint returns paginated JSON reports for indicators like GDP, CPI, PPI,
  * PMI, M2 and LPR. Each report is identified by a reportName and returns an array of data rows
  * sorted by reporting date.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyMacroClient(

@@ -1,17 +1,19 @@
 package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import java.time.LocalDate
-import java.time.OffsetDateTime
 
 /**
  * Access to the quote table. Each instrument keeps at most one row per day, the latest snapshot for
  * that date. Inserting a new quote on the same day replaces the previous one, so the table grows
  * proportionally to (instruments x days) rather than (instruments x collection runs). Rows are keyed
  * by the canonical instrument code ("TYPE.code").
+ *
+ * @author RollW
  */
 @Component
 class QuoteRepository(

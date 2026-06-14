@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import {onBeforeUnmount, ref, type Ref, watch} from 'vue'
 
 /**
  * Drives scroll/load-more paging via an IntersectionObserver on a sentinel element placed at the

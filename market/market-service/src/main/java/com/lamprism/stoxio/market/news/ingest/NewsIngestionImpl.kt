@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional
  * without a URL is skipped (it cannot be deduplicated or linked). When an existing article is seen
  * with an earlier publish time the stored time is corrected. Symbol associations are written to the
  * join table so one article maps to many symbols without row duplication.
+ *
+ * @author RollW
  */
 @Service
 class NewsIngestionImpl(

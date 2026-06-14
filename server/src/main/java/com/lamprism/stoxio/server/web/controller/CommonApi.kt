@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * Composed annotation for common, unauthenticated controllers such as health. Binds the controller
  * to the /api/v1/common base path and marks it as a REST controller.
+ *
+ * @author RollW
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)

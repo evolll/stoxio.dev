@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
-import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 
 /**
  * Access to the watchlist_item table, including the lookups that back add, remove and list.
+ *
+ * @author RollW
  */
 @Component
 class WatchlistRepository(

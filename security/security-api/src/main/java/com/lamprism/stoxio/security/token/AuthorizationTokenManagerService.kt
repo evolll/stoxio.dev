@@ -18,10 +18,10 @@ package com.lamprism.stoxio.security.token
 
 import com.lamprism.stoxio.security.authorization.AuthorizationScope
 import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHierarchy
-import tech.rollw.common.web.AuthErrorCode
-import tech.rollw.common.web.system.AuthenticationException
 import java.time.Duration
 import java.util.UUID
+import tech.rollw.common.web.AuthErrorCode
+import tech.rollw.common.web.system.AuthenticationException
 
 /**
  * @author RollW

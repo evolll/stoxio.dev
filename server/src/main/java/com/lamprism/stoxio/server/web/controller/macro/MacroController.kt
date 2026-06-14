@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.server.web.controller.macro
 
-import tech.rollw.common.web.CommonErrorCode
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.macro.MacroIndicator
@@ -11,11 +10,14 @@ import com.lamprism.stoxio.server.web.controller.macro.model.MacroDataPointView
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
+import tech.rollw.common.web.CommonErrorCode
 
 /**
  * Macroeconomic data endpoints backed by the persisted read API. Restricted to authenticated
  * users. Every endpoint is scoped by an explicit region (CN, US, ...) since the same indicator is
  * served for more than one region.
+ *
+ * @author RollW
  */
 @Api
 class MacroController(

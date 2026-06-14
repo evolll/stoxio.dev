@@ -6,6 +6,8 @@ import com.lamprism.stoxio.market.board.BoardType
 /**
  * A board an instrument belongs to. Only the self-owned id, type and name are exposed; the upstream
  * source codes stay server-side.
+ *
+ * @author RollW
  */
 data class BoardView(
     val id: String,

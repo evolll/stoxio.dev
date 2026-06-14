@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.token;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.security.authorization.AuthorizationScope;
 import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHierarchyProvider;
+import space.lingu.NonNull;
 
 import java.util.Collection;
 import java.util.HashSet;

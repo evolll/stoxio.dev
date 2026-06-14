@@ -1,5 +1,5 @@
-import { apiGet } from '../api'
-import type { MacroDataPoint } from '../types'
+import {apiGet} from '../api'
+import type {MacroDataPoint} from '../types'
 
 /**
  * Macro endpoints are scoped by an explicit region (CN, US, ...): the same indicator is served for

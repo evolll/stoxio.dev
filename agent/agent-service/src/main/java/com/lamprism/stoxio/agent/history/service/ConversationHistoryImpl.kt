@@ -15,6 +15,9 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
+/**
+ * @author RollW
+ */
 @Service
 open class ConversationHistoryImpl(
     private val conversationRepository: ConversationRepository,

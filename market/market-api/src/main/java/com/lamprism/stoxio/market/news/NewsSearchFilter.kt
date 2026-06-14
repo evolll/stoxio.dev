@@ -13,6 +13,8 @@ import java.time.OffsetDateTime
  * @param source restrict to one upstream source name, or null for any source
  * @param fromTime keep only items published at or after this instant, or null for no lower bound
  * @param toTime keep only items published at or before this instant, or null for no upper bound
+ *
+ * @author RollW
  */
 data class NewsSearchFilter(
     val symbol: String? = null,

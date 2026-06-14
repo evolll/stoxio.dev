@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.security.authentication.login;
 
-import org.springframework.context.ApplicationEvent;
-import space.lingu.NonNull;
 import com.lamprism.stoxio.RequestMetadata;
 import com.lamprism.stoxio.user.UserIdentity;
+import org.springframework.context.ApplicationEvent;
+import space.lingu.NonNull;
 
 /**
  * @author RollW

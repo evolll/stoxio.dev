@@ -2,10 +2,10 @@ package com.lamprism.stoxio.market.collector.fund
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
-import java.time.Duration
 
 /**
  * The authoritative catalog of open-ended funds, sourced from EastMoney's full fund list
@@ -16,6 +16,8 @@ import java.time.Duration
  * whose Classify field is blank falls through to a stock type. Membership in this catalog is a
  * definitive "is a fund" signal that fixes the misclassification, and the same data backs an offline
  * fund search. The list is large but static within a day, so it is fetched once and cached.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyFundCatalog(

@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.GetMapping
 /**
  * Liveness endpoint open to all callers. Part of the common surface so load balancers and probes
  * can reach it without authentication.
+ *
+ * @author RollW
  */
 @CommonApi
 class HealthController {

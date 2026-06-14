@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-import { adminApi } from '@/lib/services'
-import type { ConfigItemVo } from '@/lib/types'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { Loader2, RotateCcw, Save } from 'lucide-vue-next'
+import {computed, onMounted, reactive, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {toast} from 'vue-sonner'
+import {adminApi} from '@/lib/services'
+import type {ConfigItemVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
+import {Badge} from '@/components/ui/badge'
+import {Loader2, RotateCcw, Save} from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -20,7 +20,9 @@ const saving = ref(false)
 
 const hasChanges = computed(() =>
   items.value.some((it) => {
-    if (it.secret) return drafts[it.key]?.length > 0
+    if (it.secret) {
+        return drafts[it.key]?.length > 0
+    }
     return drafts[it.key] !== originals[it.key]
   }),
 )
@@ -44,10 +46,14 @@ async function load() {
 
 async function saveAll() {
   const changed = items.value.filter((it) => {
-    if (it.secret) return drafts[it.key]?.length > 0
+    if (it.secret) {
+        return drafts[it.key]?.length > 0
+    }
     return drafts[it.key] !== originals[it.key]
   })
-  if (changed.length === 0) return
+  if (changed.length === 0) {
+      return
+  }
   saving.value = true
   try {
     for (const item of changed) {

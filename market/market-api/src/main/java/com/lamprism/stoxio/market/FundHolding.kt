@@ -15,6 +15,8 @@ import java.math.BigDecimal
  * @param shares the number of shares held, in tens of thousands as disclosed, when available
  * @param marketValue the position market value as disclosed, when available
  * @param quarter the reporting period label (for example "2024年1季度股票投资明细")
+ *
+ * @author RollW
  */
 data class FundHolding(
     val code: String,

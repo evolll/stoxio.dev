@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service
  *
  * The feed only returns a headline and short intro. For each item with a URL, the full article
  * body is fetched from the article page.
+ *
+ * @author RollW
  */
 @Service
 class SinaNewsCollector(
@@ -33,7 +35,9 @@ class SinaNewsCollector(
 
     private fun fetch(category: NewsCategory, limit: Int): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
-        if (safeLimit == 0) return emptyList()
+        if (safeLimit == 0) {
+            return emptyList()
+        }
         val body = runCatching { client.fetchRoll(safeLimit) }
             .onFailure { e -> logger.warn("Sina news feed failed: {}", e.message) }
             .getOrNull() ?: return emptyList()
@@ -46,7 +50,9 @@ class SinaNewsCollector(
         val fullContent = runCatching { client.fetchArticleContent(url) }
             .onFailure { e -> logger.debug("Sina article fetch failed for {}: {}", url, e.message) }
             .getOrNull()
-        if (fullContent.isNullOrEmpty()) return news
+        if (fullContent.isNullOrEmpty()) {
+            return news
+        }
         return news.copy(
             content = fullContent,
             summary = summarize(fullContent),

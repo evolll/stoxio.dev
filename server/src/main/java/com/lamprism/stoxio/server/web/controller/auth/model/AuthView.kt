@@ -6,6 +6,8 @@ import com.lamprism.stoxio.user.Role
 /**
  * Authentication view returned by login. Carries the signed token plus the minimal identity the
  * client needs, and never exposes secret material.
+ *
+ * @author RollW
  */
 data class AuthView(
     val userId: Long,

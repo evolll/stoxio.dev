@@ -11,6 +11,8 @@ import org.springframework.web.client.RestClient
  * The response is a JavaScript assignment `var apidata={ content:"<html table>", ... };` whose
  * content field is an HTML fragment of one or more quarterly holding tables, so the body is fetched
  * as a plain string and the table is extracted by [EastMoneyFundHoldingParser].
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyFundHoldingClient(

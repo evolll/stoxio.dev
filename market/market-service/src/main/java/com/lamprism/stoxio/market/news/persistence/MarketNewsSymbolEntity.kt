@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.news.persistence
 
 import com.lamprism.stoxio.DataEntity
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -13,12 +12,15 @@ import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Join table linking one stored article to one instrument symbol. A single article can be
  * associated with many symbols without duplicating the article row.
  *
  * This is internal data, so it uses a simple auto-increment primary key.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

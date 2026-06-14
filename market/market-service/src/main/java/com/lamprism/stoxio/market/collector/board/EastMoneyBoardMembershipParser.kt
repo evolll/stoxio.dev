@@ -11,6 +11,8 @@ import tools.jackson.databind.ObjectMapper
  * `BOARD_CODE` that becomes the upstream code "BK" + zero-padded board code (for example board code
  * "438" maps to "BK0438"). Parsing is defensive so a malformed element is skipped rather than
  * failing the whole response.
+ *
+ * @author RollW
  */
 @Component
 class EastMoneyBoardMembershipParser(

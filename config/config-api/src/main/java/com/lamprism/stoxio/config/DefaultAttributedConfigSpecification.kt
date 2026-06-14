@@ -2,6 +2,8 @@ package com.lamprism.stoxio.config
 
 /**
  * Concrete [AttributedConfigSpecification] backed by plain constructor arguments.
+ *
+ * @author RollW
  */
 data class DefaultAttributedConfigSpecification<T, V>(
     override val key: ConfigKey<T, V>,

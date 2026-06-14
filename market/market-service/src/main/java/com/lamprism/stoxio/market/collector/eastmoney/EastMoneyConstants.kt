@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter
  * These values were duplicated across the per-type collectors before they were merged into a single
  * provider collector. Centralizing them keeps the field codes and secid prefixes in one place so a
  * future upstream tweak stays local.
+ *
+ * @author RollW
  */
 object EastMoneyConstants {
 

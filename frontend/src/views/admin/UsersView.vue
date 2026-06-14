@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-import { adminApi } from '@/lib/services'
-import type { UserVo, UserRole } from '@/lib/types'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Loader2 } from 'lucide-vue-next'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {toast} from 'vue-sonner'
+import {adminApi} from '@/lib/services'
+import type {UserRole, UserVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
+import {Badge} from '@/components/ui/badge'
+import {Loader2} from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -27,15 +27,25 @@ async function load() {
 }
 
 function statusText(u: UserVo): string {
-  if (u.canceled) return t('admin.statusCanceled')
-  if (u.locked) return t('admin.statusLocked')
-  if (!u.enabled) return t('admin.statusDisabled')
+  if (u.canceled) {
+      return t('admin.statusCanceled')
+  }
+  if (u.locked) {
+      return t('admin.statusLocked')
+  }
+  if (!u.enabled) {
+      return t('admin.statusDisabled')
+  }
   return t('admin.statusActive')
 }
 
 function statusVariant(u: UserVo): 'default' | 'secondary' | 'destructive' | 'outline' {
-  if (u.canceled || !u.enabled) return 'destructive'
-  if (u.locked) return 'outline'
+  if (u.canceled || !u.enabled) {
+      return 'destructive'
+  }
+  if (u.locked) {
+      return 'outline'
+  }
   return 'secondary'
 }
 
@@ -50,7 +60,9 @@ async function toggleEnabled(u: UserVo) {
 }
 
 async function changeRole(u: UserVo, role: UserRole) {
-  if (role === u.role) return
+  if (role === u.role) {
+      return
+  }
   try {
     const updated = await adminApi.setUserRole(u.userId, role)
     Object.assign(u, updated)

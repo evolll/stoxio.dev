@@ -3,6 +3,9 @@ package com.lamprism.stoxio.agent.history
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 
+/**
+ * @author RollW
+ */
 interface ConversationHistory {
 
     fun startConversation(userId: Long, title: String): ConversationSummary

@@ -11,9 +11,9 @@ import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 
 /**
  * Collects US stock quotes from FinnHub, the highest-priority source for [InstrumentType.STOCK_US].
@@ -27,6 +27,8 @@ import java.time.LocalDate
  * 403 on the free tier, so [supportsCandles] is always false and historical bars are left to the
  * keyless overseas collectors. The collector also stands down entirely when no API key is configured
  * or the overseas master switch is off, so an unconfigured deployment simply skips it without error.
+ *
+ * @author RollW
  */
 @Service
 @Order(5)

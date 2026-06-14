@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.user.configuration;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import com.lamprism.stoxio.user.filter.UserInfoFilter;
 import com.lamprism.stoxio.user.filter.UserInfoFilterChain;
 import com.lamprism.stoxio.user.filter.UserInfoFormatValidateFilter;
 import com.lamprism.stoxio.user.filter.UserInfoSensitiveWordFilter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 /**
  * @author RollW

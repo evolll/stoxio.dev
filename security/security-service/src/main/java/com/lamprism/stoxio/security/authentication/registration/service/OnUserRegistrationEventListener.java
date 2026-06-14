@@ -17,14 +17,24 @@
 package com.lamprism.stoxio.security.authentication.registration.service;
 
 import com.google.common.base.Strings;
+import com.lamprism.stoxio.security.authentication.VerifiableToken;
+import com.lamprism.stoxio.security.authentication.registration.OnUserRegistrationEvent;
+import com.lamprism.stoxio.security.authentication.registration.RegisterTokenProvider;
+import com.lamprism.stoxio.user.AttributedUser;
+import com.lamprism.stoxio.web.ExternalEndpointProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-// TODO: push module not yet available in stoxio
-// import org.springframework.boot.autoconfigure.mail.MailProperties;
 import org.springframework.context.ApplicationListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import space.lingu.NonNull;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+
+// TODO: push module not yet available in stoxio
+// import org.springframework.boot.autoconfigure.mail.MailProperties;
 // TODO: push module not yet available in stoxio
 // import com.lamprism.stoxio.push.HtmlMessageBuilder;
 // import com.lamprism.stoxio.push.PushMessageBody;
@@ -33,16 +43,6 @@ import space.lingu.NonNull;
 // import com.lamprism.stoxio.push.PushType;
 // import com.lamprism.stoxio.push.mail.MailConfigKeys;
 // import com.lamprism.stoxio.push.mail.MailPushUser;
-import com.lamprism.stoxio.security.authentication.VerifiableToken;
-import com.lamprism.stoxio.security.authentication.registration.OnUserRegistrationEvent;
-import com.lamprism.stoxio.security.authentication.registration.RegisterTokenProvider;
-import com.lamprism.stoxio.user.AttributedUser;
-import com.lamprism.stoxio.web.ExternalEndpointProvider;
-
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Properties;
 
 /**
  * @author RollW

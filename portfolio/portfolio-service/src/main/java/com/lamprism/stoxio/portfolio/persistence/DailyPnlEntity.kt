@@ -15,6 +15,8 @@ import java.time.OffsetDateTime
 /**
  * Pre-computed daily P/L for one instrument in a user's portfolio on a single date, stored in the
  * instrument's native currency. Aggregation and currency conversion happen at query time.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

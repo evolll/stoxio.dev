@@ -23,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional
  * collectors are pure fetchers, so the scheduler owns persistence — it generates the resource id and
  * stores idempotently. Region and indicator sets are read at run time so a config change takes
  * effect without a redeploy.
+ *
+ * @author RollW
  */
 @Service
 class MacroCollectScheduler(

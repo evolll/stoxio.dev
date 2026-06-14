@@ -2,11 +2,11 @@ package com.lamprism.stoxio.market.collector.finnhub
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
-import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Translates FinnHub `/quote` JSON into a unified [Quote].
@@ -15,6 +15,8 @@ import java.time.ZoneOffset
  * change, `h` high, `l` low, `o` open, `pc` previous close, `t` UNIX-seconds timestamp. FinnHub US
  * quotes are always in USD. Parsing is defensive: a missing or zero current price yields null so the
  * caller can fall through to the next source rather than persisting a dead snapshot.
+ *
+ * @author RollW
  */
 @Component
 class FinnHubQuoteParser(

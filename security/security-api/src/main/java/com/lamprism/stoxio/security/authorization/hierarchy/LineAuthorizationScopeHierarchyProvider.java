@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.security.authorization.hierarchy;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.security.authorization.AuthorizationScope;
 import com.lamprism.stoxio.security.authorization.LineAuthorizationScope;
+import space.lingu.NonNull;
 
 import java.util.Collection;
 import java.util.HashSet;

@@ -7,6 +7,8 @@ package com.lamprism.stoxio.market.macro
  * upstream for one region (EastMoney for China, FRED for the United States) and advertises which
  * (region, indicator) pairs it serves through [supports]. Callers depend only on this interface, so
  * adding a region or source registers a new bean without touching them.
+ *
+ * @author RollW
  */
 interface MacroCollector {
 

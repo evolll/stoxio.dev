@@ -18,8 +18,8 @@ package com.lamprism.stoxio.common.data.generator;
 
 import com.github.f4b6a3.ulid.Ulid;
 import com.github.f4b6a3.ulid.UlidCreator;
-import org.springframework.stereotype.Service;
 import com.lamprism.stoxio.common.data.ResourceIdGenerator;
+import org.springframework.stereotype.Service;
 import tech.rollw.common.web.system.SystemResourceKind;
 
 /**

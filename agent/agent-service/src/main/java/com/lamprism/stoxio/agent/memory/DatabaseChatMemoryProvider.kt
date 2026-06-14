@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component
 /**
  * Supplies a chat memory per memory id, backed by the database store. Declaring this bean is enough
  * for the AI service to pick it up; the advisor interface is left untouched.
+ *
+ * @author RollW
  */
 @Component
 class DatabaseChatMemoryProvider(

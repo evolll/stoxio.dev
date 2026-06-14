@@ -3,6 +3,8 @@ package com.lamprism.stoxio.config
 /**
  * Configuration value that keeps every contributing source layer. The effective value is the
  * non-null layer with the highest source priority.
+ *
+ * @author RollW
  */
 class LayeredConfigValue<T, V>(
     override val specification: ConfigSpecification<T, V>,

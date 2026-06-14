@@ -16,9 +16,9 @@
 
 package com.lamprism.stoxio.user;
 
-import space.lingu.NonNull;
 import com.lamprism.stoxio.DataEntity;
 import com.lamprism.stoxio.LongEntityBuilder;
+import space.lingu.NonNull;
 import tech.rollw.common.web.system.SystemResourceKind;
 
 import java.time.OffsetDateTime;
@@ -135,7 +135,9 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
+        if (this == o) {
+            return true;
+        }
         if (o == null || getClass() != o.getClass()) return false;
         User user = (User) o;
         return registerTime == user.registerTime && enabled == user.enabled && locked == user.locked && canceled == user.canceled && Objects.equals(id, user.id) && Objects.equals(username, user.username) && Objects.equals(password, user.password) && role == user.role && Objects.equals(email, user.email) && Objects.equals(phone, user.phone);

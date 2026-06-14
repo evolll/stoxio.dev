@@ -1,14 +1,16 @@
 package com.lamprism.stoxio.market.collector.eastmoney
 
-import tools.jackson.databind.ObjectMapper
 import com.github.benmanes.caffeine.cache.Caffeine
+import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.time.Duration
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Resolves the EastMoney market prefix for a stock symbol by querying the search suggest API.
  * The result is cached for 1 hour so repeated lookups for the same symbol do not hit upstream.
+ *
+ * @author RollW
  */
 @Component
 class ExchangeResolver(
@@ -46,10 +48,14 @@ class ExchangeResolver(
         }.getOrNull() ?: return "$NASDAQ_PREFIX.$symbol"
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return "$NASDAQ_PREFIX.$symbol"
         val data = root.path("QuotationCodeTable").path("Data")
-        if (!data.isArray || data.isEmpty) return "$NASDAQ_PREFIX.$symbol"
+        if (!data.isArray || data.isEmpty) {
+            return "$NASDAQ_PREFIX.$symbol"
+        }
 
         val candidates = data.filter { it.path("Code").asString("") == symbol }
-        if (candidates.isEmpty()) return "$NASDAQ_PREFIX.$symbol"
+        if (candidates.isEmpty()) {
+            return "$NASDAQ_PREFIX.$symbol"
+        }
 
         if (preferIndex) {
             val indexMatch = candidates.firstOrNull {
@@ -59,13 +65,17 @@ class ExchangeResolver(
             }
             if (indexMatch != null) {
                 val quoteId = indexMatch.path("QuoteID").asString("")
-                if (quoteId.isNotEmpty()) return quoteId
+                if (quoteId.isNotEmpty()) {
+                    return quoteId
+                }
             }
         }
 
         val match = candidates.first()
         val quoteId = match.path("QuoteID").asString("")
-        if (quoteId.isNotEmpty()) return quoteId
+        if (quoteId.isNotEmpty()) {
+            return quoteId
+        }
         return "$NASDAQ_PREFIX.$symbol"
     }
 

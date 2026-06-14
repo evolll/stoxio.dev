@@ -1,27 +1,38 @@
 <script setup lang="ts">
 // Unified app navigation bar used across all main pages.
 // All sections are always visible: logo, search, marquee, currency, settings menu.
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
 import {
-  TrendingUp, Search, Moon, Sun, ArrowUpDown, LogOut,
-  Settings, UserCog, Check, Languages, Loader2,
+    ArrowUpDown,
+    Check,
+    Languages,
+    Loader2,
+    LogOut,
+    Moon,
+    Search,
+    Settings,
+    Sun,
+    TrendingUp,
+    UserCog,
 } from 'lucide-vue-next'
-import { usePrefsStore } from '@/stores/prefs'
-import { useAuthStore } from '@/stores/auth'
-import { userApi } from '@/lib/services'
-import type { AppLocale } from '@/i18n'
-import type { AcceptableValue } from 'reka-ui'
+import {usePrefsStore} from '@/stores/prefs'
+import {useAuthStore} from '@/stores/auth'
+import {userApi} from '@/lib/services'
+import type {AppLocale} from '@/i18n'
+import type {AcceptableValue} from 'reka-ui'
 import MarketMarquee from '@/components/MarketMarquee.vue'
-import { Button } from '@/components/ui/button'
+import {Button} from '@/components/ui/button'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -39,13 +50,17 @@ const updatingCurrency = ref(false)
 onMounted(async () => {
   try {
     const p = await userApi.getPreferences()
-    if (p?.currency) prefs.setDisplayCurrency(p.currency)
+    if (p?.currency) {
+        prefs.setDisplayCurrency(p.currency)
+    }
   } catch { /* Non-fatal */ }
 })
 
 async function changeCurrency(value: AcceptableValue) {
   const currency = typeof value === 'string' ? value : ''
-  if (!currency || currency === prefs.displayCurrency) return
+  if (!currency || currency === prefs.displayCurrency) {
+      return
+  }
   updatingCurrency.value = true
   const previous = prefs.displayCurrency
   prefs.setDisplayCurrency(currency)

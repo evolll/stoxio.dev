@@ -6,6 +6,8 @@ package com.lamprism.stoxio.market.news
  * This is the seam that isolates the AKShare-to-Java rewrite of the news endpoints: each
  * implementation talks to one concrete upstream for one or more categories. The rest of the system
  * depends only on this interface, so adding or replacing a source never touches callers.
+ *
+ * @author RollW
  */
 interface NewsCollector {
 

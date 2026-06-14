@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component
 /**
  * Access to the transaction_record table. Transactions are append-only: each buy or sell creates a
  * new row that is never updated.
+ *
+ * @author RollW
  */
 @Component
 class TransactionRecordRepository(

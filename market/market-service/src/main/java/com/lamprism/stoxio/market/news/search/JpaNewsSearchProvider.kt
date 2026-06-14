@@ -9,11 +9,11 @@ import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity_
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
 import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolRepository
 import jakarta.persistence.criteria.Predicate
-import org.springframework.data.jpa.domain.Specification
-import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.Locale
+import org.springframework.data.jpa.domain.Specification
+import org.springframework.stereotype.Component
 
 /**
  * Default, database-portable news search backed by JPA.
@@ -28,6 +28,8 @@ import java.util.Locale
  * This is the *Provider seam (mirroring HoldingProvider and ExchangeRateProvider): a future
  * PgVectorNewsSearchProvider or EmbeddingNewsSearchProvider can implement [NewsSearchProvider] with
  * semantic ranking and replace this without touching callers.
+ *
+ * @author RollW
  */
 @Component
 class JpaNewsSearchProvider(
@@ -112,7 +114,9 @@ class JpaNewsSearchProvider(
     }
 
     private fun occurrences(haystack: String, term: String): Int {
-        if (term.isEmpty()) return 0
+        if (term.isEmpty()) {
+            return 0
+        }
         var count = 0
         var index = haystack.indexOf(term)
         while (index >= 0) {

@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.collector.yahoo
 
-import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import java.net.URI
 import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 
 /**
  * REST client for the Yahoo Finance chart endpoint (query1.finance.yahoo.com).
@@ -12,6 +12,8 @@ import java.net.URLEncoder
  * series (in `timestamp[]` + `indicators.quote[0]`), so one call serves quotes and candles. The
  * endpoint is keyless. It is used for US stocks, cryptocurrencies and indices, which the domestic
  * sources cover only by routing through Chinese mappings.
+ *
+ * @author RollW
  */
 @Service
 class YahooMarketClient(

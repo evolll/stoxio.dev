@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component
  * COLLECT_CRON drives the scheduled collection cadence, REGIONS lists the economic regions the
  * scheduler refreshes, and ENABLED_INDICATORS lists the indicators. The scheduler collects the cross
  * product of regions and indicators and the registry skips pairs no source supports.
+ *
+ * @author RollW
  */
 @Component
 class MacroConfigKeys : ConfigSpecificationSupplier {

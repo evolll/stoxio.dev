@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonInclude
 /**
  * One content block within a chat message. An assistant message's content is an ordered list of
  * these blocks, representing the full trace of a turn: thinking, tool calls/results, and text.
+ *
+ * @author RollW
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ContentBlock(

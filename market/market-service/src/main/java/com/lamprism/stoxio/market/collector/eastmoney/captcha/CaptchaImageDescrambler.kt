@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
+import com.lamprism.stoxio.market.collector.eastmoney.captcha.CaptchaImageDescrambler.Companion.STRIP_WIDTH
 import java.awt.image.BufferedImage
 
 /**
@@ -22,6 +23,8 @@ import java.awt.image.BufferedImage
  *  - Display slots fill the top row for `l in 0..25` and the bottom row for `l in 26..51`.
  *
  * Note the source x also includes the `+1` px offset the original CSS uses (`a[l]%26*12 + 1`).
+ *
+ * @author RollW
  */
 class CaptchaImageDescrambler {
 

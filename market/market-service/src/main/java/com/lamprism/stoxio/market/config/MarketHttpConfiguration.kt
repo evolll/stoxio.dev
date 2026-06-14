@@ -17,6 +17,8 @@ import org.springframework.web.client.RestClient
 /**
  * Supplies the shared [RestClient] backed by Apache HttpClient 5. Configured with browser-like
  * headers, connection pooling, and sensible timeouts.
+ *
+ * @author RollW
  */
 @Configuration
 class MarketHttpConfiguration(

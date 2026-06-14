@@ -16,6 +16,8 @@ import org.springframework.web.client.RestClient
  * - Chinese A-shares: `sh600519`, `sz000001`
  * - US stocks: `usAAPL`, `usTSLA`
  * - HK stocks: `hk00700`
+ *
+ * @author RollW
  */
 @Service
 class TencentKlineClient(

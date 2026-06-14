@@ -17,8 +17,8 @@
 package com.lamprism.stoxio.security.token
 
 import com.lamprism.stoxio.security.authorization.AuthorizationScope
-import tech.rollw.common.web.system.AuthenticationException
 import java.time.Duration
+import tech.rollw.common.web.system.AuthenticationException
 
 /**
  * Represents a provider for creating and parsing authorization tokens.

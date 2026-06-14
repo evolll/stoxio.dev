@@ -2,7 +2,6 @@ package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.portfolio.TransactionType
-import tech.rollw.common.web.system.SystemResourceKind
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -14,10 +13,13 @@ import jakarta.persistence.Table
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Audit log of every portfolio transaction. Immutable once created: new rows are inserted on buy
  * and sell, existing rows are never updated.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

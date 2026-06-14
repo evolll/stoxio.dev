@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClient
  * an `ssbk` array of the stock's boards. The reachable per-stock source does not tag a board as
  * industry or concept, so the parser records every board untyped and the upstream board code is kept
  * as a per-source mapping.
+ *
+ * @author RollW
  */
 @Service
 class EastMoneyBoardMembershipClient(

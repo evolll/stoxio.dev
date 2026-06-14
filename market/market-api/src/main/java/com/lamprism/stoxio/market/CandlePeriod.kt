@@ -2,6 +2,8 @@ package com.lamprism.stoxio.market
 
 /**
  * Candle period identifiers matching the EastMoney push2 klt parameter.
+ *
+ * @author RollW
  */
 enum class CandlePeriod(val klt: String, val label: String) {
     MIN_1("1", "1min"),

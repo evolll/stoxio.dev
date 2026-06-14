@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.market.board
 
-import java.time.LocalDate
-
 /**
  * Read-side API for board classification: which boards an instrument belongs to, and a board's
  * stored end-of-day series.
@@ -9,6 +7,8 @@ import java.time.LocalDate
  * Membership is resolved from stored data, refreshing from upstream on a miss so a never-seen
  * instrument still gets its boards. All ids exchanged here are self-owned ("BOARD_TYPE.slug"); the
  * upstream board codes stay internal to the collector and storage.
+ *
+ * @author RollW
  */
 interface BoardQuery {
 

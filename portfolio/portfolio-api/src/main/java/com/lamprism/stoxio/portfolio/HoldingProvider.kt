@@ -6,6 +6,8 @@ import java.time.OffsetDateTime
 /**
  * Manages a user's virtual holdings. All external operations use the canonical instrument id;
  * internal lot ids are an implementation detail never exposed to callers.
+ *
+ * @author RollW
  */
 interface HoldingProvider {
 

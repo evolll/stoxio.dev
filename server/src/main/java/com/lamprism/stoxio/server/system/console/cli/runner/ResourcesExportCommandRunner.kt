@@ -16,11 +16,6 @@
 
 package com.lamprism.stoxio.server.system.console.cli.runner
 
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
-import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
-import org.springframework.core.io.ClassPathResource
-import org.springframework.core.io.Resource
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import com.lamprism.stoxio.server.system.console.CommandSpecification
 import com.lamprism.stoxio.server.system.console.SimpleCommandOption
 import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification
@@ -34,6 +29,11 @@ import java.nio.charset.StandardCharsets
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.springframework.core.io.ClassPathResource
+import org.springframework.core.io.Resource
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 
 /**
  * Command runner for exporting embedded resources from the classpath.
@@ -150,7 +150,9 @@ class ResourcesExportCommandRunner : CommandRunner {
         outputStream.use {
             resources.forEach { resource ->
                 val relativePath = getRelativePath(assetResource, resource) ?: return@forEach
-                if (!resource.isReadable) return@forEach
+                if (!resource.isReadable) {
+                    return@forEach
+                }
 
                 exporter.addEntry(relativePath, resource)
                 context.printStream.println("Added to archive: $relativePath")

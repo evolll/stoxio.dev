@@ -8,6 +8,8 @@ import com.lamprism.stoxio.market.InstrumentType
  * Stooq suffixes US tickers with `.us` (for example `aapl.us`) and serves them lower-cased. Only US
  * stocks are mapped here; Stooq has no useful free crypto or A-share daily history for this platform,
  * so other types return null and the collector advertises no support for them.
+ *
+ * @author RollW
  */
 object StooqSymbolFormat {
 

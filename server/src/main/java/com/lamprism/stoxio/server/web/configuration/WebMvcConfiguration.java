@@ -21,7 +21,6 @@ import com.lamprism.stoxio.server.web.configuration.json.ErrorCodeSerializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.ErrorCodeFinderChain;
 
 /**

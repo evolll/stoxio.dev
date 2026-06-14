@@ -1,10 +1,5 @@
-import { apiGet, apiPut } from '../api'
-import type {
-  UserVo,
-  ChangePasswordRequest,
-  UpdateEmailRequest,
-  UserPreferences,
-} from '../types'
+import {apiGet, apiPut} from '../api'
+import type {ChangePasswordRequest, UpdateEmailRequest, UserPreferences, UserVo,} from '../types'
 
 export const userApi = {
   me: () => apiGet<UserVo>('/me'),

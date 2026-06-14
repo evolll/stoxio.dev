@@ -16,11 +16,6 @@
 
 package com.lamprism.stoxio.security.authentication.adapter;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import com.lamprism.stoxio.security.authorization.AuthorizationScope;
 import com.lamprism.stoxio.security.authorization.PrivilegedUser;
 import com.lamprism.stoxio.security.authorization.PrivilegedUserProvider;
@@ -34,6 +29,11 @@ import com.lamprism.stoxio.security.token.TokenFormat;
 import com.lamprism.stoxio.security.token.TokenSubject;
 import com.lamprism.stoxio.security.token.TokenSubjectSignKeyProvider;
 import com.lamprism.stoxio.security.token.TokenType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import tech.rollw.common.web.CommonRuntimeException;
 
 import java.util.Collection;

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Compact index board showing major A-share, US, and HK indices.
 // Fetches quotes in parallel and renders a grid of clickable items.
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { TrendingUp, TrendingDown } from 'lucide-vue-next'
-import { marketApi } from '@/lib/services'
-import type { Quote } from '@/lib/types'
-import { formatMoney, formatPercent, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {TrendingDown, TrendingUp} from 'lucide-vue-next'
+import {marketApi} from '@/lib/services'
+import type {Quote} from '@/lib/types'
+import {formatMoney, formatPercent, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
 const router = useRouter()

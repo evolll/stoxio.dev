@@ -10,6 +10,8 @@ import java.time.LocalDate
  * layer) so this module stays independent of the user module. Positions whose rate to the display
  * currency is unavailable keep their native-currency value and are flagged, rather than being summed
  * across currencies.
+ *
+ * @author RollW
  */
 interface PortfolioAnalyzer {
 

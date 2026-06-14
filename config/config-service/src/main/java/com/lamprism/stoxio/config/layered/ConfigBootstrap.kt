@@ -7,16 +7,18 @@ import com.lamprism.stoxio.config.ConfigSpecificationSupplier
 import com.lamprism.stoxio.config.database.DatabaseConfigProvider
 import com.lamprism.stoxio.config.source.EnvironmentConfigReader
 import com.lamprism.stoxio.config.source.TomlConfigReader
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Primary
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
 
 /**
  * Spring configuration class that bootstraps the configuration system.
  * Collects all [ConfigSpecificationSupplier] beans and wires the [CombinedConfigProvider].
+ *
+ * @author RollW
  */
 @Configuration
 class ConfigBootstrap {

@@ -7,6 +7,8 @@ package com.lamprism.stoxio.agent.tools
  * @param id the canonical "TYPE.code" instrument id to pass to other tools
  * @param type the instrument type name
  * @param name the human-readable instrument name
+ *
+ * @author RollW
  */
 data class InstrumentMatch(
     val id: String,

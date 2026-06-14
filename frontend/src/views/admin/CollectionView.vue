@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Admin collection panel: data-freshness timestamps plus a manual trigger that
 // runs the quote and news collectors once (POST /admin/collection/trigger).
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { toast } from 'vue-sonner'
-import { RefreshCw, Loader2 } from 'lucide-vue-next'
-import { adminApi } from '@/lib/services'
-import type { CollectionStatusVo } from '@/lib/types'
-import { Button } from '@/components/ui/button'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {toast} from 'vue-sonner'
+import {Loader2, RefreshCw} from 'lucide-vue-next'
+import {adminApi} from '@/lib/services'
+import type {CollectionStatusVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
 
 const { t } = useI18n()
 
@@ -23,7 +23,9 @@ const statusItems = [
 ] as const
 
 function formatTime(value: string | null | undefined): string {
-  if (!value) return t('admin.never')
+  if (!value) {
+      return t('admin.never')
+  }
   const d = new Date(value)
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString()
 }

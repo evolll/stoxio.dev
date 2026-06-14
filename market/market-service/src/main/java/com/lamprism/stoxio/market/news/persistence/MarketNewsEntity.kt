@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.news.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.news.MarketNews
-import tech.rollw.common.web.system.SystemResourceKind
 import com.lamprism.stoxio.market.news.NewsCategory
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -15,9 +14,10 @@ import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import java.time.OffsetDateTime
 import org.hibernate.annotations.Generated
 import org.hibernate.generator.EventType
-import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Persistent storage for a normalized news item. Deduplication is based on the URL column
@@ -25,6 +25,8 @@ import java.time.OffsetDateTime
  *
  * Symbol associations live in the market_news_symbol join table so one article maps to many
  * symbols with no row duplication.
+ *
+ * @author RollW
  */
 @Entity
 @Table(

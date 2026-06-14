@@ -1,27 +1,20 @@
 <script setup lang="ts">
 // Dashboard: portfolio summary, macro strip, positions/watchlist, news feed.
-import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { RefreshCw, TrendingUp, MessageSquare, Search } from 'lucide-vue-next'
-import { portfolioApi, marketApi, macroApi, newsApi } from '@/lib/services'
-import type { PortfolioSummary, Position, WatchlistItem, Quote, MacroDataPoint, NewsItem } from '@/lib/types'
-import { formatMoney, formatPercent, formatSignedMoney, formatNumber, trendClass } from '@/lib/format'
-import { usePrefsStore } from '@/stores/prefs'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
+import {onMounted, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
+import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
+import type {MacroDataPoint, NewsItem, PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
+import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {usePrefsStore} from '@/stores/prefs'
+import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
+import {Button} from '@/components/ui/button'
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table'
+import {Badge} from '@/components/ui/badge'
 
-import { splitInstrumentId } from '@/lib/instrument'
+import {splitInstrumentId} from '@/lib/instrument'
 
 const router = useRouter()
 const { t } = useI18n()

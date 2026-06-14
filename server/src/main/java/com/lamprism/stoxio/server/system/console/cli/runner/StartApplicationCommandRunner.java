@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.server.system.console.cli.runner;
 
-import org.springframework.context.ApplicationContext;
 import com.lamprism.stoxio.server.system.console.CommandGroups;
 import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification;
 import com.lamprism.stoxio.server.system.console.cli.CommandRunContext;
+import org.springframework.context.ApplicationContext;
 
 import java.util.Map;
 

@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component
  *
  * COLLECT_CRON drives the scheduled collection cadence. All registered instruments are collected
  * automatically without explicit symbol configuration.
+ *
+ * @author RollW
  */
 @Component
 class MarketConfigKeys : ConfigSpecificationSupplier {

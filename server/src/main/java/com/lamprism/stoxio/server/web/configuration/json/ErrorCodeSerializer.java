@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.server.web.configuration.json;
 
+import tech.rollw.common.web.ErrorCode;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ser.std.StdSerializer;
-import tech.rollw.common.web.ErrorCode;
 
 /**
  * @author RollW

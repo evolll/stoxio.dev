@@ -4,6 +4,9 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.portfolio.Holding
 import java.math.BigDecimal
 
+/**
+ * @author RollW
+ */
 data class HoldingView(
     val instrumentId: String,
     val quantity: BigDecimal,

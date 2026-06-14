@@ -5,6 +5,8 @@ import java.time.OffsetDateTime
 
 /**
  * Web-layer projection of a [WatchlistItem].
+ *
+ * @author RollW
  */
 data class WatchlistItemView(
     val instrumentId: String,

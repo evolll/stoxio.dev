@@ -16,10 +16,10 @@
 
 package com.lamprism.stoxio.user.repository
 
-import org.springframework.data.jpa.domain.Specification
-import org.springframework.stereotype.Repository
 import com.lamprism.stoxio.common.data.CommonRepository
 import java.util.Optional
+import org.springframework.data.jpa.domain.Specification
+import org.springframework.stereotype.Repository
 
 /**
  * @author RollW

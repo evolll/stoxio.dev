@@ -16,14 +16,14 @@
 
 package com.lamprism.stoxio.config
 
-import org.apache.commons.text.WordUtils
-import com.lamprism.stoxio.config.AttributedConfigSpecification
-import com.lamprism.stoxio.config.ConfigDescriptionProvider
 import com.lamprism.stoxio.config.ConfigSpecification.Companion.keyName
-import com.lamprism.stoxio.config.ConfigType
 import java.util.SortedMap
 import kotlin.math.min
+import org.apache.commons.text.WordUtils
 
+/**
+ * @author RollW
+ */
 object ConfigSpecificationUtils {
     private const val LENGTH = 120
 
@@ -130,7 +130,9 @@ object ConfigSpecificationUtils {
                             " [Optional]"
                     )
                     append(
-                        if (it.allowAnyValue()) " (No value restrictions)"
+                        if (it.allowAnyValue()) {
+                            " (No value restrictions)"
+                        }
                         else " (Allowed: ${it.valueEntries.joinToString(", ")})"
                     )
                 }.wrap(LENGTH).lineSequence()

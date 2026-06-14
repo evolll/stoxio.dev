@@ -4,10 +4,10 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
 
 /**
  * Collects news from people.com.cn (People's Daily Online).
@@ -15,6 +15,8 @@ import java.time.ZoneOffset
  * Supports GENERAL, POLICY, INTERNATIONAL, and DOMESTIC categories. The finance channel page is
  * scraped directly for GENERAL; for POLICY/INTERNATIONAL/DOMESTIC the main portal page is scraped
  * and articles are filtered by their subdomain (politics/world).
+ *
+ * @author RollW
  */
 @Service
 class PeopleNewsCollector(

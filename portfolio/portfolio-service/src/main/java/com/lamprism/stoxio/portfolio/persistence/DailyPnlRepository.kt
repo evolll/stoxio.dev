@@ -1,14 +1,16 @@
 package com.lamprism.stoxio.portfolio.persistence
 
+import java.time.LocalDate
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor
-import java.time.LocalDate
 
 /**
  * Access to the portfolio_daily_pnl table. Uses a composite (user, instrument, date) key, so it is a
  * plain JpaRepository, but queries go through Specifications and the generated metamodel rather than
  * JPQL, matching the rest of the codebase.
+ *
+ * @author RollW
  */
 interface DailyPnlRepository : JpaRepository<DailyPnlEntity, DailyPnlId>, JpaSpecificationExecutor<DailyPnlEntity> {
 

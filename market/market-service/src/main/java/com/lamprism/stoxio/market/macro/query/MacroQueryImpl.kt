@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service
 
 /**
  * Read-side macro-economic data API backed by persisted data.
+ *
+ * @author RollW
  */
 @Service
 class MacroQueryImpl(

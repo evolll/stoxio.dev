@@ -1,13 +1,15 @@
 package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import java.math.BigDecimal
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import java.math.BigDecimal
 
 /**
  * Access to the holding table, including the per-user lookup that backs the book and analyzer, and
  * the FIFO lot lookup used when selling.
+ *
+ * @author RollW
  */
 @Component
 class HoldingRepository(

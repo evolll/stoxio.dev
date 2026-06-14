@@ -1,21 +1,15 @@
 <script setup lang="ts">
 // Login + register. On success stores JWT in the auth store and redirects.
-import { computed, nextTick, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
-import { TrendingUp, Loader2, Check, X, AlertCircle } from 'lucide-vue-next'
-import { useAuthStore } from '@/stores/auth'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ApiError } from '@/lib/api'
+import {computed, nextTick, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRoute, useRouter} from 'vue-router'
+import {AlertCircle, Check, Loader2, TrendingUp, X} from 'lucide-vue-next'
+import {useAuthStore} from '@/stores/auth'
+import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
+import {Card, CardContent, CardDescription, CardHeader, CardTitle,} from '@/components/ui/card'
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
+import {ApiError} from '@/lib/api'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -101,7 +95,9 @@ async function submitRegister() {
     // Map specific API errors to fields when possible
     if (e instanceof ApiError) {
       const lower = e.message.toLowerCase()
-      if (lower.includes('username')) fieldErrors.value.username = e.message
+      if (lower.includes('username')) {
+          fieldErrors.value.username = e.message
+      }
       else if (lower.includes('email')) fieldErrors.value.email = e.message
       else if (lower.includes('password')) fieldErrors.value.password = e.message
     }

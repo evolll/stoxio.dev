@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional
  *
  * Instruments are keyed by their canonical id ("TYPE.code"), so the same code can coexist across
  * types (for example a stock and an index sharing a numeric code) without collision.
+ *
+ * @author RollW
  */
 @Service
 class WatchlistServiceImpl(

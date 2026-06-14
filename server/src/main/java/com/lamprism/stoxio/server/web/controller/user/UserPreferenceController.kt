@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody
 
 /**
  * Self-service preference endpoints. Returns and accepts a flat key-value map.
+ *
+ * @author RollW
  */
 @Api
 class UserPreferenceController(

@@ -2,13 +2,13 @@
 // Agent-first chat view — the primary interface.
 // Left: collapsible conversation history sidebar. Center: chat with inline component cards.
 // Right: portfolio context with navigation to detail pages.
-import { nextTick, ref, computed, watch, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { advisorApi } from '@/lib/services'
-import type { ToolEvent } from '@/lib/services/advisor.service'
-import { useChatStore } from '@/stores/chat'
-import type { ChatMessageView, ConversationView } from '@/lib/types'
+import {computed, nextTick, onMounted, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {useRouter} from 'vue-router'
+import {advisorApi} from '@/lib/services'
+import type {ToolEvent} from '@/lib/services/advisor.service'
+import {useChatStore} from '@/stores/chat'
+import type {ChatMessageView, ConversationView} from '@/lib/types'
 import ConversationList from '@/components/chat/ConversationList.vue'
 import EmptyState from '@/components/chat/EmptyState.vue'
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble.vue'
@@ -16,7 +16,7 @@ import DirectiveRenderer from '@/components/chat/DirectiveRenderer.vue'
 import ThinkingBlock from '@/components/chat/ThinkingBlock.vue'
 import ToolCallChip from '@/components/chat/ToolCallChip.vue'
 import PortfolioSidebar from '@/components/chat/PortfolioSidebar.vue'
-import { MessageSquare, ChevronRight, Pencil, Square } from 'lucide-vue-next'
+import {ChevronRight, MessageSquare, Pencil, Square} from 'lucide-vue-next'
 
 interface TextMessage {
   type: 'text'
@@ -58,14 +58,20 @@ const lastConversation = computed<ConversationView | null>(
 )
 
 async function scrollToBottom(force = false) {
-  if (!force && userScrolledUp.value) return
+  if (!force && userScrolledUp.value) {
+      return
+  }
   await nextTick()
-  if (scrollEl.value) scrollEl.value.scrollTop = scrollEl.value.scrollHeight
+  if (scrollEl.value) {
+      scrollEl.value.scrollTop = scrollEl.value.scrollHeight
+  }
 }
 
 function onScroll() {
   const el = scrollEl.value
-  if (!el) return
+  if (!el) {
+      return
+  }
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   userScrolledUp.value = !atBottom
 }
@@ -96,7 +102,9 @@ function mapHistoryMessage(m: ChatMessageView): Message[] {
     const block = blocks[i]
     switch (block.type) {
       case 'thinking':
-        if (block.text) result.push({ type: 'thinking', text: block.text })
+        if (block.text) {
+            result.push({ type: 'thinking', text: block.text })
+        }
         break
       case 'tool_call': {
         const next = blocks[i + 1]
@@ -108,13 +116,17 @@ function mapHistoryMessage(m: ChatMessageView): Message[] {
           args: block.toolArgs,
           resultPreview: preview,
         })
-        if (next?.type === 'tool_result') i++
+        if (next?.type === 'tool_result') {
+            i++
+        }
         break
       }
       case 'tool_result':
         break
       case 'text':
-        if (block.text) result.push({ type: 'text', role: m.role as 'user' | 'assistant', text: block.text })
+        if (block.text) {
+            result.push({ type: 'text', role: m.role as 'user' | 'assistant', text: block.text })
+        }
         break
     }
     i++
@@ -139,14 +151,18 @@ function stopGeneration() {
 
 function editMessage(index: number) {
   const msg = messages.value[index]
-  if (msg.type !== 'text' || msg.role !== 'user') return
+  if (msg.type !== 'text' || msg.role !== 'user') {
+      return
+  }
   input.value = msg.text
   messages.value = messages.value.slice(0, index)
 }
 
 async function send(question?: string, context?: string) {
   const q = question?.trim() || input.value.trim()
-  if (!q || chat.sending) return
+  if (!q || chat.sending) {
+      return
+  }
   input.value = ''
   userScrolledUp.value = false
   messages.value.push({ type: 'text', role: 'user', text: q, context: context || undefined })
@@ -195,7 +211,9 @@ async function send(question?: string, context?: string) {
     onError(error) {
       const last = messages.value[messages.value.length - 1]
       if (last && last.type === 'text' && last.role === 'assistant') {
-        if (!last.text) last.text = error || t('chat.unavailable')
+        if (!last.text) {
+            last.text = error || t('chat.unavailable')
+        }
       } else {
         messages.value.push({ type: 'text', role: 'assistant', text: error || t('chat.unavailable') })
       }
@@ -219,7 +237,9 @@ function openPortfolio() {
 watch(() => chat.pendingQuestion, (q) => {
   if (q) {
     const pending = chat.consumePending()
-    if (pending) send(pending.question, pending.context ?? undefined)
+    if (pending) {
+        send(pending.question, pending.context ?? undefined)
+    }
   }
 })
 

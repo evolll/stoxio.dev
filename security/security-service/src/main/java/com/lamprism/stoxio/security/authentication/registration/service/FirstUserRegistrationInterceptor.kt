@@ -15,14 +15,14 @@
  */
 package com.lamprism.stoxio.security.authentication.registration.service
 
-import org.slf4j.info
-import org.slf4j.logger
-import org.springframework.stereotype.Service
 import com.lamprism.stoxio.security.authentication.registration.Registration
 import com.lamprism.stoxio.security.authentication.registration.RegistrationInterceptor
 import com.lamprism.stoxio.security.authentication.registration.SimpleRegistration
 import com.lamprism.stoxio.user.Role
 import com.lamprism.stoxio.user.repository.UserRepository
+import org.slf4j.info
+import org.slf4j.logger
+import org.springframework.stereotype.Service
 
 /**
  * Interceptor that promotes the first user to admin.

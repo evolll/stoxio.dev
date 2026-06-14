@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Access to the market_news_symbol join table that links articles to instrument symbols.
+ *
+ * @author RollW
  */
 @Component
 class MarketNewsSymbolRepository(

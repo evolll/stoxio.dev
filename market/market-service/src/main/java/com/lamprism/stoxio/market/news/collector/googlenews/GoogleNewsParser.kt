@@ -3,11 +3,11 @@ package com.lamprism.stoxio.market.news.collector.googlenews
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
-import org.jsoup.nodes.Document
-import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.jsoup.nodes.Document
+import org.springframework.stereotype.Component
 
 /**
  * Parses a Google News RSS [Document] into [MarketNews] items.
@@ -17,6 +17,8 @@ import java.util.Locale
  * the stored headline is clean and the publisher is folded into the source name. The description is
  * an HTML snippet, so its text is taken as the initial summary and body until a fuller article fetch
  * replaces it. Parsing is defensive: an item without a title or link is skipped.
+ *
+ * @author RollW
  */
 @Component
 class GoogleNewsParser(

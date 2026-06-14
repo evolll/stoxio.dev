@@ -10,6 +10,8 @@ import java.time.OffsetDateTime
  * @param userId the owning user
  * @param title a short human readable label for the conversation
  * @param createdAt when the conversation was started
+ *
+ * @author RollW
  */
 data class ConversationSummary(
     val id: String,

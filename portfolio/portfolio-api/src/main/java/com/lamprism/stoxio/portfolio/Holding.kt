@@ -15,6 +15,8 @@ import java.time.LocalDate
  * @param costPrice the price paid per unit, denominated in [currency]
  * @param currency the instrument's native currency the cost price is denominated in
  * @param buyDate the date the purchase was made
+ *
+ * @author RollW
  */
 data class Holding(
     val id: String,

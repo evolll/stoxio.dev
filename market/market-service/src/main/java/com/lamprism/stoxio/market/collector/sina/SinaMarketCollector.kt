@@ -9,11 +9,11 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
-import java.time.LocalDate
-import java.time.OffsetDateTime
 
 /**
  * Fallback collector that fetches market data from Sina Finance when EastMoney is unavailable.
@@ -21,6 +21,8 @@ import java.time.OffsetDateTime
  * Coverage is determined dynamically by whether [SinaSymbolFormat] can produce a valid Sina symbol
  * for the instrument. This avoids static type sets that silently send garbage requests for
  * unsupported instruments (e.g. SGE gold contracts are FUTURES but have no Sina mapping).
+ *
+ * @author RollW
  */
 @Service
 @Order(50)

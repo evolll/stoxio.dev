@@ -1,4 +1,4 @@
-import type { Money } from './market'
+import type {Money} from './market'
 
 export interface ProfitLoss {
   profitLoss: Money

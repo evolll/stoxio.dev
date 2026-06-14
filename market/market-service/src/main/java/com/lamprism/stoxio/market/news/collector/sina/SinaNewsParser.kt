@@ -3,12 +3,12 @@ package com.lamprism.stoxio.market.news.collector.sina
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
-import org.springframework.stereotype.Component
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Parses Sina Finance roll-feed JSON into normalized news items.
@@ -17,6 +17,8 @@ import java.time.ZoneOffset
  * empty list and an item missing a title is skipped rather than aborting the batch. The roll feed
  * carries only a headline and a short intro, not the full body, so content falls back to the intro
  * (the article page fetch that EastMoney needs is not performed for Sina here).
+ *
+ * @author RollW
  */
 @Component
 class SinaNewsParser(
@@ -28,7 +30,9 @@ class SinaNewsParser(
      * Parses [body] into up to the feed's worth of items for [category].
      */
     fun parse(body: String, category: NewsCategory): List<MarketNews> {
-        if (body.isBlank()) return emptyList()
+        if (body.isBlank()) {
+            return emptyList()
+        }
         val items = readItems(body) ?: return emptyList()
         return items.mapNotNull { node -> parseItem(node, category) }
     }
@@ -41,7 +45,9 @@ class SinaNewsParser(
 
     private fun parseItem(node: JsonNode, category: NewsCategory): MarketNews? {
         val title = node.path("title").asString("").trim()
-        if (title.isEmpty()) return null
+        if (title.isEmpty()) {
+            return null
+        }
         val intro = node.path("intro").asString("").trim()
         val url = node.path("url").asString("").trim().ifEmpty { null }
         return MarketNews(
