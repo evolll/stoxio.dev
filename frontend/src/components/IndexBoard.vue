@@ -1,0 +1,87 @@
+<script setup lang="ts">
+// Compact index board showing major A-share, US, and HK indices.
+// Fetches quotes in parallel and renders a grid of clickable items.
+import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { TrendingUp, TrendingDown } from 'lucide-vue-next'
+import { marketApi } from '@/lib/services'
+import type { Quote } from '@/lib/types'
+import { formatMoney, formatPercent, trendClass } from '@/lib/format'
+import { usePrefsStore } from '@/stores/prefs'
+
+const { t } = useI18n()
+const router = useRouter()
+const prefs = usePrefsStore()
+
+const INDICES = [
+  { id: 'INDEX.000001', label: '上证' },
+  { id: 'INDEX.399001', label: '深证' },
+  { id: 'INDEX.399006', label: '创业板' },
+  { id: 'INDEX.DJIA', label: '道琼斯' },
+  { id: 'INDEX.NDX', label: '纳斯达克' },
+  { id: 'INDEX.SPX', label: '标普500' },
+  { id: 'INDEX.HSI', label: '恒生' },
+]
+
+interface IndexItem {
+  id: string
+  label: string
+  quote: Quote | null
+}
+
+const items = ref<IndexItem[]>([])
+const loading = ref(true)
+
+onMounted(async () => {
+  try {
+    const quotes = await Promise.all(
+      INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
+    )
+    items.value = INDICES.map((idx, i) => ({ ...idx, quote: quotes[i] }))
+  } finally {
+    loading.value = false
+  }
+})
+
+function openIndex(id: string) {
+  router.push({ name: 'instrument', params: { instrumentId: id } })
+}
+</script>
+
+<template>
+  <div>
+    <div class="mb-2">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {{ t('dashboard.macroIndicators') }}
+      </span>
+    </div>
+    <div v-if="loading" class="grid grid-cols-2 gap-2">
+      <div v-for="i in 6" :key="i" class="skeleton h-14 rounded-lg" />
+    </div>
+    <div v-else class="grid grid-cols-2 gap-2">
+      <button
+        v-for="item in items"
+        :key="item.id"
+        class="flex flex-col items-start rounded-lg bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50"
+        @click="openIndex(item.id)"
+      >
+        <span class="truncate text-[10px] font-medium text-muted-foreground">{{ item.label }}</span>
+        <div class="mt-0.5 flex items-baseline gap-1.5">
+          <span class="text-sm font-semibold tabular-nums text-foreground">
+            {{ item.quote?.last != null ? formatMoney(item.quote.last) : '—' }}
+          </span>
+          <span
+            v-if="item.quote?.changePercent != null"
+            class="flex items-center gap-0.5 text-[11px] font-medium tabular-nums"
+            :class="trendClass(item.quote.changePercent)"
+          >
+            <TrendingUp v-if="item.quote.changePercent >= 0" class="size-3" />
+            <TrendingDown v-else class="size-3" />
+            {{ formatPercent(item.quote.changePercent) }}
+          </span>
+        </div>
+      </button>
+    </div>
+  </div>
+</template>

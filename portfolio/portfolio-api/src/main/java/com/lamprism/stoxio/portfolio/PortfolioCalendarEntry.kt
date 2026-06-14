@@ -1,0 +1,14 @@
+package com.lamprism.stoxio.portfolio
+
+import com.lamprism.stoxio.common.Money
+import java.time.LocalDate
+
+/**
+ * One entry in the portfolio P/L calendar: a date (or period start) with the aggregate profit/loss
+ * across all holdings.
+ */
+data class PortfolioCalendarEntry(
+    val date: LocalDate,
+    val profitLoss: Money,
+    val percent: Double,
+)

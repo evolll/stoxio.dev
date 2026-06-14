@@ -1,0 +1,150 @@
+package com.lamprism.stoxio.market.collector.eastmoney
+
+import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.MarketDataCollector
+import com.lamprism.stoxio.market.MarketErrorCode
+import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
+import org.slf4j.LoggerFactory
+import org.springframework.core.annotation.Order
+import org.springframework.stereotype.Service
+import java.time.LocalDate
+
+/**
+ * Collects market data from EastMoney for every EastMoney-backed instrument type.
+ *
+ * This single collector replaces the former one-collector-per-type design. The only per-type
+ * difference is the secid prefix, which lives in [SecidResolver]. Foreign exchange (CURRENCY) and
+ * open-ended funds (FUND) are served by dedicated collectors because their secid schemes and
+ * endpoints differ.
+ */
+@Service
+@Order(10)
+class EastMoneyMarketCollector(
+    private val client: EastMoneyClient,
+    private val parser: EastMoneyResponseParser,
+    exchangeResolver: ExchangeResolver,
+    private val healthMonitor: SourceHealthMonitor,
+    private val unblocker: EastMoneyUnblocker,
+) : MarketDataCollector {
+
+    private val secidResolver = SecidResolver(exchangeResolver)
+
+    override val sourceName: String get() = "eastmoney"
+
+    override fun supportsQuote(type: InstrumentType): Boolean {
+        return type in SUPPORTED_TYPES && healthMonitor.isHealthy(SOURCE_NAME)
+    }
+
+    override fun supportsCandles(type: InstrumentType): Boolean {
+        return type in SUPPORTED_TYPES && healthMonitor.isHealthy(SOURCE_NAME)
+    }
+
+    override fun fetchQuote(id: InstrumentId): Quote {
+        val secid = secidResolver.resolve(id)
+        val body = runCatching {
+            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
+        }.onSuccess {
+            healthMonitor.recordSuccess(SOURCE_NAME)
+        }.getOrElse { cause ->
+            recordFailure()
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        val quote = parser.parseQuote(id.code, body, currencyOf(id.type))
+        if (quote.last.amount.signum() == 0) {
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        }
+        return quote
+    }
+
+    /**
+     * Fetches all [ids] in a single `ulist.np` batch request, keyed back to each instrument's canonical
+     * id. One upstream call serves the whole batch (the scheduler's main win); mixed markets are fine
+     * since each row's currency is resolved from its own type via the secid map.
+     */
+    override fun fetchQuotes(ids: List<InstrumentId>): Map<String, Quote> {
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+        // A secid can collide only if two ids resolve identically; canonical ids are unique, so the
+        // last writer would just shadow — acceptable, and in practice secids are 1:1 with ids here.
+        val secidToId = ids.associateBy { secidResolver.resolve(it) }
+        val body = runCatching {
+            client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS)
+        }.onSuccess {
+            healthMonitor.recordSuccess(SOURCE_NAME)
+        }.getOrElse { cause ->
+            recordFailure()
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        val bySecid = parser.parseBatchQuotes(body) { secid ->
+            currencyOf(secidToId[secid]?.type ?: InstrumentType.STOCK_CN)
+        }
+        val result = LinkedHashMap<String, Quote>()
+        for ((secid, quote) in bySecid) {
+            val id = secidToId[secid] ?: continue
+            result[id.canonical] = quote
+        }
+        return result
+    }
+
+    override fun fetchCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate?,
+        endDate: LocalDate?,
+    ): List<Candle> {
+        val secid = secidResolver.resolve(id)
+        val beg = startDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.BEG_EARLIEST
+        val end = endDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.END_LATEST
+        val body = runCatching {
+            client.getCandles(
+                secid,
+                EastMoneyConstants.CANDLE_FIELDS_META,
+                EastMoneyConstants.CANDLE_FIELDS_BARS,
+                period.klt,
+                EastMoneyConstants.FQT_FORWARD,
+                beg,
+                end,
+            )
+        }.onSuccess {
+            healthMonitor.recordSuccess(SOURCE_NAME)
+        }.getOrElse { cause ->
+            recordFailure()
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        return parser.parseCandles(body, currencyOf(id.type))
+    }
+
+    private fun recordFailure() {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        unblocker.requestUnblock(SOURCE_NAME)
+    }
+
+    private fun currencyOf(type: InstrumentType): String = when (type) {
+        InstrumentType.STOCK_HK -> "HKD"
+        InstrumentType.STOCK_US -> "USD"
+        else -> "CNY"
+    }
+
+    companion object {
+        private const val SOURCE_NAME = "eastmoney"
+        private val logger = LoggerFactory.getLogger(EastMoneyMarketCollector::class.java)
+        private val SUPPORTED_TYPES = setOf(
+            InstrumentType.STOCK_CN,
+            InstrumentType.STOCK_US,
+            InstrumentType.STOCK_HK,
+            InstrumentType.INDEX,
+            InstrumentType.BOND,
+            InstrumentType.ETF,
+            InstrumentType.FUTURES,
+            InstrumentType.FUTURES_GLOBAL,
+        )
+    }
+}

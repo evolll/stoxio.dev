@@ -1,0 +1,276 @@
+<script setup lang="ts">
+// Portfolio detail page — Robinhood-style, no cards, clean sections.
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { portfolioApi, marketApi, newsApi, macroApi } from '@/lib/services'
+import type { PortfolioSummary, Position, WatchlistItem, Quote, Candle, NewsItem, MacroDataPoint, PortfolioCalendarEntry, TradingDay } from '@/lib/types'
+import { formatMoney, formatPercent, formatSignedMoney, trendClass } from '@/lib/format'
+import { usePrefsStore } from '@/stores/prefs'
+import PriceChart from '@/components/PriceChart.vue'
+import GainLossCalendar from '@/components/GainLossCalendar.vue'
+import IndexBoard from '@/components/IndexBoard.vue'
+import StockListItem from '@/components/StockListItem.vue'
+import NewsList from '@/components/NewsList.vue'
+
+const router = useRouter()
+const { t } = useI18n()
+const prefs = usePrefsStore()
+
+const summary = ref<PortfolioSummary | null>(null)
+const positions = ref<Position[]>([])
+
+// Page-level P/L mode: today (single-day) vs total (overall).
+const pnlMode = ref<'today' | 'total'>('today')
+
+const summaryCurrency = computed(() => prefs.displayCurrency)
+const watchlistItems = ref<WatchlistItem[]>([])
+const watchlistQuotes = ref<Map<string, Quote>>(new Map())
+const positionCandles = ref<Map<string, Candle[]>>(new Map())
+const news = ref<NewsItem[]>([])
+const macroPoints = ref<MacroDataPoint[]>([])
+const calendarEntries = ref<PortfolioCalendarEntry[]>([])
+const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
+const loading = ref(true)
+const tradingDay = ref<TradingDay | null>(null)
+
+function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
+  calendarPeriod.value = p
+  loadCalendar()
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const [s, p, w, n, macro, td] = await Promise.all([
+      portfolioApi.summary(),
+      portfolioApi.positions(),
+      portfolioApi.watchlist(),
+      newsApi.byCategory('general', 8).catch(() => []),
+      macroApi.latest('CN').catch(() => []),
+      marketApi.tradingDay('STOCK_CN').catch(() => null),
+    ])
+    summary.value = s
+    positions.value = p ?? []
+    watchlistItems.value = w ?? []
+    news.value = n ?? []
+    macroPoints.value = macro ?? []
+    tradingDay.value = td
+    await loadCalendar()
+
+    const allSymbols = [
+      ...positions.value.map((p) => p.instrumentId),
+      ...watchlistItems.value.map((w) => w.instrumentId),
+    ]
+    const uniqueSymbols = [...new Set(allSymbols)]
+
+    const [quotes, candlesResults] = await Promise.all([
+      Promise.all(uniqueSymbols.map((s) => marketApi.quote(s, prefs.displayCurrency).catch(() => null))),
+      Promise.all(uniqueSymbols.map((s) => marketApi.candles(s, 30).catch(() => []))),
+    ])
+
+    const qMap = new Map<string, Quote>()
+    const cMap = new Map<string, Candle[]>()
+    quotes.forEach((q, i) => {
+      if (q) qMap.set(uniqueSymbols[i], q)
+      cMap.set(uniqueSymbols[i], candlesResults[i] ?? [])
+    })
+    watchlistQuotes.value = qMap
+    positionCandles.value = cMap
+  } catch {
+    // Non-fatal
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadCalendar(start?: string, end?: string) {
+  calendarEntries.value = await portfolioApi.calendar(calendarPeriod.value, start, end).catch(() => [])
+}
+
+function openSymbol(instrumentId: string) {
+  router.push({ name: 'instrument', params: { instrumentId } })
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="h-full overflow-y-auto bg-background text-foreground">
+
+    <!-- ═══ Content ═══ -->
+    <main class="px-6 py-6 pb-24 lg:px-12">
+      <div v-if="loading" class="space-y-6">
+        <div class="mx-auto h-10 w-48 skeleton rounded" />
+        <div class="mx-auto h-12 w-64 skeleton rounded" />
+        <div class="skeleton h-[280px] rounded-xl" />
+      </div>
+
+      <template v-else>
+        <!-- Non-trading-day banner: figures reflect the last session, not live prices. -->
+        <div
+          v-if="tradingDay && !tradingDay.isTradingDay"
+          class="mb-4 rounded-lg border border-border/60 bg-muted/40 px-4 py-2 text-center text-sm text-muted-foreground"
+        >
+          {{ t('portfolio.nonTradingDay', { date: tradingDay.lastTradingDay }) }}
+        </div>
+
+        <!-- ═══ Centered hero ═══ -->
+        <div class="mb-8 text-center">
+          <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">
+            {{ t('dashboard.title') }}
+          </h1>
+          <div class="mt-4 text-hero text-5xl text-foreground">
+            {{ formatMoney(summary?.totalValue, summaryCurrency) }}
+          </div>
+          <div class="mt-2 flex items-baseline justify-center gap-2">
+            <span
+              class="text-xl font-semibold tabular-nums"
+              :class="trendClass(pnlMode === 'today' ? summary?.today?.profitLoss : summary?.total?.profitLoss)"
+            >
+              {{ formatSignedMoney(pnlMode === 'today' ? summary?.today?.profitLoss : summary?.total?.profitLoss, summaryCurrency) }}
+            </span>
+            <span
+              class="text-base font-medium tabular-nums"
+              :class="trendClass(pnlMode === 'today' ? summary?.today?.percent : summary?.total?.percent)"
+            >
+              {{ formatPercent(pnlMode === 'today' ? summary?.today?.percent : summary?.total?.percent) }}
+            </span>
+          </div>
+          <!-- Page-level today/total toggle -->
+          <div class="mt-3 flex items-center justify-center">
+            <div class="flex items-center rounded-md bg-muted/50 p-0.5">
+              <button
+                class="rounded px-3 py-1 text-xs font-medium transition-colors"
+                :class="pnlMode === 'today' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'"
+                @click="pnlMode = 'today'"
+              >
+                {{ t('common.today') }}
+              </button>
+              <button
+                class="rounded px-3 py-1 text-xs font-medium transition-colors"
+                :class="pnlMode === 'total' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'"
+                @click="pnlMode = 'total'"
+              >
+                {{ t('common.total') }}
+              </button>
+            </div>
+          </div>
+          <p class="mt-1 text-xs text-muted-foreground">{{ summaryCurrency }}</p>
+        </div>
+
+        <!-- Chart -->
+        <div v-if="positionCandles.size > 0" class="mb-8">
+          <PriceChart
+            :candles="[...positionCandles.values()].flat().sort((a, b) => a.date.localeCompare(b.date))"
+            :height="320"
+          />
+        </div>
+
+        <!-- P/L Calendar -->
+        <div v-if="positions.length" class="mb-8">
+          <div class="mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {{ t('portfolio.calendar') }}
+            </span>
+          </div>
+          <GainLossCalendar
+            :entries="calendarEntries"
+            :currency="summaryCurrency"
+            @navigate="loadCalendar($event.start, $event.end)"
+            @update:period="onCalendarPeriodChange"
+          />
+        </div>
+
+        <!-- Market indices -->
+        <div class="mb-8">
+          <IndexBoard />
+        </div>
+
+        <!-- Macro indicators -->
+        <div v-if="macroPoints.length" class="mb-8">
+          <div class="mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {{ t('dashboard.macroIndicators') }}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div
+              v-for="mp in macroPoints"
+              :key="mp.indicator"
+              class="rounded-lg bg-muted/30 px-3 py-2.5"
+            >
+              <div class="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {{ mp.indicator }}
+              </div>
+              <div class="mt-0.5 text-base font-semibold tabular-nums text-foreground">
+                {{ mp.value }}{{ mp.unit ? ` ${mp.unit}` : '' }}
+              </div>
+              <div class="text-[10px] text-muted-foreground">{{ mp.date }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Positions + Watchlist: 2-column on wide screens -->
+        <div class="mb-8 grid gap-8 lg:grid-cols-2">
+          <!-- Positions -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {{ t('dashboard.positions') }}
+              </span>
+              <span class="text-[11px] tabular-nums text-muted-foreground">{{ positions.length }}</span>
+            </div>
+            <div v-if="positions.length">
+              <StockListItem
+                v-for="pos in positions"
+                :key="pos.instrumentId"
+                :symbol="pos.instrumentId"
+                :name="pos.name"
+                :price="pos.lastPrice"
+                :change-percent="pos.today?.percent"
+                :candles="positionCandles.get(pos.instrumentId)"
+                :quantity="pos.quantity"
+                :market-value="pos.marketValue"
+                :profit-loss="pos.total?.profitLoss"
+                :profit-loss-percent="pos.total?.percent"
+                :pnl-mode="pnlMode"
+                @click="openSymbol(pos.instrumentId)"
+              />
+            </div>
+            <p v-else class="py-6 text-center text-sm text-muted-foreground">
+              {{ t('dashboard.noPositions') }}
+            </p>
+          </div>
+
+          <!-- Watchlist -->
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {{ t('dashboard.watchlist') }}
+              </span>
+              <span class="text-[11px] tabular-nums text-muted-foreground">{{ watchlistItems.length }}</span>
+            </div>
+            <div v-if="watchlistItems.length">
+              <StockListItem
+                v-for="item in watchlistItems"
+                :key="item.instrumentId"
+                :symbol="item.instrumentId"
+                :name="watchlistQuotes.get(item.instrumentId)?.name"
+                :price="watchlistQuotes.get(item.instrumentId)?.last"
+                :change-percent="watchlistQuotes.get(item.instrumentId)?.changePercent"
+                @click="openSymbol(item.instrumentId)"
+              />
+            </div>
+            <p v-else class="py-6 text-center text-sm text-muted-foreground">
+              {{ t('dashboard.emptyWatchlist') }}
+            </p>
+          </div>
+        </div>
+
+        <!-- News -->
+        <NewsList v-if="news.length" :items="news" />
+      </template>
+    </main>
+  </div>
+</template>

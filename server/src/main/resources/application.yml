@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: stoxio
+  threads:
+    virtual:
+      enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog.yaml
+    enabled: true
+server:
+  port: 6800
+
+logging:
+  level:
+    com.lamprism.stoxio: DEBUG

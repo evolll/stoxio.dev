@@ -1,0 +1,51 @@
+# Stoxio Configuration
+# Override default settings here. Environment variables take precedence.
+
+[server]
+port = 6900
+
+[logging]
+level = 'com.lamprism=debug'
+
+# -- Database --
+[database]
+type = "postgresql"
+target = "127.0.0.1:5432"
+username = "postgres"
+password = "123456"
+name = "stoxio"
+charset = "utf8"
+
+[database.pool]
+max-size = 10
+min-idle = 2
+connection-timeout = 30000
+max-lifetime = 1800000
+idle-timeout = 600000
+leak-detection-threshold = 60000
+
+[security.token.authorization.sign-key]
+type = "secret"
+algorithm = "HmacSHA256"
+secret-key = "2NbdMtcOxNt9g7Wj0Tpy0ZpT1XsBpumAEtFJ8dqF64I="
+
+# -- Market collection --
+[market.collect]
+cron = "0 0 9 * * ?"
+
+# -- Market news --
+[market.news]
+collect-cron = "0 */30 * * * ?"
+categories = ["stock", "fund", "bond", "macro"]
+
+# -- Market macro --
+[market.macro]
+collect-cron = "0 0 6 * * ?"
+enabled-indicators = ["GDP", "CPI", "PPI", "PMI"]
+
+# -- AI Agent --
+[agent]
+provider = "deepseek"
+base-url = "https://api.deepseek.com/v1"
+api-key = "sk-"
+model-name = "deepseek-v4-flash"

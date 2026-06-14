@@ -1,0 +1,13 @@
+package com.lamprism.stoxio.server.web.controller.advisor.model
+
+import java.time.OffsetDateTime
+
+/**
+ * Web-layer projection of a conversation summary. This is the view returned to the client; the
+ * service layer returns domain objects, and the controller maps them to this view.
+ */
+data class ConversationView(
+    val id: String,
+    val title: String,
+    val createdAt: OffsetDateTime,
+)

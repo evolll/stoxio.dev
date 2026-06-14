@@ -1,0 +1,19 @@
+package com.lamprism.stoxio.portfolio
+
+import com.lamprism.stoxio.common.Money
+import java.math.BigDecimal
+
+/**
+ * A holding enriched with its live quote, exposing market value and profit/loss in two dimensions:
+ * today (single-day move) and total (vs cost basis).
+ */
+data class PortfolioPosition(
+    val instrumentId: String,
+    val name: String,
+    val quantity: BigDecimal,
+    val costPrice: Money,
+    val lastPrice: Money,
+    val marketValue: Money,
+    val today: ProfitLoss,
+    val total: ProfitLoss,
+)

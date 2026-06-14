@@ -1,0 +1,1124 @@
+databaseChangeLog:
+  - changeSet:
+      id: baseline
+      author: stoxio
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        # ============================================================
+        # User (Long PK, auto-increment)
+        # ============================================================
+        - createTable:
+            tableName: user
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: username
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: password
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: register_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: locked
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: account_canceled
+                  type: boolean
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: user
+            columnNames: username
+            constraintName: index__username
+
+        # ============================================================
+        # SystemConfig (String PK, natural key)
+        # ============================================================
+        - createTable:
+            tableName: system_config
+            columns:
+              - column:
+                  name: key
+                  type: varchar(256)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: value
+                  type: text
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        # ============================================================
+        # Register Verification Token (Long PK, auto-increment)
+        # ============================================================
+        - createTable:
+            tableName: register_verification_token
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: token
+                  type: varchar(256)
+              - column:
+                  name: user_id
+                  type: bigint
+              - column:
+                  name: expiry_time
+                  type: bigint
+              - column:
+                  name: used
+                  type: boolean
+        - addUniqueConstraint:
+            tableName: register_verification_token
+            columnNames: token
+            constraintName: index__token
+
+        # ============================================================
+        # User Preference (KV store, composite PK: user_id + pref_key)
+        # ============================================================
+        - createTable:
+            tableName: user_preference
+            columns:
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: pref_key
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: pref_value
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: user_preference
+            columnNames: user_id, pref_key
+            constraintName: pk_user_preference
+        - createIndex:
+            indexName: idx_user_pref_user
+            tableName: user_preference
+            columns:
+              - column:
+                  name: user_id
+
+        # ============================================================
+        # Market: Instrument (dual-key: Long id + canonical resource_id)
+        # ============================================================
+        - createTable:
+            tableName: instrument
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: meta
+                  type: text
+                  constraints:
+                    nullable: true
+              - column:
+                  name: watched
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        # ============================================================
+        # Market: Quote (dual-key: Long id + ULID resource_id)
+        # ============================================================
+        - createTable:
+            tableName: quote
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: change_percent
+                  type: double precision
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: ts
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_quote_code_ts
+            tableName: quote
+            columns:
+              - column:
+                  name: code
+              - column:
+                  name: ts
+
+        # ============================================================
+        # Market: Candle (dual-key: Long id + ULID resource_id)
+        # ============================================================
+        - createTable:
+            tableName: candle
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trade_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: open
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: high
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: low
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: close
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+              - column:
+                  name: volume
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_candle_code_trade_date
+            tableName: candle
+            columns:
+              - column:
+                  name: code
+              - column:
+                  name: trade_date
+
+        # ============================================================
+        # Market: News (dual-key: Long id + ULID resource_id)
+        # Dedup by URL (unique constraint). Articles without URL are not stored.
+        # ============================================================
+        - createTable:
+            tableName: market_news
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: category
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: summary
+                  type: varchar(2000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: url
+                  type: varchar(1024)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_market_news_url
+              - column:
+                  name: published_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_market_news_published_at
+            tableName: market_news
+            columns:
+              - column:
+                  name: published_at
+        - createIndex:
+            indexName: idx_market_news_category_published
+            tableName: market_news
+            columns:
+              - column:
+                  name: category
+              - column:
+                  name: published_at
+
+        # ============================================================
+        # Market: News Symbol link (auto-increment PK, internal join table)
+        # ============================================================
+        - createTable:
+            tableName: market_news_symbol
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: news_resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: symbol
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: market_news_symbol
+            constraintName: uk_market_news_symbol
+            columnNames: news_resource_id, symbol
+        - createIndex:
+            indexName: idx_market_news_symbol_symbol
+            tableName: market_news_symbol
+            columns:
+              - column:
+                  name: symbol
+
+        # ============================================================
+        # Market: Macro Data (dual-key: Long id + ULID resource_id)
+        # ============================================================
+        - createTable:
+            tableName: macro_data
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: indicator
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: value
+                  type: decimal(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: period
+                  type: varchar(64)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: unit
+                  type: varchar(32)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_macro_data_indicator_region
+            tableName: macro_data
+            columns:
+              - column:
+                  name: indicator
+              - column:
+                  name: region
+        - createIndex:
+            indexName: idx_macro_data_indicator_region_date
+            tableName: macro_data
+            columns:
+              - column:
+                  name: indicator
+              - column:
+                  name: region
+              - column:
+                  name: data_date
+
+        # ============================================================
+        # Portfolio: Holding (String PK, ULID)
+        # ============================================================
+        - createTable:
+            tableName: holding
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: symbol
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cost_price
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: buy_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_holding_user
+            tableName: holding
+            columns:
+              - column:
+                  name: user_id
+
+        # ============================================================
+        # Portfolio: Transaction Record (String PK, ULID, no update_time)
+        # ============================================================
+        - createTable:
+            tableName: transaction_record
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: symbol
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tx_type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: fx_rate
+                  type: numeric(19, 8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tx_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_transaction_user_symbol
+            tableName: transaction_record
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: symbol
+        - createIndex:
+            indexName: idx_transaction_date
+            tableName: transaction_record
+            columns:
+              - column:
+                  name: tx_date
+
+        # ============================================================
+        # Portfolio: Daily P/L (composite PK: user_id + instrument_id + date)
+        # ============================================================
+        - createTable:
+            tableName: portfolio_daily_pnl
+            columns:
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: profit_loss
+                  type: numeric(20, 6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: close_value
+                  type: numeric(20, 6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: portfolio_daily_pnl
+            columnNames: user_id, instrument_id, date
+            constraintName: pk_portfolio_daily_pnl
+        - createIndex:
+            indexName: idx_daily_pnl_user_date
+            tableName: portfolio_daily_pnl
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: date
+
+        # ============================================================
+        # Portfolio: Watchlist Item (String PK, ULID)
+        # ============================================================
+        - createTable:
+            tableName: watchlist_item
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: symbol
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: added_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: watchlist_item
+            columnNames: user_id, symbol
+            constraintName: uk_watchlist_user_symbol
+
+        # ============================================================
+        # Agent: Conversation (String PK, ULID)
+        # ============================================================
+        - createTable:
+            tableName: conversation
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        # ============================================================
+        # Agent: Chat Message (String PK, ULID)
+        # ============================================================
+        - createTable:
+            tableName: chat_message
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: conversation_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: metadata
+                  type: text
+              - column:
+                  name: included_in_window
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_chat_message_conversation
+            tableName: chat_message
+            columns:
+              - column:
+                  name: conversation_id
+        - createIndex:
+            indexName: idx_chat_message_window
+            tableName: chat_message
+            columns:
+              - column:
+                  name: conversation_id
+              - column:
+                  name: included_in_window
+              - column:
+                  name: create_time
+
+        # ============================================================
+        # Agent: User Memory (String PK, ULID)
+        # ============================================================
+        - createTable:
+            tableName: user_memory
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: value
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        # ============================================================
+        # Board dictionary (self-owned id "BOARD_TYPE.slug")
+        # ============================================================
+        - createTable:
+            tableName: board
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_board
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_codes
+                  type: text
+                  constraints:
+                    nullable: true
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        # ============================================================
+        # Board membership (instrument -> board; both self-owned ids)
+        # ============================================================
+        - createTable:
+            tableName: board_membership
+            columns:
+              - column:
+                  name: id
+                  type: bigserial
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_board_membership
+                    nullable: false
+                    unique: true
+              - column:
+                  name: board_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: board_membership
+            columnNames: board_id, instrument_id
+            constraintName: uk_board_membership
+        - createIndex:
+            indexName: idx_board_membership_instrument
+            tableName: board_membership
+            columns:
+              - column:
+                  name: instrument_id
+
+        # ============================================================
+        # Board daily close (composite PK: board_id + date, one row per day)
+        # ============================================================
+        - createTable:
+            tableName: board_daily
+            columns:
+              - column:
+                  name: board_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: close_value
+                  type: numeric(20, 6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: change_percent
+                  type: double precision
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: create_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: update_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: board_daily
+            columnNames: board_id, date
+            constraintName: pk_board_daily
+        - createIndex:
+            indexName: idx_board_daily
+            tableName: board_daily
+            columns:
+              - column:
+                  name: board_id
+              - column:
+                  name: date
+      rollback:
+        - dropTable:
+            tableName: user_preference
+        - dropTable:
+            tableName: user_memory
+        - dropTable:
+            tableName: chat_message
+        - dropTable:
+            tableName: conversation
+        - dropTable:
+            tableName: watchlist_item
+        - dropTable:
+            tableName: transaction_record
+        - dropTable:
+            tableName: holding
+        - dropTable:
+            tableName: macro_data
+        - dropTable:
+            tableName: market_news_symbol
+        - dropTable:
+            tableName: market_news
+        - dropTable:
+            tableName: candle
+        - dropTable:
+            tableName: quote
+        - dropTable:
+            tableName: instrument
+        - dropTable:
+            tableName: register_verification_token
+        - dropTable:
+            tableName: system_config
+        - dropTable:
+            tableName: user
+        - dropTable:
+            tableName: board_daily
+        - dropTable:
+            tableName: board_membership
+        - dropTable:
+            tableName: board

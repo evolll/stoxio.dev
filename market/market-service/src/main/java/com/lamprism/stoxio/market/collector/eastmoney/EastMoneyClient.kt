@@ -1,0 +1,95 @@
+package com.lamprism.stoxio.market.collector.eastmoney
+
+import com.lamprism.stoxio.market.collector.RateLimiter
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+
+/**
+ * REST client for the EastMoney push2 quote and candle endpoints.
+ */
+@Service
+class EastMoneyClient(
+    private val restClient: RestClient,
+) {
+
+    // Per-host throttle for push2/push2his. EastMoney blocks an IP on request-rate triggers, so the
+    // cadence is paced with jitter rather than at a fixed interval (which is easy to fingerprint).
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    fun getQuote(secid: String, fields: String): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri(QUOTE_URL) { builder ->
+                    builder
+                        .queryParam("secid", secid)
+                        .queryParam("fields", fields)
+                        .queryParam("ut", UT_TOKEN)
+                        .queryParam("fltt", "2")
+                        .queryParam("invt", "2")
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
+    /**
+     * Fetches one batch quote for many instruments via the push2 `ulist.np` endpoint, which returns a
+     * `data.diff[]` array — one request instead of one per instrument. [fields] must include `f12`
+     * (code) and `f13` (market) so each row can be mapped back to its request secid.
+     *
+     * @param secids the push2 secids ("market.code"); mixed markets are allowed in one call
+     * @param fields the comma-joined field codes
+     * @return the raw JSON body
+     */
+    fun getBatchQuotes(secids: List<String>, fields: String): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri(ULIST_URL) { builder ->
+                    builder
+                        .queryParam("secids", secids.joinToString(","))
+                        .queryParam("fields", fields)
+                        .queryParam("ut", UT_TOKEN)
+                        .queryParam("fltt", "2")
+                        .queryParam("invt", "2")
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
+    fun getCandles(
+        secid: String,
+        fields1: String,
+        fields2: String,
+        klt: String,
+        fqt: String,
+        beg: String,
+        end: String,
+    ): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri(KLINE_URL) { builder ->
+                    builder
+                        .queryParam("secid", secid)
+                        .queryParam("fields1", fields1)
+                        .queryParam("fields2", fields2)
+                        .queryParam("klt", klt)
+                        .queryParam("fqt", fqt)
+                        .queryParam("beg", beg)
+                        .queryParam("end", end)
+                        .queryParam("ut", UT_TOKEN)
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
+    companion object {
+        private const val QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
+        private const val ULIST_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
+        private const val KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+        private const val UT_TOKEN = "7eea3edcaed734bea9cbfc24409ed989"
+        private const val MIN_REQUEST_INTERVAL_MS = 200L
+        private const val REQUEST_JITTER_MS = 150L
+    }
+}

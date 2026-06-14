@@ -1,0 +1,3 @@
+# Environment Post Processors
+org.springframework.boot.EnvironmentPostProcessor=\
+com.lamprism.stoxio.server.web.StoxioEnvironmentPostProcessor

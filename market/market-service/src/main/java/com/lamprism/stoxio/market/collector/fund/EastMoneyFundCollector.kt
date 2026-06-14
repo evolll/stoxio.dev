@@ -1,0 +1,76 @@
+package com.lamprism.stoxio.market.collector.fund
+
+import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.MarketDataCollector
+import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.MarketErrorCode
+import org.springframework.core.annotation.Order
+import org.springframework.stereotype.Service
+import java.time.LocalDate
+
+/**
+ * Collects open-ended fund data from EastMoney.
+ *
+ * Open-ended funds are priced by unit net value (NAV), not by exchange OHLCV. The general
+ * EastMoney push2 quote path returns zero for a fund code, so funds get this dedicated collector that
+ * reads the fund-specific endpoints instead: the JSONP estimate for the latest NAV quote and the
+ * pingzhongdata history for the NAV chart.
+ *
+ * This collector advertises FUND only, and is the single collector that does so once the general
+ * EastMoney collector dropped FUND, so [com.lamprism.stoxio.market.collector.CollectorRegistry]
+ * routes every FUND quote and candle here. NAV history is exposed as candles where every OHLC field
+ * equals the NAV and volume is zero, so the existing chart renders a fund as a NAV line.
+ */
+@Service
+@Order(10)
+class EastMoneyFundCollector(
+    private val client: EastMoneyFundClient,
+    private val parser: EastMoneyFundParser,
+) : MarketDataCollector {
+
+    override val sourceName: String get() = "eastmoney-fund"
+
+    override fun supportsQuote(type: InstrumentType): Boolean {
+        return type == InstrumentType.FUND
+    }
+
+    override fun supportsCandles(type: InstrumentType): Boolean {
+        return type == InstrumentType.FUND
+    }
+
+    override fun fetchQuote(id: InstrumentId): Quote {
+        val body = runCatching {
+            client.getEstimate(id.code)
+        }.getOrElse { cause ->
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        return parser.parseQuote(id.code, body)
+    }
+
+    override fun fetchCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate?,
+        endDate: LocalDate?,
+    ): List<Candle> {
+        // The NAV history endpoint returns the full daily NAV series regardless of period; only daily
+        // NAV points exist for a fund, so non-daily periods reuse the same series rather than failing.
+        val body = runCatching {
+            client.getNavHistory(id.code)
+        }.getOrElse { cause ->
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        val candles = parser.parseNavHistory(body)
+        if (startDate == null && endDate == null) {
+            return candles
+        }
+        return candles.filter { candle ->
+            (startDate == null || !candle.date.isBefore(startDate)) &&
+                (endDate == null || !candle.date.isAfter(endDate))
+        }
+    }
+}

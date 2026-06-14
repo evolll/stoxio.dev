@@ -1,0 +1,66 @@
+package com.lamprism.stoxio.market.news.collector.sec
+
+import com.lamprism.stoxio.market.collector.RateLimiter
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.parser.Parser
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+import java.net.URI
+
+/**
+ * REST client for SEC EDGAR (sec.gov), the authoritative source for US company filings.
+ *
+ * Two endpoints are used, both free and keyless but both requiring a descriptive `User-Agent`
+ * header identifying the caller — the SEC blocks requests without one. SEC also enforces a hard 10
+ * requests/second per IP, so a shared throttle paces every call. The per-company filings feed is a
+ * standard Atom document parsed with jsoup's XML parser (the same approach as the RSS collectors).
+ *
+ * @param userAgent supplied by the caller from config so an operator sets a real contact string
+ */
+@Service
+class SecEdgarClient(
+    private val restClient: RestClient,
+) {
+
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    /**
+     * Fetches the full ticker-to-CIK mapping table as raw JSON, or null on failure. The table is
+     * small and changes rarely, so callers cache it rather than refetch per lookup.
+     */
+    fun fetchTickerTable(userAgent: String): String? {
+        return get(TICKER_TABLE_URL, userAgent)
+    }
+
+    /**
+     * Fetches the recent filings Atom feed for [cik10] (a zero-padded 10-digit CIK) limited to
+     * [formType] (for example "8-K"), parsed as an XML [Document], or null on failure.
+     */
+    fun fetchFilingsFeed(cik10: String, formType: String, count: Int, userAgent: String): Document? {
+        val url = "$BROWSE_URL?action=getcompany&CIK=$cik10&type=$formType&count=$count&output=atom"
+        val xml = get(url, userAgent) ?: return null
+        return runCatching { Jsoup.parse(xml, url, Parser.xmlParser()) }.getOrNull()
+    }
+
+    private fun get(url: String, userAgent: String): String? {
+        return rateLimiter.throttled {
+            runCatching {
+                restClient.get()
+                    .uri(URI(url))
+                    .header("User-Agent", userAgent)
+                    .header("Accept-Encoding", "gzip, deflate")
+                    .retrieve()
+                    .body(String::class.java)
+            }.getOrNull()
+        }
+    }
+
+    companion object {
+        private const val TICKER_TABLE_URL = "https://www.sec.gov/files/company_tickers.json"
+        private const val BROWSE_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
+        // SEC caps at 10 req/s per IP; pace at 120ms (~8/s) with jitter to stay comfortably under.
+        private const val MIN_REQUEST_INTERVAL_MS = 120L
+        private const val REQUEST_JITTER_MS = 40L
+    }
+}

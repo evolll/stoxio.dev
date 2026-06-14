@@ -1,0 +1,9 @@
+databaseChangeLog:
+  # Baseline: the full schema up to 2.0.0, applied once on a fresh install.
+  - include:
+      file: db/baseline/baseline-2.0.0.yaml
+      context: baseline
+#  # Incrementals: schema changes after the baseline, applied in order.
+#  - include:
+#      file: db/changelog/2.1.0/2.1.0-01-board.yaml
+#      context: incremental

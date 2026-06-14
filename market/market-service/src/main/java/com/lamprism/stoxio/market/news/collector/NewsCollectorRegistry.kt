@@ -1,0 +1,33 @@
+package com.lamprism.stoxio.market.news.collector
+
+import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.news.NewsCategory
+import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.error.NewsErrorCode
+import org.springframework.stereotype.Component
+
+/**
+ * Resolves the [NewsCollector] beans that serve a news category.
+ *
+ * Injecting every collector via Spring keeps source selection open for extension: new sources
+ * register as beans and are picked up here without changing callers. Reads fan out across all
+ * collectors that support the category so the aggregated result spans every source.
+ */
+@Component
+class NewsCollectorRegistry(
+    private val collectors: List<NewsCollector>,
+) {
+
+    /**
+     * Returns every registered collector that supports [category].
+     *
+     * @throws StoxioException with [NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE] if none supports it
+     */
+    fun collectorsFor(category: NewsCategory): List<NewsCollector> {
+        val supporting = collectors.filter { it.supports(category) }
+        if (supporting.isEmpty()) {
+            throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
+        }
+        return supporting
+    }
+}

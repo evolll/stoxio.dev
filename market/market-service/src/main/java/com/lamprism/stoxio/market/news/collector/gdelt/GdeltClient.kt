@@ -1,0 +1,54 @@
+package com.lamprism.stoxio.market.news.collector.gdelt
+
+import com.lamprism.stoxio.market.collector.RateLimiter
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+import java.net.URI
+import java.net.URLEncoder
+
+/**
+ * REST client for the GDELT DOC 2.0 article-search API (api.gdeltproject.org).
+ *
+ * GDELT indexes global news in 65+ languages with no API key. The DOC endpoint in ArtList mode
+ * returns matching articles as JSON. GDELT rate-limits aggressively (HTTP 429 with "limit requests
+ * to one every 5 seconds"), so a per-client throttle keeps the cadence under that ceiling.
+ */
+@Service
+class GdeltClient(
+    private val restClient: RestClient,
+) {
+
+    // GDELT explicitly asks for no more than one request every 5 seconds per IP; the throttle plus
+    // jitter keeps every query well under that ceiling.
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    /**
+     * Searches GDELT for [query] over the recent window, returning the raw JSON body, or null when
+     * the request fails.
+     */
+    fun searchArticles(query: String): String? {
+        val uri = URI(
+            "$DOC_URL?query=${encode(query)}" +
+                "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
+        )
+        return rateLimiter.throttled {
+            runCatching {
+                restClient.get()
+                    .uri(uri)
+                    .retrieve()
+                    .body(String::class.java)
+            }.getOrNull()
+        }
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
+
+    companion object {
+        private const val DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
+        private const val MAX_RECORDS = 75
+        private const val TIMESPAN = "1d"
+        // GDELT's published guidance is ≤1 request / 5s; pace at 5s with a little jitter.
+        private const val MIN_REQUEST_INTERVAL_MS = 5_000L
+        private const val REQUEST_JITTER_MS = 500L
+    }
+}

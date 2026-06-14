@@ -1,0 +1,16 @@
+plugins {
+    id("stoxio.jpa-conventions")
+}
+dependencies {
+    api(project(":agent:agent-api"))
+    api(project(":config:config-api"))
+    api(project(":common-data"))
+    api(project(":market:market-api"))
+    api(project(":portfolio:portfolio-api"))
+    api(project(":user:user-api"))
+
+    implementation(libs.bundles.langchain4j)
+    implementation(libs.caffeine)
+    implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.springframework.boot:spring-boot-starter-web")
+}

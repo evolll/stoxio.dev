@@ -1,0 +1,45 @@
+[versions]
+ulidCreator = "5.2.3"
+bcrypt = "0.10.2"
+jjwt = "0.12.7"
+langchain4j = "1.16.2"
+rollwWebCommon = "0.2.1"
+commonsText = "1.12.0"
+commonsCompress = "1.28.0"
+guava = "33.4.8-jre"
+caffeine = "3.1.8"
+picocli = "4.7.7"
+jline = "3.29.0"
+commonsLang3 = "3.18.0"
+bouncycastle = "1.81"
+seancfoleyIpaddress = "5.5.1"
+jsoup = "1.18.3"
+
+[libraries]
+rollw-web-common-core = { module = "tech.rollw.common:web-common-core", version.ref = "rollwWebCommon" }
+rollw-web-common-spring-boot-starter = { module = "tech.rollw.common:web-common-spring-boot-starter", version.ref = "rollwWebCommon" }
+ulid-creator = { module = "com.github.f4b6a3:ulid-creator", version.ref = "ulidCreator" }
+bcrypt = { module = "at.favre.lib:bcrypt", version.ref = "bcrypt" }
+io-jsonwebtoken-jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
+io-jsonwebtoken-jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
+io-jsonwebtoken-jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+jackson-dataformat-toml = { module = "tools.jackson.dataformat:jackson-dataformat-toml" }
+commons-text = { module = "org.apache.commons:commons-text", version.ref = "commonsText" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
+jline = { module = "org.jline:jline", version.ref = "jline" }
+commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
+bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+seancfoley-ipaddress = { module = "com.github.seancfoley:ipaddress", version.ref = "seancfoleyIpaddress" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+langchain4j-core = { module = "dev.langchain4j:langchain4j", version.ref = "langchain4j" }
+langchain4j-open-ai = { module = "dev.langchain4j:langchain4j-open-ai", version.ref = "langchain4j" }
+
+[bundles]
+jjwt = ["io-jsonwebtoken-jjwt-api", "io-jsonwebtoken-jjwt-impl", "io-jsonwebtoken-jjwt-jackson"]
+langchain4j = ["langchain4j-core", "langchain4j-open-ai"]
+
+[plugins]

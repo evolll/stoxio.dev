@@ -1,0 +1,370 @@
+/* Google Font: DM Sans (display) + JetBrains Mono (numbers) */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* shadcn-vue dark mode variant */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Stoxio — Robinhood-inspired design system.
+  ─────────────────────────────────────────
+  Two themes: light + dark. Orange-red brand accent.
+  Trend colors: red-up / green-down (China) by default.
+  [data-trend="green-up"] swaps to US/EU style.
+
+  Design principles:
+  - No box shadows — depth via borders and bg contrast
+  - Tabular nums for all financial data
+  - Large bold numbers for prices, small muted labels
+  - Generous whitespace, minimal chrome
+  - Chart-first: line + gradient fill, no gridlines
+*/
+
+:root {
+  --radius: 0.625rem;
+
+  /* ── Surface ── */
+  --background: #FFFFFF;
+  --foreground: #1A1D21;
+
+  --card: #FFFFFF;
+  --card-foreground: #1A1D21;
+
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1D21;
+
+  /* ── Brand: Orange-Red ── */
+  --primary: #E8453C;
+  --primary-foreground: #FFFFFF;
+
+  --secondary: #F5F5F5;
+  --secondary-foreground: #3D4148;
+
+  --muted: #F5F5F5;
+  --muted-foreground: #8A8F98;
+
+  --accent: #FFF1F0;
+  --accent-foreground: #B73A33;
+
+  --destructive: #DC3545;
+  --destructive-foreground: #FFFFFF;
+
+  /* ── Borders ── */
+  --border: #EBECF0;
+  --input: #EBECF0;
+  --ring: #E8453C;
+
+  /* ── Charts ── */
+  --chart-1: #E8453C;
+  --chart-2: #3B82F6;
+  --chart-3: #10B981;
+  --chart-4: #F59E0B;
+  --chart-5: #8B5CF6;
+
+  /* ── Sidebar ── */
+  --sidebar: #FAFAFA;
+  --sidebar-foreground: #1A1D21;
+  --sidebar-primary: #E8453C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #FFF1F0;
+  --sidebar-accent-foreground: #B73A33;
+  --sidebar-border: #EBECF0;
+  --sidebar-ring: #E8453C;
+
+  /* ── Trend: red-up, green-down (China) ── */
+  --trend-up: #E8453C;
+  --trend-down: #00A86B;
+
+  /* ── Semantic ── */
+  --glow-primary: rgba(232, 69, 60, 0.15);
+  --glow-trend-up: rgba(232, 69, 60, 0.12);
+  --glow-trend-down: rgba(0, 168, 107, 0.12);
+
+  /* ── Typography ── */
+  --font-display: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* ── Transitions ── */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  /* ── Surface: deep blue-black (Robinhood signature) ── */
+  --background: #0D1117;
+  --foreground: #E6EDF3;
+
+  --card: #161B22;
+  --card-foreground: #E6EDF3;
+
+  --popover: #1C2128;
+  --popover-foreground: #E6EDF3;
+
+  /* ── Brand: brighter orange-red for dark bg ── */
+  --primary: #FF6B5A;
+  --primary-foreground: #0D1117;
+
+  --secondary: #21262D;
+  --secondary-foreground: #C9D1D9;
+
+  --muted: #21262D;
+  --muted-foreground: #7D8590;
+
+  --accent: rgba(255, 107, 90, 0.12);
+  --accent-foreground: #FF9A8C;
+
+  --destructive: #F85149;
+  --destructive-foreground: #FFFFFF;
+
+  /* ── Borders: subtle on dark ── */
+  --border: rgba(240, 246, 252, 0.08);
+  --input: rgba(240, 246, 252, 0.12);
+  --ring: #FF6B5A;
+
+  /* ── Charts: brighter for dark bg ── */
+  --chart-1: #FF6B5A;
+  --chart-2: #58A6FF;
+  --chart-3: #3FB950;
+  --chart-4: #D29922;
+  --chart-5: #BC8CFF;
+
+  /* ── Sidebar ── */
+  --sidebar: #0D1117;
+  --sidebar-foreground: #E6EDF3;
+  --sidebar-primary: #FF6B5A;
+  --sidebar-primary-foreground: #0D1117;
+  --sidebar-accent: rgba(255, 107, 90, 0.12);
+  --sidebar-accent-foreground: #FF9A8C;
+  --sidebar-border: rgba(240, 246, 252, 0.08);
+  --sidebar-ring: #FF6B5A;
+
+  /* ── Trend: red-up, green-down (China) ── */
+  --trend-up: #FF6B5A;
+  --trend-down: #3FB950;
+
+  /* ── Semantic glows (dark) ── */
+  --glow-primary: rgba(255, 107, 90, 0.08);
+  --glow-trend-up: rgba(255, 107, 90, 0.06);
+  --glow-trend-down: rgba(63, 185, 80, 0.06);
+}
+
+/* Green-up / red-down override (US/EU style) */
+[data-trend="green-up"] {
+  --trend-up: #00A86B;
+  --trend-down: #E8453C;
+  --glow-trend-up: rgba(0, 168, 107, 0.12);
+  --glow-trend-down: rgba(232, 69, 60, 0.12);
+}
+[data-trend="green-up"].dark,
+.dark[data-trend="green-up"] {
+  --trend-up: #3FB950;
+  --trend-down: #FF6B5A;
+  --glow-trend-up: rgba(63, 185, 80, 0.06);
+  --glow-trend-down: rgba(255, 107, 90, 0.06);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-trend-up: var(--trend-up);
+  --color-trend-down: var(--trend-down);
+  --color-glow-primary: var(--glow-primary);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ═══════════════════════════════════════════
+   Base Layer
+   ═══════════════════════════════════════════ */
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+
+  html {
+    font-family: var(--font-display);
+    font-size: 16.5px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  /* Robinhood-style: no drop shadows, use borders for depth */
+  [data-card],
+  .card,
+  [class*="shadow"] {
+    box-shadow: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   Utility Classes — Robinhood Design Tokens
+   ═══════════════════════════════════════════ */
+
+/* Tabular nums for all financial data */
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' on;
+}
+
+/* Display font */
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Monospace / number font */
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Large hero number (price display) */
+.text-hero {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Card with subtle border, no shadow */
+.card-robinhood {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.2s var(--ease-out-expo);
+}
+.card-robinhood:hover {
+  border-color: color-mix(in srgb, var(--foreground) 15%, transparent);
+}
+
+/* Glow effect on primary elements */
+.glow-primary {
+  box-shadow: 0 0 0 1px var(--glow-primary), 0 0 20px var(--glow-primary);
+}
+
+/* Smooth page transitions */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.25s var(--ease-out-expo), transform 0.25s var(--ease-out-expo);
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Slide-over panel transitions */
+.slide-enter-active,
+.slide-leave-active {
+  transition: transform 0.35s var(--ease-out-expo), opacity 0.35s var(--ease-out-expo);
+}
+.slide-enter-from {
+  transform: translateX(100%);
+  opacity: 0;
+}
+.slide-leave-to {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+/* Overlay fade */
+.overlay-enter-active,
+.overlay-leave-active {
+  transition: opacity 0.25s ease;
+}
+.overlay-enter-from,
+.overlay-leave-to {
+  opacity: 0;
+}
+
+/* Subtle row hover for tables */
+.row-hover {
+  transition: background-color 0.15s ease;
+}
+.row-hover:hover {
+  background-color: var(--accent);
+}
+
+/* Trend text — use with text-[var(--trend-up)] */
+.trend-up { color: var(--trend-up); }
+.trend-down { color: var(--trend-down); }
+
+/* Marquee — horizontally scrolling info bar (ticker) */
+@keyframes marquee-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee-scroll var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+.marquee-viewport:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+/* Skeleton loading pulse */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 25%,
+    color-mix(in srgb, var(--muted) 60%, var(--background)) 50%,
+    var(--muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}

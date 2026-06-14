@@ -1,0 +1,38 @@
+package com.lamprism.stoxio.server.web.controller.advisor.model
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonTypeInfo
+import com.fasterxml.jackson.annotation.JsonTypeName
+import com.lamprism.stoxio.agent.history.ChatMessageMetadata
+
+/**
+ * Unified SSE event for the chat stream. Each SSE data line carries one subtype as JSON,
+ * discriminated by the "type" field.
+ */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+sealed interface ChatStreamEvent {
+
+    @JsonTypeName("token")
+    data class Token(val text: String) : ChatStreamEvent
+
+    @JsonTypeName("thinking")
+    data class Thinking(val text: String) : ChatStreamEvent
+
+    @JsonTypeName("tool")
+    data class Tool(
+        val phase: String,
+        val name: String,
+        val args: String? = null,
+        val resultPreview: String? = null,
+    ) : ChatStreamEvent
+
+    @JsonTypeName("done")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    data class Done(
+        val conversationId: String,
+        val usage: ChatMessageMetadata? = null,
+    ) : ChatStreamEvent
+
+    @JsonTypeName("error")
+    data class Error(val message: String) : ChatStreamEvent
+}

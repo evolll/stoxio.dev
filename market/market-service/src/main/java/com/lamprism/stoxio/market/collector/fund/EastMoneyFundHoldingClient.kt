@@ -1,0 +1,53 @@
+package com.lamprism.stoxio.market.collector.fund
+
+import com.lamprism.stoxio.market.collector.RateLimiter
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+
+/**
+ * REST client for the EastMoney fund archive holdings endpoint
+ * (fundf10.eastmoney.com/FundArchivesDatas.aspx?type=jjcc).
+ *
+ * The response is a JavaScript assignment `var apidata={ content:"<html table>", ... };` whose
+ * content field is an HTML fragment of one or more quarterly holding tables, so the body is fetched
+ * as a plain string and the table is extracted by [EastMoneyFundHoldingParser].
+ */
+@Service
+class EastMoneyFundHoldingClient(
+    private val restClient: RestClient,
+) {
+
+    // Shares the fund hosts, so it gets its own throttle independent of the push2 limiter.
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    /**
+     * Fetches the disclosed-holdings document for [code]. [topline] caps the rows requested per
+     * quarter table.
+     *
+     * @param code the six-digit fund code, for example "161725"
+     * @return the raw response body, or an empty string when the body is absent
+     */
+    fun getHoldings(code: String, topline: Int = DEFAULT_TOPLINE): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri(HOLDINGS_URL) { builder ->
+                    builder
+                        .queryParam("type", "jjcc")
+                        .queryParam("code", code)
+                        .queryParam("topline", topline)
+                        .queryParam("year", "")
+                        .queryParam("month", "")
+                        .build()
+                }
+                .header("Referer", "https://fundf10.eastmoney.com/ccmx_$code.html")
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
+    companion object {
+        private const val HOLDINGS_URL = "https://fundf10.eastmoney.com/FundArchivesDatas.aspx"
+        private const val DEFAULT_TOPLINE = 50
+        private const val MIN_REQUEST_INTERVAL_MS = 200L
+        private const val REQUEST_JITTER_MS = 150L
+    }
+}

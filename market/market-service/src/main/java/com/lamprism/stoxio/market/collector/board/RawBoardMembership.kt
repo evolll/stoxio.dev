@@ -1,0 +1,11 @@
+package com.lamprism.stoxio.market.collector.board
+
+/**
+ * A board membership as scraped from upstream, before it is mapped to our own board id. [name] is
+ * the board's display name and [sourceCode] is the upstream board code (for example "BK0438"), kept
+ * for the per-source mapping on the board row.
+ */
+data class RawBoardMembership(
+    val name: String,
+    val sourceCode: String,
+)

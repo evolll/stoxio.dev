@@ -1,0 +1,162 @@
+package com.lamprism.stoxio.server.web.controller.portfolio
+
+import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.portfolio.HoldingProvider
+import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.PortfolioWatchlistProvider
+import com.lamprism.stoxio.security.authorization.PrivilegedUser
+import com.lamprism.stoxio.server.web.controller.Api
+import com.lamprism.stoxio.portfolio.service.DailyPnlBackfiller
+import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPositionView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioSummaryView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeRequest
+import com.lamprism.stoxio.server.web.controller.portfolio.model.WatchlistItemView
+import com.lamprism.stoxio.user.PreferenceKeys
+import com.lamprism.stoxio.user.UserPreferenceProvider
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
+
+/**
+ * Portfolio endpoints. All instrument-specific operations use the canonical instrument id in the
+ * path. Internal lot/holding ids are never exposed.
+ */
+@Api
+class PortfolioController(
+    private val portfolioWatchlistProvider: PortfolioWatchlistProvider,
+    private val holdingProvider: HoldingProvider,
+    private val portfolioAnalyzer: PortfolioAnalyzer,
+    private val userPreferenceProvider: UserPreferenceProvider,
+    private val dailyPnlBackfiller: DailyPnlBackfiller,
+) {
+
+    /**
+     * Returns every symbol the current user is watching.
+     */
+    @GetMapping("/portfolio/watchlist")
+    fun watchlist(
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<WatchlistItemView>> =
+        HttpResponse.success(portfolioWatchlistProvider.list(user.userId).map { WatchlistItemView.from(it) })
+
+    /**
+     * Adds an instrument to the current user's watchlist.
+     */
+    @PostMapping("/portfolio/watchlist/{instrumentId}")
+    fun addWatch(
+        @PathVariable instrumentId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<WatchlistItemView> =
+        HttpResponse.success(WatchlistItemView.from(portfolioWatchlistProvider.add(user.userId, instrumentId)))
+
+    /**
+     * Removes an instrument from the current user's watchlist.
+     */
+    @DeleteMapping("/portfolio/watchlist/{instrumentId}")
+    fun removeWatch(
+        @PathVariable instrumentId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<Unit> {
+        portfolioWatchlistProvider.remove(user.userId, instrumentId)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Returns every holding owned by the current user.
+     */
+    @GetMapping("/portfolio/holdings")
+    fun holdings(
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<HoldingView>> =
+        HttpResponse.success(holdingProvider.listHoldings(user.userId).map { HoldingView.from(it) })
+
+    /**
+     * Unified trade. Positive amount = buy, negative = sell.
+     */
+    @PostMapping("/portfolio/{instrumentId}/trade")
+    fun trade(
+        @PathVariable instrumentId: String,
+        @RequestBody request: TradeRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<HoldingView>> {
+        val affected = holdingProvider.trade(
+            user.userId,
+            instrumentId,
+            request.amount,
+            request.buyTime ?: OffsetDateTime.now(),
+            request.currency,
+            request.manualPrice,
+        )
+        dailyPnlBackfiller.backfill(user.userId)
+        return HttpResponse.success(affected.map { HoldingView.from(it) })
+    }
+
+    /**
+     * Removes all holdings for an instrument.
+     */
+    @DeleteMapping("/portfolio/{instrumentId}/holdings")
+    fun removeHoldings(
+        @PathVariable instrumentId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<Unit> {
+        holdingProvider.remove(user.userId, instrumentId)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Returns the current user's holdings enriched with their latest quotes, in the display
+     * currency.
+     */
+    @GetMapping("/portfolio/positions")
+    fun positions(
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<PortfolioPositionView>> {
+        val displayCurrency = displayCurrencyOf(user.userId)
+        return HttpResponse.success(
+            portfolioAnalyzer.positions(user.userId, displayCurrency).map { PortfolioPositionView.from(it) },
+        )
+    }
+
+    /**
+     * Returns the current user's portfolio rollup in the display currency.
+     */
+    @GetMapping("/portfolio/summary")
+    fun summary(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<PortfolioSummaryView> {
+        val summary = portfolioAnalyzer.summary(user.userId, displayCurrencyOf(user.userId))
+        return HttpResponse.success(PortfolioSummaryView.from(summary))
+    }
+
+    /**
+     * Returns a P/L calendar for the user's portfolio between [start] and [end]. Daily data is
+     * aggregated by [period] (day/week/month/year). Dates default to the last 90 days.
+     */
+    @GetMapping("/portfolio/calendar")
+    fun calendar(
+        @AuthenticationPrincipal user: PrivilegedUser,
+        @RequestParam(required = false) start: LocalDate?,
+        @RequestParam(required = false) end: LocalDate?,
+        @RequestParam(defaultValue = "day") period: String,
+    ): HttpResponse<List<PortfolioCalendarEntryView>> {
+        val endDate = end ?: LocalDate.now()
+        val startDate = start ?: endDate.minusDays(90)
+        val entries = portfolioAnalyzer.calendar(user.userId, displayCurrencyOf(user.userId), startDate, endDate)
+        val aggregated = PortfolioCalendarAggregator.aggregate(entries, period)
+        return HttpResponse.success(aggregated.map { PortfolioCalendarEntryView.from(it) })
+    }
+
+    private fun displayCurrencyOf(userId: Long): String {
+        return userPreferenceProvider.get(userId, PreferenceKeys.CURRENCY, DEFAULT_CURRENCY) ?: DEFAULT_CURRENCY
+    }
+
+    companion object {
+        private const val DEFAULT_CURRENCY = "CNY"
+    }
+}
