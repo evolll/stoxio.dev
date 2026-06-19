@@ -26,33 +26,32 @@ class BuyPriceResolver(
 ) {
 
     /**
-     * Resolves the unit price for [canonicalSymbol] at [buyTime], or null when no price is available
+     * Resolves the unit price for [instrumentId] at [buyTime], or null when no price is available
      * and no [manualPrice] was supplied.
      *
-     * @param canonicalSymbol the canonical "TYPE.code" identifier
+     * @param instrumentId the instrument in canonical TYPE.REGION.code form
      * @param buyTime the purchase instant; a non-midnight time-of-day enables the intraday path
      * @param manualPrice an explicit override price, used as-is when present
      */
-    fun resolve(canonicalSymbol: String, buyTime: OffsetDateTime, manualPrice: BigDecimal?): BigDecimal? {
+    fun resolve(instrumentId: InstrumentId, buyTime: OffsetDateTime, manualPrice: BigDecimal?): BigDecimal? {
         if (manualPrice != null) {
             return manualPrice
         }
         val date = buyTime.toLocalDate()
         if (hasTimeOfDay(buyTime)) {
-            intradayPrice(canonicalSymbol, buyTime)?.let { return it }
+            intradayPrice(instrumentId, buyTime)?.let { return it }
         }
-        return marketQuery.closePriceOnDate(canonicalSymbol, date)
+        return marketQuery.closePriceOnDate(instrumentId, date)
     }
 
     /**
      * Returns the close of the minute bar nearest [buyTime] on the buy date, or null when intraday
      * bars are not available (the common case for a backdated buy on a free data source).
      */
-    private fun intradayPrice(canonicalSymbol: String, buyTime: OffsetDateTime): BigDecimal? {
-        val id = runCatching { InstrumentId.parse(canonicalSymbol) }.getOrNull() ?: return null
+    private fun intradayPrice(id: InstrumentId, buyTime: OffsetDateTime): BigDecimal? {
         val date = buyTime.toLocalDate()
         val bars = runCatching {
-            marketQuery.candles(canonicalSymbol, CandlePeriod.MIN_1, date, date, id.type)
+            marketQuery.candles(id, CandlePeriod.MIN_1, date, date)
         }.getOrDefault(emptyList())
         if (bars.isEmpty()) {
             return null

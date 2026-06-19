@@ -1,33 +1,38 @@
 package com.lamprism.stoxio.market.query
 
-import com.github.benmanes.caffeine.cache.Cache
-import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.market.DisclosureLevel
 import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.FundQuery
 import com.lamprism.stoxio.market.FundValuation
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundClient
-import com.lamprism.stoxio.market.collector.fund.EastMoneyFundHoldingClient
-import com.lamprism.stoxio.market.collector.fund.EastMoneyFundHoldingParser
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundParser
+import com.lamprism.stoxio.market.fund.collect.FundHoldingCollector
+import com.lamprism.stoxio.market.fund.persistence.FundHoldingRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
  * Default fund read API.
  *
- * Constituent holdings are scraped from the fund archive and cached, because they only change once a
- * quarter and the scrape is comparatively expensive. The self-estimated NAV applies the
- * constituent-weighted intraday move of the disclosed holdings to the last published NAV: each
- * constituent contributes its weight times its own change percent, and that aggregate percent is
- * applied to the published NAV. Disclosed holdings lag and omit bonds and cash, so the coverage is
- * reported and the figure is offered only as a complement to EastMoney's own estimate.
+ * Constituent holdings are served from the fund_holding table, which the scheduled collector keeps
+ * current; holdings change only on the disclosure cadence and the scrape is comparatively expensive,
+ * so a fund detail view reads storage instead of scraping. When storage has no disclosure for a fund
+ * yet (it was never collected), holdings are collected once on demand (via the shared
+ * [FundHoldingCollector]) and persisted so later reads are served from storage.
+ *
+ * Two disclosures are kept per fund (see [FundHoldingCollector]): the latest quarterly report (top
+ * holdings, timely) and the latest interim/annual report (full holdings, lagging). The displayed
+ * holdings prefer the timely quarterly report; the self-estimated NAV instead uses a synthesized
+ * portfolio that starts from the full disclosure and overlays the quarterly weights for the
+ * constituents it discloses, so the largest positions use their most recent weight while the long
+ * tail still contributes — pushing coverage toward the whole net value. Each constituent contributes
+ * its weight times its own intraday change percent, and that aggregate percent is applied to the
+ * published NAV. Coverage is reported so the UI can convey how complete the estimate is.
  *
  * @author RollW
  */
@@ -35,32 +40,74 @@ import org.springframework.stereotype.Service
 class FundQueryImpl(
     private val fundClient: EastMoneyFundClient,
     private val fundParser: EastMoneyFundParser,
-    private val holdingClient: EastMoneyFundHoldingClient,
-    private val holdingParser: EastMoneyFundHoldingParser,
     private val marketQuery: MarketQuery,
+    private val fundHoldingRepository: FundHoldingRepository,
+    private val fundHoldingCollector: FundHoldingCollector,
 ) : FundQuery {
 
     private val log = LoggerFactory.getLogger(FundQueryImpl::class.java)
 
-    // Quarterly data behind a slow scrape: cache per fund for a day so a fund detail view does not
-    // re-scrape on every open.
-    private val holdingsCache: Cache<String, List<FundHolding>> = Caffeine.newBuilder()
-        .expireAfterWrite(Duration.ofHours(HOLDINGS_TTL_HOURS))
-        .maximumSize(CACHE_MAX_SIZE)
-        .build()
-
-    override fun holdings(fundCode: String): List<FundHolding> {
-        return holdingsCache.get(fundCode) { loadHoldings(it) }
+    override fun holdings(id: InstrumentId): List<FundHolding> {
+        // Fill each disclosed constituent with its live quote and name on read. The stored disclosure
+        // holds neither (price/change are dynamic, the name lives on the instrument record), so they
+        // are resolved from the market feed per call and never persisted, keeping an intraday move
+        // from being frozen into storage.
+        return displayedHoldings(id).map { holding ->
+            val constituentId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull()
+                ?: return@map holding
+            val quote = constituentQuote(constituentId) ?: return@map holding
+            holding.copy(
+                name = marketQuery.instrumentName(constituentId),
+                lastPrice = quote.last,
+                changePercent = quote.changePercent,
+            )
+        }
     }
 
-    override fun valuation(fundCode: String): FundValuation? {
+    /**
+     * The holdings shown on the fund detail page: the latest quarterly (timely top-holdings)
+     * disclosure when available, else the latest interim/annual full disclosure. Served from storage,
+     * collecting once on demand when the fund has never been collected.
+     */
+    private fun displayedHoldings(id: InstrumentId): List<FundHolding> {
+        ensureCollected(id)
+        storedAt(id, DisclosureLevel.QUARTERLY)
+            .takeIf { it.isNotEmpty() }
+            ?.let { return it }
+        return storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
+    }
+
+    /**
+     * Returns the stored holdings for the fund's latest reporting date at [level], or empty when none
+     * is stored at that level.
+     */
+    private fun storedAt(id: InstrumentId, level: DisclosureLevel): List<FundHolding> {
+        val reportDate = fundHoldingRepository.latestReportDate(id, level) ?: return emptyList()
+        return fundHoldingRepository.findByFundAndReportDate(id, reportDate).map { it.toFundHolding() }
+    }
+
+    /**
+     * Collects the fund's disclosures once when storage has none yet, so a never-collected fund is
+     * still served (and then cached in storage) rather than returning empty until the next scheduled
+     * run.
+     */
+    private fun ensureCollected(id: InstrumentId) {
+        if (fundHoldingRepository.latestReportDate(id) != null) {
+            return
+        }
+        runCatching { fundHoldingCollector.collect(id) }
+            .onFailure { cause -> log.warn("On-demand holding collection failed for {}", id, cause) }
+    }
+
+    override fun valuation(id: InstrumentId): FundValuation? {
+        val fundCode = id.code
         val nav = runCatching { fundParser.parseNav(fundCode, fundClient.getEstimate(fundCode)) }
             .getOrNull() ?: return null
 
         val officialNav = Money.of(BigDecimal.valueOf(nav.dwjz), CNY)
         val officialEstimate = nav.gsz?.let { Money.of(BigDecimal.valueOf(it), CNY) }
 
-        val self = selfEstimate(fundCode, nav.dwjz)
+        val self = selfEstimate(id, nav.dwjz)
 
         return FundValuation(
             navDate = nav.navDate,
@@ -74,19 +121,20 @@ class FundQueryImpl(
     }
 
     /**
-     * Computes the constituent-weighted NAV estimate from disclosed holdings and their live quotes.
-     * Returns null when no constituent quote is available, so the caller omits the self estimate
-     * rather than reporting a zero move.
+     * Computes the constituent-weighted NAV estimate from the synthesized holdings and their live
+     * quotes. Returns null when no constituent quote is available, so the caller omits the self
+     * estimate rather than reporting a zero move.
      */
-    private fun selfEstimate(fundCode: String, publishedNav: Double): SelfEstimate? {
-        val holdings = holdings(fundCode)
+    private fun selfEstimate(id: InstrumentId, publishedNav: Double): SelfEstimate? {
+        val holdings = synthesizedHoldings(id)
         if (holdings.isEmpty()) {
             return null
         }
         var weightedPercent = BigDecimal.ZERO
         var coverage = BigDecimal.ZERO
         for (holding in holdings) {
-            val quote = constituentQuote(holding.code) ?: continue
+            val constituentId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull() ?: continue
+            val quote = constituentQuote(constituentId) ?: continue
             val weight = BigDecimal.valueOf(holding.weightPercent)
             weightedPercent = weightedPercent.add(weight.multiply(BigDecimal.valueOf(quote.changePercent)))
             coverage = coverage.add(weight)
@@ -107,23 +155,33 @@ class FundQueryImpl(
     }
 
     /**
-     * Resolves a constituent's live quote. Disclosed codes are bare A-share codes, so they are looked
-     * up as STOCK_CN; a failure to quote one constituent is swallowed so the estimate still uses the
-     * rest.
+     * Builds the portfolio used for the self estimate: the full interim/annual disclosure as the base
+     * (so the long tail of positions is covered) with the latest quarterly weights overlaid for the
+     * constituents the quarterly report discloses (so the largest positions use their most recent
+     * weight). When only one disclosure exists, that one is used as-is. Keyed by constituent
+     * instrument id, so a constituent in both disclosures takes the quarterly (newer) weight once.
      */
-    private fun constituentQuote(code: String) =
-        runCatching {
-            marketQuery.latestQuote(InstrumentId.of(InstrumentType.STOCK_CN, code).canonical)
-        }.getOrNull()
-
-    private fun loadHoldings(fundCode: String): List<FundHolding> {
-        return runCatching {
-            holdingParser.parse(holdingClient.getHoldings(fundCode))
-        }.getOrElse { cause ->
-            log.warn("Failed to load holdings for fund {}", fundCode, cause)
-            emptyList()
+    private fun synthesizedHoldings(id: InstrumentId): List<FundHolding> {
+        val full = storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
+        val quarterly = storedAt(id, DisclosureLevel.QUARTERLY)
+        if (full.isEmpty()) {
+            return quarterly
         }
+        if (quarterly.isEmpty()) {
+            return full
+        }
+        val byConstituent = LinkedHashMap<String, FundHolding>()
+        full.forEach { byConstituent[it.instrumentId] = it }
+        quarterly.forEach { byConstituent[it.instrumentId] = it }
+        return byConstituent.values.toList()
     }
+
+    /**
+     * Resolves a constituent's live quote by its [id]; a failure to quote one constituent is
+     * swallowed so the estimate still uses the rest.
+     */
+    private fun constituentQuote(id: InstrumentId) =
+        runCatching { marketQuery.latestQuote(id) }.getOrNull()
 
     private data class SelfEstimate(
         val nav: Money,
@@ -136,7 +194,5 @@ class FundQueryImpl(
         private val HUNDRED: BigDecimal = BigDecimal.valueOf(100)
         private const val CALC_SCALE = 10
         private const val NAV_SCALE = 4
-        private const val HOLDINGS_TTL_HOURS = 12L
-        private const val CACHE_MAX_SIZE = 500L
     }
 }

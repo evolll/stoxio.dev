@@ -38,7 +38,7 @@ import space.lingu.NonNull;
 import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.UserErrorCode;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -85,7 +85,7 @@ public class UserServiceImpl implements UserSignatureProvider,
         }
         validate(username, password, email);
 
-        OffsetDateTime time = OffsetDateTime.now();
+        Instant time = Instant.now();
         UserEntity user = UserEntity.builder()
                 .setUsername(username)
                 .setPassword(passwordEncoder.encode(password))
@@ -108,7 +108,7 @@ public class UserServiceImpl implements UserSignatureProvider,
             throw new UserViewException(UserErrorCode.ERROR_USER_NOT_EXIST);
         }
         user.setEnabled(enabled);
-        user.setUpdateTime(OffsetDateTime.now());
+        user.setUpdateTime(Instant.now());
         return userRepository.save(user);
     }
 
@@ -119,7 +119,7 @@ public class UserServiceImpl implements UserSignatureProvider,
             throw new UserViewException(UserErrorCode.ERROR_USER_NOT_EXIST);
         }
         user.setRole(role);
-        user.setUpdateTime(OffsetDateTime.now());
+        user.setUpdateTime(Instant.now());
         return userRepository.save(user);
     }
 

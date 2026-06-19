@@ -70,23 +70,101 @@ api.interceptors.response.use(
 )
 
 // Typed helpers returning the unwrapped data directly.
-export async function apiGet<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-  const res = await api.get<T>(url, { params })
-  return res.data
+
+/** Per-call options for {@link apiGet}. */
+export interface ApiGetOptions {
+  /** Skip both the in-flight dedup and the TTL cache for this call (always hits the network). */
+  noCache?: boolean
+  /** Override the cache time-to-live in milliseconds for this call. */
+  ttl?: number
+}
+
+// ── GET dedup + short-TTL cache ──────────────────────────────────────────────
+// Many components mount independently and request the same data (portfolio
+// summary/positions, the same quote in several cards, a news category on every
+// page). Two coordinated layers cut the redundant traffic without touching call
+// sites:
+//   1. In-flight dedup: concurrent identical GETs share one promise.
+//   2. Short-TTL micro-cache: an identical GET within the TTL returns the last
+//      result instead of re-fetching.
+// Both are keyed on method + url + params. Any write (POST/PUT/DELETE) clears the
+// cache so a mutation is never masked by a stale read, and callers that must
+// bypass (e.g. a forced refresh after a preference change) pass `noCache`.
+const DEFAULT_CACHE_TTL = 8000
+
+interface CacheEntry {
+  data: unknown
+  expiry: number
+}
+
+const inFlight = new Map<string, Promise<unknown>>()
+const responseCache = new Map<string, CacheEntry>()
+
+function cacheKey(url: string, params?: Record<string, unknown>): string {
+  return `GET ${url} ${params ? JSON.stringify(params) : ''}`
+}
+
+/** Clears every cached GET result and in-flight entry. Call after a change that
+ * invalidates preference-scoped responses (e.g. switching display currency,
+ * where the server converts amounts but the URL carries no currency param). */
+export function clearApiCache() {
+  responseCache.clear()
+  inFlight.clear()
+}
+
+export async function apiGet<T>(
+  url: string,
+  params?: Record<string, unknown>,
+  options?: ApiGetOptions,
+): Promise<T> {
+  if (options?.noCache) {
+    const res = await api.get<T>(url, { params })
+    return res.data
+  }
+
+  const key = cacheKey(url, params)
+  const now = Date.now()
+
+  const cached = responseCache.get(key)
+  if (cached && cached.expiry > now) {
+    return cached.data as T
+  }
+
+  const pending = inFlight.get(key)
+  if (pending) {
+    return pending as Promise<T>
+  }
+
+  const ttl = options?.ttl ?? DEFAULT_CACHE_TTL
+  const request = api
+    .get<T>(url, { params })
+    .then((res) => {
+      responseCache.set(key, { data: res.data, expiry: Date.now() + ttl })
+      return res.data
+    })
+    .finally(() => {
+      inFlight.delete(key)
+    })
+
+  inFlight.set(key, request)
+  return request
 }
 
 export async function apiPost<T>(url: string, data?: unknown): Promise<T> {
   const res = await api.post<T>(url, data)
+  clearApiCache()
   return res.data
 }
 
 export async function apiPut<T>(url: string, data?: unknown): Promise<T> {
   const res = await api.put<T>(url, data)
+  clearApiCache()
   return res.data
 }
 
 export async function apiDelete<T>(url: string): Promise<T> {
   const res = await api.delete<T>(url)
+  clearApiCache()
   return res.data
 }
 

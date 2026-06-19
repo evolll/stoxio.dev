@@ -9,11 +9,15 @@ import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.TradingCalendar
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.market.board.BoardQuery
+import com.lamprism.stoxio.market.board.RankingDirection
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.market.model.BoardDailyView
+import com.lamprism.stoxio.server.web.controller.market.model.BoardMemberView
+import com.lamprism.stoxio.server.web.controller.market.model.BoardRankingView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardView
 import com.lamprism.stoxio.server.web.controller.market.model.CandleView
 import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
@@ -49,14 +53,16 @@ class MarketController(
 
     // -- Quote & Candle endpoints --
 
-    @GetMapping("/market/quote/{symbol}")
+    @GetMapping("/market/quote/{instrumentId}")
     fun quote(
-        @PathVariable symbol: String,
+        @PathVariable instrumentId: String,
         @RequestParam(required = false) currency: String?,
     ): HttpResponse<QuoteView> {
-        val quote = marketQuery.latestQuote(symbol)
+        val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        if (currency == null || isIndex(symbol) || quote.last.currency == currency) {
+        val quote = marketQuery.latestQuote(id)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        if (currency == null || id.type == InstrumentType.INDEX || quote.last.currency == currency) {
             return HttpResponse.success(QuoteView.from(quote))
         }
         val converted = quote.copy(
@@ -68,28 +74,27 @@ class MarketController(
         return HttpResponse.success(QuoteView.from(converted))
     }
 
-    private fun isIndex(symbol: String): Boolean =
-        runCatching { InstrumentId.parse(symbol).type }.getOrNull() == InstrumentType.INDEX
-
     /**
      * Returns bars for the instrument. With no [period] and no range, returns the most recent
      * [limit] daily bars (the cached path). When [period] or a [start]/[end] range is given, returns
      * the bars for that period and range, backing the interactive chart's selectors.
      */
-    @GetMapping("/market/candles/{symbol}")
+    @GetMapping("/market/candles/{instrumentId}")
     fun candles(
-        @PathVariable symbol: String,
+        @PathVariable instrumentId: String,
         @RequestParam(defaultValue = "30") limit: Int,
         @RequestParam(required = false) period: CandlePeriod?,
         @RequestParam(required = false) start: LocalDate?,
         @RequestParam(required = false) end: LocalDate?,
     ): HttpResponse<List<CandleView>> {
+        val id = marketQuery.resolveInstrument(instrumentId)
+            ?: return HttpResponse.success(emptyList())
         if (period == null && start == null && end == null) {
-            return HttpResponse.success(marketQuery.dailyCandles(symbol, limit).map { CandleView.from(it) })
+            return HttpResponse.success(marketQuery.dailyCandles(id, limit).map { CandleView.from(it) })
         }
         val resolved = period ?: CandlePeriod.DAILY
         return HttpResponse.success(
-            marketQuery.candles(symbol, resolved, start, end).map { CandleView.from(it) },
+            marketQuery.candles(id, resolved, start, end).map { CandleView.from(it) },
         )
     }
 
@@ -98,33 +103,43 @@ class MarketController(
      * calendar heatmap. Each entry carries the day's close and its percent change versus the prior
      * trading day. Optional [period] aggregates daily data into week/month/year buckets.
      */
-    @GetMapping("/market/calendar/{symbol}")
+    @GetMapping("/market/calendar/{instrumentId}")
     fun calendar(
-        @PathVariable symbol: String,
+        @PathVariable instrumentId: String,
         @RequestParam(defaultValue = "120") limit: Int,
         @RequestParam(defaultValue = "day") period: String,
+        @RequestParam(required = false) start: LocalDate?,
+        @RequestParam(required = false) end: LocalDate?,
     ): HttpResponse<List<DailyChangeView>> {
-        val daily = marketQuery.dailyChanges(symbol, limit)
+        val id = marketQuery.resolveInstrument(instrumentId)
+            ?: return HttpResponse.success(emptyList())
+        // A start+end pair pages into a specific historical window (fetched and persisted on demand);
+        // otherwise serve the most recent `limit` trading days.
+        val daily = if (start != null && end != null) {
+            marketQuery.dailyChanges(id, start, end)
+        } else {
+            marketQuery.dailyChanges(id, limit)
+        }
         val aggregated = CalendarAggregator.aggregate(daily, period)
         return HttpResponse.success(aggregated.map { DailyChangeView.from(it) })
     }
 
     /**
-     * Reports whether [date] (default today) is a trading session for the market that [type] belongs
-     * to, plus the latest session on or before it. Backs the non-trading-day banner that tells the
-     * user a screen is showing the previous session's data.
+     * Reports whether [date] (default today) is a trading session for the market [region], plus the
+     * latest session on or before it. Backs the non-trading-day banner that tells the user a screen is
+     * showing the previous session's data.
      */
     @GetMapping("/market/trading-day")
     fun tradingDay(
-        @RequestParam type: InstrumentType,
+        @RequestParam region: Region,
         @RequestParam(required = false) date: LocalDate?,
     ): HttpResponse<TradingDayView> {
         val target = date ?: LocalDate.now()
         return HttpResponse.success(
             TradingDayView(
                 date = target,
-                isTradingDay = tradingCalendar.isTradingDay(type, target),
-                lastTradingDay = tradingCalendar.lastTradingDay(type, target),
+                isTradingDay = tradingCalendar.isTradingDay(region, target),
+                lastTradingDay = tradingCalendar.lastTradingDay(region, target),
             ),
         )
     }
@@ -133,18 +148,24 @@ class MarketController(
 
     /**
      * Returns a fund's most recently disclosed constituent holdings, ordered by weight descending.
+     * [id] is the fund's canonical instrument id ("FUND.161725" / "ETF.510300").
      */
-    @GetMapping("/market/fund/{code}/holdings")
-    fun fundHoldings(@PathVariable code: String): HttpResponse<List<FundHoldingView>> =
-        HttpResponse.success(fundQuery.holdings(code).map { FundHoldingView.from(it) })
+    @GetMapping("/market/fund/{id}/holdings")
+    fun fundHoldings(@PathVariable id: String): HttpResponse<List<FundHoldingView>> {
+        val instrumentId = marketQuery.resolveInstrument(id)
+            ?: return HttpResponse.success(emptyList())
+        return HttpResponse.success(fundQuery.holdings(instrumentId).map { FundHoldingView.from(it) })
+    }
 
     /**
      * Returns a fund's valuation: the official NAV and EastMoney estimate alongside a self-computed
-     * constituent-weighted estimate.
+     * constituent-weighted estimate. [id] is the fund's canonical instrument id.
      */
-    @GetMapping("/market/fund/{code}/valuation")
-    fun fundValuation(@PathVariable code: String): HttpResponse<FundValuationView> {
-        val valuation = fundQuery.valuation(code)
+    @GetMapping("/market/fund/{id}/valuation")
+    fun fundValuation(@PathVariable id: String): HttpResponse<FundValuationView> {
+        val instrumentId = marketQuery.resolveInstrument(id)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        val valuation = fundQuery.valuation(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(FundValuationView.from(valuation))
     }
@@ -156,8 +177,11 @@ class MarketController(
      * are self-owned; upstream board codes are not exposed.
      */
     @GetMapping("/market/instruments/{id}/boards")
-    fun instrumentBoards(@PathVariable id: String): HttpResponse<List<BoardView>> =
-        HttpResponse.success(boardQuery.boardsOf(id).map { BoardView.from(it) })
+    fun instrumentBoards(@PathVariable id: String): HttpResponse<List<BoardView>> {
+        val instrumentId = marketQuery.resolveInstrument(id)
+            ?: return HttpResponse.success(emptyList())
+        return HttpResponse.success(boardQuery.boardsOf(instrumentId).map { BoardView.from(it) })
+    }
 
     /**
      * Returns up to [limit] most recent stored daily points for a board, oldest first.
@@ -168,6 +192,35 @@ class MarketController(
         @RequestParam(defaultValue = "120") limit: Int,
     ): HttpResponse<List<BoardDailyView>> =
         HttpResponse.success(boardQuery.dailySeries(boardId, limit).map { BoardDailyView.from(it) })
+
+    /**
+     * Returns the stocks that belong to a board, each enriched with its latest quote when available.
+     */
+    @GetMapping("/market/boards/{boardId}/members")
+    fun boardMembers(@PathVariable boardId: String): HttpResponse<List<BoardMemberView>> {
+        val members = boardQuery.membersOf(boardId).map { id ->
+            val quote = runCatching { marketQuery.latestQuote(id) }.getOrNull()
+            BoardMemberView.of(id.canonical, quote, marketQuery.instrumentName(id))
+        }
+        return HttpResponse.success(members)
+    }
+
+    /**
+     * Returns the top [limit] boards by their latest stored day change. [direction] picks gainers
+     * ("up", the default) or losers ("down"); an unrecognized value falls back to gainers.
+     */
+    @GetMapping("/market/boards/ranking")
+    fun boardRanking(
+        @RequestParam(defaultValue = "10") limit: Int,
+        @RequestParam(defaultValue = "up") direction: String,
+    ): HttpResponse<List<BoardRankingView>> {
+        val resolved = if (direction.equals("down", ignoreCase = true)) {
+            RankingDirection.DOWN
+        } else {
+            RankingDirection.UP
+        }
+        return HttpResponse.success(boardQuery.ranking(limit, resolved).map { BoardRankingView.from(it) })
+    }
 
     // -- Instrument discovery (browse upstream) --
 
@@ -191,6 +244,19 @@ class MarketController(
     // -- Watchlist management --
 
     /**
+     * Returns the stored metadata for a single instrument (id, code, name, type, currency). Quotes no
+     * longer carry a name, so the instrument detail view resolves the name and other metadata here.
+     */
+    @GetMapping("/market/instruments/{id}")
+    fun instrument(@PathVariable id: String): HttpResponse<InstrumentView> {
+        val instrumentId = marketQuery.resolveInstrument(id)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        val instrument = marketQuery.findInstrument(instrumentId)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        return HttpResponse.success(InstrumentView.from(instrument))
+    }
+
+    /**
      * Returns all instruments the user has added to the watchlist.
      */
     @GetMapping("/market/instruments")
@@ -209,9 +275,11 @@ class MarketController(
     /**
      * Removes an instrument from the watchlist.
      */
-    @DeleteMapping("/market/instruments/{symbol}")
-    fun removeInstrument(@PathVariable symbol: String): HttpResponse<Unit> {
-        watchlistService.remove(symbol)
+    @DeleteMapping("/market/instruments/{instrumentId}")
+    fun removeInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
+        val id = runCatching { InstrumentId.parse(instrumentId) }.getOrNull()
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        watchlistService.remove(id)
         return HttpResponse.success(null)
     }
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Portfolio detail page — Robinhood-style, no cards, clean sections.
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {
+    BoardRankingItem,
     Candle,
     MacroDataPoint,
     NewsItem,
@@ -43,6 +44,7 @@ const calendarEntries = ref<PortfolioCalendarEntry[]>([])
 const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
 const loading = ref(true)
 const tradingDay = ref<TradingDay | null>(null)
+const boardRanking = ref<BoardRankingItem[]>([])
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
@@ -52,13 +54,14 @@ function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
 async function load() {
   loading.value = true
   try {
-    const [s, p, w, n, macro, td] = await Promise.all([
+    const [s, p, w, n, macro, td, ranking] = await Promise.all([
       portfolioApi.summary(),
       portfolioApi.positions(),
       portfolioApi.watchlist(),
       newsApi.byCategory('general', 8).catch(() => []),
       macroApi.latest('CN').catch(() => []),
-      marketApi.tradingDay('STOCK_CN').catch(() => null),
+      marketApi.tradingDay('CN').catch(() => null),
+      marketApi.boardRanking(10, 'up').catch(() => []),
     ])
     summary.value = s
     positions.value = p ?? []
@@ -66,6 +69,7 @@ async function load() {
     news.value = n ?? []
     macroPoints.value = macro ?? []
     tradingDay.value = td
+    boardRanking.value = ranking ?? []
     await loadCalendar()
 
     const allSymbols = [
@@ -104,6 +108,12 @@ function openSymbol(instrumentId: string) {
   router.push({ name: 'instrument', params: { instrumentId } })
 }
 
+function openBoard(board: BoardRankingItem) {
+  router.push({ name: 'board', params: { boardId: board.id }, query: { name: board.name } })
+}
+
+// Re-fetch when the display currency changes so prices/values reflect the new currency immediately.
+watch(() => prefs.displayCurrency, load)
 onMounted(load)
 </script>
 
@@ -223,6 +233,34 @@ onMounted(load)
           </div>
         </div>
 
+        <!-- Board movers: top boards by latest stored day change; click through to the board page. -->
+        <div class="mb-8">
+          <div class="mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {{ t('dashboard.boardRanking') }}
+            </span>
+          </div>
+          <div v-if="boardRanking.length" class="grid gap-2 sm:grid-cols-2">
+            <button
+              v-for="b in boardRanking"
+              :key="b.id"
+              class="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-left row-hover"
+              @click="openBoard(b)"
+            >
+              <div class="min-w-0">
+                <div class="truncate text-base font-medium text-foreground">{{ b.name }}</div>
+                <div class="text-xs text-muted-foreground">{{ b.type }}</div>
+              </div>
+              <span class="text-sm font-semibold tabular-nums" :class="trendClass(b.changePercent)">
+                {{ formatPercent(b.changePercent) }}
+              </span>
+            </button>
+          </div>
+          <p v-else class="rounded-lg border border-dashed border-border/60 py-6 text-center text-sm text-muted-foreground">
+            {{ t('dashboard.noBoardRanking') }}
+          </p>
+        </div>
+
         <!-- Positions + Watchlist: 2-column on wide screens -->
         <div class="mb-8 grid gap-8 lg:grid-cols-2">
           <!-- Positions -->
@@ -237,7 +275,7 @@ onMounted(load)
               <StockListItem
                 v-for="pos in positions"
                 :key="pos.instrumentId"
-                :symbol="pos.instrumentId"
+                :instrument-id="pos.instrumentId"
                 :name="pos.name"
                 :price="pos.lastPrice"
                 :change-percent="pos.today?.percent"
@@ -267,8 +305,8 @@ onMounted(load)
               <StockListItem
                 v-for="item in watchlistItems"
                 :key="item.instrumentId"
-                :symbol="item.instrumentId"
-                :name="watchlistQuotes.get(item.instrumentId)?.name"
+                :instrument-id="item.instrumentId"
+                :name="item.name ?? undefined"
                 :price="watchlistQuotes.get(item.instrumentId)?.last"
                 :change-percent="watchlistQuotes.get(item.instrumentId)?.changePercent"
                 @click="openSymbol(item.instrumentId)"

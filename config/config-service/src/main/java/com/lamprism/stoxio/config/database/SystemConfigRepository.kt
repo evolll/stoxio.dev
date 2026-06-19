@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.config.database
 
 import com.lamprism.stoxio.common.data.CommonRepository
-import java.time.OffsetDateTime
+import java.time.Instant
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
@@ -24,7 +24,7 @@ class SystemConfigRepository(
         val existing = findById(key).orElse(null)
         if (existing != null) {
             existing.value = value
-            existing.updateTimeColumn = OffsetDateTime.now()
+            existing.updatedAt = Instant.now()
             save(existing)
         } else {
             val entity = SystemConfigEntity().apply {

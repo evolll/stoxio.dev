@@ -1,5 +1,45 @@
 # EastMoney Titan Slider Captcha (reverse-engineered, pure-Java)
 
+> ## COOKIE IS REQUIRED FOR push2 (2026-06-16 browser HAR/CDP, SUPERSEDES the "NO cookie" claim below)
+>
+> **Decisive browser experiment (agent-browser headed + HAR + CDP, ground truth):**
+> Same browser / IP / UA: clearing cookies -> push2 `ERR_EMPTY_RESPONSE`; passing the slider re-seeds
+> cookies -> push2 `200` immediately. Keeping only `qgqp_b_id`+`wsc_checkuser_ok` (dropping the `st_*`
+> fingerprints) ALSO -> `ERR_EMPTY_RESPONSE`. So push2 needs a fuller cookie set, not just the flag.
+> **=> push2 access is gated on a browser cookie identity, not pure IP.** The 2026-06-14 note "needs NO
+> cookie" was a coincidence of testing inside a transient `block:false` window AND of push2's separate
+> IP rate-limiter (rapid bare-curl probing poisons the egress IP and confuses single-shot tests).
+> The IP rate-limiter (the older `eastmoney-access` finding) is a SECOND, independent layer; both exist.
+>
+> **No `Set-Cookie` anywhere** (confirmed across the full HAR): `qgqp_b_id` / `st_pvi` / `st_nvi` /
+> `st_si` / `wsc_checkuser_ok=1` are all written by page JS via `document.cookie`, none HttpOnly. A bare
+> Java HttpClient never acquires them on its own -> must seed them in code.
+>
+> **Unblock chain ties to the visitor id:** real browser POSTs `getcontextid` with body
+> `browserid=<qgqp_b_id>`; on success the widget writes `wsc_checkuser_ok=1`. So the identity that
+> clears the IP (captcha) MUST equal the identity push2 later rides on -> share ONE `qgqp_b_id`.
+>
+> **FIX IMPLEMENTED 2026-06-16 (cookie injection,方案2):**
+> - `EastMoneyCookieIdentity` (`@Component`, captcha pkg): process-scoped visitor identity. Generates
+>   `qgqp_b_id` (SecureRandom 16-byte hex, once), `st_pvi`/`st_si`/`st_nvi` (shaped like the real
+>   values), seeds them into a shared `BasicCookieStore` at `@PostConstruct`. `browserId()` returns the
+>   `qgqp_b_id`; `markCheckUserOk()` writes `wsc_checkuser_ok=1`. NOT persisted (server doesn't validate
+>   qgqp history; restart re-clears via captcha).
+> - `MarketHttpConfiguration`: new `eastMoneyCookieStore()` bean; `restClient` does
+>   `.setDefaultCookieStore(...)`. Shared by all 28 RestClient users but cookies are domain-scoped, so
+>   only `eastmoney.com` subdomains receive them (Sina/Tencent/Yahoo/FinnHub/fundgz unaffected).
+> - `CaptchaHttpClient.getContextId(browserId)`: now form-urlencoded with `browserid=<qgqp_b_id>`.
+> - `EastMoneyCaptchaSolver`: injects `EastMoneyCookieIdentity`; `fetchContextId()` passes
+>   `browserId()`; `finalizeUnblock` calls `markCheckUserOk()` on RC:0+ValidtyCode:1.
+> - **THE LOAD-BEARING TRAP (httpclient5 5.5.2 `BasicDomainHandler.match`):** a programmatic cookie is
+>   only sent to a SUBDOMAIN when it sets `Cookie.DOMAIN_ATTR`; otherwise it requires exact host match,
+>   so `setDomain("eastmoney.com")` ALONE never sends to `push2.eastmoney.com` (silent, looks like the
+>   fix was never applied). MUST also `setAttribute(Cookie.DOMAIN_ATTR, "eastmoney.com")`. Also set
+>   `creationDate=now` or `addCookie` may treat it as expired and drop it. Pinned by the first project
+>   test `EastMoneyCookieIdentityTest` (incl. the no-DOMAIN_ATTR negative control).
+> - Fallback (方案1) untouched: `MarketQueryImpl.fetchAndStoreQuote` iterates `quoteCollectors`,
+>   EastMoney failure -> Tencent(@Order 30)/Sina(@Order 50); user confirmed Tencent INDEX fallback works.
+
 > ## CRITICAL FINDINGS (2026-06-14 session, supersede ALL older claims below)
 >
 > **CONFIRMED BY LIVE PACKET CAPTURE (HAR + CDP) of a human-completed drag (ground truth):**

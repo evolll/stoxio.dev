@@ -8,7 +8,7 @@ package com.lamprism.stoxio.server.web.configuration;
 
 import com.lamprism.stoxio.common.StoxioErrorCode;
 import com.lamprism.stoxio.market.MarketErrorCode;
-import com.lamprism.stoxio.market.news.error.NewsErrorCode;
+import com.lamprism.stoxio.market.news.NewsErrorCode;
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

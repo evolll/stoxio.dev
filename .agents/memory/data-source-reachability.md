@@ -18,6 +18,8 @@ metadata:
   Candles: STOCK_CN, INDEX, ETF (via `quotes.sina.cn` CN_MarketDataService JSON API).
   When EastMoney health check fails, CollectorRegistry naturally routes to Sina.
 - EastMoney Fund (`fund.eastmoney.com`): fund NAV quotes and candle history (@Order 10).
+  Note: the estimate host (`fundgz.1234567.com.cn`) sometimes sends a malformed `Content-Type`; this is
+  neutralized centrally — see [[market-http-client]].
 - EastMoney Forex (`push2.eastmoney.com`): CURRENCY quotes and candles (@Order 10), with SourceHealthMonitor.
 
 **Fund extras (added 2026-06-14):**

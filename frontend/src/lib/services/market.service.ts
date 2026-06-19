@@ -1,6 +1,9 @@
 import {apiDelete, apiGet, apiPost} from '../api'
 import type {
+    BoardDailyPoint,
     BoardItem,
+    BoardMember,
+    BoardRankingItem,
     CalendarPoint,
     Candle,
     CandlePeriod,
@@ -42,21 +45,34 @@ export const marketApi = {
       typeof query === 'number' ? { limit: query } : { ...query }
     return apiGet<Candle[]>(`/market/candles/${encodeURIComponent(instrumentId)}`, params)
   },
-  calendar: (instrumentId: string, limit = 120, period = 'day') =>
-    apiGet<CalendarPoint[]>(`/market/calendar/${encodeURIComponent(instrumentId)}`, { limit, period }),
+  calendar: (instrumentId: string, limit = 120, period = 'day', start?: string, end?: string) =>
+    apiGet<CalendarPoint[]>(`/market/calendar/${encodeURIComponent(instrumentId)}`, {
+      limit,
+      period,
+      // A start+end pair pages into a historical window; omit them for the recent-N-days default.
+      ...(start && end ? { start, end } : {}),
+    }),
   search: (keyword: string, query: SearchQuery = {}) => {
     const params: Record<string, unknown> = { keyword, ...query }
     return apiGet<Instrument[]>('/market/instruments/search', params)
   },
   instruments: () => apiGet<WatchlistItem[]>('/market/instruments'),
+  instrument: (instrumentId: string) =>
+    apiGet<Instrument>(`/market/instruments/${encodeURIComponent(instrumentId)}`),
   addInstrument: (symbol: string) => apiPost<unknown>(`/market/instruments`, { symbol }),
   removeInstrument: (symbol: string) => apiDelete<unknown>(`/market/instruments/${symbol}`),
-  tradingDay: (type: string, date?: string) =>
-    apiGet<TradingDay>('/market/trading-day', date ? { type, date } : { type }),
-  fundHoldings: (code: string) =>
-    apiGet<FundHolding[]>(`/market/fund/${encodeURIComponent(code)}/holdings`),
-  fundValuation: (code: string) =>
-    apiGet<FundValuation>(`/market/fund/${encodeURIComponent(code)}/valuation`),
+  tradingDay: (region: string, date?: string) =>
+    apiGet<TradingDay>('/market/trading-day', date ? { region, date } : { region }),
+  fundHoldings: (instrumentId: string) =>
+    apiGet<FundHolding[]>(`/market/fund/${encodeURIComponent(instrumentId)}/holdings`),
+  fundValuation: (instrumentId: string) =>
+    apiGet<FundValuation>(`/market/fund/${encodeURIComponent(instrumentId)}/valuation`),
   instrumentBoards: (instrumentId: string) =>
     apiGet<BoardItem[]>(`/market/instruments/${encodeURIComponent(instrumentId)}/boards`),
+  boardRanking: (limit = 10, direction: 'up' | 'down' = 'up') =>
+    apiGet<BoardRankingItem[]>('/market/boards/ranking', { limit, direction }),
+  boardDaily: (boardId: string, limit = 120) =>
+    apiGet<BoardDailyPoint[]>(`/market/boards/${encodeURIComponent(boardId)}/daily`, { limit }),
+  boardMembers: (boardId: string) =>
+    apiGet<BoardMember[]>(`/market/boards/${encodeURIComponent(boardId)}/members`),
 }

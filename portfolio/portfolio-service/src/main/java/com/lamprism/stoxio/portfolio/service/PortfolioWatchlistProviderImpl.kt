@@ -8,7 +8,7 @@ import com.lamprism.stoxio.portfolio.PortfolioWatchlistProvider
 import com.lamprism.stoxio.portfolio.WatchlistItem
 import com.lamprism.stoxio.portfolio.persistence.WatchlistItemEntity
 import com.lamprism.stoxio.portfolio.persistence.WatchlistRepository
-import java.time.OffsetDateTime
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -25,46 +25,26 @@ class PortfolioWatchlistProviderImpl(
 ) : PortfolioWatchlistProvider {
 
     @Transactional
-    override fun add(userId: Long, instrumentId: String): WatchlistItem {
-        // Store the canonical id so a watch keyed on "STOCK_HK.00700" cannot collide with the same
-        // bare code under another type, and so the stored key matches the market read API.
-        val canonical = canonicalize(instrumentId)
-        if (watchlistRepository.findByUserAndSymbol(userId, canonical) != null) {
+    override fun add(userId: Long, instrumentId: InstrumentId): WatchlistItem {
+        if (watchlistRepository.findByUserAndInstrument(userId, instrumentId) != null) {
             throw StoxioException(PortfolioErrorCode.ERROR_DUPLICATE_WATCH)
         }
         val entity = WatchlistItemEntity().apply {
-            id = identifierGenerator.nextId()
+            this.id = identifierGenerator.nextId()
             this.userId = userId
-            this.symbol = canonical
-            addedAt = OffsetDateTime.now()
+            this.instrumentId = instrumentId.canonical
+            addedAt = Instant.now()
         }
         return watchlistRepository.save(entity).toWatchlistItem()
     }
 
     @Transactional
-    override fun remove(userId: Long, instrumentId: String) {
-        // Look up with the same canonical key used on add so a canonical input matches an entry
-        // that was stored canonically, regardless of which form the caller passes here.
-        val canonical = canonicalize(instrumentId)
+    override fun remove(userId: Long, instrumentId: InstrumentId) {
         // Absence is treated as already removed so remove stays idempotent for the caller.
-        val entity = watchlistRepository.findByUserAndSymbol(userId, canonical) ?: return
+        val entity = watchlistRepository.findByUserAndInstrument(userId, instrumentId) ?: return
         watchlistRepository.delete(entity)
     }
 
     override fun list(userId: Long): List<WatchlistItem> =
         watchlistRepository.findByUser(userId).map { it.toWatchlistItem() }
-
-    /**
-     * Normalizes an instrument id to its canonical "TYPE.code" form so the watchlist stores and
-     * queries one consistent key shared with the market module.
-     *
-     * A canonical input (for example "STOCK_HK.00700") parses and is returned as is. A bare code
-     * (for example "00700") cannot be assigned a type without a lookup, so it is kept verbatim,
-     * which preserves backward compatibility with legacy rows still keyed on the bare code.
-     */
-    private fun canonicalize(instrumentId: String): String {
-        return runCatching {
-            InstrumentId.parse(instrumentId).canonical
-        }.getOrDefault(instrumentId)
-    }
 }

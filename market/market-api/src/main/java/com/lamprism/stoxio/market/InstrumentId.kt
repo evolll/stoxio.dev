@@ -5,32 +5,37 @@ import com.lamprism.stoxio.common.StoxioException
 /**
  * The unified, deterministic identifier for any financial instrument.
  *
- * An instrument is identified by its [type] plus its market [code] (the upstream ticker, for
- * example "00700", "600519", "AAPL" or "USDCNH"). The pair is rendered to a single external core id
- * through [canonical], for example "STOCK_HK.00700".
+ * An instrument is identified by three orthogonal parts: its [type] (asset class), its [region]
+ * (market), and its market [code] (the upstream ticker, for example "00700", "600519", "AAPL" or
+ * "USD-CNY"). They render to a single external core id through [canonical], for example
+ * "STOCK.HK.00700".
  *
- * The identifier is deterministic: it can be derived from and parsed back to type and code without
+ * The identifier is deterministic: it can be derived from and parsed back to its three parts without
  * any database lookup. This matters because instruments cannot all be pre-stored, so an on-demand
- * query must be able to resolve the type and code and route to the right collector on the fly.
+ * query must be able to resolve the parts and route to the right collector on the fly. Parsing splits
+ * on the FIRST TWO separators only — the leading two segments are dotless enum tokens and everything
+ * after the second dot is the code verbatim — so a code that itself contains a dot is preserved.
  *
- * @param type the instrument type, which selects the collector and the upstream routing
+ * @param type the asset class, which together with [region] selects the collector and upstream routing
+ * @param region the market region
  * @param code the market code (upstream ticker), kept verbatim so the canonical form is reversible
  *
  * @author RollW
  */
 data class InstrumentId(
     val type: InstrumentType,
+    val region: Region,
     val code: String,
 ) {
 
     /**
-     * The single external core id, rendered as "TYPE.code", for example "STOCK_HK.00700".
+     * The single external core id, rendered as "TYPE.REGION.code", for example "STOCK.HK.00700".
      *
      * This is stable, parseable and used as the resource id exposed to callers and persisted as the
      * entity resource id.
      */
     val canonical: String
-        get() = "${type.name}$SEPARATOR$code"
+        get() = "${type.name}$SEPARATOR${region.name}$SEPARATOR$code"
 
     override fun toString(): String {
         return canonical
@@ -41,15 +46,16 @@ data class InstrumentId(
         private const val SEPARATOR = "."
 
         /**
-         * Parses a canonical instrument id such as "STOCK_HK.00700" back into an [InstrumentId].
+         * Parses a canonical instrument id such as "STOCK.HK.00700" back into an [InstrumentId].
          *
-         * Only the first separator is significant so codes that themselves contain a dot are
-         * preserved. The type segment is matched case-insensitively against [InstrumentType].
+         * Only the first two separators are significant, so a code that itself contains a dot is
+         * preserved as the remainder. The type and region segments are matched case-insensitively
+         * against [InstrumentType] and [Region].
          *
          * @param value the canonical string to parse
          * @return the parsed identifier
          * @throws StoxioException with [MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID] when the value
-         *         is blank, has no separator, or names an unknown type
+         *         is blank, lacks the two separators, or names an unknown type or region
          */
         @JvmStatic
         fun parse(value: String): InstrumentId {
@@ -57,37 +63,50 @@ data class InstrumentId(
             if (trimmed.isEmpty()) {
                 throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
             }
-            val separatorIndex = trimmed.indexOf(SEPARATOR)
-            if (separatorIndex <= 0 || separatorIndex == trimmed.length - 1) {
+            val firstDot = trimmed.indexOf(SEPARATOR)
+            if (firstDot <= 0) {
                 throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
             }
-            val typeSegment = trimmed.substring(0, separatorIndex)
-            val code = trimmed.substring(separatorIndex + 1)
+            val secondDot = trimmed.indexOf(SEPARATOR, firstDot + 1)
+            // The code (after the second dot) must be non-empty, so the second dot cannot be the last
+            // character; the region segment between the two dots must also be non-empty.
+            if (secondDot <= firstDot + 1 || secondDot == trimmed.length - 1) {
+                throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
+            }
+            val typeSegment = trimmed.substring(0, firstDot)
+            val regionSegment = trimmed.substring(firstDot + 1, secondDot)
+            val code = trimmed.substring(secondDot + 1)
             val type = runCatching {
                 InstrumentType.valueOf(typeSegment.uppercase())
             }.getOrElse {
                 throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
             }
-            return InstrumentId(type, code)
+            val region = runCatching {
+                Region.valueOf(regionSegment.uppercase())
+            }.getOrElse {
+                throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
+            }
+            return InstrumentId(type, region, code)
         }
 
         /**
-         * Builds an [InstrumentId] from a [type] and [code], trimming the code so callers do not
-         * have to. Prefer this over the constructor when the code comes from external input.
+         * Builds an [InstrumentId] from a [type], [region] and [code], trimming the code so callers do
+         * not have to. Prefer this over the constructor when the code comes from external input.
          *
-         * @param type the instrument type
+         * @param type the asset class
+         * @param region the market region
          * @param code the market code, trimmed before use
          * @return the identifier
          * @throws StoxioException with [MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID] when the code
          *         is blank
          */
         @JvmStatic
-        fun of(type: InstrumentType, code: String): InstrumentId {
+        fun of(type: InstrumentType, region: Region, code: String): InstrumentId {
             val trimmed = code.trim()
             if (trimmed.isEmpty()) {
                 throw StoxioException(MarketErrorCode.ERROR_INVALID_INSTRUMENT_ID)
             }
-            return InstrumentId(type, trimmed)
+            return InstrumentId(type, region, trimmed)
         }
     }
 }

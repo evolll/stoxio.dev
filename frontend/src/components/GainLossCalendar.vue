@@ -1,8 +1,14 @@
 <script setup lang="ts">
+// Gain/loss heatmap. The day view reuses the shared DatePanel grid (same cells/hover/drill as the
+// trade date picker) with trend colors injected via the day-cell slot; the week/month/year views
+// are aggregate layouts unique to this component. Navigation only owns view state — data is fetched
+// by the host via the navigate event, emitted on any window change (deduped) so paging into history
+// reloads exactly once.
 import {computed, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ChevronLeft, ChevronRight} from 'lucide-vue-next'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
+import DatePanel from '@/components/DatePanel.vue'
 
 export interface CalendarEntry {
   date: string
@@ -37,15 +43,8 @@ const currentYear = ref(new Date().getFullYear())
 const currentMonth = ref(new Date().getMonth())
 
 const EARLIEST_YEAR = 2010
-const weekDays = ['一', '二', '三', '四', '五', '六', '日']
 
-function switchPeriod(p: CalendarPeriod) {
-  period.value = p
-  viewMode.value = 'days'
-  emit('update:period', p)
-}
-
-// ── Entry map ──
+// ── Entry map (by date) ──
 
 const entryMap = computed(() => {
   const map = new Map<string, CalendarEntry>()
@@ -55,54 +54,7 @@ const entryMap = computed(() => {
   return map
 })
 
-// ── Day cells ──
-
-interface DayCell {
-  date: string
-  day: number
-  inMonth: boolean
-  entry: CalendarEntry | null
-}
-
-const dayCells = computed((): DayCell[] => {
-  const year = currentYear.value
-  const month = currentMonth.value
-  const firstDay = new Date(year, month, 1)
-  const lastDay = new Date(year, month + 1, 0)
-
-  let startDow = firstDay.getDay()
-  if (startDow === 0) {
-    startDow = 7
-  }
-
-  const cells: DayCell[] = []
-
-  for (let i = 1; i < startDow; i++) {
-    const d = new Date(year, month, 1 - (startDow - i))
-    const iso = formatIso(d)
-    cells.push({ date: iso, day: d.getDate(), inMonth: false, entry: entryMap.value.get(iso) ?? null })
-  }
-
-  for (let day = 1; day <= lastDay.getDate(); day++) {
-    const d = new Date(year, month, day)
-    const iso = formatIso(d)
-    cells.push({ date: iso, day, inMonth: true, entry: entryMap.value.get(iso) ?? null })
-  }
-
-  const remainder = cells.length % 7
-  if (remainder > 0) {
-    const fill = 7 - remainder
-    for (let i = 1; i <= fill; i++) {
-      const d = new Date(year, month + 1, i)
-      const iso = formatIso(d)
-      cells.push({ date: iso, day: d.getDate(), inMonth: false, entry: entryMap.value.get(iso) ?? null })
-    }
-  }
-
-  return cells
-})
-
-// ── Week rows (for week period) ──
+// ── Week rows (week period) ──
 
 interface WeekRow {
   label: string
@@ -116,13 +68,12 @@ const weekRows = computed((): WeekRow[] => {
     const d = new Date(e.date)
     const endOfWeek = new Date(d)
     endOfWeek.setDate(d.getDate() + 6)
-    const label = `${fmtShort(d)} - ${fmtShort(endOfWeek)}`
-    rows.push({ label, entry: e })
+    rows.push({ label: `${fmtShort(d)} - ${fmtShort(endOfWeek)}`, entry: e })
   }
   return rows
 })
 
-// ── Month cells (for month period) ──
+// ── Month cells (month period: 12 aggregate buckets for the current year) ──
 
 interface MonthCell {
   month: number
@@ -134,13 +85,13 @@ const monthCells = computed((): MonthCell[] => {
   const cells: MonthCell[] = []
   for (let m = 0; m < 12; m++) {
     const key = `${currentYear.value}-${String(m + 1).padStart(2, '0')}`
-    const entry = props.entries.find(e => e.date.startsWith(key)) ?? null
+    const entry = props.entries.find((e) => e.date.startsWith(key)) ?? null
     cells.push({ month: m, label: `${m + 1}月`, entry })
   }
   return cells
 })
 
-// ── Year cells (for year period) ──
+// ── Year cells (year period) ──
 
 interface YearCell {
   year: number
@@ -158,37 +109,23 @@ const yearCells = computed((): YearCell[] => {
   return cells.sort((a, b) => a.year - b.year)
 })
 
-// ── Year picker range ──
+// ── Navigation for non-day periods (week steps by month; month/year step by year) ──
+// The day period delegates its header/nav/drill to DatePanel; the aggregate periods keep their own
+// prev/next here since their bodies are not date grids.
 
-const yearRangeStart = computed(() => currentYear.value - (currentYear.value % 12))
+const now = new Date()
 
-const yearPickerCells = computed(() => {
-  const start = yearRangeStart.value
-  const cells: number[] = []
-  for (let i = 0; i < 12; i++) {
-    cells.push(start + i)
-  }
-  return cells
-})
-
-// ── Navigation ──
+const stepsByYear = computed(() => period.value === 'month' || period.value === 'year')
 
 const canGoBack = computed(() => {
-  if (viewMode.value === 'years') {
-    return yearRangeStart.value > EARLIEST_YEAR
-  }
-  if (viewMode.value === 'months' || period.value === 'month' || period.value === 'year') {
+  if (stepsByYear.value) {
     return currentYear.value > EARLIEST_YEAR
   }
   return currentYear.value > EARLIEST_YEAR || currentMonth.value > 0
 })
 
 const canGoForward = computed(() => {
-  const now = new Date()
-  if (viewMode.value === 'years') {
-    return yearRangeStart.value + 12 <= now.getFullYear()
-  }
-  if (viewMode.value === 'months' || period.value === 'month' || period.value === 'year') {
+  if (stepsByYear.value) {
     return currentYear.value < now.getFullYear()
   }
   return currentYear.value < now.getFullYear() ||
@@ -199,13 +136,8 @@ function navigateBack() {
   if (!canGoBack.value) {
     return
   }
-  if (viewMode.value === 'years') {
-    currentYear.value -= 12
-    return
-  }
-  if (viewMode.value === 'months' || period.value === 'month' || period.value === 'year') {
+  if (stepsByYear.value) {
     currentYear.value--
-    emitNavigate()
     return
   }
   if (currentMonth.value === 0) {
@@ -214,20 +146,14 @@ function navigateBack() {
   } else {
     currentMonth.value--
   }
-  emitNavigate()
 }
 
 function navigateForward() {
   if (!canGoForward.value) {
     return
   }
-  if (viewMode.value === 'years') {
-    currentYear.value += 12
-    return
-  }
-  if (viewMode.value === 'months' || period.value === 'month' || period.value === 'year') {
+  if (stepsByYear.value) {
     currentYear.value++
-    emitNavigate()
     return
   }
   if (currentMonth.value === 11) {
@@ -236,74 +162,68 @@ function navigateForward() {
   } else {
     currentMonth.value++
   }
-  emitNavigate()
 }
 
-function onTitleClick() {
-  if (!titleClickable.value) {
-    return
-  }
-  if (period.value === 'month') {
-    viewMode.value = 'years'
-    return
-  }
-  if (viewMode.value === 'days') {
-    viewMode.value = 'months'
-  } else if (viewMode.value === 'months') {
-    viewMode.value = 'years'
-  }
-}
-
-function selectMonth(m: number) {
-  currentMonth.value = m
-  viewMode.value = 'days'
-  emitNavigate()
-}
-
-function selectYear(y: number) {
-  currentYear.value = y
-  if (period.value === 'year' || period.value === 'month') {
-    viewMode.value = 'days'
-    emitNavigate()
-  } else {
-    viewMode.value = 'months'
-  }
-}
-
-// ── Title label ──
-
-const titleLabel = computed(() => {
-  if (viewMode.value === 'years') {
-    return `${yearRangeStart.value} - ${yearRangeStart.value + 11}`
-  }
-  if (viewMode.value === 'months') {
-    return `${currentYear.value}年`
-  }
-  if (period.value === 'year' || period.value === 'month') {
+const aggregateTitle = computed(() => {
+  if (stepsByYear.value) {
     return `${currentYear.value}年`
   }
   return `${currentYear.value}年${currentMonth.value + 1}月`
 })
 
-const titleClickable = computed(() => {
-  if (viewMode.value === 'years') {
-    return false
+function switchPeriod(p: CalendarPeriod) {
+  period.value = p
+  viewMode.value = 'days'
+  emit('update:period', p)
+}
+
+// ── Navigate emission (host fetches on this) ──
+// One window = the visible month. We emit it whenever the shown month changes while in the day grid,
+// and on period switch. A dedup key absorbs the double-trigger when a period switch also moves the
+// month, and the batched watch coalesces the month+year pair of a single boundary step into one emit.
+
+let lastKey = ''
+
+function monthRange() {
+  const start = new Date(currentYear.value, currentMonth.value, 1)
+  const end = new Date(currentYear.value, currentMonth.value + 1, 0)
+  return { start: formatIso(start), end: formatIso(end) }
+}
+
+function emitNavigate() {
+  const range = monthRange()
+  const key = `${period.value}|${range.start}|${range.end}`
+  if (key === lastKey) {
+    return
   }
-  if (period.value === 'year') {
-    return false
+  lastKey = key
+  emit('navigate', range)
+}
+
+// Emit when the visible window changes while in the day grid. Watching viewMode too is what makes
+// landing back on the day view (from the month/year picker) reload even when the picked month equals
+// the one shown before drilling — the key dedup then absorbs any redundant trigger.
+watch([currentYear, currentMonth, viewMode], () => {
+  if (viewMode.value === 'days') {
+    emitNavigate()
   }
-  if (period.value === 'month' && viewMode.value === 'days') {
-    return true
-  }
-  return true
 })
+
+// Switching period resets to the current month and reloads (the host also replaces its window on
+// update:period). Explicit emit because year/month may be unchanged, which wouldn't trip the watch.
+watch(period, () => {
+  currentYear.value = new Date().getFullYear()
+  currentMonth.value = new Date().getMonth()
+  viewMode.value = 'days'
+  emitNavigate()
+})
+
+onMounted(emitNavigate)
 
 // ── Helpers ──
 
-function emitNavigate() {
-  const start = new Date(currentYear.value, currentMonth.value, 1)
-  const end = new Date(currentYear.value, currentMonth.value + 1, 0)
-  emit('navigate', { start: formatIso(start), end: formatIso(end) })
+function fmtShort(d: Date): string {
+  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 function formatIso(d: Date): string {
@@ -311,10 +231,6 @@ function formatIso(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
-}
-
-function fmtShort(d: Date): string {
-  return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
 function cellPct(entry: CalendarEntry | null): number {
@@ -345,49 +261,22 @@ function cellBg(entry: CalendarEntry | null): string {
   return pctBg(cellPct(entry))
 }
 
-watch(period, () => {
-  currentYear.value = new Date().getFullYear()
-  currentMonth.value = new Date().getMonth()
-  viewMode.value = 'days'
-  emitNavigate()
-})
-
-onMounted(emitNavigate)
+// Background class for one calendar date, used by DatePanel's day-cell via :day-cell-class.
+function dayCellBg(date: string): string {
+  return cellBg(entryMap.value.get(date) ?? null)
+}
 </script>
 
 <template>
   <div>
-    <!-- Header: navigation + title + period toggle -->
-    <div class="mb-3 flex items-center justify-between">
-      <div class="flex items-center gap-1">
-        <button
-          class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30"
-          :disabled="!canGoBack"
-          @click="navigateBack"
-        >
-          <ChevronLeft class="size-4" />
-        </button>
-        <button
-          class="rounded-md px-2 py-1 text-sm font-medium transition-colors"
-          :class="titleClickable ? 'text-foreground hover:bg-muted cursor-pointer' : 'text-foreground cursor-default'"
-          @click="onTitleClick"
-        >
-          {{ titleLabel }}
-        </button>
-        <button
-          class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30"
-          :disabled="!canGoForward"
-          @click="navigateForward"
-        >
-          <ChevronRight class="size-4" />
-        </button>
-      </div>
+    <!-- Period toggle (top-right of both day and aggregate layouts) -->
+    <div class="mb-3 flex items-center justify-end">
       <div class="flex items-center rounded-md bg-muted/50 p-0.5">
         <button
           v-for="p in periods"
           :key="p"
           class="rounded px-2 py-0.5 text-[10px] font-medium transition-colors"
-          :class="period === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'"
+          :class="period === p ? 'bg-background text-foreground shadow-sm' : 'hover-surface text-muted-foreground'"
           @click="switchPeriod(p)"
         >
           {{ t(`portfolio.period.${p}`) }}
@@ -395,169 +284,118 @@ onMounted(emitNavigate)
       </div>
     </div>
 
-    <!-- ═══ Day view (日) ═══ -->
-    <template v-if="viewMode === 'days' && period === 'day'">
-      <div class="mb-1 grid grid-cols-7 text-center">
-        <span v-for="wd in weekDays" :key="wd" class="text-[10px] font-medium text-muted-foreground">
-          {{ wd }}
+    <!-- ═══ Day period: shared DatePanel grid with trend-colored day cells ═══ -->
+    <DatePanel
+      v-if="period === 'day'"
+      v-model:year="currentYear"
+      v-model:month="currentMonth"
+      v-model:view-mode="viewMode"
+      :earliest-year="EARLIEST_YEAR"
+      :day-cell-class="dayCellBg"
+    >
+      <template #day-cell="{ date, day, inMonth }">
+        <span class="text-[11px] tabular-nums" :class="inMonth ? 'text-foreground' : 'text-muted-foreground'">
+          {{ day }}
         </span>
-      </div>
-      <div class="grid grid-cols-7 gap-1">
-        <div
-          v-for="cell in dayCells"
-          :key="cell.date"
-          class="relative flex flex-col items-center justify-center rounded-md border border-border/40 bg-background px-0.5 py-2 transition-all duration-100"
-          :class="[
-            cell.inMonth ? cellBg(cell.entry) : 'opacity-30',
-            cell.inMonth ? 'hover:ring-2 hover:ring-inset hover:ring-primary/50' : '',
-          ]"
-        >
-          <span
-            class="text-[11px] tabular-nums"
-            :class="cell.inMonth ? 'text-foreground' : 'text-muted-foreground'"
-          >
-            {{ cell.day }}
+        <template v-if="inMonth && entryMap.get(date)">
+          <span class="text-[10px] font-semibold tabular-nums leading-tight" :class="trendClass(cellPct(entryMap.get(date) ?? null))">
+            {{ formatPercent(cellPct(entryMap.get(date) ?? null)) }}
           </span>
-          <template v-if="cell.inMonth && cell.entry">
-            <span
-              class="text-[10px] font-semibold tabular-nums leading-tight"
-              :class="trendClass(cellPct(cell.entry))"
-            >
-              {{ formatPercent(cellPct(cell.entry)) }}
-            </span>
-            <span
-              v-if="cell.entry.profitLoss != null"
-              class="text-[9px] tabular-nums leading-tight text-foreground/60"
-            >
-              {{ formatMoney(cell.entry.profitLoss, cell.entry.currency ?? currency) }}
-            </span>
-          </template>
-          <template v-else-if="cell.inMonth">
-            <span class="text-[10px] tabular-nums text-muted-foreground/50">—</span>
-          </template>
-        </div>
-      </div>
-    </template>
+          <span
+            v-if="entryMap.get(date)?.profitLoss != null"
+            class="text-[9px] tabular-nums leading-tight text-foreground/60"
+          >
+            {{ formatMoney(entryMap.get(date)!.profitLoss!, entryMap.get(date)?.currency ?? currency) }}
+          </span>
+        </template>
+        <template v-else-if="inMonth">
+          <span class="text-[10px] tabular-nums text-muted-foreground/50">—</span>
+        </template>
+      </template>
+    </DatePanel>
 
-    <!-- ═══ Picker / non-day views ═══ -->
-
-    <!-- Month picker -->
-    <template v-if="viewMode === 'months'">
-      <div class="grid grid-cols-3 gap-2">
+    <!-- ═══ Aggregate periods (week / month / year): own header + body ═══ -->
+    <template v-else>
+      <div class="mb-3 flex items-center justify-center gap-1">
         <button
-          v-for="m in 12"
-          :key="m"
-          class="rounded-lg border border-border/40 bg-background px-3 py-3 text-center text-sm font-medium transition-colors hover:bg-muted"
-          :class="m - 1 === currentMonth ? 'ring-2 ring-primary/50' : ''"
-          @click="selectMonth(m - 1)"
+          class="hover-surface rounded-md p-1.5 text-muted-foreground transition-colors disabled:opacity-30"
+          :disabled="!canGoBack"
+          @click="navigateBack"
         >
-          {{ m }}月
+          <ChevronLeft class="size-4" />
+        </button>
+        <span class="min-w-28 px-2 py-1 text-center text-sm font-medium text-foreground">{{ aggregateTitle }}</span>
+        <button
+          class="hover-surface rounded-md p-1.5 text-muted-foreground transition-colors disabled:opacity-30"
+          :disabled="!canGoForward"
+          @click="navigateForward"
+        >
+          <ChevronRight class="size-4" />
         </button>
       </div>
-    </template>
 
-    <!-- ═══ Year picker (drill-up from title) ═══ -->
-    <template v-if="viewMode === 'years'">
-      <div class="grid grid-cols-3 gap-2">
-        <button
-          v-for="y in yearPickerCells"
-          :key="y"
-          class="rounded-lg border border-border/40 bg-background px-3 py-3 text-center text-sm font-medium transition-colors hover:bg-muted"
-          :class="[
-            y === currentYear ? 'ring-2 ring-primary/50' : '',
-            y > new Date().getFullYear() ? 'opacity-30 pointer-events-none' : '',
-          ]"
-          @click="selectYear(y)"
-        >
-          {{ y }}
-        </button>
-      </div>
-    </template>
-
-    <!-- ═══ Week view (周) ═══ -->
-    <template v-if="viewMode === 'days' && period === 'week'">
-      <div v-if="weekRows.length" class="space-y-1">
-        <div
-          v-for="row in weekRows"
-          :key="row.label"
-          class="flex items-center justify-between rounded-md border border-border/40 px-3 py-2 transition-colors"
-          :class="cellBg(row.entry)"
-        >
-          <span class="text-sm text-foreground">{{ row.label }}</span>
-          <div class="flex items-center gap-3">
-            <span
-              class="text-sm font-semibold tabular-nums"
-              :class="trendClass(cellPct(row.entry))"
-            >
-              {{ formatPercent(cellPct(row.entry)) }}
-            </span>
-            <span
-              v-if="row.entry?.profitLoss != null"
-              class="text-xs tabular-nums text-foreground/60"
-            >
-              {{ formatMoney(row.entry.profitLoss, row.entry.currency ?? currency) }}
-            </span>
+      <!-- Week -->
+      <div v-if="period === 'week'">
+        <div v-if="weekRows.length" class="space-y-1">
+          <div
+            v-for="row in weekRows"
+            :key="row.label"
+            class="cell-hover flex items-center justify-between rounded-md px-3 py-2"
+            :class="cellBg(row.entry)"
+          >
+            <span class="text-sm text-foreground">{{ row.label }}</span>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-semibold tabular-nums" :class="trendClass(cellPct(row.entry))">
+                {{ formatPercent(cellPct(row.entry)) }}
+              </span>
+              <span v-if="row.entry?.profitLoss != null" class="text-xs tabular-nums text-foreground/60">
+                {{ formatMoney(row.entry.profitLoss, row.entry.currency ?? currency) }}
+              </span>
+            </div>
           </div>
         </div>
+        <p v-else class="py-6 text-center text-sm text-muted-foreground">{{ t('portfolio.calendarEmpty') }}</p>
       </div>
-      <p v-else class="py-6 text-center text-sm text-muted-foreground">{{ t('portfolio.calendarEmpty') }}</p>
-    </template>
 
-    <!-- ═══ Month view (月) ═══ -->
-    <template v-if="viewMode === 'days' && period === 'month'">
-      <div class="grid grid-cols-3 gap-2">
+      <!-- Month -->
+      <div v-else-if="period === 'month'" class="grid grid-cols-3 gap-2">
         <div
           v-for="mc in monthCells"
           :key="mc.month"
-          class="flex flex-col items-center justify-center rounded-lg border border-border/40 px-3 py-3 transition-colors"
+          class="cell-hover flex flex-col items-center justify-center rounded-lg px-3 py-3"
           :class="cellBg(mc.entry)"
         >
           <span class="text-sm font-medium text-foreground">{{ mc.label }}</span>
-          <span
-            v-if="mc.entry"
-            class="mt-0.5 text-xs font-semibold tabular-nums"
-            :class="trendClass(cellPct(mc.entry))"
-          >
+          <span v-if="mc.entry" class="mt-0.5 text-xs font-semibold tabular-nums" :class="trendClass(cellPct(mc.entry))">
             {{ formatPercent(cellPct(mc.entry)) }}
           </span>
-          <span
-            v-if="mc.entry?.profitLoss != null"
-            class="text-[10px] tabular-nums text-foreground/60"
-          >
+          <span v-if="mc.entry?.profitLoss != null" class="text-[10px] tabular-nums text-foreground/60">
             {{ formatMoney(mc.entry.profitLoss, mc.entry.currency ?? currency) }}
           </span>
           <span v-if="!mc.entry" class="mt-0.5 text-xs text-muted-foreground/50">—</span>
         </div>
       </div>
-    </template>
 
-    <!-- ═══ Year view (年) ═══ -->
-    <template v-if="viewMode === 'days' && period === 'year'">
-      <div v-if="yearCells.length" class="grid grid-cols-3 gap-2">
-        <div
-          v-for="yc in yearCells"
-          :key="yc.year"
-          class="flex flex-col items-center justify-center rounded-lg border border-border/40 px-3 py-3 transition-colors"
-          :class="cellBg(yc.entry)"
-        >
-          <span class="text-sm font-medium text-foreground">{{ yc.year }}</span>
-          <span
-            v-if="yc.entry"
-            class="mt-0.5 text-xs font-semibold tabular-nums"
-            :class="trendClass(cellPct(yc.entry))"
+      <!-- Year -->
+      <div v-else>
+        <div v-if="yearCells.length" class="grid grid-cols-3 gap-2">
+          <div
+            v-for="yc in yearCells"
+            :key="yc.year"
+            class="cell-hover flex flex-col items-center justify-center rounded-lg px-3 py-3"
+            :class="cellBg(yc.entry)"
           >
-            {{ formatPercent(cellPct(yc.entry)) }}
-          </span>
-          <span
-            v-if="yc.entry?.profitLoss != null"
-            class="text-[10px] tabular-nums text-foreground/60"
-          >
-            {{ formatMoney(yc.entry.profitLoss, yc.entry.currency ?? currency) }}
-          </span>
+            <span class="text-sm font-medium text-foreground">{{ yc.year }}</span>
+            <span v-if="yc.entry" class="mt-0.5 text-xs font-semibold tabular-nums" :class="trendClass(cellPct(yc.entry))">
+              {{ formatPercent(cellPct(yc.entry)) }}
+            </span>
+            <span v-if="yc.entry?.profitLoss != null" class="text-[10px] tabular-nums text-foreground/60">
+              {{ formatMoney(yc.entry.profitLoss, yc.entry.currency ?? currency) }}
+            </span>
+          </div>
         </div>
+        <p v-else class="py-6 text-center text-sm text-muted-foreground">{{ t('portfolio.calendarEmpty') }}</p>
       </div>
-      <p v-else class="py-6 text-center text-sm text-muted-foreground">{{ t('portfolio.calendarEmpty') }}</p>
     </template>
-
   </div>
 </template>

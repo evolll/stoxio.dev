@@ -58,7 +58,7 @@ onMounted(async () => {
           <div
             v-for="pos in positions.slice(0, 4)"
             :key="pos.instrumentId"
-            class="flex items-center justify-between rounded-md p-1.5 text-sm hover:bg-muted cursor-pointer"
+            class="row-hover flex items-center justify-between rounded-md p-1.5 text-sm cursor-pointer"
           >
             <span class="font-medium">{{ pos.instrumentId }}</span>
             <div class="flex items-center gap-2">

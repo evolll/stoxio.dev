@@ -22,7 +22,7 @@ import com.lamprism.stoxio.security.authentication.VerifiableToken;
 import space.lingu.NonNull;
 import tech.rollw.common.web.system.SystemResourceKind;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Date;
 
 /**
@@ -65,13 +65,13 @@ public record RegisterVerificationToken(
 
     @NonNull
     @Override
-    public OffsetDateTime getCreateTime() {
+    public Instant getCreatedAt() {
         return NONE_TIME;
     }
 
     @NonNull
     @Override
-    public OffsetDateTime getUpdateTime() {
+    public Instant getUpdatedAt() {
         return NONE_TIME;
     }
 

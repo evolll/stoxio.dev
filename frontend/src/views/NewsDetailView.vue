@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // News detail page — renders full content (Markdown) as sanitized HTML.
-import {computed, onMounted, ref, watch} from 'vue'
+import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {ExternalLink} from 'lucide-vue-next'
 import {newsApi} from '@/lib/services'
-import {renderMarkdown} from '@/lib/markdown'
+import MarkdownText from '@/components/MarkdownText.vue'
 import type {NewsItem} from '@/lib/types'
 
 const props = defineProps<{ id: string }>()
@@ -15,9 +15,6 @@ const { t } = useI18n()
 const news = ref<NewsItem | null>(null)
 const loading = ref(false)
 const error = ref('')
-
-// Backend `content` is Markdown — render it to HTML for display.
-const renderedContent = computed(() => renderMarkdown(news.value?.content))
 
 async function load() {
   loading.value = true
@@ -82,10 +79,9 @@ onMounted(load)
         </div>
 
         <!-- Content (rendered from Markdown) -->
-        <div
-          v-if="renderedContent"
-          class="prose prose-sm max-w-none text-foreground"
-          v-html="renderedContent"
+        <MarkdownText
+          v-if="news.content"
+          :source="news.content"
         />
 
         <!-- External link -->
@@ -106,53 +102,3 @@ onMounted(load)
   </div>
 </template>
 
-<style>
-/* Prose styling for news content */
-.prose {
-  line-height: 1.75;
-}
-.prose p {
-  margin-bottom: 1em;
-}
-.prose h2, .prose h3 {
-  font-weight: 600;
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
-}
-.prose img {
-  border-radius: 0.75rem;
-  margin: 1.5em 0;
-}
-.prose a {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.prose blockquote {
-  border-left: 3px solid var(--border);
-  padding-left: 1em;
-  color: var(--muted-foreground);
-  font-style: italic;
-}
-.prose ul, .prose ol {
-  padding-left: 1.5em;
-  margin-bottom: 1em;
-}
-.prose li {
-  margin-bottom: 0.25em;
-}
-.prose table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1em 0;
-}
-.prose th, .prose td {
-  border: 1px solid var(--border);
-  padding: 0.5em 0.75em;
-  text-align: left;
-}
-.prose th {
-  background: var(--muted);
-  font-weight: 600;
-}
-</style>

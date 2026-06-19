@@ -2,7 +2,7 @@
 // News list — click title to go to detail page, click chevron to expand summary.
 import {ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {RouterLink} from 'vue-router'
 import {ChevronDown, ExternalLink} from 'lucide-vue-next'
 import type {NewsItem} from '@/lib/types'
 
@@ -11,7 +11,6 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const router = useRouter()
 const expanded = ref<Set<number>>(new Set())
 
 function toggle(i: number) {
@@ -19,12 +18,6 @@ function toggle(i: number) {
     expanded.value.delete(i)
   } else {
     expanded.value.add(i)
-  }
-}
-
-function openDetail(item: NewsItem) {
-  if (item.id) {
-    router.push({ name: 'news-detail', params: { id: item.id } })
   }
 }
 </script>
@@ -41,14 +34,15 @@ function openDetail(item: NewsItem) {
         v-for="(n, i) in items"
         :key="i"
         class="rounded-lg transition-colors"
-        :class="expanded.has(i) ? 'bg-muted/40' : 'hover:bg-muted/30'"
+        :class="expanded.has(i) ? 'bg-accent' : 'row-hover'"
       >
         <!-- Title row -->
         <div class="flex w-full items-start gap-2 px-2 py-2.5">
-          <!-- Title (clickable → detail page) -->
-          <button
+          <!-- Title (clickable → detail page; a real link so it opens in a new tab) -->
+          <component
+            :is="n.id ? RouterLink : 'div'"
+            :to="n.id ? { name: 'news-detail', params: { id: n.id } } : undefined"
             class="min-w-0 flex-1 text-left"
-            @click="openDetail(n)"
           >
             <div class="text-base font-medium leading-snug text-foreground hover:underline">{{ n.title }}</div>
             <div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -56,10 +50,10 @@ function openDetail(item: NewsItem) {
               <span v-if="n.publishedAt">·</span>
               <span>{{ n.publishedAt }}</span>
             </div>
-          </button>
+          </component>
           <!-- Expand chevron -->
           <button
-            class="mt-1 shrink-0 rounded p-0.5 hover:bg-muted"
+            class="hover-surface mt-1 shrink-0 rounded p-0.5"
             @click="toggle(i)"
           >
             <ChevronDown
@@ -74,13 +68,13 @@ function openDetail(item: NewsItem) {
           <div v-if="expanded.has(i)" class="px-2 pb-2.5">
             <p class="text-sm leading-relaxed text-muted-foreground">{{ n.summary }}</p>
             <div class="mt-2 flex gap-3">
-              <button
+              <RouterLink
                 v-if="n.id"
+                :to="{ name: 'news-detail', params: { id: n.id } }"
                 class="text-xs font-medium text-primary hover:underline"
-                @click="openDetail(n)"
               >
                 {{ t('instrument.viewFullDetails') }} →
-              </button>
+              </RouterLink>
               <a
                 v-if="n.url"
                 :href="n.url"

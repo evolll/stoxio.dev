@@ -2,8 +2,9 @@ package com.lamprism.stoxio.market.collector.tencent
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.tencent.TencentQuoteParser.Companion.TIMESTAMP_PATTERN
-import java.time.OffsetDateTime
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 /**
@@ -32,7 +33,7 @@ import org.springframework.stereotype.Component
 @Component
 class TencentQuoteParser {
 
-    fun parseQuote(code: String, body: String, currency: String = DEFAULT_CURRENCY): Quote? {
+    fun parseQuote(code: String, body: String, currency: String = DEFAULT_CURRENCY): CollectedQuote? {
         val fields = extractFields(body) ?: return null
         // Fields before the timestamp are positionally stable; the latest price must be present.
         if (fields.size <= MIN_LEADING_FIELDS) {
@@ -54,15 +55,17 @@ class TencentQuoteParser {
         val high = anchor?.let { fields.getOrNull(it + OFFSET_HIGH) }?.toDoubleOrNull()
         val low = anchor?.let { fields.getOrNull(it + OFFSET_LOW) }?.toDoubleOrNull()
 
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, currency),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+                open = open?.let { Money.of(it, currency) },
+                high = high?.let { Money.of(it, currency) },
+                low = low?.let { Money.of(it, currency) },
+            ),
             name = name,
-            last = Money.of(last, currency),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
-            open = open?.let { Money.of(it, currency) },
-            high = high?.let { Money.of(it, currency) },
-            low = low?.let { Money.of(it, currency) },
         )
     }
 

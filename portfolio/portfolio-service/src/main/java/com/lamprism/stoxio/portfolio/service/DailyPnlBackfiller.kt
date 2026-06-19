@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio.service
 
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.TransactionType
 import com.lamprism.stoxio.portfolio.persistence.DailyPnlEntity
@@ -41,8 +42,9 @@ class DailyPnlBackfiller(
         if (txs.isEmpty()) {
             return
         }
-        for ((symbol, symbolTxs) in txs.groupBy { it.symbol }) {
-            backfillInstrument(userId, symbol, symbolTxs)
+        for ((canonical, canonicalTxs) in txs.groupBy { it.instrumentId }) {
+            val instrumentId = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: continue
+            backfillInstrument(userId, instrumentId, canonicalTxs)
         }
     }
 
@@ -54,10 +56,10 @@ class DailyPnlBackfiller(
      * previously stored rows for those dates are stale. The cost is bounded by one daily-candle fetch
      * and a few hundred row writes per instrument.
      *
-     * @param txs all transactions for [userId] and [symbol], oldest first
+     * @param txs all transactions for [userId] and [instrumentId], oldest first
      */
     @Transactional
-    fun backfillInstrument(userId: Long, symbol: String, txs: List<TransactionRecordEntity>) {
+    fun backfillInstrument(userId: Long, instrumentId: InstrumentId, txs: List<TransactionRecordEntity>) {
         if (txs.isEmpty()) {
             return
         }
@@ -80,11 +82,11 @@ class DailyPnlBackfiller(
         }
 
         val dayCount = (today.toEpochDay() - firstTxDate.toEpochDay() + 2).toInt().coerceAtMost(MAX_CANDLE_FETCH)
-        val candles = marketQuery.dailyCandles(symbol, dayCount)
+        val candles = marketQuery.dailyCandles(instrumentId, dayCount)
         val candleMap = candles.associateBy { it.date }
         val tradingDates = candles.map { it.date }.sorted()
 
-        dailyPnlRepository.deleteByUserAndInstrumentFrom(userId, symbol, firstTxDate)
+        dailyPnlRepository.deleteByUserAndInstrumentFrom(userId, instrumentId, firstTxDate)
 
         var runningQuantity = BigDecimal.ZERO
         var date = firstTxDate
@@ -105,7 +107,7 @@ class DailyPnlBackfiller(
 
                 val entity = DailyPnlEntity()
                 entity.userId = userId
-                entity.instrumentId = symbol
+                entity.instrumentId = instrumentId.canonical
                 entity.date = date
                 entity.profitLoss = profitLoss
                 entity.closeValue = closeValue
@@ -116,7 +118,7 @@ class DailyPnlBackfiller(
             date = date.plusDays(1)
         }
 
-        log.info("Backfilled daily P/L for user {} instrument {} from {} to {}", userId, symbol, firstTxDate, today)
+        log.info("Backfilled daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstTxDate, today)
     }
 
     /**

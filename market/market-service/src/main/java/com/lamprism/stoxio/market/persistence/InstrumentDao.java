@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface InstrumentDao extends CommonDao<InstrumentEntity, String> {
+public interface InstrumentDao extends CommonDao<InstrumentEntity, Long> {
 }

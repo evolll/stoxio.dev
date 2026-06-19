@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.market.InstrumentId
 import java.math.BigDecimal
 
 /**
@@ -10,7 +11,7 @@ import java.math.BigDecimal
  * @author RollW
  */
 data class PortfolioPosition(
-    val instrumentId: String,
+    val instrumentId: InstrumentId,
     val name: String,
     val quantity: BigDecimal,
     val costPrice: Money,

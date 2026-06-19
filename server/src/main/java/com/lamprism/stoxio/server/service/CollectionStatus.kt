@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.service
 
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 
 /**
  * Composed data-freshness snapshot: when the newest stored quote, news item and macro data were
@@ -10,7 +10,7 @@ import java.time.OffsetDateTime
  * @author RollW
  */
 data class CollectionStatus(
-    val lastQuoteTime: OffsetDateTime?,
-    val lastNewsTime: OffsetDateTime?,
+    val lastQuoteTime: Instant?,
+    val lastNewsTime: Instant?,
     val lastMacroTime: LocalDate?,
 )

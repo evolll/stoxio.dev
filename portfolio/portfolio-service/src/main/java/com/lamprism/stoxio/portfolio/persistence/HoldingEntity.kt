@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.Holding
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -10,8 +11,8 @@ import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -32,8 +33,8 @@ class HoldingEntity : DataEntity<String> {
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
 
-    @Column(name = "symbol", nullable = false, length = 32)
-    var symbol: String = ""
+    @Column(name = "instrument_id", nullable = false, length = 32)
+    var instrumentId: String = ""
 
     @Column(name = "quantity", nullable = false, precision = 19, scale = 4)
     var quantity: BigDecimal = BigDecimal.ZERO
@@ -47,30 +48,26 @@ class HoldingEntity : DataEntity<String> {
     @Column(name = "buy_date", nullable = false)
     var buyDate: LocalDate = LocalDate.now()
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = HoldingResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 
     /**
@@ -79,7 +76,7 @@ class HoldingEntity : DataEntity<String> {
     fun toHolding(): Holding = Holding(
         id = id,
         userId = userId,
-        instrumentId = symbol,
+        instrumentId = InstrumentId.parse(instrumentId),
         quantity = quantity,
         costPrice = costPrice,
         currency = currency,

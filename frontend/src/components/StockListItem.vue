@@ -3,6 +3,8 @@
 // 'compact' mode: used in right panel (less columns).
 // 'full' mode: used in portfolio page (all columns).
 import {computed, ref} from 'vue'
+import {RouterLink} from 'vue-router'
+import type {RouteLocationRaw} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import type {Candle, Money} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -14,7 +16,7 @@ const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
-    symbol: string
+    instrumentId: string
     name?: string
     price: number | Money | null | undefined
     changePercent: number | null | undefined
@@ -30,6 +32,13 @@ const props = withDefaults(
      * (overall return). When omitted, the row toggles its own local state.
      */
     pnlMode?: 'today' | 'total'
+    /**
+     * When set, the row renders as a real router link (an `<a href>`) to this
+     * target, so middle-click / ⌘-click / right-click can open the detail page
+     * in a new tab. When omitted, the row stays a plain button that emits
+     * `click` for callers that handle navigation themselves.
+     */
+    to?: RouteLocationRaw
   }>(),
   {
     name: undefined,
@@ -40,6 +49,7 @@ const props = withDefaults(
     profitLossPercent: undefined,
     compact: false,
     pnlMode: undefined,
+    to: undefined,
   },
 )
 
@@ -55,14 +65,16 @@ const showTotal = computed(() =>
 </script>
 
 <template>
-  <button
+  <component
+    :is="to ? RouterLink : 'button'"
+    :to="to"
     class="row-hover flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors"
     :class="compact ? 'gap-1.5' : 'gap-2'"
     @click="$emit('click')"
   >
     <!-- Symbol + Name -->
     <div class="min-w-0 shrink-0" :class="compact ? 'w-20' : 'w-28'">
-      <div class="text-base font-semibold tracking-tight text-foreground">{{ splitInstrumentId(symbol).code }}</div>
+      <div class="text-base font-semibold tracking-tight text-foreground">{{ splitInstrumentId(instrumentId).code }}</div>
       <div class="truncate text-sm text-muted-foreground">{{ name || '—' }}</div>
     </div>
 
@@ -95,7 +107,7 @@ const showTotal = computed(() =>
           class="text-[10px] text-muted-foreground transition-colors"
           :class="pnlMode ? 'cursor-default' : 'hover:text-foreground'"
           :disabled="!!pnlMode"
-          @click.stop="!pnlMode && (localTotal = !localTotal)"
+          @click.stop.prevent="!pnlMode && (localTotal = !localTotal)"
         >
           {{ showTotal ? t('common.total') : t('common.today') }}
         </button>
@@ -125,5 +137,5 @@ const showTotal = computed(() =>
         </div>
       </div>
     </template>
-  </button>
+  </component>
 </template>

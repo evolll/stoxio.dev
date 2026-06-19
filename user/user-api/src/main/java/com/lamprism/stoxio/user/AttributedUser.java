@@ -17,9 +17,9 @@
 package com.lamprism.stoxio.user;
 
 import com.lamprism.stoxio.TimeAttributed;
-import space.lingu.NonNull;
+import org.jspecify.annotations.NonNull;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 /**
  * @author RollW
@@ -33,11 +33,11 @@ public interface AttributedUser extends UserIdentity, TimeAttributed {
 
     @NonNull
     @Override
-    OffsetDateTime getCreateTime();
+    Instant getCreatedAt();
 
     @Override
     @NonNull
-    OffsetDateTime getUpdateTime();
+    Instant getUpdatedAt();
 
     default boolean isNormal() {
         return isEnabled() && !isLocked() && !isCanceled();

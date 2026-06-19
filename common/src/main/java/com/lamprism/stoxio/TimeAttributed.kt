@@ -14,26 +14,23 @@
  * limitations under the License.
  */
 
-package com.lamprism.stoxio;
+package com.lamprism.stoxio
 
-import space.lingu.NonNull;
-
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.Instant
 
 /**
+ * Carries creation and update instants. Times are stored as [Instant] (a UTC point in time) so they
+ * are unambiguous across time zones and databases; callers format to a local zone for display.
+ *
  * @author RollW
  */
-public interface TimeAttributed {
-    @NonNull
-    OffsetDateTime getCreateTime();
+interface TimeAttributed {
+    val createdAt: Instant
 
-    @NonNull
-    OffsetDateTime getUpdateTime();
+    val updatedAt: Instant
 
-    OffsetDateTime NONE_TIME = OffsetDateTime.of(
-            LocalDateTime.ofEpochSecond(0, 0, ZoneOffset.UTC),
-            ZoneOffset.UTC
-    );
+    companion object {
+        @JvmField
+        val NONE_TIME: Instant = Instant.EPOCH
+    }
 }

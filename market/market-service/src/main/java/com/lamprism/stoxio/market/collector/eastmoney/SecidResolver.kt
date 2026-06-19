@@ -2,15 +2,18 @@ package com.lamprism.stoxio.market.collector.eastmoney
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.collector.futures.FuturesExchangeResolver
 import com.lamprism.stoxio.market.collector.futures.GlobalFuturesExchangeResolver
 
 /**
  * Builds the EastMoney push2 secid ("market.code") for an instrument.
  *
- * The market prefix is determined by instrument type and, for the on-exchange Chinese types, by the
- * code itself. US listings have no deterministic prefix, so they are resolved through the discovery
- * API via [ExchangeResolver] (which caches results).
+ * The market prefix is determined by the instrument's region and type and, for the on-exchange
+ * Chinese types, by the code itself. US listings have no deterministic prefix, so they are resolved
+ * through the discovery API via [ExchangeResolver] (which caches results) — this is true for every US
+ * asset class (stock, ETF, bond), which region now distinguishes directly rather than guessing from
+ * whether the code contains a letter.
  *
  * This routing was previously duplicated across one collector per instrument type. Centralizing it
  * lets a single provider collector serve every EastMoney-backed type. It is a plain helper held by
@@ -31,52 +34,52 @@ class SecidResolver(
      */
     fun resolve(id: InstrumentId): String {
         val code = id.code
+        // A US listing of any asset class (stock, ETF, bond) has no deterministic prefix, so it is
+        // resolved through the discovery API by its real QuoteID. Region answers "is this US" directly.
+        if (id.region == Region.US) {
+            return exchangeResolver.resolveSecid(code.uppercase())
+        }
         return when (id.type) {
-            InstrumentType.STOCK_CN -> {
-                "${chineseStockPrefix(code)}.$code"
-            }
+            InstrumentType.STOCK -> stockSecid(id)
 
-            InstrumentType.INDEX -> {
-                indexSecid(code)
-            }
+            InstrumentType.INDEX -> indexSecid(code)
 
-            InstrumentType.BOND -> {
-                "${chineseStockPrefix(code)}.$code"
-            }
+            InstrumentType.BOND,
+            InstrumentType.FUND,
+            InstrumentType.ETF -> "${chineseStockPrefix(code)}.$code"
 
-            InstrumentType.FUND, InstrumentType.ETF -> {
-                "${chineseStockPrefix(code)}.$code"
-            }
+            InstrumentType.FUTURES -> futuresSecid(id, code)
 
-            InstrumentType.STOCK_HK -> {
-                "${EastMoneyConstants.HONG_KONG_PREFIX}.$code"
-            }
+            else -> exchangeResolver.resolveSecid(code.uppercase())
+        }
+    }
 
-            InstrumentType.FUTURES -> {
-                val market = FuturesExchangeResolver.marketOf(code)
-                if (market != null) {
-                    "$market.${code.uppercase()}"
-                } else {
-                    exchangeResolver.resolveSecid(code.uppercase())
-                }
-            }
+    /**
+     * Secid for a stock by region: Hong Kong takes the fixed HK prefix, mainland takes the
+     * Shanghai/Shenzhen prefix from the code. (US was already handled in [resolve].)
+     */
+    private fun stockSecid(id: InstrumentId): String {
+        val code = id.code
+        return when (id.region) {
+            Region.HK -> "${EastMoneyConstants.HONG_KONG_PREFIX}.$code"
+            else -> "${chineseStockPrefix(code)}.$code"
+        }
+    }
 
-            InstrumentType.FUTURES_GLOBAL -> {
-                val market = GlobalFuturesExchangeResolver.marketOf(code)
-                if (market != null) {
-                    "$market.${code.uppercase()}"
-                } else {
-                    exchangeResolver.resolveSecid(code.uppercase())
-                }
-            }
-
-            InstrumentType.STOCK_US -> {
-                exchangeResolver.resolveSecid(code.uppercase())
-            }
-
-            else -> {
-                exchangeResolver.resolveSecid(code.uppercase())
-            }
+    /**
+     * Secid for a futures contract. A domestic exchange prefix is resolved from the product code;
+     * an international contract (region GLOBAL) and anything unmapped falls back to the discovery API.
+     */
+    private fun futuresSecid(id: InstrumentId, code: String): String {
+        val market = if (id.region == Region.GLOBAL) {
+            GlobalFuturesExchangeResolver.marketOf(code)
+        } else {
+            FuturesExchangeResolver.marketOf(code)
+        }
+        return if (market != null) {
+            "$market.${code.uppercase()}"
+        } else {
+            exchangeResolver.resolveSecid(code.uppercase())
         }
     }
 
@@ -118,10 +121,10 @@ class SecidResolver(
     }
 
     /**
-     * Resolves an index secid. A numeric code is a domestic A-share index whose prefix follows the
-     * 000/880 (Shanghai) versus 399 (Shenzhen) ranges. A non-numeric code is an international index
-     * (for example HSI, NDX, SPX, IXIC) whose prefix is not deterministic, so it is resolved through
-     * the discovery API, which returns the right QuoteID such as "100.HSI".
+     * Resolves an index secid. A domestic A-share index (region CN) follows the 000/880 (Shanghai)
+     * versus 399 (Shenzhen) ranges. An overseas index (for example HSI, NDX, SPX) has no deterministic
+     * prefix, so it is resolved through the discovery API, which returns the right QuoteID such as
+     * "100.HSI".
      */
     private fun indexSecid(code: String): String {
         if (code.any { character -> character.isLetter() }) {

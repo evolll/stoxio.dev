@@ -39,14 +39,22 @@ class CaptchaHttpClient(
             .body<String>() ?: ""
 
     /**
-     * Requests a fresh captcha context id (POST with no body). Returns the raw JSON.
+     * Requests a fresh captcha context id. The real browser posts `browserid=<qgqp_b_id>`, tying the
+     * context (and the eventual IP clearance) to the visitor identity; the same id must later ride on
+     * the push2 cookies. Returns the raw JSON.
      */
-    fun getContextId(): String =
-        restClient.post()
+    fun getContextId(browserId: String): String {
+        val form = LinkedMultiValueMap<String, String>().apply {
+            add("browserid", browserId)
+        }
+        return restClient.post()
             .uri(URI.create(CaptchaConstants.CONTEXT_ID_URL))
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
+            .body(form)
             .retrieve()
             .body<String>() ?: ""
+    }
 
     /**
      * Calls the Titan `get` challenge endpoint with an already-encrypted [request] parameter.

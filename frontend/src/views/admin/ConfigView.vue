@@ -7,6 +7,7 @@ import type {ConfigItemVo} from '@/lib/types'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Badge} from '@/components/ui/badge'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Loader2, RotateCcw, Save} from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -113,14 +114,19 @@ onMounted(load)
             </div>
             <p v-if="item.description" class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            :title="t('admin.reset')"
-            @click="reset(item)"
-          >
-            <RotateCcw class="size-3.5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                :aria-label="t('admin.reset')"
+                @click="reset(item)"
+              >
+                <RotateCcw class="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('admin.reset') }}</TooltipContent>
+          </Tooltip>
         </div>
 
         <div class="mt-3">

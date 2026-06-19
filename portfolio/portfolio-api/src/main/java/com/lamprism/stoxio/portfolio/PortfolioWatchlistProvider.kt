@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.portfolio
 
+import com.lamprism.stoxio.market.InstrumentId
+
 /**
  * Manages a user's watchlist: the set of instruments they track without holding a position.
  *
@@ -13,12 +15,12 @@ interface PortfolioWatchlistProvider {
      * @throws com.lamprism.stoxio.common.StoxioException with
      * [PortfolioErrorCode.ERROR_DUPLICATE_WATCH] if the instrument is already watched
      */
-    fun add(userId: Long, instrumentId: String): WatchlistItem
+    fun add(userId: Long, instrumentId: InstrumentId): WatchlistItem
 
     /**
      * Removes [instrumentId] from [userId]'s watchlist. A no-op if it was not watched.
      */
-    fun remove(userId: Long, instrumentId: String)
+    fun remove(userId: Long, instrumentId: InstrumentId)
 
     /**
      * Returns every instrument [userId] is watching.

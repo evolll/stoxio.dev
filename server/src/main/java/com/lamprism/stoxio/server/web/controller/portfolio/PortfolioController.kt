@@ -1,9 +1,12 @@
 package com.lamprism.stoxio.server.web.controller.portfolio
 
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.HoldingProvider
 import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.PortfolioWatchlistProvider
+import com.lamprism.stoxio.portfolio.WatchlistItem
 import com.lamprism.stoxio.portfolio.service.DailyPnlBackfiller
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
@@ -38,16 +41,18 @@ class PortfolioController(
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val dailyPnlBackfiller: DailyPnlBackfiller,
+    private val marketQuery: MarketQuery,
 ) {
 
     /**
-     * Returns every symbol the current user is watching.
+     * Returns every instrument the current user is watching, each with the instrument's display name
+     * and type resolved from the instrument record (quotes no longer carry a name).
      */
     @GetMapping("/portfolio/watchlist")
     fun watchlist(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<WatchlistItemView>> =
-        HttpResponse.success(portfolioWatchlistProvider.list(user.userId).map { WatchlistItemView.from(it) })
+        HttpResponse.success(portfolioWatchlistProvider.list(user.userId).map { toView(it) })
 
     /**
      * Adds an instrument to the current user's watchlist.
@@ -56,8 +61,19 @@ class PortfolioController(
     fun addWatch(
         @PathVariable instrumentId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
-    ): HttpResponse<WatchlistItemView> =
-        HttpResponse.success(WatchlistItemView.from(portfolioWatchlistProvider.add(user.userId, instrumentId)))
+    ): HttpResponse<WatchlistItemView> {
+        val id = InstrumentId.parse(instrumentId)
+        return HttpResponse.success(toView(portfolioWatchlistProvider.add(user.userId, id)))
+    }
+
+    /**
+     * Projects a watchlist item to its view, resolving the instrument's name and type from the
+     * instrument record.
+     */
+    private fun toView(item: WatchlistItem): WatchlistItemView {
+        val instrument = marketQuery.findInstrument(item.instrumentId)
+        return WatchlistItemView.from(item, instrument?.name, instrument?.type?.name)
+    }
 
     /**
      * Removes an instrument from the current user's watchlist.
@@ -67,7 +83,7 @@ class PortfolioController(
         @PathVariable instrumentId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Unit> {
-        portfolioWatchlistProvider.remove(user.userId, instrumentId)
+        portfolioWatchlistProvider.remove(user.userId, InstrumentId.parse(instrumentId))
         return HttpResponse.success(null)
     }
 
@@ -89,9 +105,10 @@ class PortfolioController(
         @RequestBody request: TradeRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<HoldingView>> {
+        val id = InstrumentId.parse(instrumentId)
         val affected = holdingProvider.trade(
             user.userId,
-            instrumentId,
+            id,
             request.amount,
             request.buyTime ?: OffsetDateTime.now(),
             request.currency,
@@ -109,7 +126,7 @@ class PortfolioController(
         @PathVariable instrumentId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Unit> {
-        holdingProvider.remove(user.userId, instrumentId)
+        holdingProvider.remove(user.userId, InstrumentId.parse(instrumentId))
         return HttpResponse.success(null)
     }
 

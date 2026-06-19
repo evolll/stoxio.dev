@@ -15,9 +15,9 @@ interface FundQuery {
      * Returns the fund's most recently disclosed constituent holdings, ordered by weight descending.
      * Empty when the fund discloses none or the upstream is unavailable.
      *
-     * @param fundCode the six-digit fund code (for example "161725")
+     * @param id the fund's instrument id (for example FUND.CN.161725 or ETF.CN.510300)
      */
-    fun holdings(fundCode: String): List<FundHolding>
+    fun holdings(id: InstrumentId): List<FundHolding>
 
     /**
      * Returns a valuation snapshot for the fund: the official latest NAV and intraday estimate from
@@ -25,7 +25,7 @@ interface FundQuery {
      * Both estimates are returned so the UI can show the official figure alongside the self-computed
      * one. Null when the fund's latest NAV is unavailable.
      *
-     * @param fundCode the six-digit fund code (for example "161725")
+     * @param id the fund's instrument id (for example FUND.CN.161725 or ETF.CN.510300)
      */
-    fun valuation(fundCode: String): FundValuation?
+    fun valuation(id: InstrumentId): FundValuation?
 }

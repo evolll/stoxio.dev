@@ -7,7 +7,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -33,29 +33,25 @@ class UserMemoryEntity : DataEntity<String> {
     @Column(name = "value", nullable = false, length = 256)
     var value: String = ""
 
-    @Column(name = "create_time", nullable = false, updatable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = UserMemoryResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 }

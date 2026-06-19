@@ -25,6 +25,7 @@ import java.util.List;
  */
 public enum StoxioErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeMessageProvider {
     ERROR_TOO_MANY_REQUESTS("C1005", 429),
+    ERROR_GENERATION_IN_PROGRESS("C1006", 409),
 
     ERROR_USERNAME_TAKEN("U3003", 409),
     ERROR_EMAIL_TAKEN("U3004", 409),

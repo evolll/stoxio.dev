@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news
 
-import java.time.OffsetDateTime
+import java.time.Instant
 
 /**
  * A normalized news item independent of the upstream source it came from.
@@ -29,5 +29,5 @@ data class MarketNews(
     val content: String,
     val source: String,
     val url: String?,
-    val publishedAt: OffsetDateTime,
+    val publishedAt: Instant,
 )

@@ -16,7 +16,7 @@ data class HoldingView(
 
         @JvmStatic
         fun from(holding: Holding): HoldingView = HoldingView(
-            instrumentId = holding.instrumentId,
+            instrumentId = holding.instrumentId.canonical,
             quantity = holding.quantity,
             costPrice = Money.of(holding.costPrice, holding.currency),
         )

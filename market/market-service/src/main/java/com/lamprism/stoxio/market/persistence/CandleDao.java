@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface CandleDao extends CommonDao<CandleEntity, String> {
+public interface CandleDao extends CommonDao<CandleEntity, Long> {
 }

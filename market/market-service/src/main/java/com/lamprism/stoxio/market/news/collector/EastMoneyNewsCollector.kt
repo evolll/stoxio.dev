@@ -6,8 +6,8 @@ import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.collector.EastMoneyNewsCollector.Companion.SUMMARY_MAX_CHARS
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
+import java.time.Instant
 import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.slf4j.LoggerFactory
@@ -189,13 +189,13 @@ class EastMoneyNewsCollector(
      * Parses an EastMoney timestamp, falling back to now when it is absent or malformed so an item
      * with a bad date is still kept rather than discarded.
      */
-    private fun parsePublishedAt(raw: String): OffsetDateTime {
+    private fun parsePublishedAt(raw: String): Instant {
         if (raw.isBlank()) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
         return runCatching {
-            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atOffset(ZoneOffset.UTC)
-        }.getOrElse { OffsetDateTime.now() }
+            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atOffset(ZoneOffset.UTC).toInstant()
+        }.getOrElse { Instant.now() }
     }
 
     private fun readItems(body: String): List<JsonNode>? {

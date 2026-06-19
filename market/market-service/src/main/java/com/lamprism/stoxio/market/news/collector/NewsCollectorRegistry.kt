@@ -3,7 +3,7 @@ package com.lamprism.stoxio.market.news.collector
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import com.lamprism.stoxio.market.news.error.NewsErrorCode
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import org.springframework.stereotype.Component
 
 /**

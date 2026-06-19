@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio
 
+import com.lamprism.stoxio.market.InstrumentId
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 
@@ -22,7 +23,7 @@ interface HoldingProvider {
      */
     fun trade(
         userId: Long,
-        instrumentId: String,
+        instrumentId: InstrumentId,
         amount: BigDecimal,
         time: OffsetDateTime = OffsetDateTime.now(),
         inputCurrency: String? = null,
@@ -32,7 +33,7 @@ interface HoldingProvider {
     /**
      * Removes all lots for [instrumentId] owned by [userId].
      */
-    fun remove(userId: Long, instrumentId: String)
+    fun remove(userId: Long, instrumentId: InstrumentId)
 
     /**
      * Returns every active holding (quantity > 0) owned by [userId].

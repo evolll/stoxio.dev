@@ -7,7 +7,9 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.InstrumentCurrency
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -31,22 +33,22 @@ class TencentMarketCollector(
 
     override val sourceName: String get() = "tencent"
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return type in SUPPORTED_TYPES
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type in SUPPORTED_TYPES
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
-        val tencentSymbol = TencentSymbolFormat.format(id.code, id.type)
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
+        val tencentSymbol = TencentSymbolFormat.format(id.code, id.type, id.region)
         val body = runCatching {
             quoteClient.getQuote(tencentSymbol)
         }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return quoteParser.parseQuote(id.code, body, currencyOf(id.type))
+        return quoteParser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region))
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
@@ -59,13 +61,13 @@ class TencentMarketCollector(
         if (period != CandlePeriod.DAILY) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val tencentSymbol = TencentSymbolFormat.format(id.code, id.type)
+        val tencentSymbol = TencentSymbolFormat.format(id.code, id.type, id.region)
         val body = runCatching {
             klineClient.getDailyKline(tencentSymbol, DAILY_LIMIT)
         }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val candles = klineParser.parseDailyKline(body, tencentSymbol, currencyOf(id.type))
+        val candles = klineParser.parseDailyKline(body, tencentSymbol, InstrumentCurrency.of(id.type, id.region))
         if (startDate == null && endDate == null) {
             return candles
         }
@@ -75,19 +77,13 @@ class TencentMarketCollector(
         }
     }
 
-    private fun currencyOf(type: InstrumentType): String = when (type) {
-        InstrumentType.STOCK_HK -> "HKD"
-        InstrumentType.STOCK_US -> "USD"
-        else -> "CNY"
-    }
-
     companion object {
         private const val DAILY_LIMIT = 120
 
+        // Tencent covers stocks across CN/US/HK and indices; the region only changes the symbol
+        // prefix (TencentSymbolFormat), so support is by type.
         private val SUPPORTED_TYPES = setOf(
-            InstrumentType.STOCK_CN,
-            InstrumentType.STOCK_US,
-            InstrumentType.STOCK_HK,
+            InstrumentType.STOCK,
             InstrumentType.INDEX,
         )
     }

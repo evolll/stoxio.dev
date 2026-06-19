@@ -39,10 +39,11 @@ object CaptchaConstants {
 
     /**
      * Final unblock endpoint on the EastMoney site (NOT Titan). After Titan `Validate` returns
-     * `ReturnCode:0` with a `Data.Result.validate` token, that token MUST be posted here to actually
-     * clear the IP block — confirmed by live packet capture of a human-completed drag. Skipping this
-     * step is why an accepted Titan slide previously failed to recover push2. The response is plain
-     * JSON (not JSONP): success is `ReturnCode:0` with `Data.ValidtyCode:1`.
+     * `ReturnCode:0`, its `Data.Result` (a JSON *string*, parsed to get the `validate` token) MUST be
+     * posted here to actually clear the IP block — confirmed by live packet capture of a human-completed
+     * drag and by the captcha widget's own `onSuccess` handler. Skipping this step is why an accepted
+     * Titan slide previously failed to recover push2. The response is plain JSON (not JSONP): success is
+     * `ReturnCode:0` with `Data.ValidtyCode:1`.
      */
     const val VALID_URL = "https://i.eastmoney.com/websitecaptcha/api/valid"
 
@@ -83,8 +84,11 @@ object CaptchaConstants {
     const val VALIDTY_CODE_OK = "1"
 
     /**
-     * "Too many tries" return code from `Validate`. Signals the IP is being rate-limited and further
-     * attempts should stop immediately rather than deepen the lockout.
+     * `Validate` return codes that mean the IP is being rate-limited / its standing is degraded
+     * (`3` = abuse, `10`/`11` = stop), reversed from the captcha widget's `Validate` success handler.
+     * On any of these the unblock loop must stop immediately rather than retry, since further attempts
+     * only deepen the lockout. (Note: in the widget `4` is an abuse code on the `get` challenge step,
+     * NOT on `Validate`, so it is intentionally not listed here.)
      */
-    const val RETURN_CODE_TOO_MANY = "4"
+    val RETURN_CODES_STOP = setOf("3", "10", "11")
 }

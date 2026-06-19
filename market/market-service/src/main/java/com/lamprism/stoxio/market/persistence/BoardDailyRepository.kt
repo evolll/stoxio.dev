@@ -1,23 +1,40 @@
 package com.lamprism.stoxio.market.persistence
 
+import com.lamprism.stoxio.common.data.CommonRepository
+import java.time.LocalDate
 import org.springframework.data.domain.Sort
-import org.springframework.data.jpa.repository.JpaRepository
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor
+import org.springframework.stereotype.Component
 
 /**
- * Access to the board_daily table. Uses a composite (board, date) key, so it is a plain
- * JpaRepository, but queries go through a Specification and the generated metamodel rather than JPQL.
+ * Access to the board_daily table. Keyed by an auto-increment id with a unique natural key
+ * (board_id, date); queries go through Specifications and the generated metamodel rather than JPQL,
+ * matching the rest of the codebase.
  *
  * @author RollW
  */
-interface BoardDailyRepository : JpaRepository<BoardDailyEntity, BoardDailyId>, JpaSpecificationExecutor<BoardDailyEntity> {
+@Component
+class BoardDailyRepository(
+    boardDailyDao: BoardDailyDao,
+) : CommonRepository<BoardDailyEntity, Long>(boardDailyDao) {
 
     /**
      * Returns the stored daily points for [boardId], oldest first.
      */
     fun findByBoardOrderByDate(boardId: String): List<BoardDailyEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(BoardDailyEntity_.BOARD_ID), boardId) },
+            { root, _, cb -> cb.equal(root.get(BoardDailyEntity_.boardId), boardId) },
             Sort.by(Sort.Direction.ASC, BoardDailyEntity_.DATE),
         )
+
+    /**
+     * Returns the stored point for [boardId] on [date], or null if none exists, so a daily collection
+     * can upsert that day's close.
+     */
+    fun findByBoardAndDate(boardId: String, date: LocalDate): BoardDailyEntity? =
+        findOne { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(BoardDailyEntity_.boardId), boardId),
+                cb.equal(root.get(BoardDailyEntity_.date), date),
+            )
+        }.orElse(null)
 }

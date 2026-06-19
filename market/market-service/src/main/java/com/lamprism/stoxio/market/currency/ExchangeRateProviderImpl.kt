@@ -6,12 +6,15 @@ import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.Region
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import org.apache.commons.lang3.StringUtils
+import org.apache.commons.lang3.Strings
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
@@ -26,6 +29,7 @@ import org.springframework.stereotype.Service
  *
  * @author RollW
  */
+// TODO: has the direct dependency on specific implementation, needs remove
 @Service
 class ExchangeRateProviderImpl(
     private val marketQuery: MarketQuery,
@@ -47,7 +51,7 @@ class ExchangeRateProviderImpl(
         .build<String, Boolean>()
 
     override fun latestRate(from: String, to: String): BigDecimal? {
-        if (sameCurrency(from, to)) {
+        if (Strings.CI.equals(from, to)) {
             return BigDecimal.ONE
         }
         val key = "$from:$to"
@@ -65,7 +69,7 @@ class ExchangeRateProviderImpl(
     }
 
     override fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal? {
-        if (sameCurrency(from, to)) {
+        if (Strings.CI.equals(from, to)) {
             return BigDecimal.ONE
         }
         val key = "$from:$to:$date"
@@ -127,12 +131,12 @@ class ExchangeRateProviderImpl(
 
     private fun directLatestRate(from: String, to: String): BigDecimal? {
         val pair = CurrencyPairResolver.directPair(from, to) ?: return null
-        val canonical = canonicalOf(pair.code)
-        val quote = marketQuery.latestQuote(canonical)
+        val id = idOf(pair.code)
+        val quote = marketQuery.latestQuote(id)
         if (quote != null && quote.last.amount.signum() != 0) {
             return orient(quote.last.amount, pair.invert)
         }
-        val recentCandles = marketQuery.dailyCandles(canonical, STALE_FALLBACK_DAYS.toInt(), InstrumentType.CURRENCY)
+        val recentCandles = marketQuery.dailyCandles(id, STALE_FALLBACK_DAYS.toInt())
         val lastCandle = recentCandles.lastOrNull()
         if (lastCandle != null && lastCandle.close.amount.signum() != 0) {
             return orient(lastCandle.close.amount, pair.invert)
@@ -142,7 +146,7 @@ class ExchangeRateProviderImpl(
 
     private fun directRateOnDate(from: String, to: String, date: LocalDate): BigDecimal? {
         val pair = CurrencyPairResolver.directPair(from, to) ?: return null
-        val close = marketQuery.closePriceOnDate(canonicalOf(pair.code), date, InstrumentType.CURRENCY) ?: return null
+        val close = marketQuery.closePriceOnDate(idOf(pair.code), date) ?: return null
         if (close.signum() == 0) {
             return null
         }
@@ -159,12 +163,8 @@ class ExchangeRateProviderImpl(
         return rate
     }
 
-    private fun canonicalOf(forexCode: String): String {
-        return InstrumentId.of(InstrumentType.CURRENCY, forexCode).canonical
-    }
-
-    private fun sameCurrency(from: String, to: String): Boolean {
-        return from.equals(to, ignoreCase = true)
+    private fun idOf(forexCode: String): InstrumentId {
+        return InstrumentId.of(InstrumentType.CURRENCY, Region.GLOBAL, forexCode)
     }
 
     companion object {

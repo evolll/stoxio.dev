@@ -1,26 +1,25 @@
 <script setup lang="ts">
-import {ref} from 'vue'
-import {Brain, ChevronDown, ChevronRight} from 'lucide-vue-next'
+// Inline thinking text, rendered directly inside an expanded AgentProcessGroup. No own collapse or
+// card chrome: the parent group already owns the fold, so the thought content shows plainly once
+// the group is open (a nested fold-within-a-fold was redundant). A light "thinking" label keeps it
+// visually distinct from tool-call chips.
+import {Brain} from 'lucide-vue-next'
+import {useI18n} from 'vue-i18n'
 
 defineProps<{
   text: string
 }>()
 
-const expanded = ref(false)
+const { t } = useI18n()
 </script>
 
 <template>
-  <div class="my-1 rounded-lg border border-border/50 bg-muted/30">
-    <button
-      class="flex w-full items-center gap-2 px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
-      @click="expanded = !expanded"
-    >
+  <div class="my-1 px-1">
+    <div class="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
       <Brain class="size-3.5 shrink-0" />
-      <span class="font-medium">Thinking</span>
-      <ChevronDown v-if="expanded" class="ml-auto size-3.5" />
-      <ChevronRight v-else class="ml-auto size-3.5" />
-    </button>
-    <div v-if="expanded" class="border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap">
+      <span>{{ t('chat.thinking') }}</span>
+    </div>
+    <div class="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
       {{ text }}
     </div>
   </div>

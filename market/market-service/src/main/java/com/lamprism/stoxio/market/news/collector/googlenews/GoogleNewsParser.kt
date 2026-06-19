@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.news.collector.googlenews
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -99,13 +100,13 @@ class GoogleNewsParser(
         }
     }
 
-    private fun parsePublishedAt(raw: String?): OffsetDateTime {
+    private fun parsePublishedAt(raw: String?): Instant {
         if (raw.isNullOrBlank()) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
         return runCatching {
-            OffsetDateTime.parse(raw, RFC_1123)
-        }.getOrElse { OffsetDateTime.now() }
+            OffsetDateTime.parse(raw, RFC_1123).toInstant()
+        }.getOrElse { Instant.now() }
     }
 
     companion object {

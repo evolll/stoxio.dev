@@ -30,7 +30,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import java.io.Serializable
-import java.time.OffsetDateTime
+import java.time.Instant
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 import space.lingu.NonNull
@@ -63,10 +63,10 @@ class UserEntity(
     private var role: Role = Role.USER,
 
     @Column(name = "register_time", nullable = false)
-    var registerTime: OffsetDateTime = OffsetDateTime.now(),
+    var registerTime: Instant = Instant.EPOCH,
 
-    @Column(name = "update_time", nullable = false)
-    private var updateTime: OffsetDateTime = OffsetDateTime.now(),
+    @Column(name = "updated_at", nullable = false)
+    private var updateTime: Instant = Instant.EPOCH,
 
     @Column(name = "email", length = 255, nullable = false)
     private var email: String = "",
@@ -101,11 +101,13 @@ class UserEntity(
         return UserResourceKind
     }
 
-    override fun getCreateTime(): OffsetDateTime = registerTime
+    override val createdAt: Instant
+        get() = registerTime
 
-    override fun getUpdateTime(): OffsetDateTime = updateTime
+    override val updatedAt: Instant
+        get() = updateTime
 
-    fun setUpdateTime(updateTime: OffsetDateTime) {
+    fun setUpdateTime(updateTime: Instant) {
         this.updateTime = updateTime
     }
 
@@ -196,8 +198,8 @@ class UserEntity(
         private var username: String = ""
         private var password: String = ""
         private var role: Role = Role.USER
-        private var registerTime: OffsetDateTime = OffsetDateTime.now()
-        private var updateTime: OffsetDateTime = OffsetDateTime.now()
+        private var registerTime: Instant = Instant.EPOCH
+        private var updateTime: Instant = Instant.EPOCH
         private var email: String = ""
         private var phone: String = ""
         private var enabled = false
@@ -236,11 +238,11 @@ class UserEntity(
             this.role = role
         }
 
-        fun setRegisterTime(registerTime: OffsetDateTime) = apply {
+        fun setRegisterTime(registerTime: Instant) = apply {
             this.registerTime = registerTime
         }
 
-        fun setUpdateTime(updateTime: OffsetDateTime) = apply {
+        fun setUpdateTime(updateTime: Instant) = apply {
             this.updateTime = updateTime
         }
 
@@ -286,7 +288,7 @@ class UserEntity(
         fun User.toEntity(): UserEntity {
             return UserEntity(
                 entityId, username, password, role,
-                registerTime, updateTime, email, phone,
+                registerTime, updatedAt, email, phone,
                 isEnabled, isLocked, isCanceled
             )
         }

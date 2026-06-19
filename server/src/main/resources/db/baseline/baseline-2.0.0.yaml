@@ -34,12 +34,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: register_time
-                  type: timestamptz
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
@@ -88,13 +88,13 @@ databaseChangeLog:
                   name: value
                   type: text
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
 
@@ -135,6 +135,13 @@ databaseChangeLog:
             tableName: user_preference
             columns:
               - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
                   name: user_id
                   type: bigint
                   constraints:
@@ -150,19 +157,19 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
-        - addPrimaryKey:
+        - addUniqueConstraint:
             tableName: user_preference
             columnNames: user_id, pref_key
-            constraintName: pk_user_preference
+            constraintName: uk_user_preference
         - createIndex:
             indexName: idx_user_pref_user
             tableName: user_preference
@@ -171,7 +178,7 @@ databaseChangeLog:
                   name: user_id
 
         # ============================================================
-        # Market: Instrument (dual-key: Long id + canonical resource_id)
+        # Market: Instrument (Long PK, auto-increment; code is the unique canonical id)
         # ============================================================
         - createTable:
             tableName: instrument
@@ -180,11 +187,6 @@ databaseChangeLog:
                   name: id
                   type: bigint
                   autoIncrement: true
-                  constraints:
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -200,15 +202,15 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: type
+                  name: instrument_type
                   type: varchar(16)
                   constraints:
                     nullable: false
               - column:
-                  name: currency
+                  name: region
                   type: varchar(8)
                   constraints:
-                    nullable: true
+                    nullable: false
               - column:
                   name: meta
                   type: text
@@ -221,18 +223,26 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
+        - createIndex:
+            indexName: idx_instrument_type_region
+            tableName: instrument
+            columns:
+              - column:
+                  name: instrument_type
+              - column:
+                  name: region
 
         # ============================================================
-        # Market: Quote (dual-key: Long id + ULID resource_id)
+        # Market: Quote (Long PK, auto-increment; one row per code per trade_date)
         # ============================================================
         - createTable:
             tableName: quote
@@ -242,11 +252,6 @@ databaseChangeLog:
                   type: bigint
                   autoIncrement: true
                   constraints:
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(64)
-                  constraints:
                     primaryKey: true
                     nullable: false
               - column:
@@ -255,8 +260,8 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: name
-                  type: varchar(128)
+                  name: trade_date
+                  type: date
                   constraints:
                     nullable: false
               - column:
@@ -276,19 +281,23 @@ databaseChangeLog:
                     nullable: true
               - column:
                   name: ts
-                  type: timestamptz
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
+        - addUniqueConstraint:
+            tableName: quote
+            columnNames: code, trade_date
+            constraintName: uk_quote_code_trade_date
         - createIndex:
             indexName: idx_quote_code_ts
             tableName: quote
@@ -299,7 +308,7 @@ databaseChangeLog:
                   name: ts
 
         # ============================================================
-        # Market: Candle (dual-key: Long id + ULID resource_id)
+        # Market: Candle (Long PK, auto-increment; one row per code per trade_date)
         # ============================================================
         - createTable:
             tableName: candle
@@ -308,11 +317,6 @@ databaseChangeLog:
                   name: id
                   type: bigint
                   autoIncrement: true
-                  constraints:
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -355,37 +359,27 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
-        - createIndex:
-            indexName: idx_candle_code_trade_date
+        - addUniqueConstraint:
             tableName: candle
-            columns:
-              - column:
-                  name: code
-              - column:
-                  name: trade_date
+            columnNames: code, trade_date
+            constraintName: uk_candle_code_trade_date
 
         # ============================================================
-        # Market: News (dual-key: Long id + ULID resource_id)
+        # Market: News (String PK = ULID resource_id, the article's functional id)
         # Dedup by URL (unique constraint). Articles without URL are not stored.
         # ============================================================
         - createTable:
             tableName: market_news
             columns:
-              - column:
-                  name: id
-                  type: bigint
-                  autoIncrement: true
-                  constraints:
-                    nullable: false
               - column:
                   name: resource_id
                   type: varchar(64)
@@ -426,17 +420,17 @@ databaseChangeLog:
                     uniqueConstraintName: uk_market_news_url
               - column:
                   name: published_at
-                  type: timestamptz
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - createIndex:
@@ -478,13 +472,13 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -499,7 +493,7 @@ databaseChangeLog:
                   name: symbol
 
         # ============================================================
-        # Market: Macro Data (dual-key: Long id + ULID resource_id)
+        # Market: Macro Data (Long PK, auto-increment; one row per indicator/region/date)
         # ============================================================
         - createTable:
             tableName: macro_data
@@ -508,11 +502,6 @@ databaseChangeLog:
                   name: id
                   type: bigint
                   autoIncrement: true
-                  constraints:
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -547,13 +536,13 @@ databaseChangeLog:
                   constraints:
                     nullable: true
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - createIndex:
@@ -564,16 +553,10 @@ databaseChangeLog:
                   name: indicator
               - column:
                   name: region
-        - createIndex:
-            indexName: idx_macro_data_indicator_region_date
+        - addUniqueConstraint:
             tableName: macro_data
-            columns:
-              - column:
-                  name: indicator
-              - column:
-                  name: region
-              - column:
-                  name: data_date
+            columnNames: indicator, region, data_date
+            constraintName: uk_macro_data_indicator_region_date
 
         # ============================================================
         # Portfolio: Holding (String PK, ULID)
@@ -593,7 +576,7 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: symbol
+                  name: instrument_id
                   type: varchar(32)
                   constraints:
                     nullable: false
@@ -618,13 +601,13 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - createIndex:
@@ -652,7 +635,7 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: symbol
+                  name: instrument_id
                   type: varchar(32)
                   constraints:
                     nullable: false
@@ -687,18 +670,18 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - createIndex:
-            indexName: idx_transaction_user_symbol
+            indexName: idx_transaction_user_instrument
             tableName: transaction_record
             columns:
               - column:
                   name: user_id
               - column:
-                  name: symbol
+                  name: instrument_id
         - createIndex:
             indexName: idx_transaction_date
             tableName: transaction_record
@@ -712,6 +695,13 @@ databaseChangeLog:
         - createTable:
             tableName: portfolio_daily_pnl
             columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
               - column:
                   name: user_id
                   type: bigint
@@ -743,19 +733,19 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
-        - addPrimaryKey:
+        - addUniqueConstraint:
             tableName: portfolio_daily_pnl
             columnNames: user_id, instrument_id, date
-            constraintName: pk_portfolio_daily_pnl
+            constraintName: uk_daily_pnl
         - createIndex:
             indexName: idx_daily_pnl_user_date
             tableName: portfolio_daily_pnl
@@ -783,29 +773,29 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: symbol
+                  name: instrument_id
                   type: varchar(32)
                   constraints:
                     nullable: false
               - column:
                   name: added_at
-                  type: timestamptz
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - addUniqueConstraint:
             tableName: watchlist_item
-            columnNames: user_id, symbol
-            constraintName: uk_watchlist_user_symbol
+            columnNames: user_id, instrument_id
+            constraintName: uk_watchlist_user_instrument
 
         # ============================================================
         # Agent: Conversation (String PK, ULID)
@@ -830,13 +820,28 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: active_root_message_id
+                  type: varchar(64)
+              - column:
+                  name: pinned
+                  type: boolean
+                  defaultValueBoolean: false
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: deleted
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
 
@@ -871,19 +876,26 @@ databaseChangeLog:
                   name: metadata
                   type: text
               - column:
+                  name: parent_id
+                  type: varchar(64)
+              - column:
+                  name: active_child_id
+                  type: varchar(64)
+              - column:
                   name: included_in_window
                   type: boolean
                   defaultValueBoolean: true
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: status
+                  type: varchar(16)
+                  defaultValue: ACTIVE
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - createIndex:
@@ -901,7 +913,80 @@ databaseChangeLog:
               - column:
                   name: included_in_window
               - column:
-                  name: create_time
+                  name: created_at
+        - createIndex:
+            indexName: idx_chat_message_parent
+            tableName: chat_message
+            columns:
+              - column:
+                  name: conversation_id
+              - column:
+                  name: parent_id
+
+        # ============================================================
+        # Agent: Conversation Summary (String PK, ULID) — long-chat compaction
+        # ============================================================
+        - createTable:
+            tableName: conversation_summary
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: conversation_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: summary_text
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: anchor_message_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: covered_path_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: covered_count
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model
+                  type: varchar(64)
+              - column:
+                  name: status
+                  type: varchar(16)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_conversation_summary_conv
+            tableName: conversation_summary
+            columns:
+              - column:
+                  name: conversation_id
+              - column:
+                  name: status
 
         # ============================================================
         # Agent: User Memory (String PK, ULID)
@@ -931,13 +1016,13 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         # ============================================================
@@ -969,13 +1054,13 @@ databaseChangeLog:
                   constraints:
                     nullable: true
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
 
@@ -987,18 +1072,12 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: bigserial
+                  type: bigint
                   autoIncrement: true
-                  constraints:
-                    nullable: false
-              - column:
-                  name: resource_id
-                  type: varchar(64)
                   constraints:
                     primaryKey: true
                     primaryKeyName: pk_board_membership
                     nullable: false
-                    unique: true
               - column:
                   name: board_id
                   type: varchar(64)
@@ -1010,13 +1089,13 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1031,11 +1110,18 @@ databaseChangeLog:
                   name: instrument_id
 
         # ============================================================
-        # Board daily close (composite PK: board_id + date, one row per day)
+        # Board daily close (Long PK, auto-increment; one row per board per day)
         # ============================================================
         - createTable:
             tableName: board_daily
             columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
               - column:
                   name: board_id
                   type: varchar(64)
@@ -1062,19 +1148,19 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: create_time
-                  type: timestamptz
+                  name: created_at
+                  type: timestamp
                   constraints:
                     nullable: false
               - column:
-                  name: update_time
-                  type: timestamptz
+                  name: updated_at
+                  type: timestamp
                   constraints:
                     nullable: false
-        - addPrimaryKey:
+        - addUniqueConstraint:
             tableName: board_daily
             columnNames: board_id, date
-            constraintName: pk_board_daily
+            constraintName: uk_board_daily
         - createIndex:
             indexName: idx_board_daily
             tableName: board_daily
@@ -1083,7 +1169,87 @@ databaseChangeLog:
                   name: board_id
               - column:
                   name: date
+
+        # ============================================================
+        # Market: Fund Holding (Long PK, auto-increment)
+        # One disclosed constituent of a fund for a reporting date. The
+        # disclosure_level (QUARTERLY/INTERIM_ANNUAL) is derived from the
+        # report_date's month and stored so the "latest full disclosure"
+        # lookup stays a plain equality predicate.
+        # ============================================================
+        - createTable:
+            tableName: fund_holding
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_fund_holding
+                    nullable: false
+              - column:
+                  name: fund_instrument_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: report_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: disclosure_level
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stock_instrument_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight_percent
+                  type: double precision
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shares
+                  type: numeric(20, 6)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: market_value
+                  type: numeric(20, 6)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: fund_holding
+            columnNames: fund_instrument_id, report_date, stock_instrument_id
+            constraintName: uk_fund_holding
+        - createIndex:
+            indexName: idx_fund_holding_fund_level_date
+            tableName: fund_holding
+            columns:
+              - column:
+                  name: fund_instrument_id
+              - column:
+                  name: disclosure_level
+              - column:
+                  name: report_date
       rollback:
+        - dropTable:
+            tableName: fund_holding
         - dropTable:
             tableName: user_preference
         - dropTable:

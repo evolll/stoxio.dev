@@ -8,7 +8,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -31,34 +31,46 @@ class ConversationEntity : DataEntity<String> {
     @Column(name = "title", nullable = false, length = 256)
     var title: String = ""
 
-    @Column(name = "create_time", nullable = false, updatable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    /**
+     * The selected root user message: the active-path pointer for the conversation's root branch
+     * group (sibling user messages with a null parent). Null until the first message is appended.
+     */
+    @Column(name = "active_root_message_id", length = 64)
+    var activeRootMessageId: String? = null
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    /** Whether the user pinned this conversation to the top of the history list. */
+    @Column(name = "pinned", nullable = false)
+    var pinned: Boolean = false
+
+    /** Soft-delete flag: a deleted conversation is hidden from the list but kept for audit. */
+    @Column(name = "deleted", nullable = false)
+    var deleted: Boolean = false
+
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
+
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = ConversationResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 
     /**
      * Maps this entity to its domain model.
      */
-    fun toSummary(): ConversationSummary = ConversationSummary(id, userId, title, createTimeColumn)
+    fun toSummary(): ConversationSummary =
+        ConversationSummary(id, userId, title, createdAt, updatedAt, pinned)
 }

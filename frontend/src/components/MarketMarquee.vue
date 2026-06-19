@@ -8,9 +8,10 @@
 //  - The latest news headlines
 // All data is fetched best-effort; any failing source is silently skipped.
 // Flipping pauses on hover. Respects prefers-reduced-motion (static display).
-import {onBeforeUnmount, onMounted, ref} from 'vue'
+import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {RouterLink} from 'vue-router'
+import type {RouteLocationRaw} from 'vue-router'
 import {Newspaper, TrendingDown, TrendingUp, Wallet} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {NewsItem, Quote} from '@/lib/types'
@@ -18,16 +19,15 @@ import {formatMoney, formatPercent} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
-const router = useRouter()
 const prefs = usePrefsStore()
 
 // Headline indices to surface. These are canonical ids in `TYPE.code` form,
 // which the backend resolves directly (a bare "000001" would be ambiguous).
-const INDEX_IDS = ['INDEX.000001', 'INDEX.399001', 'INDEX.HSI', 'INDEX.NDX', 'INDEX.SPX']
+const INDEX_IDS = ['INDEX.CN.000001', 'INDEX.CN.399001', 'INDEX.HK.HSI', 'INDEX.US.NDX', 'INDEX.US.SPX']
 
 interface Item {
   kind: 'portfolio' | 'index' | 'news'
-  symbol?: string
+  instrumentId?: string
   label: string
   percent?: number | null
   newsId?: string
@@ -74,15 +74,16 @@ async function load() {
 
   // Index quotes (canonical ids; a failing one is silently skipped).
   try {
-    const quotes = await Promise.all(
-      INDEX_IDS.map((id) => marketApi.quote(id, prefs.displayCurrency).catch(() => null)),
-    )
+    const [quotes, names] = await Promise.all([
+      Promise.all(INDEX_IDS.map((id) => marketApi.quote(id, prefs.displayCurrency).catch(() => null))),
+      Promise.all(INDEX_IDS.map((id) => marketApi.instrument(id).catch(() => null))),
+    ])
     quotes.forEach((q: Quote | null, i) => {
       if (q) {
         collected.push({
           kind: 'index',
-          symbol: INDEX_IDS[i],
-          label: q.name || INDEX_IDS[i],
+          instrumentId: INDEX_IDS[i],
+          label: names[i]?.name || INDEX_IDS[i],
           percent: q.changePercent,
         })
       }
@@ -114,18 +115,23 @@ function posClass(i: number): 'is-active' | 'is-above' | 'is-below' {
   return i === prev ? 'is-above' : 'is-below'
 }
 
-function openItem(item: Item) {
+// The router target for an item, so each marquee entry is a real link that
+// supports middle-click / ⌘-click to open in a new tab. News → detail page,
+// index → instrument page, portfolio → the portfolio page.
+function linkFor(item: Item): RouteLocationRaw {
   if (item.kind === 'news' && item.newsId) {
-    router.push({ name: 'news-detail', params: { id: item.newsId } })
-  } else if (item.kind === 'index' && item.symbol) {
-    router.push({ name: 'instrument', params: { instrumentId: item.symbol } })
-  } else if (item.kind === 'portfolio') {
-    router.push({ name: 'portfolio' })
+    return { name: 'news-detail', params: { id: item.newsId } }
   }
+  if (item.kind === 'index' && item.instrumentId) {
+    return { name: 'instrument', params: { instrumentId: item.instrumentId } }
+  }
+  return { name: 'portfolio' }
 }
 
 onMounted(load)
 onBeforeUnmount(stopTimer)
+// Re-fetch when the display currency changes so the marquee reflects the new currency immediately.
+watch(() => prefs.displayCurrency, load)
 </script>
 
 <template>
@@ -140,14 +146,14 @@ onBeforeUnmount(stopTimer)
     <!-- One-row window. Each item is absolutely stacked; only the current one
          is visible. Items below/above slide + fade through it as the index
          advances. -->
-    <button
+    <RouterLink
       v-for="(item, i) in items"
       :key="i"
+      :to="linkFor(item)"
       class="marquee-item flex h-8 w-full items-center gap-1.5 truncate px-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
       :class="posClass(i)"
       :aria-hidden="i !== currentIndex"
       :tabindex="i === currentIndex ? 0 : -1"
-      @click="openItem(item)"
     >
       <Wallet v-if="item.kind === 'portfolio'" class="size-3.5 shrink-0 opacity-70" />
       <Newspaper v-else-if="item.kind === 'news'" class="size-3.5 shrink-0 opacity-70" />
@@ -164,7 +170,7 @@ onBeforeUnmount(stopTimer)
       >
         {{ formatPercent(item.percent) }}
       </span>
-    </button>
+    </RouterLink>
   </div>
 </template>
 

@@ -3,8 +3,8 @@ package com.lamprism.stoxio.market.collector.yahoo
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
 import java.time.Instant
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.springframework.stereotype.Component
@@ -28,7 +28,7 @@ class YahooChartParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parseQuote(code: String, body: String): Quote? {
+    fun parseQuote(code: String, body: String): CollectedQuote? {
         val meta = resultMeta(body) ?: return null
         val last = meta.path("regularMarketPrice").asDouble(0.0)
         if (last == 0.0) {
@@ -45,21 +45,23 @@ class YahooChartParser(
         }
         val timestamp = meta.path("regularMarketTime").asLong(0L)
             .takeIf { it > 0 }
-            ?.let { OffsetDateTime.ofInstant(Instant.ofEpochSecond(it), ZoneOffset.UTC) }
-            ?: OffsetDateTime.now()
+            ?.let { Instant.ofEpochSecond(it) }
+            ?: Instant.now()
         val name = meta.path("longName").asString("")
             .ifEmpty { meta.path("shortName").asString("") }
             .ifEmpty { code }
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, currency),
+                changePercent = changePercent,
+                timestamp = timestamp,
+                open = meta.path("regularMarketOpen").asDouble(0.0).toMoneyOrNull(currency),
+                high = meta.path("regularMarketDayHigh").asDouble(0.0).toMoneyOrNull(currency),
+                low = meta.path("regularMarketDayLow").asDouble(0.0).toMoneyOrNull(currency),
+                volume = meta.path("regularMarketVolume").asLong(0L).takeIf { it > 0 },
+            ),
             name = name,
-            last = Money.of(last, currency),
-            changePercent = changePercent,
-            timestamp = timestamp,
-            open = meta.path("regularMarketOpen").asDouble(0.0).toMoneyOrNull(currency),
-            high = meta.path("regularMarketDayHigh").asDouble(0.0).toMoneyOrNull(currency),
-            low = meta.path("regularMarketDayLow").asDouble(0.0).toMoneyOrNull(currency),
-            volume = meta.path("regularMarketVolume").asLong(0L).takeIf { it > 0 },
         )
     }
 

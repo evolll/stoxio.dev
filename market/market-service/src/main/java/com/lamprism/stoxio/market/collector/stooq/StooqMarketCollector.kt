@@ -9,7 +9,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
@@ -36,15 +37,15 @@ class StooqMarketCollector(
 
     override val sourceName: String get() = SOURCE_NAME
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return false
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
-        return type == InstrumentType.STOCK_US && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
+        return type == InstrumentType.STOCK && region == Region.US && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
@@ -57,7 +58,7 @@ class StooqMarketCollector(
         if (period != CandlePeriod.DAILY) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val symbol = StooqSymbolFormat.format(id.code, id.type)
+        val symbol = StooqSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val csv = client.getDailyCsv(symbol)
         if (csv == null) {

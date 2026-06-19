@@ -8,16 +8,20 @@ metadata:
 ## Instrument ID Design (finalized 2026-06-12)
 
 **Canonical identifier `InstrumentId`** (value object in market-api):
-- External single core ID: `TYPE.code`, e.g. `STOCK_HK.00700`, `STOCK_CN.600519`, `STOCK_US.AAPL`.
+- External single core ID: `TYPE.REGION.code`, e.g. `STOCK.HK.00700`, `STOCK.CN.600519`, `STOCK.US.AAPL`.
 - DETERMINISTIC and parseable WITHOUT a DB lookup. Instruments cannot all be pre-stored, so
-  on-demand queries resolve type+code on the fly and route to a collector.
+  on-demand queries resolve type+region+code on the fly and route to a collector.
 
-**Naming conventions (unified 2026-06-12):**
-- `Instrument.id` — computed property returning canonical `TYPE.code` string
+**Naming conventions (unified 2026-06-12, region added 2026-06-15):**
+- `Instrument.id` — computed property returning canonical `TYPE.REGION.code` string
 - `Instrument.code` — bare market code (e.g. `600519`, `AAPL`, `00700`)
-- `Instrument.type` — `InstrumentType` enum (STOCK_CN, STOCK_US, STOCK_HK, INDEX, FUND, ETF, etc.)
-- NO `symbol` field (renamed to `code`), NO `market` field (use `type` instead)
-- `InstrumentView` returns `{ id, code, name, type, currency }`
+- `Instrument.type` — `InstrumentType` enum (STOCK, INDEX, FUND, ETF, BOND, FUTURES, CURRENCY, CRYPTO)
+- `Instrument.region` — `Region` enum (CN, US, HK, GLOBAL)
+- `Instrument.currency` — computed property via `InstrumentCurrency.of(type, region)`, NOT stored as a DB column (2026-06-18)
+- NO `symbol` field (renamed to `code`), NO `market` field (use `type` + `region` instead)
+- `InstrumentView` returns `{ id, code, name, type, currency }` (currency is always non-null, derived)
+- `InstrumentCurrency` lives in market-api (moved from market-service/collector on 2026-06-18) so the
+  domain model can compute currency without a DB lookup
 
 **Agent tool parameters:**
 - Single `instrumentId` parameter (canonical id) for all market tools (quote, dailyCloses, etc.)
@@ -44,9 +48,11 @@ metadata:
 - `latestRate(from, to): BigDecimal?` / `rateOnDate(from, to, date): BigDecimal?`
 
 **Storage:**
+- Instrument: NO currency column (removed 2026-06-18). Currency is derived from type + region via `InstrumentCurrency.of()`.
 - Quote: `last numeric(20,6)` + `currency varchar(8)`. Entity stores BigDecimal, constructs Money.
 - Candle: `open/high/low/close numeric(20,6)` + `currency varchar(8)`.
 - Holding: `costPrice BigDecimal` + `currency varchar(8)` (native currency).
+- `InstrumentRepository.upsertName(id, name)` — no longer takes currency (removed 2026-06-18).
 - Conversion happens at REST interface layer and Agent tool layer, NOT in service layer.
 
 **Currency conversion flow:**

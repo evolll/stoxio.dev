@@ -77,7 +77,7 @@ onMounted(() => loadNews('GENERAL'))
           <button
             v-for="item in news"
             :key="item.id"
-            class="flex w-full flex-col gap-1 py-3 text-left transition-colors hover:bg-muted/30"
+            class="row-hover flex w-full flex-col gap-1 py-3 text-left transition-colors"
             @click="router.push({ name: 'news-detail', params: { id: item.id } })"
           >
             <div class="text-base font-medium leading-snug">{{ item.title }}</div>

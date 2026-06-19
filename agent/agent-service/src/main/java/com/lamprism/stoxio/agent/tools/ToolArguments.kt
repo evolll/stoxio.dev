@@ -19,12 +19,12 @@ object ToolArguments {
     private const val DATE_FORMAT = "yyyy-MM-dd"
 
     /**
-     * Parses a canonical [instrumentId] string (e.g. "STOCK_CN.600519") into an [InstrumentId].
+     * Parses a canonical [instrumentId] string (e.g. "STOCK.CN.600519") into an [InstrumentId].
      *
      * The id is parsed via [InstrumentId.parse]. A blank or malformed value is rejected with a model
      * readable error so the tool can return an error brief instead of throwing.
      *
-     * @param instrumentId the canonical "TYPE.code" id
+     * @param instrumentId the canonical "TYPE.REGION.code" id
      * @return a resolution carrying the parsed id or a rejection message
      */
     fun requireInstrument(instrumentId: String): InstrumentResolution {
@@ -35,7 +35,7 @@ object ToolArguments {
             .map { InstrumentResolution.resolved(it) }
             .getOrElse {
                 InstrumentResolution.rejected(
-                    "Invalid instrumentId '$instrumentId'. Expected format: TYPE.code, e.g. 'STOCK_CN.600519'.",
+                    "Invalid instrumentId '$instrumentId'. Expected format: TYPE.REGION.code, e.g. 'STOCK.CN.600519'.",
                 )
             }
     }

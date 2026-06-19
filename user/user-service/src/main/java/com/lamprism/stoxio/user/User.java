@@ -21,7 +21,7 @@ import com.lamprism.stoxio.LongEntityBuilder;
 import space.lingu.NonNull;
 import tech.rollw.common.web.system.SystemResourceKind;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.Objects;
 
 /**
@@ -32,8 +32,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
     private final String username;
     private final String password;
     private final Role role;
-    private final OffsetDateTime registerTime;
-    private final OffsetDateTime updateTime;
+    private final Instant registerTime;
+    private final Instant updateTime;
     private final String email;
     private final String phone;
     private final boolean enabled;
@@ -41,8 +41,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
     private final boolean canceled;
 
     public User(Long id, String username, String password,
-                Role role, OffsetDateTime registerTime,
-                OffsetDateTime updateTime, String email, String phone,
+                Role role, Instant registerTime,
+                Instant updateTime, String email, String phone,
                 boolean enabled, boolean locked, boolean canceled) {
         this.id = id;
         this.username = username;
@@ -70,13 +70,13 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
 
     @NonNull
     @Override
-    public OffsetDateTime getCreateTime() {
+    public Instant getCreatedAt() {
         return registerTime;
     }
 
     @NonNull
     @Override
-    public OffsetDateTime getUpdateTime() {
+    public Instant getUpdatedAt() {
         return updateTime;
     }
 
@@ -100,7 +100,7 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         return role;
     }
 
-    public OffsetDateTime getRegisterTime() {
+    public Instant getRegisterTime() {
         return registerTime;
     }
 
@@ -182,8 +182,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         private String username;
         private String password;
         private Role role = Role.USER;
-        private OffsetDateTime registerTime;
-        private OffsetDateTime updateTime;
+        private Instant registerTime;
+        private Instant updateTime;
         private String email;
         private String phone;
         private boolean enabled;
@@ -228,12 +228,12 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
             return this;
         }
 
-        public Builder setRegisterTime(OffsetDateTime registerTime) {
+        public Builder setRegisterTime(Instant registerTime) {
             this.registerTime = registerTime;
             return this;
         }
 
-        public Builder setUpdateTime(OffsetDateTime updateTime) {
+        public Builder setUpdateTime(Instant updateTime) {
             this.updateTime = updateTime;
             return this;
         }

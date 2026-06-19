@@ -2,7 +2,7 @@ package com.lamprism.stoxio.server.web.controller.user.model
 
 import com.lamprism.stoxio.user.AttributedUser
 import com.lamprism.stoxio.user.Role
-import java.time.OffsetDateTime
+import java.time.Instant
 
 /**
  * @author RollW
@@ -15,8 +15,8 @@ data class UserView(
     val enabled: Boolean,
     val locked: Boolean,
     val canceled: Boolean,
-    val createTime: OffsetDateTime,
-    val updateTime: OffsetDateTime,
+    val createdAt: Instant,
+    val updatedAt: Instant,
 ) {
     companion object {
         @JvmStatic
@@ -28,8 +28,8 @@ data class UserView(
             enabled = user.isEnabled,
             locked = user.isLocked,
             canceled = user.isCanceled,
-            createTime = user.createTime,
-            updateTime = user.updateTime,
+            createdAt = user.createdAt,
+            updatedAt = user.updatedAt,
         )
     }
 }

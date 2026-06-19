@@ -1,28 +1,39 @@
 package com.lamprism.stoxio.server.web.controller.advisor
 
+import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.config.AgentConfigKeys
 import com.lamprism.stoxio.agent.service.AdvisoryService
+import com.lamprism.stoxio.common.StoxioErrorCode
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
+import com.lamprism.stoxio.server.web.controller.advisor.model.GeneratingStatusView
+import com.lamprism.stoxio.server.web.controller.advisor.model.ModelInfoView
+import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
+import com.lamprism.stoxio.server.web.controller.advisor.model.UpdateConversationRequest
 import jakarta.validation.Valid
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import tech.rollw.common.web.CommonErrorCode
-import tools.jackson.databind.ObjectMapper
 
 /**
  * Investment advisor endpoints. Chat delegates to the advisory service, scoping the conversation
@@ -34,56 +45,125 @@ import tools.jackson.databind.ObjectMapper
 @Api
 class AdvisorController(
     private val advisoryService: AdvisoryService,
-    private val objectMapper: ObjectMapper,
     private val conversationHistory: ConversationHistory,
+    private val generationRegistry: ActiveGenerationRegistry,
+    private val generatingStatusPublisher: GeneratingStatusPublisher,
+    private val configProvider: ConfigProvider,
 ) {
 
     /**
      * Streams an investment answer as SSE. Every data line is a [ChatStreamEvent] JSON object
      * discriminated by the "type" field.
+     *
+     * The generation runs on a background thread and is decoupled from this SSE connection: all events
+     * flow through an [ActiveGenerationRegistry] session that buffers them with sequence numbers, so a
+     * client that navigates away or refreshes can reconnect via [resume] and replay the answer so far
+     * rather than wait for the whole turn to finish. The session owns the emitter lifecycle (replay,
+     * heartbeat, completion); this method just wires each generation callback into `session.append`.
      */
     @PostMapping("/advisor/chat", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun chat(
         @Valid @RequestBody request: ChatRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): SseEmitter {
-        val emitter = SseEmitter(120_000L)
+        val emitter = SseEmitter(STREAM_TIMEOUT_MS)
+        // The session is created inside onConversationReady (the conversation id is only known then).
+        // The callbacks below run on the generation thread, after that point, so the holder is set by
+        // the time any of them (including the cancellation probe) reads it.
+        var session: GenerationSession? = null
+        emitter.onCompletion { session?.detach(emitter) }
+        emitter.onTimeout { session?.detach(emitter) }
+        emitter.onError { session?.detach(emitter) }
+
         advisoryService.adviseStreaming(
             userId = user.userId,
             question = request.question,
             conversationId = request.conversationId,
             context = request.context,
+            parentMessageId = request.parentMessageId,
+            cancellation = { session?.isCancelled() ?: false },
+            onConversationReady = { conversationId ->
+                // Rejects with 409 if a generation for this conversation is already running.
+                val newSession = generationRegistry.startOrReject(conversationId, user.userId, emitter)
+                session = newSession
+                newSession.append(ChatStreamEvent.Conversation(conversationId))
+                // Notify the user's other tabs/devices that this conversation is now generating.
+                generatingStatusPublisher.publishFor(user.userId)
+            },
             onToken = { chunk ->
-                emit(emitter, ChatStreamEvent.Token(chunk))
+                session?.append(ChatStreamEvent.Token(chunk))
             },
             onThinking = { text ->
-                emit(emitter, ChatStreamEvent.Thinking(text))
+                session?.append(ChatStreamEvent.Thinking(text))
             },
             onToolStart = { name, args ->
-                emit(emitter, ChatStreamEvent.Tool("start", name, args = args))
+                session?.append(ChatStreamEvent.Tool("start", name, args = args))
             },
             onToolEnd = { name, resultPreview ->
-                emit(emitter, ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
+                session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
             },
             onComplete = { conversationId, metadata ->
-                emit(emitter, ChatStreamEvent.Done(conversationId, metadata))
-                emitter.complete()
+                // append() marks the session terminal and completes the attached emitter.
+                session?.append(ChatStreamEvent.Done(conversationId, metadata))
+                generatingStatusPublisher.publishFor(user.userId)
             },
             onError = { error ->
                 logger.warn("Streaming advise failed: {}", error.message, error)
-                emit(emitter, ChatStreamEvent.Error(error.message ?: "Unknown error"))
-                emitter.completeWithError(error)
+                session?.append(ChatStreamEvent.Error(error.message ?: "Unknown error"))
+                generatingStatusPublisher.publishFor(user.userId)
             },
         )
         return emitter
     }
 
-    private fun emit(emitter: SseEmitter, event: ChatStreamEvent) {
-        runCatching {
-            emitter.send(
-                SseEmitter.event().data(objectMapper.writeValueAsString(event), MediaType.APPLICATION_JSON),
-            )
-        }.onFailure { logger.debug("SSE send failed, client likely disconnected") }
+    /**
+     * Reconnects to an in-progress (or just-finished) generation and replays the unseen tail before
+     * continuing live. Used when the client navigated away or refreshed mid-answer. `Last-Event-ID`
+     * (or the `lastEventId` query param) is the sequence of the last event the client already has; a
+     * full-page refresh that kept nothing passes nothing, replaying the whole buffered turn. Returns
+     * 204 when no session exists (already finished and swept), so the client falls back to the
+     * persisted transcript.
+     */
+    @GetMapping("/advisor/conversations/{id}/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun resume(
+        @PathVariable id: String,
+        @RequestHeader(name = "Last-Event-ID", required = false) lastEventIdHeader: String?,
+        @RequestParam(name = "lastEventId", required = false) lastEventIdParam: String?,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): ResponseEntity<SseEmitter> {
+        // Ownership check first, same not-found-on-not-owned policy as messages(): the registry is
+        // keyed only by conversation id, so this prevents resuming another user's active stream.
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return ResponseEntity.notFound().build()
+        }
+        val session = generationRegistry.get(id)
+            ?: return ResponseEntity.noContent().build()
+        val afterSeq = (lastEventIdHeader ?: lastEventIdParam)?.toLongOrNull() ?: -1L
+
+        val emitter = SseEmitter(STREAM_TIMEOUT_MS)
+        emitter.onCompletion { session.detach(emitter) }
+        emitter.onTimeout { session.detach(emitter) }
+        emitter.onError { session.detach(emitter) }
+        session.attach(emitter, afterSeq)
+        return ResponseEntity.ok(emitter)
+    }
+
+    /**
+     * Stops an in-progress generation for the caller's conversation. Cancellation is cooperative: the
+     * generation thread unwinds at its next streaming checkpoint, the turn is rolled back (soft-marked
+     * aborted, kept for audit), and the client rolls the turn back in the UI.
+     */
+    @PostMapping("/advisor/conversations/{id}/stop")
+    fun stop(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<Void> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        generationRegistry.cancel(id)
+        generatingStatusPublisher.publishFor(user.userId)
+        return HttpResponse.success(null)
     }
 
     /**
@@ -97,7 +177,7 @@ class AdvisorController(
     ): HttpResponse<Page<ConversationView>> {
         val result = conversationHistory.listConversations(user.userId, PageRequest(page, size))
         val viewPage = Page(
-            result.content.map { ConversationView(it.id, it.title, it.createdAt) },
+            result.content.map { ConversationView(it.id, it.title, it.createdAt, it.updatedAt, it.pinned) },
             result.page,
             result.size,
             result.total,
@@ -106,9 +186,90 @@ class AdvisorController(
     }
 
     /**
-     * Returns the transcript of one conversation, oldest first. Ownership is enforced: a conversation
-     * the caller does not own is reported as not found, so the endpoint never leaks another user's
-     * transcript and does not reveal whether the id exists.
+     * Returns the ids of the caller's conversations currently generating an answer. A polling
+     * fallback / first-paint source for clients; the live set is also pushed over the user event
+     * stream as a server event.
+     */
+    @GetMapping("/advisor/conversations/generating")
+    fun generating(
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<GeneratingStatusView> =
+        HttpResponse.success(GeneratingStatusView(generationRegistry.runningConversationIds(user.userId)))
+
+    /**
+     * Returns the active model name and context window, so the client can render the context-usage
+     * display (usage percentage = a turn's input tokens / context window).
+     */
+    @GetMapping("/advisor/model")
+    fun modelInfo(): HttpResponse<ModelInfoView> =
+        HttpResponse.success(
+            ModelInfoView(
+                modelName = configProvider.get(AgentConfigKeys.MODEL_NAME, "gpt-4o-mini"),
+                contextWindow = configProvider.get(AgentConfigKeys.CONTEXT_WINDOW, 128000),
+            )
+        )
+
+    /**
+     * Updates a conversation's list-level attributes: rename (title) and/or pin (pinned). Only the
+     * non-null fields of the request are applied. Ownership enforced as not-found on not-owned.
+     */
+    @PutMapping("/advisor/conversations/{id}")
+    fun updateConversation(
+        @PathVariable id: String,
+        @RequestBody request: UpdateConversationRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<Void> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        request.title?.let { conversationHistory.renameConversation(id, it) }
+        request.pinned?.let { conversationHistory.setPinned(id, it) }
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Logically deletes a conversation (hidden from the list, kept for audit). Ownership enforced as
+     * not-found on not-owned.
+     */
+    @DeleteMapping("/advisor/conversations/{id}")
+    fun deleteConversation(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<Void> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        conversationHistory.deleteConversation(id)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Switches the active branch of a conversation: makes the requested edit version the selected one
+     * in its sibling group and re-materializes the active path. Returns the full ACTIVE tree (same
+     * shape as [messages]) so the client can replace its state from the server's view rather than
+     * trusting an optimistic local switch. Rejected while a generation is running, since switching the
+     * active path would change the window under the in-flight turn.
+     */
+    @PostMapping("/advisor/conversations/{id}/branch")
+    fun switchBranch(
+        @PathVariable id: String,
+        @Valid @RequestBody request: SwitchBranchRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<ChatMessageView>> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        if (generationRegistry.get(id)?.status == GenerationSession.Status.RUNNING) {
+            return HttpResponse.of(StoxioErrorCode.ERROR_GENERATION_IN_PROGRESS)
+        }
+        return HttpResponse.success(toTreeView(conversationHistory.switchBranch(id, request.messageId)))
+    }
+
+    /**
+     * Returns the full ACTIVE message tree of one conversation (all branches), oldest first, each row
+     * carrying its branch metadata so the client can rebuild the multi-version turns. Ownership is
+     * enforced: a conversation the caller does not own is reported as not found, so the endpoint never
+     * leaks another user's transcript and does not reveal whether the id exists.
      */
     @GetMapping("/advisor/conversations/{id}/messages")
     fun messages(
@@ -118,14 +279,36 @@ class AdvisorController(
         if (!conversationHistory.isOwner(id, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        return HttpResponse.success(
-            conversationHistory.listMessages(id).map {
-                ChatMessageView(it.id, it.conversationId, it.role, it.content, it.createdAt)
-            }
-        )
+        return HttpResponse.success(toTreeView(conversationHistory.listMessages(id)))
     }
+
+    /**
+     * Maps a conversation's ACTIVE messages to views. [ChatMessageView.onActivePath] comes straight
+     * from the domain model, which derives it from the window flag the branch logic keeps equal to
+     * "ACTIVE and on the active path".
+     */
+    private fun toTreeView(messages: List<ChatMessage>): List<ChatMessageView> =
+        messages.map {
+            ChatMessageView(
+                id = it.id,
+                conversationId = it.conversationId,
+                role = it.role,
+                content = it.content,
+                createdAt = it.createdAt,
+                parentId = it.parentId,
+                activeChildId = it.activeChildId,
+                onActivePath = it.onActivePath,
+                usage = it.metadata,
+            )
+        }
 
     companion object {
         private val logger = LoggerFactory.getLogger(AdvisorController::class.java)
+
+        /**
+         * Emitter timeout, set above the model timeout (3 min) plus tool-execution overhead so the
+         * stream is not reaped while the backend is still legitimately generating an answer.
+         */
+        private const val STREAM_TIMEOUT_MS = 300_000L
     }
 }

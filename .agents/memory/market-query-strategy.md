@@ -30,6 +30,13 @@ InstrumentType**(STOCK/CURRENCY/FUND/INDEX/ETF/BOND/FUTURES),无 per-type 分支
 - `closePriceOnDate`:历史收盘价不可变,`closePriceCache` key `canonical#date`,TTL 12h
 - 拉取落库后调 `invalidateCandleCaches()` 失效相关缓存
 - `dailyChanges` 复用 `dailyCandles`,不单独缓存
+- `dailyChangesInRange(symbol, start, end)`:日历翻历史月按区间**实时取数 + 落库**。先
+  `findByCodeAndDateRange` 查库,区间内无 bar 才 `collector.fetchCandles(DAILY, fetchStart, end)` 拉取并
+  逐根 `persistCandle`,然后 `invalidateCandleCaches` + 重查库(DB 为单一真值)。**不走 L1 缓存**(区间语义
+  与 `canonical#limit` 不同,查库本身快)。为算区间首日涨跌,查询窗口向前扩 `BASELINE_LOOKBACK_DAYS`=14d
+  取基准交易日,`toDailyChanges` 后再 `filter { !it.date.isBefore(start) }` 裁掉基准日。非交易日上游本就
+  不返回,故"非交易日不写 0 占位"天然满足。后端 `GET /market/calendar/{symbol}?start&end` 触发此路径,
+  无 start/end 时仍走 `dailyChanges(limit)`。前端 `CalendarCard`/`InstrumentView` 按 date Map 累加翻页结果。
 
 **Why:** K线是历史数据,落库不变(除当日),DB 比实时更快更稳。
 

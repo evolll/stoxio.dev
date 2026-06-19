@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component
 @Component
 class MacroDataRepository(
     macroDataDao: MacroDataDao,
-) : CommonRepository<MacroDataEntity, String>(macroDataDao) {
+) : CommonRepository<MacroDataEntity, Long>(macroDataDao) {
 
     /**
      * Returns the most recent data point for [indicator] in [region] by data date, or null if none
@@ -30,8 +30,8 @@ class MacroDataRepository(
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get<MacroIndicator>(MacroDataEntity_.INDICATOR), indicator),
-                    cb.equal(root.get<MacroRegion>(MacroDataEntity_.REGION), region),
+                    cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                    cb.equal(root.get(MacroDataEntity_.region), region),
                 )
             },
             PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
@@ -44,8 +44,8 @@ class MacroDataRepository(
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get<MacroIndicator>(MacroDataEntity_.INDICATOR), indicator),
-                    cb.equal(root.get<MacroRegion>(MacroDataEntity_.REGION), region),
+                    cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                    cb.equal(root.get(MacroDataEntity_.region), region),
                 )
             },
             PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
@@ -58,9 +58,9 @@ class MacroDataRepository(
     fun existsByIndicatorAndDate(region: MacroRegion, indicator: MacroIndicator, date: LocalDate): Boolean =
         count { root, _, cb ->
             cb.and(
-                cb.equal(root.get<MacroIndicator>(MacroDataEntity_.INDICATOR), indicator),
-                cb.equal(root.get<MacroRegion>(MacroDataEntity_.REGION), region),
-                cb.equal(root.get<LocalDate>(MacroDataEntity_.DATA_DATE), date),
+                cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                cb.equal(root.get(MacroDataEntity_.region), region),
+                cb.equal(root.get(MacroDataEntity_.dataDate), date),
             )
         } > 0
 
@@ -86,7 +86,7 @@ class MacroDataRepository(
     fun latestTimestamp(): LocalDate? {
         val result = findAll(
             { root, query, cb ->
-                query.orderBy(cb.desc(root.get<LocalDate>(MacroDataEntity_.DATA_DATE)))
+                query.orderBy(cb.desc(root.get(MacroDataEntity_.dataDate)))
                 cb.conjunction()
             },
             PageRequest.of(0, 1),

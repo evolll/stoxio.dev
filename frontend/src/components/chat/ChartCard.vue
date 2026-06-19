@@ -2,9 +2,10 @@
 import {computed, ref, watch} from 'vue'
 import {Loader2} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
-import type {Candle} from '@/lib/types'
-import {formatMoney} from '@/lib/format'
+import type {Candle, Quote} from '@/lib/types'
+import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {splitInstrumentId} from '@/lib/instrument'
+import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import {Card, CardContent} from '@/components/ui/card'
 import {Badge} from '@/components/ui/badge'
@@ -16,29 +17,26 @@ const props = defineProps<{
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
 
+const prefs = usePrefsStore()
 const candles = ref<Candle[]>([])
+const quote = ref<Quote | null>(null)
+const instrumentName = ref<string | null>(null)
 const loading = ref(true)
 
 const split = computed(() => splitInstrumentId(props.instrumentId))
-const latestPrice = computed(() =>
-  candles.value.length ? candles.value[candles.value.length - 1].close : null,
-)
-const priceChange = computed(() => {
-  if (candles.value.length < 2) {
-      return null
-  }
-  const first = candles.value[0].close
-  const last = candles.value[candles.value.length - 1].close
-  return last >= first ? 'up' : 'down'
-})
 
 async function fetchData() {
   loading.value = true
   const limit = periodToLimit(props.period)
   try {
-    candles.value = (await marketApi.candles(props.instrumentId, limit)) ?? []
-  } catch {
-    candles.value = []
+    const [c, q, inst] = await Promise.all([
+      marketApi.candles(props.instrumentId, limit).catch(() => [] as Candle[]),
+      marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
+      marketApi.instrument(props.instrumentId).catch(() => null),
+    ])
+    candles.value = c ?? []
+    quote.value = q
+    instrumentName.value = inst?.name ?? null
   } finally {
     loading.value = false
   }
@@ -62,27 +60,33 @@ fetchData()
 <template>
   <Card class="overflow-hidden">
     <CardContent class="space-y-2 py-3">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
+      <div class="flex items-start justify-between gap-2">
+        <button
+          class="flex min-w-0 items-center gap-2 text-left hover:underline"
+          @click="emit('open', instrumentId)"
+        >
           <span class="text-base font-bold">{{ split.code }}</span>
-          <Badge v-if="split.type" variant="outline" class="text-[10px]">{{ split.type }}</Badge>
+          <span v-if="instrumentName" class="truncate text-sm text-muted-foreground">{{ instrumentName }}</span>
+          <Badge v-if="split.type" variant="outline" class="shrink-0 text-[10px]">{{ split.type }}</Badge>
+        </button>
+        <div class="flex shrink-0 items-center gap-2">
           <span
-            v-if="latestPrice != null"
-            class="text-sm font-medium tabular-nums"
-            :class="priceChange === 'up' ? 'text-[var(--trend-up)]' : 'text-[var(--trend-down)]'"
+            v-if="quote"
+            class="text-sm font-semibold tabular-nums"
+            :class="trendClass(quote.changePercent)"
           >
-            {{ formatMoney(latestPrice) }}
+            {{ formatMoney(quote.last) }} {{ formatPercent(quote.changePercent) }}
           </span>
+          <Badge variant="secondary" class="text-[10px]">{{ period }}</Badge>
         </div>
-        <Badge variant="secondary" class="text-[10px]">{{ period }}</Badge>
       </div>
       <div v-if="loading" class="flex h-[180px] items-center justify-center">
         <Loader2 class="size-5 animate-spin text-muted-foreground" />
       </div>
-      <PriceChart v-else :candles="candles" :height="180" />
+      <PriceChart v-else bare :candles="candles" :height="180" />
       <div class="mt-1 text-right">
         <button
-          class="text-xs text-muted-foreground hover:text-primary transition-colors"
+          class="text-xs text-muted-foreground transition-colors hover:text-primary"
           @click="emit('open', instrumentId)"
         >
           Open detail →

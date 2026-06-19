@@ -4,6 +4,7 @@ import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardType
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -11,7 +12,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -39,33 +40,30 @@ class BoardEntity : DataEntity<String> {
     @Column(name = "name", nullable = false, length = 128)
     var name: String = ""
 
+    @Convert(converter = StringMapAttributeConverter::class)
     @Column(name = "source_codes", nullable = true)
-    var sourceCodes: String? = null
+    var sourceCodes: Map<String, String> = emptyMap()
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = BoardResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 
     /**
@@ -75,6 +73,6 @@ class BoardEntity : DataEntity<String> {
         id = id,
         type = type,
         name = name,
-        sourceCodes = MetaJson.parse(sourceCodes),
+        sourceCodes = sourceCodes,
     )
 }

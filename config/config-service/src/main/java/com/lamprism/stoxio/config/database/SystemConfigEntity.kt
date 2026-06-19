@@ -4,8 +4,10 @@ import com.lamprism.stoxio.DataEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
+import jakarta.persistence.PrePersist
+import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -21,17 +23,25 @@ class SystemConfigEntity : DataEntity<String> {
     @Column(name = "value")
     var value: String? = null
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
     override fun getEntityId(): String? = key.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = SystemConfigResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
+    @PrePersist
+    fun onCreate() {
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
+    }
 
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
+    @PreUpdate
+    fun onUpdate() {
+        updatedAt = Instant.now()
+    }
 }

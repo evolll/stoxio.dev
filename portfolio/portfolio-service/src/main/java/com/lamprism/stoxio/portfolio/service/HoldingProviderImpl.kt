@@ -48,7 +48,7 @@ class HoldingProviderImpl(
     @Transactional
     override fun trade(
         userId: Long,
-        instrumentId: String,
+        instrumentId: InstrumentId,
         amount: BigDecimal,
         time: OffsetDateTime,
         inputCurrency: String?,
@@ -57,21 +57,19 @@ class HoldingProviderImpl(
         if (amount.signum() == 0) {
             return emptyList()
         }
-        val canonical = canonicalize(instrumentId)
-        requireHoldable(canonical)
-        requireTradingDay(canonical, time.toLocalDate())
+        requireHoldable(instrumentId)
+        requireTradingDay(instrumentId, time.toLocalDate())
 
         return if (amount.signum() > 0) {
-            listOf(executeBuy(userId, canonical, amount, time, inputCurrency, manualPrice))
+            listOf(executeBuy(userId, instrumentId, amount, time, inputCurrency, manualPrice))
         } else {
-            executeSell(userId, canonical, amount.abs(), time, manualPrice)
+            executeSell(userId, instrumentId, amount.abs(), time, manualPrice)
         }
     }
 
     @Transactional
-    override fun remove(userId: Long, instrumentId: String) {
-        val canonical = canonicalize(instrumentId)
-        val lots = holdingRepository.findActiveLotsByUserAndSymbol(userId, canonical)
+    override fun remove(userId: Long, instrumentId: InstrumentId) {
+        val lots = holdingRepository.findActiveLotsByUserAndInstrument(userId, instrumentId)
         if (lots.isEmpty()) {
             throw StoxioException(PortfolioErrorCode.ERROR_HOLDING_NOT_FOUND)
         }
@@ -83,29 +81,29 @@ class HoldingProviderImpl(
 
     private fun executeBuy(
         userId: Long,
-        canonical: String,
+        id: InstrumentId,
         amount: BigDecimal,
         buyTime: OffsetDateTime,
         inputCurrency: String?,
         manualPrice: BigDecimal?,
     ): Holding {
         val buyDate = buyTime.toLocalDate()
-        val nativeUnitPrice = buyPriceResolver.resolve(canonical, buyTime, manualPrice)
+        val nativeUnitPrice = buyPriceResolver.resolve(id, buyTime, manualPrice)
             ?: throw StoxioException(PortfolioErrorCode.ERROR_PRICE_UNAVAILABLE)
         if (nativeUnitPrice <= BigDecimal.ZERO) {
             throw StoxioException(PortfolioErrorCode.ERROR_PRICE_UNAVAILABLE)
         }
 
-        val nativeCurrency = nativeCurrencyOf(canonical)
+        val nativeCurrency = nativeCurrencyOf(id)
         val entered = inputCurrency?.uppercase() ?: nativeCurrency
         val fxRate = resolveFxRate(entered, nativeCurrency, buyDate)
         val nativeAmount = amount.multiply(fxRate)
         val quantity = nativeAmount.divide(nativeUnitPrice, QUANTITY_SCALE, RoundingMode.HALF_UP)
 
         val lot = HoldingEntity().apply {
-            id = identifierGenerator.nextId()
+            this.id = identifierGenerator.nextId()
             this.userId = userId
-            this.symbol = canonical
+            this.instrumentId = id.canonical
             this.quantity = quantity
             this.costPrice = nativeUnitPrice
             this.currency = nativeCurrency
@@ -114,9 +112,9 @@ class HoldingProviderImpl(
         holdingRepository.save(lot)
 
         val tx = TransactionRecordEntity().apply {
-            id = identifierGenerator.nextId()
+            this.id = identifierGenerator.nextId()
             this.userId = userId
-            this.symbol = canonical
+            this.instrumentId = id.canonical
             txType = TransactionType.BUY
             this.quantity = quantity
             price = nativeUnitPrice
@@ -129,37 +127,36 @@ class HoldingProviderImpl(
         // A held instrument must be collected on schedule even if the user never added it to a
         // watchlist, so mark it watched in the market catalog. The market module cannot read
         // holdings (it does not depend on portfolio), so the dependency runs this way instead.
-        ensureCollected(canonical)
+        ensureCollected(id)
 
         return lot.toHolding()
     }
 
     /**
-     * Marks [canonical] as watched in the market catalog so the scheduler collects it. Best effort:
-     * a failure here must not roll back the trade, and the display name is taken from the latest
-     * quote when available, falling back to the bare code.
+     * Marks [id] as watched in the market catalog so the scheduler collects it. Best effort:
+     * a failure here must not roll back the trade, and the display name is resolved from the
+     * instrument record when available, falling back to the bare code.
      */
-    private fun ensureCollected(canonical: String) {
+    private fun ensureCollected(id: InstrumentId) {
         runCatching {
-            val id = InstrumentId.parse(canonical)
-            val name = marketQuery.latestQuote(canonical)?.name?.takeIf { it.isNotBlank() } ?: id.code
-            watchlistService.markWatched(canonical, id.type, name)
+            val name = marketQuery.instrumentName(id)?.takeIf { it.isNotBlank() } ?: id.code
+            watchlistService.markWatched(id, name)
         }
     }
 
     private fun executeSell(
         userId: Long,
-        canonical: String,
+        id: InstrumentId,
         amount: BigDecimal,
         sellTime: OffsetDateTime,
         manualPrice: BigDecimal?,
     ): List<Holding> {
-        val lots = holdingRepository.findActiveLotsByUserAndSymbol(userId, canonical)
+        val lots = holdingRepository.findActiveLotsByUserAndInstrument(userId, id)
         if (lots.isEmpty()) {
             throw StoxioException(PortfolioErrorCode.ERROR_HOLDING_NOT_FOUND)
         }
 
-        val sellPrice = buyPriceResolver.resolve(canonical, sellTime, manualPrice)
+        val sellPrice = buyPriceResolver.resolve(id, sellTime, manualPrice)
             ?: throw StoxioException(PortfolioErrorCode.ERROR_PRICE_UNAVAILABLE)
         if (sellPrice <= BigDecimal.ZERO) {
             throw StoxioException(PortfolioErrorCode.ERROR_PRICE_UNAVAILABLE)
@@ -187,9 +184,9 @@ class HoldingProviderImpl(
 
         val nativeCurrency = lots.first().currency
         val tx = TransactionRecordEntity().apply {
-            id = identifierGenerator.nextId()
+            this.id = identifierGenerator.nextId()
             this.userId = userId
-            this.symbol = canonical
+            this.instrumentId = id.canonical
             txType = TransactionType.SELL
             this.quantity = quantity
             price = sellPrice
@@ -202,15 +199,8 @@ class HoldingProviderImpl(
         return affected.map { it.toHolding() }
     }
 
-    private fun canonicalize(symbol: String): String {
-        return runCatching {
-            InstrumentId.parse(symbol).canonical
-        }.getOrDefault(symbol)
-    }
-
-    private fun requireHoldable(canonical: String) {
-        val type = runCatching { InstrumentId.parse(canonical).type }.getOrNull() ?: return
-        if (!HoldablePolicy.isHoldable(type)) {
+    private fun requireHoldable(id: InstrumentId) {
+        if (!HoldablePolicy.isHoldable(id.type)) {
             throw StoxioException(PortfolioErrorCode.ERROR_INSTRUMENT_NOT_HOLDABLE)
         }
     }
@@ -218,17 +208,15 @@ class HoldingProviderImpl(
     /**
      * Rejects a trade dated on a non-trading day for the instrument's market. Holdings can only move
      * on a session, so a buy or sell stamped on a weekend or holiday has no price and must be blocked.
-     * An unparseable id skips the check rather than failing on an unknown market.
      */
-    private fun requireTradingDay(canonical: String, date: LocalDate) {
-        val type = runCatching { InstrumentId.parse(canonical).type }.getOrNull() ?: return
-        if (!tradingCalendar.isTradingDay(type, date)) {
+    private fun requireTradingDay(id: InstrumentId, date: LocalDate) {
+        if (!tradingCalendar.isTradingDay(id.region, date)) {
             throw StoxioException(PortfolioErrorCode.ERROR_NOT_TRADING_DAY)
         }
     }
 
-    private fun nativeCurrencyOf(symbol: String): String {
-        return marketQuery.latestQuote(symbol)?.last?.currency?.uppercase() ?: DEFAULT_CURRENCY
+    private fun nativeCurrencyOf(id: InstrumentId): String {
+        return marketQuery.latestQuote(id)?.last?.currency?.uppercase() ?: DEFAULT_CURRENCY
     }
 
     private fun resolveFxRate(from: String, to: String, date: LocalDate): BigDecimal {

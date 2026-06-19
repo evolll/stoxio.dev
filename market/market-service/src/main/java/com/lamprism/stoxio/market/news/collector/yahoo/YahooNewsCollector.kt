@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -104,11 +105,11 @@ class YahooNewsCollector(
         }
     }
 
-    private fun parsePublishedAt(raw: String?): OffsetDateTime {
+    private fun parsePublishedAt(raw: String?): Instant {
         if (raw.isNullOrBlank()) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
-        return runCatching { OffsetDateTime.parse(raw, RFC_1123) }.getOrElse { OffsetDateTime.now() }
+        return runCatching { OffsetDateTime.parse(raw, RFC_1123).toInstant() }.getOrElse { Instant.now() }
     }
 
     private fun isEnabled(): Boolean {

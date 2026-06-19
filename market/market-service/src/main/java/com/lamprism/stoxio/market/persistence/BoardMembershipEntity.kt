@@ -1,16 +1,20 @@
 package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
+import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
-import java.time.OffsetDateTime
-import org.hibernate.annotations.Generated
-import org.hibernate.generator.EventType
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -31,40 +35,38 @@ import tech.rollw.common.web.system.SystemResourceKind
     ],
     indexes = [Index(name = "idx_board_membership_instrument", columnList = "instrument_id")],
 )
-class BoardMembershipEntity : DataEntity<String> {
-
-    @Column(name = "id", nullable = false, insertable = false, updatable = false)
-    @Generated(event = [EventType.INSERT])
-    var id: Long? = null
+class BoardMembershipEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
-    var resourceId: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Column(name = "board_id", nullable = false, length = 64)
     var boardId: String = ""
 
     @Column(name = "instrument_id", nullable = false, length = 64)
-    var instrumentId: String = ""
+    var instrumentId: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = resourceId.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = BoardMembershipResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
+    }
+
+    @PreUpdate
+    fun onUpdate() {
+        updatedAt = Instant.now()
     }
 }

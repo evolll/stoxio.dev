@@ -22,7 +22,7 @@ data class PortfolioPositionView(
 
         @JvmStatic
         fun from(position: PortfolioPosition): PortfolioPositionView = PortfolioPositionView(
-            instrumentId = position.instrumentId,
+            instrumentId = position.instrumentId.canonical,
             name = position.name,
             quantity = position.quantity,
             costPrice = position.costPrice,

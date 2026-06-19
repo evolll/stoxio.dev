@@ -6,8 +6,8 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import java.time.Instant
 import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -101,15 +101,15 @@ class GdeltNewsCollector(
      * Parses GDELT's compact `seendate` (for example "20260614T120000Z"), falling back to now when it
      * is absent or malformed so an article with a bad date is still kept.
      */
-    private fun parseSeenDate(raw: String): OffsetDateTime {
+    private fun parseSeenDate(raw: String): Instant {
         if (raw.isBlank()) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
         return runCatching {
             // The trailing Z is a literal in the pattern, so parse the local date-time and pin it to
             // UTC, which is the zone GDELT reports seendate in.
-            LocalDateTime.parse(raw, SEEN_DATE_FORMAT).atOffset(ZoneOffset.UTC)
-        }.getOrElse { OffsetDateTime.now() }
+            LocalDateTime.parse(raw, SEEN_DATE_FORMAT).atOffset(ZoneOffset.UTC).toInstant()
+        }.getOrElse { Instant.now() }
     }
 
     private fun queryFor(category: NewsCategory): String = when (category) {

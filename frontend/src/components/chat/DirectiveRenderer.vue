@@ -5,7 +5,7 @@
 // trailing fence is withheld by the parser until it completes.
 import {computed} from 'vue'
 import {parseMessageSegments} from '@/lib/directives'
-import {renderMarkdown} from '@/lib/markdown'
+import MarkdownText from '@/components/MarkdownText.vue'
 import ChartCard from '@/components/chat/ChartCard.vue'
 import InstrumentCard from '@/components/chat/InstrumentCard.vue'
 import PortfolioCard from '@/components/chat/PortfolioCard.vue'
@@ -35,10 +35,9 @@ function asStringArray(value: unknown): string[] {
 <template>
   <div class="space-y-3">
     <template v-for="(seg, i) in segments" :key="i">
-      <div
+      <MarkdownText
         v-if="seg.kind === 'markdown'"
-        class="chat-md text-base leading-relaxed text-foreground"
-        v-html="renderMarkdown(seg.text)"
+        :source="seg.text"
       />
       <template v-else>
         <ChartCard
@@ -50,7 +49,6 @@ function asStringArray(value: unknown): string[] {
         <InstrumentCard
           v-else-if="seg.directive.type === 'instrument'"
           :instrument-id="asString(seg.directive.instrumentId)"
-          @open="emit('open', $event)"
         />
         <PortfolioCard
           v-else-if="seg.directive.type === 'portfolio'"

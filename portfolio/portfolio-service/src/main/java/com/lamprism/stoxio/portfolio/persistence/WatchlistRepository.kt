@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.market.InstrumentId
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 
@@ -19,18 +20,18 @@ class WatchlistRepository(
      */
     fun findByUser(userId: Long): List<WatchlistItemEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<Long>(WatchlistItemEntity_.USER_ID), userId) },
+            { root, _, cb -> cb.equal(root.get(WatchlistItemEntity_.userId), userId) },
             Sort.by(Sort.Direction.DESC, WatchlistItemEntity_.ADDED_AT),
         )
 
     /**
-     * Returns the entry for [userId] and [symbol], or null if the symbol is not watched.
+     * Returns the entry for [userId] and [instrumentId], or null if the instrument is not watched.
      */
-    fun findByUserAndSymbol(userId: Long, symbol: String): WatchlistItemEntity? =
+    fun findByUserAndInstrument(userId: Long, instrumentId: InstrumentId): WatchlistItemEntity? =
         findOne { root, _, cb ->
             cb.and(
-                cb.equal(root.get<Long>(WatchlistItemEntity_.USER_ID), userId),
-                cb.equal(root.get<String>(WatchlistItemEntity_.SYMBOL), symbol),
+                cb.equal(root.get(WatchlistItemEntity_.userId), userId),
+                cb.equal(root.get(WatchlistItemEntity_.instrumentId), instrumentId.canonical),
             )
         }.orElse(null)
 }

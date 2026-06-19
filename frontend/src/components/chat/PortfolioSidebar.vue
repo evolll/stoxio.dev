@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {RouterLink} from 'vue-router'
 import {marketApi, portfolioApi} from '@/lib/services'
 import type {PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -10,9 +10,6 @@ import StockListItem from '@/components/StockListItem.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
 import {ArrowRight, Newspaper} from 'lucide-vue-next'
 
-const emit = defineEmits<{ openSymbol: [symbol: string] }>()
-
-const router = useRouter()
 const { t } = useI18n()
 const prefs = usePrefsStore()
 const summary = ref<PortfolioSummary | null>(null)
@@ -61,13 +58,13 @@ onMounted(async () => {
           <span class="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             {{ t('dashboard.totalValue') }}
           </span>
-          <button
+          <RouterLink
+            :to="{ name: 'portfolio' }"
             class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            @click="router.push({ name: 'portfolio' })"
           >
             {{ t('common.viewDetails') }}
             <ArrowRight class="size-3" />
-          </button>
+          </RouterLink>
         </div>
         <div class="mt-1 text-hero text-3xl text-foreground">
           {{ formatMoney(summary?.totalValue) }}
@@ -105,7 +102,7 @@ onMounted(async () => {
             <StockListItem
               v-for="pos in positions.slice(0, 8)"
               :key="pos.instrumentId"
-              :symbol="pos.instrumentId"
+              :instrument-id="pos.instrumentId"
               :name="pos.name"
               :price="pos.lastPrice"
               :change-percent="pos.today?.percent"
@@ -114,7 +111,7 @@ onMounted(async () => {
               :profit-loss="pos.total?.profitLoss"
               :profit-loss-percent="pos.total?.percent"
               compact
-              @click="emit('openSymbol', pos.instrumentId)"
+              :to="{ name: 'instrument', params: { instrumentId: pos.instrumentId } }"
             />
           </div>
           <p v-else class="py-3 text-center text-xs text-muted-foreground">
@@ -134,12 +131,12 @@ onMounted(async () => {
             <StockListItem
               v-for="item in watchlistItems.slice(0, 6)"
               :key="item.instrumentId"
-              :symbol="item.instrumentId"
-              :name="watchlistQuotes.get(item.instrumentId)?.name"
+              :instrument-id="item.instrumentId"
+              :name="item.name ?? undefined"
               :price="watchlistQuotes.get(item.instrumentId)?.last"
               :change-percent="watchlistQuotes.get(item.instrumentId)?.changePercent"
               compact
-              @click="emit('openSymbol', item.instrumentId)"
+              :to="{ name: 'instrument', params: { instrumentId: item.instrumentId } }"
             />
           </div>
           <p v-else-if="!contextLoading" class="py-3 text-center text-xs text-muted-foreground">
@@ -148,13 +145,13 @@ onMounted(async () => {
         </div>
 
         <!-- News link -->
-        <button
+        <RouterLink
+          :to="{ name: 'news' }"
           class="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-          @click="router.push({ name: 'news' })"
         >
           <Newspaper class="size-3.5" />
           {{ t('nav.news') }}
-        </button>
+        </RouterLink>
       </div>
     </div>
   </div>

@@ -30,7 +30,7 @@ import tech.rollw.common.web.CommonRuntimeException;
 import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.UserErrorCode;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 
 /**
  * User operator implementation.
@@ -95,7 +95,7 @@ public class UserOperatorImpl implements UserOperator {
             return this;
         }
         user = userBuilder
-                .setUpdateTime(OffsetDateTime.now())
+                .setUpdateTime(Instant.now())
                 .build();
         delegate.updateUser(user);
         updateFlag = false;
@@ -261,7 +261,7 @@ public class UserOperatorImpl implements UserOperator {
             return this;
         }
         user = userBuilder
-                .setUpdateTime(OffsetDateTime.now())
+                .setUpdateTime(Instant.now())
                 .build();
         delegate.updateUser(user);
         updateFlag = false;
@@ -309,13 +309,13 @@ public class UserOperatorImpl implements UserOperator {
 
     @NonNull
     @Override
-    public OffsetDateTime getCreateTime() {
-        return user.getCreateTime();
+    public Instant getCreatedAt() {
+        return user.getCreatedAt();
     }
 
     @NonNull
     @Override
-    public OffsetDateTime getUpdateTime() {
-        return user.getUpdateTime();
+    public Instant getUpdatedAt() {
+        return user.getUpdatedAt();
     }
 }

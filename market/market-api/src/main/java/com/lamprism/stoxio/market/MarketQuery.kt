@@ -9,67 +9,107 @@ import java.time.LocalDate
  * Reads come from persisted data rather than upstream sources so that callers stay fast and are
  * insulated from upstream outages; collection into storage is a separate concern.
  *
+ * Every data method takes a resolved [InstrumentId] rather than a loose string, so the asset class
+ * and region are always known and never re-guessed per call. A caller that starts from free text or a
+ * path variable resolves it once at the boundary via [resolveInstrument], then passes the typed id
+ * down.
+ *
  * @author RollW
  */
 interface MarketQuery {
 
     /**
-     * Returns the most recent stored quote for [symbol], or null if none is stored yet.
+     * Resolves a free-text [query] (a canonical id, a bare market code, or a name/keyword) to a typed
+     * [InstrumentId], or null when nothing matches. Resolution order: parse a canonical id; match a
+     * stored instrument by bare code; finally a discovery lookup against the upstream catalog. This is
+     * the single entry point that turns an ambiguous string into a typed id at the boundary.
      */
-    fun latestQuote(symbol: String): Quote?
+    fun resolveInstrument(query: String): InstrumentId?
 
     /**
-     * Returns up to [limit] most recent stored daily bars for [symbol], newest last.
-     *
-     * When [type] is provided, the fallback collector is resolved for that specific type. When
-     * null, the collector is resolved from the instrument's stored type or a canonical id.
+     * Returns the most recent stored quote for [id], or null if none is stored yet.
      */
-    fun dailyCandles(symbol: String, limit: Int, type: InstrumentType? = null): List<Candle>
+    fun latestQuote(id: InstrumentId): Quote?
 
     /**
-     * Returns up to [limit] most recent daily changes for [symbol], oldest first.
+     * Returns the display name of [id] from the instrument record, or null when the instrument is
+     * unknown. Quotes no longer carry a name, so callers that need one (views, portfolio positions)
+     * resolve it here.
+     */
+    @Deprecated(message = "replace with findInstrument")
+    fun instrumentName(id: InstrumentId): String?
+
+    /**
+     * Returns the stored instrument metadata for [id] (id, code, name, type, region, currency), or
+     * null when the instrument is unknown. Backs the instrument detail endpoint now that quotes carry
+     * no name.
+     */
+    fun findInstrument(id: InstrumentId): Instrument?
+
+    /**
+     * Returns up to [limit] most recent stored daily bars for [id], newest last. Bars are served from
+     * storage and lazily collected from the upstream on a miss.
+     */
+    fun dailyCandles(id: InstrumentId, limit: Int): List<Candle>
+
+    /**
+     * Returns up to [limit] most recent daily changes for [id], oldest first.
      *
      * Each entry pairs a trading day's close with its percent change versus the previous trading
      * day, backing the calendar heatmap. The earliest day in the window has no predecessor, so its
      * change is reported as 0.0. Daily bars are served from storage and lazily collected on a miss,
      * mirroring [dailyCandles].
-     *
-     * When [type] is provided, the fallback collector is resolved for that specific type. When
-     * null, the collector is resolved from the instrument's stored type or a canonical id.
      */
-    fun dailyChanges(symbol: String, limit: Int, type: InstrumentType? = null): List<DailyChange>
+    // TODO: why this? use dailyChangesInRange instead
+    fun dailyChanges(id: InstrumentId, limit: Int): List<DailyChange>
 
     /**
-     * Returns bars for [symbol] at the given [period] within the inclusive [start]..[end] range,
-     * oldest first, backing the interactive chart's range and period selectors.
+     * Returns daily changes for [id] on each trading day within the inclusive [start]..[end] range,
+     * oldest first, backing the calendar when the user pages into history.
+     *
+     * Unlike [dailyChanges] (which serves the most recent N bars), this fetches a specific historical
+     * window on demand: bars already stored are read from the database, and a window with no stored
+     * bars is collected from upstream and persisted so paging back to it later is a cache hit. Only
+     * real trading-day bars are stored — non-trading days (weekends, holidays, suspensions) are absent
+     * from upstream and never written as zero placeholders.
+     *
+     * The first day in the window still needs a predecessor to compute its change, so the
+     * implementation reads slightly before [start] for a baseline and trims it from the result; the
+     * returned list therefore contains only dates within [start]..[end] with correct change percents.
+     */
+    fun dailyChanges(
+        id: InstrumentId,
+        start: LocalDate,
+        end: LocalDate,
+    ): List<DailyChange>
+
+    /**
+     * Returns bars for [id] at the given [period] within the inclusive [start]..[end] range, oldest
+     * first, backing the interactive chart's range and period selectors.
      *
      * Daily bars are served from storage (and lazily collected on a miss). Weekly, monthly and
      * intraday periods are aggregate views with low cache value, so they are fetched live from the
      * upstream collector without persisting.
      *
-     * @param symbol a canonical id ("TYPE.code") or bare code
+     * @param id the resolved instrument identifier
      * @param period the bar period
      * @param start inclusive start date, null means the earliest available
      * @param end inclusive end date, null means the latest available
-     * @param type the instrument type when [symbol] is a bare code whose type is not yet stored
      */
     fun candles(
-        symbol: String,
+        id: InstrumentId,
         period: CandlePeriod,
         start: LocalDate? = null,
         end: LocalDate? = null,
-        type: InstrumentType? = null,
     ): List<Candle>
 
     /**
-     * Returns the closing price for [symbol] on [date] as [BigDecimal], or null if no data is
-     * available.
+     * Returns the closing price for [id] on [date] as [BigDecimal], or null if no data is available.
      *
-     * Checks the candle cache first; on a miss, fetches from the upstream collector for the
-     * given [type] (or the default fallback) and persists the result so subsequent lookups hit
-     * storage.
+     * Checks the candle cache first; on a miss, fetches from the upstream collector and persists the
+     * result so subsequent lookups hit storage.
      */
-    fun closePriceOnDate(symbol: String, date: LocalDate, type: InstrumentType? = null): BigDecimal?
+    fun closePriceOnDate(id: InstrumentId, date: LocalDate): BigDecimal?
 
     /**
      * Returns instruments whose symbol or name matches [keyword], from the start of the result set.
@@ -89,15 +129,14 @@ interface MarketQuery {
     fun searchInstruments(keyword: String, offset: Int, limit: Int): List<Instrument>
 
     /**
-     * Fetches the latest quote for [symbol] directly from the upstream collector for [type],
-     * without persisting the result. Intended for on-demand lookups of foreign-market instruments.
+     * Fetches the latest quote for [id] directly from the upstream collector, without persisting the
+     * result. Intended for on-demand lookups of foreign-market instruments.
      */
-    fun fetchQuoteOnDemand(symbol: String, type: InstrumentType): Quote?
+    fun fetchQuoteOnDemand(id: InstrumentId): Quote?
 
     /**
-     * Fetches up to [limit] daily candles for [symbol] directly from the upstream collector for
-     * [type], without persisting the result. Intended for on-demand analysis of foreign-market
-     * instruments.
+     * Fetches up to [limit] daily candles for [id] directly from the upstream collector, without
+     * persisting the result. Intended for on-demand analysis of foreign-market instruments.
      */
-    fun fetchDailyCandlesOnDemand(symbol: String, limit: Int, type: InstrumentType): List<Candle>
+    fun fetchDailyCandlesOnDemand(id: InstrumentId, limit: Int): List<Candle>
 }

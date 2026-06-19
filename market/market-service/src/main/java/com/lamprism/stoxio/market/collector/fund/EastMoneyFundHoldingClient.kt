@@ -23,13 +23,17 @@ class EastMoneyFundHoldingClient(
     private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
-     * Fetches the disclosed-holdings document for [code]. [topline] caps the rows requested per
-     * quarter table.
+     * Fetches the disclosed-holdings document for [code].
      *
      * @param code the six-digit fund code, for example "161725"
+     * @param year the reporting year to fetch, or null for only the latest disclosed report. A year
+     *        returns every reporting date in that year (so an interim/annual full disclosure can be
+     *        reached, not just the latest quarterly top holdings).
+     * @param topline caps the rows requested per reporting-date table; full disclosures need a high
+     *        cap since they list the whole portfolio rather than the top holdings
      * @return the raw response body, or an empty string when the body is absent
      */
-    fun getHoldings(code: String, topline: Int = DEFAULT_TOPLINE): String =
+    fun getHoldings(code: String, year: Int? = null, topline: Int = DEFAULT_TOPLINE): String =
         rateLimiter.throttled {
             restClient.get()
                 .uri(HOLDINGS_URL) { builder ->
@@ -37,7 +41,7 @@ class EastMoneyFundHoldingClient(
                         .queryParam("type", "jjcc")
                         .queryParam("code", code)
                         .queryParam("topline", topline)
-                        .queryParam("year", "")
+                        .queryParam("year", year?.toString() ?: "")
                         .queryParam("month", "")
                         .build()
                 }

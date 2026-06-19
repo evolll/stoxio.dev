@@ -2,33 +2,29 @@ package com.lamprism.stoxio.market.query
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.lamprism.stoxio.common.data.ResourceIdGenerator
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.DailyChange
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.persistence.CandleEntity
 import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
-import com.lamprism.stoxio.market.persistence.CandleResourceKind
-import com.lamprism.stoxio.market.persistence.InstrumentEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
-import com.lamprism.stoxio.market.persistence.QuoteResourceKind
 import java.math.BigDecimal
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
-import org.slf4j.LoggerFactory
+import org.slf4j.logger
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Read-side market API backed by persisted data with real-time fallback.
@@ -51,14 +47,15 @@ class MarketQueryImpl(
     private val instrumentRepository: InstrumentRepository,
     private val collectorRegistry: CollectorRegistry,
     private val instrumentDiscovery: InstrumentDiscovery,
-    private val resourceIdGenerator: ResourceIdGenerator,
 ) : MarketQuery {
 
-    // Short-lived read caches in front of the database, keyed by canonical id. They absorb the
-    // bursty repeated reads an agent turn or a dashboard render produces without hitting Postgres
-    // every time; the database stays the durable layer and these only front reads. Keys are based on
-    // id.canonical, so every InstrumentType (STOCK/CURRENCY/FUND/INDEX/ETF/BOND/FUTURES) is covered by
-    // the same caches without per-type branching.
+    /**
+     * Short-lived read caches in front of the database, keyed by canonical id. They absorb the
+     * bursty repeated reads an agent turn or a dashboard render produces without hitting Postgres
+     * every time; the database stays the durable layer and these only front reads. Keys are based on
+     * id.canonical, so every InstrumentType (STOCK/CURRENCY/FUND/INDEX/ETF/BOND/FUTURES) is covered by
+     * the same caches without per-type branching.
+     */
     private val quoteCache: Cache<String, Quote> = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofSeconds(QUOTE_CACHE_TTL_SECONDS))
         .maximumSize(CACHE_MAX_SIZE)
@@ -69,6 +66,7 @@ class MarketQueryImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build()
 
+    // TODO: may replace with canonical#datetime
     // Recent daily-bar series keyed by "canonical#limit", fronting dailyCandles/dailyChanges and the
     // on-demand daily fetch (which previously hit the upstream on every call).
     private val dailyCandlesCache: Cache<String, List<Candle>> = Caffeine.newBuilder()
@@ -76,6 +74,7 @@ class MarketQueryImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build()
 
+    // TODO: may replace with canonical#datetime
     // Period/range candle queries (weekly/monthly/intraday or an explicit date range) keyed by
     // "canonical#klt#start#end". These bypass the durable daily series and previously hit the upstream
     // every time, so a short TTL absorbs repeated chart renders of the same window.
@@ -91,10 +90,11 @@ class MarketQueryImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build()
 
-    override fun latestQuote(symbol: String): Quote? {
-        val id = resolveId(symbol, null) ?: return null
+    override fun resolveInstrument(query: String): InstrumentId? = resolveId(query)
+
+    override fun latestQuote(id: InstrumentId): Quote? {
         quoteCache.getIfPresent(id.canonical)?.let { return it }
-        val stored = quoteRepository.latestByCode(id.canonical)
+        val stored = quoteRepository.latestByCode(id)
         if (stored != null && stored.last.signum() != 0 && isQuoteFresh(stored.ts)) {
             return stored.toQuote().also { quoteCache.put(id.canonical, it) }
         }
@@ -108,12 +108,23 @@ class MarketQueryImpl(
         return null
     }
 
-    @Transactional
-    override fun dailyCandles(symbol: String, limit: Int, type: InstrumentType?): List<Candle> {
-        val id = resolveId(symbol, type) ?: return emptyList()
+    override fun instrumentName(id: InstrumentId): String? {
+        return instrumentRepository.findByCode(id)?.name ?: id.code
+    }
+
+    override fun findInstrument(id: InstrumentId): Instrument? {
+        return instrumentRepository.findByCode(id)?.toInstrument()
+    }
+
+    // Deliberately NOT @Transactional: a DB miss falls back to a blocking upstream fetch
+    // (fetchAndStoreDailyCandles), so a surrounding transaction would pin a JDBC connection for the
+    // whole network round-trip and exhaust the pool under load. Writes commit on their own
+    // (REQUIRES_NEW in the repositories) and the reads are single queries, so no outer transaction is
+    // needed. Mirrors candles() and MarketCollectScheduler.
+    override fun dailyCandles(id: InstrumentId, limit: Int): List<Candle> {
         val cacheKey = "${id.canonical}#$limit"
         dailyCandlesCache.getIfPresent(cacheKey)?.let { return it }
-        val stored = candleRepository.recentByCode(id.canonical, limit)
+        val stored = candleRepository.recentByCode(id, limit)
         if (hasUsableSeries(stored, limit)) {
             return stored.map { it.toCandle() }.also { dailyCandlesCache.put(cacheKey, it) }
         }
@@ -121,24 +132,76 @@ class MarketQueryImpl(
             .also { if (it.isNotEmpty()) dailyCandlesCache.put(cacheKey, it) }
     }
 
-    @Transactional
-    override fun dailyChanges(symbol: String, limit: Int, type: InstrumentType?): List<DailyChange> {
+    override fun dailyChanges(id: InstrumentId, limit: Int): List<DailyChange> {
+        // Non-transactional for the same reason as dailyCandles, which it delegates to.
         // Reuse the cached daily series so the calendar view shares one cache and fetch path with
         // dailyCandles instead of keeping its own.
-        return toDailyChanges(dailyCandles(symbol, limit, type))
+        return toDailyChanges(dailyCandles(id, limit))
+    }
+
+    // Non-transactional: a window with no stored bars falls back to a blocking upstream fetch, so an
+    // outer transaction would pin a connection across the network call. The per-bar persists are
+    // REQUIRES_NEW and the post-fetch re-read is a fresh auto-commit query that still sees the just-
+    // committed rows under READ_COMMITTED.
+    override fun dailyChanges(
+        id: InstrumentId,
+        start: LocalDate,
+        end: LocalDate,
+    ): List<DailyChange> {
+        // Read from before `start` so the first in-range day has a predecessor to diff against; the
+        // baseline rows are trimmed from the result below. A fortnight reliably spans weekends and
+        // long holidays to reach the prior trading day.
+        val fetchStart = start.minusDays(BASELINE_LOOKBACK_DAYS)
+        var stored = candleRepository.findByCodeAndDateRange(id, fetchStart, end)
+        // Collect + persist only when the window itself has no stored bars. Bars before `start` are
+        // baseline-only and do not by themselves count as the window being present.
+        if (stored.none { !it.tradeDate.isBefore(start) }) {
+            for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+                val fetched = runCatching {
+                    collector.fetchCandles(id, CandlePeriod.DAILY, fetchStart, end)
+                }.onFailure { cause ->
+                    logger.debug(
+                        "Range candles fetch skipped for {} via {}: {}",
+                        id.canonical,
+                        collector.sourceName,
+                        cause.message
+                    )
+                }.getOrDefault(emptyList())
+                if (fetched.isNotEmpty()) {
+                    logger.info(
+                        "Range candles fetched for {} via {}: {} bars [{}..{}]",
+                        id.canonical,
+                        collector.sourceName,
+                        fetched.size,
+                        fetchStart,
+                        end
+                    )
+                    // Upstream only returns real trading-day bars, so persisting each satisfies
+                    // "no zero placeholder for non-trading days" with no extra filtering.
+                    fetched.forEach { candle -> persistCandle(id, candle) }
+                    ensureInstrument(id, null)
+                    invalidateCandleCaches(id.canonical)
+                    break
+                }
+            }
+            // Re-read so the database is the single source of truth (dedups against any pre-existing
+            // bars and yields a clean chronological series).
+            stored = candleRepository.findByCodeAndDateRange(id, fetchStart, end)
+        }
+        val changes = toDailyChanges(stored.map { it.toCandle() })
+        // Drop the baseline days that sit before the requested window.
+        return changes.filter { !it.date.isBefore(start) }
     }
 
     override fun candles(
-        symbol: String,
+        id: InstrumentId,
         period: CandlePeriod,
         start: LocalDate?,
         end: LocalDate?,
-        type: InstrumentType?,
     ): List<Candle> {
-        val id = resolveId(symbol, type) ?: return emptyList()
         if (period == CandlePeriod.DAILY && start == null && end == null) {
             candleSeriesCache.getIfPresent(id.canonical)?.let { return it }
-            val stored = candleRepository.recentByCode(id.canonical, DEFAULT_RANGE_LIMIT)
+            val stored = candleRepository.recentByCode(id, DEFAULT_RANGE_LIMIT)
             if (hasUsableSeries(stored, DEFAULT_RANGE_LIMIT)) {
                 return stored.map { it.toCandle() }.also { candleSeriesCache.put(id.canonical, it) }
             }
@@ -146,7 +209,7 @@ class MarketQueryImpl(
                 .also { if (it.isNotEmpty()) candleSeriesCache.put(id.canonical, it) }
         }
         if (period == CandlePeriod.DAILY && start != null) {
-            val stored = candleRepository.findByCodeAndDateRange(id.canonical, start, end ?: LocalDate.now())
+            val stored = candleRepository.findByCodeAndDateRange(id, start, end ?: LocalDate.now())
             if (stored.isNotEmpty()) {
                 return stored.map { it.toCandle() }
             }
@@ -155,11 +218,17 @@ class MarketQueryImpl(
         // upstream, so a short-lived cache keyed by the full window absorbs repeated identical renders.
         val rangeKey = "${id.canonical}#${period.klt}#$start#$end"
         rangeCandleCache.getIfPresent(rangeKey)?.let { return it }
-        for (collector in collectorRegistry.candleCollectors(id.type)) {
+        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
             val candles = runCatching {
                 collector.fetchCandles(id, period, start, end)
             }.onFailure { cause ->
-                logger.debug("Candles fetch skipped for {} at {} via {}: {}", id.canonical, period, collector.sourceName, cause.message)
+                logger.debug(
+                    "Candles fetch skipped for {} at {} via {}: {}",
+                    id.canonical,
+                    period,
+                    collector.sourceName,
+                    cause.message
+                )
             }.getOrDefault(emptyList())
             if (candles.isNotEmpty()) {
                 return candles.also { rangeCandleCache.put(rangeKey, it) }
@@ -168,15 +237,14 @@ class MarketQueryImpl(
         return emptyList()
     }
 
-    override fun closePriceOnDate(symbol: String, date: LocalDate, type: InstrumentType?): BigDecimal? {
-        val id = resolveId(symbol, type) ?: return null
+    override fun closePriceOnDate(id: InstrumentId, date: LocalDate): BigDecimal? {
         val closeKey = "${id.canonical}#$date"
         closePriceCache.getIfPresent(closeKey)?.let { return it }
-        val cached = candleRepository.findByCodeAndDate(id.canonical, date)
+        val cached = candleRepository.findByCodeAndDate(id, date)
         if (cached != null) {
             return cached.close.also { closePriceCache.put(closeKey, it) }
         }
-        for (collector in collectorRegistry.candleCollectors(id.type)) {
+        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
             val candles = runCatching {
                 collector.fetchCandles(id, CandlePeriod.DAILY, date, date)
             }.getOrDefault(emptyList())
@@ -195,14 +263,13 @@ class MarketQueryImpl(
     override fun searchInstruments(keyword: String, offset: Int, limit: Int): List<Instrument> =
         instrumentDiscovery.search(keyword, null, offset, limit)
 
-    override fun fetchQuoteOnDemand(symbol: String, type: InstrumentType): Quote? {
-        val id = InstrumentId.of(type, bareCodeOf(symbol))
+    override fun fetchQuoteOnDemand(id: InstrumentId): Quote? {
         // Share the hot quote cache with latestQuote so an agent turn hammering the same symbol does
         // not re-hit the upstream every call; the canonical key matches latestQuote's.
         quoteCache.getIfPresent(id.canonical)?.let { return it }
-        for (collector in collectorRegistry.quoteCollectors(type)) {
+        for (collector in collectorRegistry.quoteCollectors(id.type, id.region)) {
             val quote = runCatching {
-                collector.fetchQuote(id)
+                collector.fetchQuote(id).quote
             }.getOrNull()
             if (quote != null && quote.last.amount.signum() != 0) {
                 return quote.also { quoteCache.put(id.canonical, it) }
@@ -211,11 +278,10 @@ class MarketQueryImpl(
         return null
     }
 
-    override fun fetchDailyCandlesOnDemand(symbol: String, limit: Int, type: InstrumentType): List<Candle> {
-        val id = InstrumentId.of(type, bareCodeOf(symbol))
+    override fun fetchDailyCandlesOnDemand(id: InstrumentId, limit: Int): List<Candle> {
         val cacheKey = "${id.canonical}#$limit"
         dailyCandlesCache.getIfPresent(cacheKey)?.let { return it }
-        for (collector in collectorRegistry.candleCollectors(type)) {
+        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
             val candles = runCatching {
                 collector.fetchDailyCandles(id, limit)
             }.getOrDefault(emptyList())
@@ -227,16 +293,17 @@ class MarketQueryImpl(
     }
 
     private fun fetchAndStoreQuote(id: InstrumentId): Quote? {
-        for (collector in collectorRegistry.quoteCollectors(id.type)) {
-            val quote = runCatching {
+        for (collector in collectorRegistry.quoteCollectors(id.type, id.region)) {
+            val result = runCatching {
                 collector.fetchQuote(id)
             }.onFailure { cause ->
                 logger.debug("Quote fetch skipped for {} via {}: {}", id.canonical, collector.sourceName, cause.message)
             }.getOrNull()
+            val quote = result?.quote
             if (quote != null && quote.last.amount.signum() != 0) {
                 logger.info("Quote fetched for {} via {}: last={}", id.canonical, collector.sourceName, quote.last)
                 persistQuote(id, quote)
-                ensureInstrument(id, quote.name, quote.last.currency)
+                ensureInstrument(id, result.name)
                 quoteCache.put(id.canonical, quote)
                 return quote
             }
@@ -246,16 +313,21 @@ class MarketQueryImpl(
     }
 
     private fun fetchAndStoreDailyCandles(id: InstrumentId, limit: Int): List<Candle> {
-        for (collector in collectorRegistry.candleCollectors(id.type)) {
+        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
             val candles = runCatching {
                 collector.fetchDailyCandles(id, limit)
             }.onFailure { cause ->
-                logger.debug("Candles fetch skipped for {} via {}: {}", id.canonical, collector.sourceName, cause.message)
+                logger.debug(
+                    "Candles fetch skipped for {} via {}: {}",
+                    id.canonical,
+                    collector.sourceName,
+                    cause.message
+                )
             }.getOrDefault(emptyList())
             if (candles.isNotEmpty()) {
                 logger.info("Candles fetched for {} via {}: {} bars", id.canonical, collector.sourceName, candles.size)
                 candles.forEach { candle -> persistCandle(id, candle) }
-                ensureInstrument(id, null, null)
+                ensureInstrument(id, null)
                 invalidateCandleCaches(id.canonical)
                 return candles
             }
@@ -277,45 +349,37 @@ class MarketQueryImpl(
     }
 
     /**
-     * Persists a minimal instrument row the first time an instrument is priced, so a queried symbol
-     * enters the catalog without a separate watchlist add. Existing rows are left untouched here:
-     * instrument metadata changes rarely, so it is refreshed on its own cadence rather than on every
-     * quote, which keeps a hot quote path from rewriting the same row repeatedly.
+     * Seeds (or name-upgrades) the instrument row the first time an instrument is priced, so a queried
+     * symbol enters the catalog without a separate watchlist add and gets its real name from the
+     * collected quote. Delegates to [InstrumentRepository.upsertName], which creates a missing row and
+     * upgrades a placeholder (bare-code) name to the real one without clobbering an already-good name.
      */
-    private fun ensureInstrument(id: InstrumentId, name: String?, currency: String?) {
-        if (instrumentRepository.findByCode(id.canonical) != null) {
-            return
-        }
-        val instrument = Instrument(
-            code = id.code,
-            name = name?.ifBlank { id.code } ?: id.code,
-            type = id.type,
-            currency = currency,
-            meta = emptyMap(),
-        )
-        runCatching { instrumentRepository.save(instrument.toEntity()) }
-            .onFailure { cause -> logger.debug("Instrument auto-ingest skipped for {}: {}", id.canonical, cause.message) }
+    private fun ensureInstrument(id: InstrumentId, name: String?) {
+        runCatching { instrumentRepository.upsertName(id, name) }
+            .onFailure { cause ->
+                logger.debug(
+                    "Instrument auto-ingest skipped for {}: {}",
+                    id.canonical,
+                    cause.message
+                )
+            }
     }
 
     /**
-     * Resolves an input symbol to a typed [InstrumentId] without guessing.
+     * Resolves an input string to a typed [InstrumentId] without guessing.
      *
-     * Resolution order: an explicit [type] paired with the bare code; then a canonical id parsed
-     * from the input ("STOCK_HK.00700"); then the instrument row already stored for a bare code; and
-     * finally a discovery lookup that derives the type from the upstream catalog. The discovery step
-     * is what lets a never-collected, bare symbol still be priced on demand instead of returning
-     * "not found", which was the gap that left uncollected instruments unconquerable.
+     * Resolution order: a canonical id parsed from the input ("STOCK.HK.00700", which carries type and
+     * region); then the instrument row already stored for a bare code; and finally a discovery lookup
+     * that derives the type and region from the upstream catalog. The discovery step is what lets a
+     * never-collected, bare symbol still be priced on demand instead of returning "not found".
      */
-    private fun resolveId(symbol: String, type: InstrumentType?): InstrumentId? {
-        if (type != null) {
-            return InstrumentId.of(type, bareCodeOf(symbol))
-        }
+    private fun resolveId(symbol: String): InstrumentId? {
         val parsed = runCatching { InstrumentId.parse(symbol) }.getOrNull()
         if (parsed != null) {
             return parsed
         }
         val stored = instrumentRepository.findAllInstruments()
-            .map { InstrumentId.parse(it.code) }
+            .map { it.code }
             .firstOrNull { it.code == symbol }
         if (stored != null) {
             return stored
@@ -325,7 +389,7 @@ class MarketQueryImpl(
 
     /**
      * Derives an [InstrumentId] for a bare [symbol] by searching the upstream catalog, preferring an
-     * exact code match so a query like "00700" resolves to STOCK_HK rather than a name match.
+     * exact code match so a query like "00700" resolves to STOCK.HK rather than a name match.
      * Returns null when the catalog has no match or the lookup fails, so the caller can report
      * "not found" rather than failing.
      */
@@ -338,15 +402,7 @@ class MarketQueryImpl(
         val match = matches.firstOrNull { it.code.equals(symbol, ignoreCase = true) }
             ?: matches.firstOrNull()
             ?: return null
-        return InstrumentId.of(match.type, match.code)
-    }
-
-    /**
-     * Returns the bare market code for a symbol that may be a canonical id ("STOCK_HK.00700") or an
-     * already-bare code ("00700").
-     */
-    private fun bareCodeOf(symbol: String): String {
-        return runCatching { InstrumentId.parse(symbol).code }.getOrDefault(symbol)
+        return InstrumentId.of(match.type, match.region, match.code)
     }
 
     /**
@@ -368,13 +424,30 @@ class MarketQueryImpl(
         }
 
     private fun persistCandle(id: InstrumentId, candle: Candle) {
-        val resourceId = resourceIdGenerator.nextId(CandleResourceKind)
-        candleRepository.saveCandle(candle.toEntity(id.canonical, resourceId))
+        // saveCandle runs in its own (REQUIRES_NEW) transaction and lets a lost insert race surface as
+        // a DataIntegrityViolationException after cleanly rolling back that inner transaction. Catch it
+        // here, in the outer transaction: the bar the race wanted now exists, so a duplicate is a no-op.
+        runCatching { candleRepository.saveCandle(candle.toEntity(id)) }
+            .onFailure { cause ->
+                if (cause !is DataIntegrityViolationException) {
+                    throw cause
+                }
+                logger.debug("Candle insert race for {} on {}: already stored", id.canonical, candle.date)
+            }
     }
 
     private fun persistQuote(id: InstrumentId, quote: Quote) {
-        val resourceId = resourceIdGenerator.nextId(QuoteResourceKind)
-        quoteRepository.saveQuote(quote.toEntity(id.canonical, resourceId))
+        val tradeDate = MarketRegion.tradeDateOf(id.region, quote.timestamp)
+        // Same race handling as persistCandle: a lost insert race rolls back the inner transaction and
+        // surfaces here, where the winner's row is then updated with this snapshot.
+        runCatching { quoteRepository.saveQuote(quote.toEntity(id, tradeDate)) }
+            .onFailure { cause ->
+                if (cause !is DataIntegrityViolationException) {
+                    throw cause
+                }
+                logger.debug("Quote insert race for {} on {}: retrying as update", id.canonical, tradeDate)
+                quoteRepository.updateExisting(quote.toEntity(id, tradeDate))
+            }
     }
 
     /**
@@ -403,11 +476,11 @@ class MarketQueryImpl(
      * Whether a stored quote timestamp is recent enough to serve without refetching. Quotes move
      * intraday, so a stored snapshot older than the TTL is treated as stale.
      */
-    private fun isQuoteFresh(timestamp: OffsetDateTime): Boolean =
-        timestamp.isAfter(OffsetDateTime.now().minusSeconds(QUOTE_STALE_SECONDS))
+    private fun isQuoteFresh(timestamp: Instant): Boolean =
+        timestamp.isAfter(Instant.now().minusSeconds(QUOTE_STALE_SECONDS))
 
     companion object {
-        private val logger = LoggerFactory.getLogger(MarketQueryImpl::class.java)
+        private val logger = logger<MarketQueryImpl>()
         private const val DEFAULT_RANGE_LIMIT = 365
         private const val DISCOVERY_LIMIT = 10
         private const val QUOTE_CACHE_TTL_SECONDS = 45L
@@ -415,11 +488,19 @@ class MarketQueryImpl(
         private const val RANGE_CANDLE_CACHE_TTL_MINUTES = 5L
         private const val CLOSE_PRICE_CACHE_TTL_HOURS = 12L
         private const val CACHE_MAX_SIZE = 5_000L
+
         // A stored quote older than this is refetched; balances freshness against upstream load.
         private const val QUOTE_STALE_SECONDS = 300L
+
         // The newest stored bar must be within this many days or the series is treated as stale.
         private const val STALE_CANDLE_DAYS = 5L
+
         // A series shorter than this (for a larger request) is a sparse backfill, not real history.
         private const val MIN_SERIES_BARS = 5
+
+        // Days read before a range's start so the first in-range day has a predecessor to diff
+        // against; spans weekends and long holidays to reach the prior trading day. Trimmed off
+        // before returning. Mirrors MarketDataCollector.CALENDAR_DAYS_BUFFER.
+        private const val BASELINE_LOOKBACK_DAYS = 14L
     }
 }

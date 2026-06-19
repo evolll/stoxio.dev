@@ -4,7 +4,7 @@ package com.lamprism.stoxio.agent.tools
  * Terse instrument match returned by the resolve tool so the model can pick an instrument id before
  * calling quote or candle tools, instead of guessing the market label.
  *
- * @param id the canonical "TYPE.code" instrument id to pass to other tools
+ * @param id the canonical "TYPE.REGION.code" instrument id to pass to other tools
  * @param type the instrument type name
  * @param name the human-readable instrument name
  *

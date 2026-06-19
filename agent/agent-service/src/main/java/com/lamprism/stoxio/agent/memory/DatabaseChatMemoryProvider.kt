@@ -19,13 +19,9 @@ class DatabaseChatMemoryProvider(
     override fun get(memoryId: Any): ChatMemory =
         MessageWindowChatMemory.builder()
             .id(memoryId)
-            // A fixed 20 message window bounds the tokens sent to the model per call; older turns
-            // remain in full history but are dropped from the live context.
-            .maxMessages(WINDOW_SIZE)
+            // A runaway backstop only: token compaction (see ConversationCompactor) is the real gate
+            // that keeps context bounded. This caps an un-compacted window so it is never sent whole.
+            .maxMessages(CompactionTuning.MAX_WINDOW_MESSAGES)
             .chatMemoryStore(store)
             .build()
-
-    companion object {
-        private const val WINDOW_SIZE = 20
-    }
 }

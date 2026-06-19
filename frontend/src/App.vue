@@ -1,17 +1,20 @@
 <script setup lang="ts">
 // App shell: global Ask bar + global Search overlay.
-import {computed, onMounted, onUnmounted, ref} from 'vue'
-import {RouterView, useRoute, useRouter} from 'vue-router'
+import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
+import {RouterView, RouterLink, useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
-import {ArrowLeft, Loader2, Search, Send} from 'lucide-vue-next'
+import {ArrowLeft, FileBarChart, Loader2, Search, Send, Square} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {useChatStore} from '@/stores/chat'
 import {marketApi} from '@/lib/services'
 import type {Instrument} from '@/lib/types'
+import {splitInstrumentId} from '@/lib/instrument'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
 import {Toaster} from '@/components/ui/sonner'
 import {Badge} from '@/components/ui/badge'
+import {TooltipProvider, Tooltip, TooltipTrigger, TooltipContent} from '@/components/ui/tooltip'
 import AppNavbar from '@/components/AppNavbar.vue'
+import ContextUsageBar from "@/components/chat/ContextUsageBar.vue";
 
 const { t } = useI18n()
 const route = useRoute()
@@ -51,6 +54,9 @@ const showBackButton = computed(() => {
 // ── Ask bar ──
 const askInput = ref('')
 const inputFocused = ref(false)
+// The Ask bar is a multi-line textarea that grows with its content up to a cap, then scrolls.
+const askInputEl = ref<HTMLTextAreaElement | null>(null)
+const ASK_INPUT_MAX_HEIGHT = 140
 
 const showAskBar = computed(() => {
   if (!auth.isAuthenticated) {
@@ -65,6 +71,17 @@ const showAskBar = computed(() => {
   return true
 })
 
+// Resizes the textarea to fit its content (capped at ASK_INPUT_MAX_HEIGHT, after which it scrolls).
+// Resetting to 'auto' first lets the box shrink back when text is removed.
+function resizeAskInput() {
+  const el = askInputEl.value
+  if (!el) {
+      return
+  }
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, ASK_INPUT_MAX_HEIGHT)}px`
+}
+
 async function submitAsk() {
   const q = askInput.value.trim()
   if (!q || chat.sending) {
@@ -72,11 +89,41 @@ async function submitAsk() {
   }
   askInput.value = ''
   inputFocused.value = false
-  if (route.name === 'agent') {
-    chat.submit(q)
-  } else {
-    sessionStorage.setItem('stoxio_pending_prompt', q)
+  // Collapse the grown textarea back to a single row after the value clears.
+  await nextTick()
+  resizeAskInput()
+  dispatchQuestion(q)
+}
+
+// Shared by the Ask bar submit and the preset buttons (e.g. analysis report):
+// the chat store survives SPA navigation, so a pending question set here is
+// consumed by AgentChatView on mount. Same mechanism whether already on /agent
+// or routing to it.
+function dispatchQuestion(question: string, context?: string) {
+  chat.submit(question, context)
+  if (route.name !== 'agent') {
     router.push({ name: 'agent' })
+  }
+}
+
+// Context-aware analysis preset. On an instrument detail page it analyzes that instrument (the entry
+// point moved here from the page's title row); elsewhere it asks for a full portfolio report.
+const onInstrumentPage = computed(() => route.name === 'instrument')
+
+const analysisLabel = computed(() =>
+  onInstrumentPage.value ? t('chat.analyzeThis') : t('chat.analysisReport'),
+)
+
+function askAnalysis() {
+  if (chat.sending) {
+      return
+  }
+  if (onInstrumentPage.value) {
+    const id = String(route.params.instrumentId ?? '')
+    const name = splitInstrumentId(id).code || id
+    dispatchQuestion(t('instrument.analyzePrompt', { name }), `${name} (${id})`)
+  } else {
+    dispatchQuestion(t('chat.reportPreset'))
   }
 }
 
@@ -155,11 +202,6 @@ useInfiniteScroll({
   onLoadMore: fetchSearchPage,
 })
 
-function selectResult(instrumentId: string) {
-  closeSearch()
-  router.push({ name: 'instrument', params: { instrumentId } })
-}
-
 // Listen for global search trigger events from any page.
 function handleOpenSearch() { openSearch() }
 
@@ -185,10 +227,18 @@ function handleKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
+  <TooltipProvider :delay-duration="300">
   <div class="flex h-screen flex-col">
     <AppNavbar v-if="showNavbar" />
     <div class="min-h-0 flex-1">
-      <RouterView />
+      <!-- Keep the chat view alive across navigation so an in-progress streamed answer keeps
+           rendering when the user visits another page and comes back. Only the chat view is cached;
+           other pages mount fresh so their data stays current. -->
+      <RouterView v-slot="{ Component }">
+        <KeepAlive :include="['AgentChatView']">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </div>
   </div>
   <Toaster />
@@ -205,34 +255,79 @@ function handleKeydown(e: KeyboardEvent) {
         :class="inputFocused ? 'shadow-xl border-primary/30 ring-1 ring-primary/20' : ''"
         @submit.prevent="submitAsk"
       >
-        <input
+        <!-- Context-aware analysis preset: analyzes the current instrument on its detail page,
+             otherwise asks for a full portfolio report. -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="hover-surface flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors disabled:opacity-40"
+              :aria-label="analysisLabel"
+              :disabled="chat.sending"
+              @click="askAnalysis"
+            >
+              <FileBarChart class="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ analysisLabel }}</TooltipContent>
+        </Tooltip>
+        <!-- Multi-line input: grows with content, Enter sends, Shift+Enter inserts a newline. -->
+        <textarea
+          ref="askInputEl"
           v-model="askInput"
-          class="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          rows="1"
+          class="max-h-[140px] flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
           :placeholder="t('common.askPlaceholder')"
           :disabled="chat.sending"
           @focus="inputFocused = true"
           @blur="inputFocused = false"
+          @input="resizeAskInput"
+          @keydown.enter.exact.prevent="submitAsk"
         />
+        <!-- While generating, the submit button becomes a stop button. -->
+        <Tooltip v-if="chat.sending">
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition-colors hover:bg-muted/70"
+              :aria-label="t('chat.stop')"
+              @click="chat.stop()"
+            >
+              <Square class="size-3" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('chat.stop') }}</TooltipContent>
+        </Tooltip>
         <button
+          v-else
           type="submit"
           class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-40"
-          :disabled="!askInput.trim() || chat.sending"
+          :disabled="!askInput.trim()"
         >
-          <Loader2 v-if="chat.sending" class="size-3.5 animate-spin" />
-          <Send v-else class="size-3.5" />
+          <Send class="size-3.5" />
         </button>
       </form>
+      <div v-if="route.name === 'agent' && chat.contextTokens != null" class="mt-1.5 flex justify-center">
+        <ContextUsageBar
+          :tokens="chat.contextTokens"
+          :context-window="chat.modelInfo?.contextWindow ?? 0"
+          :model="chat.modelInfo?.modelName"
+        />
+      </div>
       <p v-if="route.name === 'agent'" class="mt-1.5 text-center text-[10px] text-muted-foreground">
         Stoxio provides information only, not financial advice.
       </p>
     </div>
   </Transition>
 
-  <!-- Floating back button on sub-pages -->
+  <!-- Floating back button on sub-pages. Kept inside the Transition (single child), so it uses a
+       native title/aria-label rather than the Tooltip component. -->
   <Transition name="back-btn">
     <button
       v-if="showBackButton"
       class="fixed bottom-6 left-6 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl"
+      :aria-label="t('instrument.back')"
+      :title="t('instrument.back')"
       @click="router.back()"
     >
       <ArrowLeft class="size-5" />
@@ -262,18 +357,19 @@ function handleKeydown(e: KeyboardEvent) {
           <Loader2 v-if="searching" class="size-4 animate-spin text-muted-foreground" />
         </div>
         <div ref="searchScroll" class="max-h-[50vh] overflow-y-auto p-2">
-          <button
+          <RouterLink
             v-for="r in searchResults"
             :key="r.id"
-            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-accent"
-            @click="selectResult(r.id)"
+            :to="{ name: 'instrument', params: { instrumentId: r.id } }"
+            class="row-hover flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left"
+            @click="closeSearch"
           >
             <div class="min-w-0 flex-1">
               <div class="text-sm font-semibold">{{ r.code }}</div>
               <div class="truncate text-xs text-muted-foreground">{{ r.name }}</div>
             </div>
             <Badge variant="secondary" class="text-[10px]">{{ r.type }}</Badge>
-          </button>
+          </RouterLink>
           <!-- Infinite-scroll sentinel: loads the next page when it scrolls into view. -->
           <div v-if="searchHasMore" ref="searchSentinel" class="flex justify-center py-3">
             <Loader2 v-if="searching" class="size-4 animate-spin text-muted-foreground" />
@@ -288,6 +384,7 @@ function handleKeydown(e: KeyboardEvent) {
       </div>
     </Transition>
   </Teleport>
+  </TooltipProvider>
 </template>
 
 <style>

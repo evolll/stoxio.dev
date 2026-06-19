@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.market.InstrumentId
 import org.springframework.stereotype.Component
 
 /**
@@ -12,26 +13,35 @@ import org.springframework.stereotype.Component
 @Component
 class BoardMembershipRepository(
     boardMembershipDao: BoardMembershipDao,
-) : CommonRepository<BoardMembershipEntity, String>(boardMembershipDao) {
+) : CommonRepository<BoardMembershipEntity, Long>(boardMembershipDao) {
 
     /**
      * Returns all memberships for the instrument with canonical [instrumentId].
      */
-    fun findByInstrument(instrumentId: String): List<BoardMembershipEntity> =
+    fun findByInstrument(instrumentId: InstrumentId): List<BoardMembershipEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(BoardMembershipEntity_.INSTRUMENT_ID), instrumentId) },
+            { root, _, cb -> cb.equal(root.get(BoardMembershipEntity_.instrumentId), instrumentId) },
+        )
+
+    /**
+     * Returns all memberships of the board with canonical [boardId], backing the "stocks in this
+     * board" lookup.
+     */
+    fun findByBoard(boardId: String): List<BoardMembershipEntity> =
+        findAll(
+            { root, _, cb -> cb.equal(root.get(BoardMembershipEntity_.boardId), boardId) },
         )
 
     /**
      * Returns the membership of [instrumentId] in [boardId], or null when it does not exist, so a
      * refresh can skip rows already stored.
      */
-    fun findByBoardAndInstrument(boardId: String, instrumentId: String): BoardMembershipEntity? =
+    fun findByBoardAndInstrument(boardId: String, instrumentId: InstrumentId): BoardMembershipEntity? =
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get<String>(BoardMembershipEntity_.BOARD_ID), boardId),
-                    cb.equal(root.get<String>(BoardMembershipEntity_.INSTRUMENT_ID), instrumentId),
+                    cb.equal(root.get(BoardMembershipEntity_.boardId), boardId),
+                    cb.equal(root.get(BoardMembershipEntity_.instrumentId), instrumentId),
                 )
             },
         ).firstOrNull()

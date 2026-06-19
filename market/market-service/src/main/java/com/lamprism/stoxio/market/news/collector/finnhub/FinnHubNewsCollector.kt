@@ -9,8 +9,6 @@ import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -108,11 +106,11 @@ class FinnHubNewsCollector(
         }
     }
 
-    private fun parsePublishedAt(epochSeconds: Long): OffsetDateTime {
+    private fun parsePublishedAt(epochSeconds: Long): Instant {
         if (epochSeconds <= 0) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
-        return OffsetDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneOffset.UTC)
+        return Instant.ofEpochSecond(epochSeconds)
     }
 
     private fun isEnabled(): Boolean {

@@ -1,40 +1,51 @@
 package com.lamprism.stoxio.portfolio.persistence
 
+import com.lamprism.stoxio.DataEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
-import jakarta.persistence.IdClass
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
+import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * Pre-computed daily P/L for one instrument in a user's portfolio on a single date, stored in the
  * instrument's native currency. Aggregation and currency conversion happen at query time.
+ *
+ * Keyed by an auto-increment [id]; the natural key (user, instrument, date) is a unique constraint
+ * so there is exactly one row per user/instrument/day.
  *
  * @author RollW
  */
 @Entity
 @Table(
     name = "portfolio_daily_pnl",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_daily_pnl", columnNames = ["user_id", "instrument_id", "date"]),
+    ],
     indexes = [Index(name = "idx_daily_pnl_user_date", columnList = "user_id, date")],
 )
-@IdClass(DailyPnlId::class)
-class DailyPnlEntity {
+class DailyPnlEntity : DataEntity<Long> {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0
 
-    @Id
     @Column(name = "instrument_id", nullable = false, length = 64)
     var instrumentId: String = ""
 
-    @Id
     @Column(name = "date", nullable = false)
     var date: LocalDate = LocalDate.EPOCH
 
@@ -47,21 +58,25 @@ class DailyPnlEntity {
     @Column(name = "currency", nullable = false, length = 8)
     var currency: String = ""
 
-    @Column(name = "create_time", nullable = false)
-    var createTime: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTime: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
+
+    override fun getEntityId(): Long? = id
+
+    override fun getSystemResourceKind(): SystemResourceKind = DailyPnlResourceKind
 
     @PrePersist
     fun prePersist() {
-        val now = OffsetDateTime.now()
-        createTime = now
-        updateTime = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun preUpdate() {
-        updateTime = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 }

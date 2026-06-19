@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 
 /**
  * Converts canonical instrument codes to Sina Finance API symbol format.
@@ -12,10 +13,8 @@ import com.lamprism.stoxio.market.InstrumentType
  */
 object SinaSymbolFormat {
 
-    fun format(code: String, type: InstrumentType): String? = when (type) {
-        InstrumentType.STOCK_CN -> formatCnStock(code)
-        InstrumentType.STOCK_US -> "gb_${code.lowercase()}"
-        InstrumentType.STOCK_HK -> "rt_hk$code"
+    fun format(code: String, type: InstrumentType, region: Region): String? = when (type) {
+        InstrumentType.STOCK -> formatStock(code, region)
         InstrumentType.INDEX -> formatIndex(code)
         InstrumentType.ETF -> formatCnStock(code)
         InstrumentType.BOND -> formatCnStock(code)
@@ -23,9 +22,16 @@ object SinaSymbolFormat {
         else -> null
     }
 
-    fun formatForKline(code: String, type: InstrumentType): String? = when (type) {
-        InstrumentType.STOCK_US -> "gb_${code.lowercase()}"
-        else -> format(code, type)
+    fun formatForKline(code: String, type: InstrumentType, region: Region): String? = when {
+        type == InstrumentType.STOCK && region == Region.US -> "gb_${code.lowercase()}"
+        else -> format(code, type, region)
+    }
+
+    private fun formatStock(code: String, region: Region): String? = when (region) {
+        Region.US -> "gb_${code.lowercase()}"
+        Region.HK -> "rt_hk$code"
+        Region.CN -> formatCnStock(code)
+        Region.GLOBAL -> null
     }
 
     private fun formatFutures(code: String): String? {

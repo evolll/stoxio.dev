@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.advisor.model
 
-import java.time.OffsetDateTime
+import java.time.Instant
 
 /**
  * Web-layer projection of a conversation summary. This is the view returned to the client; the
@@ -11,5 +11,7 @@ import java.time.OffsetDateTime
 data class ConversationView(
     val id: String,
     val title: String,
-    val createdAt: OffsetDateTime,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val pinned: Boolean,
 )

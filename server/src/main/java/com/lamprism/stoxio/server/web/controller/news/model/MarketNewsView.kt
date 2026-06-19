@@ -2,7 +2,7 @@ package com.lamprism.stoxio.server.web.controller.news.model
 
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
-import java.time.OffsetDateTime
+import java.time.Instant
 
 /**
  * Web-layer projection of a [MarketNews].
@@ -18,7 +18,7 @@ data class MarketNewsView(
     val content: String,
     val source: String,
     val url: String?,
-    val publishedAt: OffsetDateTime,
+    val publishedAt: Instant,
 ) {
     companion object {
 

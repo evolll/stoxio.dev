@@ -3,49 +3,47 @@ package com.lamprism.stoxio.market.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
-import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
-import org.hibernate.annotations.Generated
-import org.hibernate.generator.EventType
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for one daily OHLCV bar. Maps to table candle, indexed on (code, trade_date)
- * so the recent-bars lookup that backs the read API stays cheap and duplicate detection is a fast
- * lookup rather than a scan.
- *
- * Follows the dual-key pattern: an auto-increment [id] for internal joins and a stable [resourceId]
- * for external exposure. A bar is a time-series row (many per instrument), so its resource id is a
- * generated ULID rather than the instrument's canonical id. The [code] column carries the canonical
- * instrument id ("TYPE.code") this bar belongs to.
+ * Persistent storage for one daily OHLCV bar. Maps to table candle, with a unique constraint on
+ * (code, trade_date) so the recent-bars lookup that backs the read API stays cheap and re-collecting
+ * an overlapping range never produces a duplicate row. The [code] column carries the canonical
+ * instrument id ("TYPE.REGION.code") this bar belongs to, stored via [InstrumentIdAttributeConverter].
  *
  * @author RollW
  */
 @Entity
 @Table(
     name = "candle",
-    indexes = [Index(name = "idx_candle_code_trade_date", columnList = "code,trade_date")],
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_candle_code_trade_date", columnNames = ["code", "trade_date"]),
+    ],
 )
-class CandleEntity : DataEntity<String> {
-
-    @Column(name = "id", nullable = false, insertable = false, updatable = false)
-    @Generated(event = [EventType.INSERT])
-    var id: Long? = null
+class CandleEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
-    var resourceId: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Column(name = "code", nullable = false, length = 64)
-    var code: String = ""
+    var code: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
 
     @Column(name = "trade_date", nullable = false)
     var tradeDate: LocalDate = LocalDate.now()
@@ -68,30 +66,26 @@ class CandleEntity : DataEntity<String> {
     @Column(name = "currency", nullable = true, length = 8)
     var currency: String? = null
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = resourceId.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = CandleResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 
     /**
@@ -111,17 +105,15 @@ class CandleEntity : DataEntity<String> {
 
     companion object {
 
-        /**
-         * Builds a persistable bar for the instrument [canonicalCode] ("TYPE.code"), tagged with
-         * the generated [resourceId].
-         */
         private const val DEFAULT_CURRENCY = "CNY"
 
+        /**
+         * Builds a persistable bar for the instrument [id].
+         */
         @JvmStatic
-        fun Candle.toEntity(canonicalCode: String, resourceId: String): CandleEntity {
+        fun Candle.toEntity(id: InstrumentId): CandleEntity {
             return CandleEntity().also { entity ->
-                entity.resourceId = resourceId
-                entity.code = canonicalCode
+                entity.code = id
                 entity.tradeDate = date
                 entity.open = open.amount
                 entity.high = high.amount

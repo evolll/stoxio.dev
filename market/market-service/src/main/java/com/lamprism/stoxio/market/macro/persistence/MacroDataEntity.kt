@@ -8,46 +8,45 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
-import org.hibernate.annotations.Generated
-import org.hibernate.generator.EventType
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for a macro-economic data observation. Maps to table macro_data, indexed on
- * (indicator, region) and (indicator, region, data_date) so the latest-value and history lookups
- * stay cheap.
- *
- * Follows the dual-key pattern: an auto-increment [id] for internal joins and a stable
- * [resourceId] for external exposure. The macro domain model has no natural identifier, so the
- * resource id is generated at persistence time by a ResourceIdGenerator.
+ * Persistent storage for a macro-economic data observation. Maps to table macro_data, with a unique
+ * constraint on (indicator, region, data_date) so re-collecting an observation overwrites it rather
+ * than duplicating, and an index on (indicator, region) for the latest-value lookup.
  *
  * @author RollW
  */
 @Entity
 @Table(
     name = "macro_data",
+    uniqueConstraints = [
+        UniqueConstraint(
+            name = "uk_macro_data_indicator_region_date",
+            columnNames = ["indicator", "region", "data_date"],
+        ),
+    ],
     indexes = [
         Index(name = "idx_macro_data_indicator_region", columnList = "indicator,region"),
-        Index(name = "idx_macro_data_indicator_region_date", columnList = "indicator,region,data_date"),
     ],
 )
-class MacroDataEntity : DataEntity<String> {
-
-    @Column(name = "id", nullable = false, insertable = false, updatable = false)
-    @Generated(event = [EventType.INSERT])
-    var id: Long? = null
+class MacroDataEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
-    var resourceId: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Enumerated(EnumType.STRING)
     @Column(name = "indicator", nullable = false, length = 32)
@@ -69,30 +68,26 @@ class MacroDataEntity : DataEntity<String> {
     @Column(name = "unit", nullable = true, length = 32)
     var unit: String? = null
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "updated_at", nullable = false)
+    override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = resourceId.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = MacroDataResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
+        val now = Instant.now()
+        createdAt = now
+        updatedAt = now
     }
 
     @PreUpdate
     fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        updatedAt = Instant.now()
     }
 
     /**
@@ -110,14 +105,12 @@ class MacroDataEntity : DataEntity<String> {
     companion object {
 
         /**
-         * Builds a persistable entity from a domain [MacroDataPoint]. The [resourceId] is supplied by
-         * the caller because the macro domain model has no natural identifier; centralizing the field
-         * copy here keeps every persistence path consistent and free of duplicated mapping.
+         * Builds a persistable entity from a domain [MacroDataPoint]. Centralizing the field copy here
+         * keeps every persistence path consistent and free of duplicated mapping.
          */
         @JvmStatic
-        fun MacroDataPoint.toEntity(resourceId: String): MacroDataEntity {
+        fun MacroDataPoint.toEntity(): MacroDataEntity {
             return MacroDataEntity().also { entity ->
-                entity.resourceId = resourceId
                 entity.indicator = indicator
                 entity.region = region
                 entity.dataDate = date

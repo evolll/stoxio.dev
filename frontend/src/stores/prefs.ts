@@ -1,6 +1,7 @@
 import {defineStore} from 'pinia'
 import {ref, watch} from 'vue'
 import i18n, {type AppLocale, LOCALE_KEY} from '@/i18n'
+import {clearApiCache} from '@/lib/api'
 
 export type TrendStyle = 'red-up' | 'green-up'
 
@@ -54,8 +55,15 @@ export const usePrefsStore = defineStore('prefs', () => {
   }
 
   function setDisplayCurrency(c: string) {
+    if (c === displayCurrency.value) {
+      return
+    }
     displayCurrency.value = c
     localStorage.setItem(CURRENCY_KEY, c)
+    // Portfolio endpoints carry no currency param (the server converts by user
+    // preference), so their cached results would be stale after a switch. Drop
+    // the cache so the components' currency watchers re-fetch fresh amounts.
+    clearApiCache()
   }
 
   watch(darkMode, (v) => {

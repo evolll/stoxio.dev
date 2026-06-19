@@ -6,7 +6,7 @@
 // selectors.
 //
 // Two modes (unchanged from the previous unovis implementation):
-//  - Self-loading: pass `symbol` and the chart fetches candles itself when the
+//  - Self-loading: pass `instrumentId` and the chart fetches candles itself when the
 //    period or range changes.
 //  - Controlled: pass `candles` directly (legacy callers) — range selector is
 //    hidden; the period selector shows only when `showPeriod` is set and emits
@@ -42,14 +42,20 @@ import {Card} from '@/components/ui/card'
 const props = withDefaults(
   defineProps<{
     /** When set, the chart self-loads candles from market.service. */
-    symbol?: string
-    /** Controlled candle data (used when `symbol` is not provided). */
+    instrumentId?: string
+    /** Controlled candle data (used when `instrumentId` is not provided). */
     candles?: Candle[]
     height?: number
     showPeriod?: boolean
     compact?: boolean
+    /**
+     * Drop the surrounding Card surface and render just the controls + chart. Used when an outer
+     * component (e.g. a chat ChartCard) already provides the card, so the chart does not become a
+     * card-inside-a-card with doubled borders and padding.
+     */
+    bare?: boolean
   }>(),
-  { symbol: undefined, candles: () => [], height: 220, showPeriod: false, compact: false },
+  { instrumentId: undefined, candles: () => [], height: 220, showPeriod: false, compact: false, bare: false },
 )
 
 const emit = defineEmits<{
@@ -90,7 +96,7 @@ const loading = ref(false)
 
 // In self-loading mode use the fetched series, otherwise the controlled prop.
 const candles = computed<Candle[]>(() =>
-  props.symbol ? loadedCandles.value : props.candles ?? [],
+  props.instrumentId ? loadedCandles.value : props.candles ?? [],
 )
 
 const hasData = computed(() => candles.value.length > 0)
@@ -116,7 +122,7 @@ function rangeDates(months: number | null): { start?: string; end?: string } {
 }
 
 async function reload() {
-  if (!props.symbol) {
+  if (!props.instrumentId) {
       return
   }
   loading.value = true
@@ -124,7 +130,7 @@ async function reload() {
     const range = RANGES.find((r) => r.key === activeRange.value)
     const { start, end } = rangeDates(range?.months ?? null)
     loadedCandles.value =
-      (await marketApi.candles(props.symbol, {
+      (await marketApi.candles(props.instrumentId, {
         period: activePeriod.value,
         start,
         end,
@@ -163,12 +169,12 @@ function selectType(tp: ChartType) {
   rebuildSeries()
 }
 
-watch(() => props.symbol, reload)
+watch(() => props.instrumentId, reload)
 
 // Show controls when self-loading, or when a legacy caller opts in.
-const showControls = computed(() => (!!props.symbol || props.showPeriod) && !props.compact)
+const showControls = computed(() => (!!props.instrumentId || props.showPeriod) && !props.compact)
 // Range + chart-type controls only make sense in the richer self-loading mode.
-const showRich = computed(() => !!props.symbol && !props.compact)
+const showRich = computed(() => !!props.instrumentId && !props.compact)
 
 // ── lightweight-charts wiring ──
 const chartEl = ref<HTMLDivElement | null>(null)
@@ -451,7 +457,7 @@ onMounted(() => {
   if (hasData.value) {
       createChartInstance()
   }
-  if (props.symbol) {
+  if (props.instrumentId) {
       reload()
   }
 })
@@ -486,7 +492,10 @@ watch(
 </script>
 
 <template>
-  <Card class="gap-3 overflow-hidden px-4 py-4">
+  <component
+    :is="bare ? 'div' : Card"
+    :class="bare ? 'flex flex-col gap-3' : 'gap-3 overflow-hidden px-4 py-4'"
+  >
     <!-- Period + range + type selectors -->
     <div v-if="showControls" class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <!-- Period (Daily/Weekly/Monthly) -->
@@ -555,5 +564,5 @@ watch(
         {{ t('chart.noData') }}
       </div>
     </div>
-  </Card>
+  </component>
 </template>

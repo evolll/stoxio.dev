@@ -17,6 +17,14 @@ sealed interface ChatStreamEvent {
     @JsonTypeName("token")
     data class Token(val text: String) : ChatStreamEvent
 
+    /**
+     * Sent once, before any generation, carrying the id of the conversation this turn belongs to.
+     * Lets the client store the id immediately so it can reconnect to a brand-new conversation even
+     * if the stream is interrupted before the terminal [Done] event.
+     */
+    @JsonTypeName("conversation")
+    data class Conversation(val conversationId: String) : ChatStreamEvent
+
     @JsonTypeName("thinking")
     data class Thinking(val text: String) : ChatStreamEvent
 

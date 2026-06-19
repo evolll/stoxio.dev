@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.agent.history.persistence
 
+import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.common.data.CommonRepository
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
@@ -16,25 +17,36 @@ class ChatMessageRepository(
     chatMessageDao: ChatMessageDao,
 ) : CommonRepository<ChatMessageEntity, String>(chatMessageDao) {
 
+    /**
+     * Returns the user-visible transcript for [conversationId], oldest first. Aborted rows are kept
+     * in the table for audit but excluded here, so a stopped turn never shows in the conversation.
+     */
     fun findByConversation(conversationId: String): List<ChatMessageEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(ChatMessageEntity_.CONVERSATION_ID), conversationId) },
-            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATE_TIME_COLUMN),
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(ChatMessageEntity_.conversationId), conversationId),
+                    cb.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
+                )
+            },
+            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATED_AT),
         )
 
     /**
      * Returns the rows that still belong to the live window for [conversationId], oldest first. This
-     * is the source the langchain4j chat memory window is rebuilt from.
+     * is the source the langchain4j chat memory window is rebuilt from. Aborted rows are excluded so a
+     * stopped turn never leaks into the model's context.
      */
     fun findWindow(conversationId: String): List<ChatMessageEntity> =
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get<String>(ChatMessageEntity_.CONVERSATION_ID), conversationId),
-                    cb.isTrue(root.get(ChatMessageEntity_.INCLUDED_IN_WINDOW)),
+                    cb.equal(root.get(ChatMessageEntity_.conversationId), conversationId),
+                    cb.isTrue(root.get(ChatMessageEntity_.includedInWindow)),
+                    cb.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
                 )
             },
-            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATE_TIME_COLUMN),
+            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATED_AT),
         )
 
     /**
@@ -49,5 +61,58 @@ class ChatMessageRepository(
         }
         window.forEach { it.includedInWindow = false }
         saveAll(window)
+    }
+
+    /**
+     * Returns every ACTIVE row of [conversationId], oldest first, regardless of window membership.
+     * This is the source for building the conversation tree and walking the active path; window
+     * filtering is applied by the active-path logic, not here.
+     */
+    fun findAllByConversation(conversationId: String): List<ChatMessageEntity> =
+        findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(ChatMessageEntity_.conversationId), conversationId),
+                    cb.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
+                )
+            },
+            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATED_AT),
+        )
+
+    /**
+     * Sets `included_in_window` across the conversation so it equals "ACTIVE and on the active path":
+     * every ACTIVE row whose id is in [activePathIds] is included, all other ACTIVE rows are dropped.
+     * Centralizes the window-materialization that keeps the model's memory free of off-path edit
+     * versions; called by the branch logic after every append and every branch switch.
+     */
+    @Transactional
+    fun setWindow(conversationId: String, activePathIds: Set<String>) {
+        val rows = findAllByConversation(conversationId)
+        if (rows.isEmpty()) {
+            return
+        }
+        rows.forEach { it.includedInWindow = it.id in activePathIds }
+        saveAll(rows)
+    }
+
+    /**
+     * Marks the given rows as aborted (a soft status: the rows stay in the table for audit) and
+     * drops them from the live window, so a stopped turn shows in neither the transcript nor the
+     * model's context. Not a delete: the audit trail is preserved.
+     */
+    @Transactional
+    fun markAborted(messageIds: Collection<String>) {
+        if (messageIds.isEmpty()) {
+            return
+        }
+        val rows = findAllById(messageIds)
+        if (rows.isEmpty()) {
+            return
+        }
+        rows.forEach {
+            it.status = ChatMessageStatus.ABORTED
+            it.includedInWindow = false
+        }
+        saveAll(rows)
     }
 }

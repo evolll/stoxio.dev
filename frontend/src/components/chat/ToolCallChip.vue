@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {ref} from 'vue'
-import {CheckCircle2, ChevronDown, ChevronRight, Loader2, Wrench} from 'lucide-vue-next'
+import {computed, ref} from 'vue'
+import {CheckCircle2, ChevronRight, Loader2, Wrench} from 'lucide-vue-next'
 
 const props = defineProps<{
   name: string
@@ -10,7 +10,9 @@ const props = defineProps<{
 }>()
 
 const expanded = ref(false)
-const hasResult = props.phase === 'end' && props.resultPreview
+// Computed, not a one-shot const: the chip is created at phase 'start' (no result yet) and updated
+// to 'end' in place as the stream completes, so a plain const would never see the result arrive.
+const hasResult = computed(() => props.phase === 'end' && !!props.resultPreview)
 </script>
 
 <template>
@@ -25,13 +27,25 @@ const hasResult = props.phase === 'end' && props.resultPreview
       <Wrench class="size-3 shrink-0" />
       <span class="font-medium">{{ name }}</span>
       <span v-if="phase === 'start' && args" class="truncate opacity-60">{{ args }}</span>
-      <template v-if="hasResult">
-        <ChevronDown v-if="expanded" class="ml-auto size-3.5 shrink-0" />
-        <ChevronRight v-else class="ml-auto size-3.5 shrink-0" />
-      </template>
+      <ChevronRight
+        v-if="hasResult"
+        class="ml-auto size-3.5 shrink-0 transition-transform duration-200"
+        :class="{ 'rotate-90': expanded }"
+      />
     </button>
-    <div v-if="expanded && resultPreview" class="border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap break-all">
-      {{ resultPreview }}
+    <!-- grid-rows 0fr->1fr: animates open to the result's natural height, no clipping. -->
+    <div class="result-collapse grid" :class="expanded && resultPreview ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
+      <div class="min-h-0 overflow-hidden">
+        <div class="border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap break-all">
+          {{ resultPreview }}
+        </div>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.result-collapse {
+  transition: grid-template-rows 0.22s ease;
+}
+</style>

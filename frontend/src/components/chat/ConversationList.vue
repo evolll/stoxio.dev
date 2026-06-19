@@ -1,19 +1,31 @@
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {computed, nextTick, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {MessageSquare, MessageSquarePlus, PanelLeftClose, PanelLeftOpen} from 'lucide-vue-next'
+import {Loader2, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Trash2, X} from 'lucide-vue-next'
 import {advisorApi} from '@/lib/services'
 import type {ConversationView} from '@/lib/types'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 
 const props = defineProps<{
   activeId?: string
   collapsed?: boolean
+  // Conversations currently generating an answer (server-driven); their rows show a spinner.
+  generatingIds?: Set<string>
 }>()
 
 const emit = defineEmits<{
   select: [id: string]
   newChat: []
   toggle: []
+  // Raised after a conversation is deleted server-side, so the parent can clear the view if the
+  // deleted conversation was the one being shown.
+  deleted: [id: string]
 }>()
 
 const { t } = useI18n()
@@ -21,7 +33,22 @@ const { t } = useI18n()
 const loading = ref(true)
 const conversations = ref<ConversationView[]>([])
 
-const lastConversation = computed(() => conversations.value[0] ?? null)
+// Newest by activity (the list is already sorted pinned-first then updatedAt-desc by the server);
+// used by the empty-state "continue last conversation" prompt, which wants the most recent one.
+const lastConversation = computed(() =>
+  [...conversations.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null,
+)
+
+// -- Inline rename --
+const renamingId = ref<string | null>(null)
+const renameText = ref('')
+const renameInput = ref<HTMLInputElement | null>(null)
+
+// -- Delete confirmation --
+const pendingDeleteId = ref<string | null>(null)
+const pendingDeleteTitle = computed(() =>
+  conversations.value.find((c) => c.id === pendingDeleteId.value)?.title || t('chat.untitled'),
+)
 
 async function load() {
   loading.value = true
@@ -29,32 +56,126 @@ async function load() {
     const page = await advisorApi.conversations(0, 50)
     conversations.value = page.content
   } catch {
-    // silently ignore — sidebar is non-critical
+    // silently ignore - sidebar is non-critical
   } finally {
     loading.value = false
   }
 }
 
-function formatTime(dateStr: string): string {
-  const d = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now.getTime() - d.getTime()
-  const diffMin = Math.floor(diffMs / 60_000)
-  if (diffMin < 1) {
-      return t('chat.time.justNow')
+// -- Time-based grouping (ChatGPT-style) --
+// Pinned conversations form their own top group; the rest are bucketed by last-activity day.
+interface Group {
+  key: string
+  label: string
+  items: ConversationView[]
+}
+
+function startOfToday(): number {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+const groups = computed<Group[]>(() => {
+  const pinned: ConversationView[] = []
+  const today: ConversationView[] = []
+  const yesterday: ConversationView[] = []
+  const week: ConversationView[] = []
+  const older: ConversationView[] = []
+
+  const todayStart = startOfToday()
+  const dayMs = 86_400_000
+
+  for (const c of conversations.value) {
+    if (c.pinned) {
+      pinned.push(c)
+      continue
+    }
+    const ts = new Date(c.updatedAt).getTime()
+    if (ts >= todayStart) {
+      today.push(c)
+    } else if (ts >= todayStart - dayMs) {
+      yesterday.push(c)
+    } else if (ts >= todayStart - 6 * dayMs) {
+      week.push(c)
+    } else {
+      older.push(c)
+    }
   }
-  if (diffMin < 60) {
-      return t('chat.time.minutesAgo', { n: diffMin })
+
+  const out: Group[] = []
+  if (pinned.length) {
+      out.push({ key: 'pinned', label: t('chat.group.pinned'), items: pinned })
   }
-  const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) {
-      return t('chat.time.hoursAgo', { n: diffHr })
+  if (today.length) {
+      out.push({ key: 'today', label: t('chat.group.today'), items: today })
   }
-  const diffDay = Math.floor(diffHr / 24)
-  if (diffDay < 7) {
-      return t('chat.time.daysAgo', { n: diffDay })
+  if (yesterday.length) {
+      out.push({ key: 'yesterday', label: t('chat.group.yesterday'), items: yesterday })
   }
-  return d.toLocaleDateString()
+  if (week.length) {
+      out.push({ key: 'week', label: t('chat.group.previous7Days'), items: week })
+  }
+  if (older.length) {
+      out.push({ key: 'older', label: t('chat.group.older'), items: older })
+  }
+  return out
+})
+
+// -- Actions --
+async function togglePin(c: ConversationView) {
+  const next = !c.pinned
+  try {
+    await advisorApi.updateConversation(c.id, { pinned: next })
+    await load()
+  } catch {
+    // ignore - non-critical
+  }
+}
+
+function startRename(c: ConversationView) {
+  renamingId.value = c.id
+  renameText.value = c.title
+  nextTick(() => renameInput.value?.focus())
+}
+
+function cancelRename() {
+  renamingId.value = null
+  renameText.value = ''
+}
+
+async function confirmRename(c: ConversationView) {
+  const title = renameText.value.trim()
+  if (!title || title === c.title) {
+    cancelRename()
+    return
+  }
+  cancelRename()
+  try {
+    await advisorApi.updateConversation(c.id, { title })
+    await load()
+  } catch {
+    // ignore - non-critical
+  }
+}
+
+function askDelete(id: string) {
+  pendingDeleteId.value = id
+}
+
+async function confirmDelete() {
+  const id = pendingDeleteId.value
+  pendingDeleteId.value = null
+  if (!id) {
+    return
+  }
+  try {
+    await advisorApi.deleteConversation(id)
+    emit('deleted', id)
+    await load()
+  } catch {
+    // ignore - non-critical
+  }
 }
 
 onMounted(load)
@@ -64,7 +185,7 @@ defineExpose({ load, lastConversation })
 
 <template>
   <div
-    class="flex h-full shrink-0 flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-300 ease-in-out"
+    class="flex h-full shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30 transition-[width] duration-300 ease-in-out"
     :style="{ width: collapsed ? '2.5rem' : '16rem' }"
   >
     <!-- Collapsed: icon buttons -->
@@ -73,28 +194,30 @@ defineExpose({ load, lastConversation })
       class="flex w-10 shrink-0 flex-col items-center gap-1 pt-3"
     >
       <button
-        class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
         :title="t('chat.showHistory')"
         @click="emit('toggle')"
       >
         <PanelLeftOpen class="size-4" />
       </button>
       <button
-        class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
         :title="t('chat.newChat')"
         @click="emit('newChat')"
       >
         <MessageSquarePlus class="size-4" />
       </button>
+      <!-- Collapsed-state hint that a generation is in progress somewhere. -->
+      <Loader2 v-if="generatingIds?.size" class="mt-1 size-4 animate-spin text-primary" />
     </div>
 
     <!-- Expanded: full sidebar content -->
     <div v-show="!collapsed" class="flex w-64 flex-1 flex-col">
       <!-- Header -->
-      <div class="flex items-center justify-between border-b border-border px-3 py-3">
+      <div class="flex items-center justify-between border-b border-border/40 px-3 py-3">
         <div class="flex items-center gap-1.5">
           <button
-            class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
             :title="t('chat.hideHistory')"
             @click="emit('toggle')"
           >
@@ -105,7 +228,7 @@ defineExpose({ load, lastConversation })
           </h3>
         </div>
         <button
-          class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
           :title="t('chat.newChat')"
           @click="emit('newChat')"
         >
@@ -115,7 +238,7 @@ defineExpose({ load, lastConversation })
 
       <!-- Loading -->
       <div v-if="loading" class="flex flex-col gap-2 p-3">
-        <div v-for="i in 5" :key="i" class="skeleton h-12 w-full rounded-lg" />
+        <div v-for="i in 5" :key="i" class="skeleton h-8 w-full rounded-lg" />
       </div>
 
       <!-- Empty -->
@@ -123,22 +246,102 @@ defineExpose({ load, lastConversation })
         <p class="text-center text-xs text-muted-foreground">{{ t('chat.noHistory') }}</p>
       </div>
 
-      <!-- List -->
-      <div v-else class="flex-1 overflow-y-auto">
-        <button
-          v-for="c in conversations"
-          :key="c.id"
-          class="flex w-full flex-col gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-muted"
-          :class="activeId === c.id ? 'bg-muted' : ''"
-          @click="emit('select', c.id)"
-        >
-          <div class="flex items-center gap-2">
-            <MessageSquare class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="truncate text-sm text-foreground">{{ c.title || t('chat.untitled') }}</span>
+      <!-- Grouped list (ChatGPT-style: single-line titles, hover actions, time buckets) -->
+      <div v-else class="flex-1 overflow-y-auto px-2 py-2">
+        <div v-for="g in groups" :key="g.key" class="mb-2">
+          <div class="flex items-center gap-1 px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <Pin v-if="g.key === 'pinned'" class="size-3" />
+            {{ g.label }}
           </div>
-          <span class="pl-5.5 text-xs text-muted-foreground">{{ formatTime(c.createdAt) }}</span>
-        </button>
+          <div
+            v-for="c in g.items"
+            :key="c.id"
+            class="group/item relative flex items-center rounded-lg transition-colors"
+            :class="activeId === c.id ? 'bg-accent' : 'hover:bg-accent/50'"
+          >
+            <!-- Inline rename -->
+            <input
+              v-if="renamingId === c.id"
+              ref="renameInput"
+              v-model="renameText"
+              class="w-full rounded-lg bg-background px-2.5 py-1.5 text-sm text-foreground outline-none ring-1 ring-primary/30"
+              :placeholder="t('chat.renamePlaceholder')"
+              @keydown.enter="confirmRename(c)"
+              @keydown.esc="cancelRename"
+              @blur="confirmRename(c)"
+            />
+            <!-- Normal row: title + generating spinner + hover menu -->
+            <template v-else>
+              <button
+                class="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 py-1.5 text-left text-sm transition-colors"
+                :class="activeId === c.id ? 'font-medium text-foreground' : 'text-muted-foreground group-hover/item:text-foreground'"
+                @click="emit('select', c.id)"
+              >
+                <span class="truncate">{{ c.title || t('chat.untitled') }}</span>
+              </button>
+              <!-- Generating indicator: shown while this conversation is producing an answer (in any
+                   tab or device). Stays visible on hover, alongside the actions menu. -->
+              <Loader2
+                v-if="generatingIds?.has(c.id)"
+                class="mr-1.5 size-3.5 shrink-0 animate-spin text-primary"
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <button
+                    class="hover-surface mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/item:opacity-100 data-[state=open]:opacity-100"
+                    :aria-label="t('common.more')"
+                    @click.stop
+                  >
+                    <MoreHorizontal class="size-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-40">
+                  <DropdownMenuItem @select="togglePin(c)">
+                    <PinOff v-if="c.pinned" class="size-4" />
+                    <Pin v-else class="size-4" />
+                    {{ c.pinned ? t('chat.unpin') : t('chat.pin') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem @select="startRename(c)">
+                    <Pencil class="size-4" />
+                    {{ t('chat.rename') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" @select="askDelete(c.id)">
+                    <Trash2 class="size-4" />
+                    {{ t('chat.delete') }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </template>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- Delete confirmation -->
+  <Dialog :open="pendingDeleteId !== null" @update:open="(v: boolean) => { if (!v) pendingDeleteId = null }">
+    <DialogContent class="max-w-sm">
+      <DialogHeader>
+        <DialogTitle>{{ t('chat.deleteConfirmTitle') }}</DialogTitle>
+        <DialogDescription>{{ t('chat.deleteConfirmDesc') }}</DialogDescription>
+      </DialogHeader>
+      <p class="truncate text-sm font-medium text-foreground">{{ pendingDeleteTitle }}</p>
+      <DialogFooter>
+        <button
+          class="hover-surface flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors"
+          @click="pendingDeleteId = null"
+        >
+          <X class="size-3.5" />
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          class="flex items-center gap-1 rounded-md bg-destructive px-3 py-1.5 text-sm font-medium text-destructive-foreground transition-opacity hover:opacity-90"
+          @click="confirmDelete"
+        >
+          <Trash2 class="size-3.5" />
+          {{ t('chat.delete') }}
+        </button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>

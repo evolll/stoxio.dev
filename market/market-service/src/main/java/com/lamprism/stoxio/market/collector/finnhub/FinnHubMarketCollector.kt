@@ -8,7 +8,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
@@ -16,7 +17,7 @@ import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 
 /**
- * Collects US stock quotes from FinnHub, the highest-priority source for [InstrumentType.STOCK_US].
+ * Collects US stock quotes from FinnHub, the highest-priority source for US stocks.
  *
  * FinnHub gives native USD realtime quotes, which is cleaner and timelier than routing US tickers
  * through the Chinese EastMoney/Tencent path. It is ordered ahead of EastMoney so a US quote prefers
@@ -42,28 +43,28 @@ class FinnHubMarketCollector(
 
     override val sourceName: String get() = SOURCE_NAME
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
-        return type == InstrumentType.STOCK_US && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
+        return type == InstrumentType.STOCK && region == Region.US && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return false
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val apiKey = apiKey() ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val body = client.getQuote(id.code, apiKey)
         if (body == null) {
             healthMonitor.recordFailure(SOURCE_NAME)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val quote = parser.parseQuote(id.code, body)
-        if (quote == null) {
+        val result = parser.parseQuote(id.code, body)
+        if (result == null) {
             healthMonitor.recordFailure(SOURCE_NAME)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
         healthMonitor.recordSuccess(SOURCE_NAME)
-        return quote
+        return result
     }
 
     override fun fetchCandles(

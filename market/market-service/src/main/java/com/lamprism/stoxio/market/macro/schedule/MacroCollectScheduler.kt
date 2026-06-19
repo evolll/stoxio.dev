@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.macro.schedule
 
-import com.lamprism.stoxio.common.data.ResourceIdGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
@@ -8,12 +7,10 @@ import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.collector.MacroCollectorRegistry
 import com.lamprism.stoxio.market.macro.persistence.MacroDataEntity.Companion.toEntity
 import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
-import com.lamprism.stoxio.market.macro.persistence.MacroDataResourceKind
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Periodically refreshes stored macro-economic data for every configured region and indicator.
@@ -30,15 +27,16 @@ import org.springframework.transaction.annotation.Transactional
 class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
-    private val resourceIdGenerator: ResourceIdGenerator,
     private val configProvider: ConfigProvider,
     private val macroConfigKeys: MacroConfigKeys,
 ) {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
 
+    // Deliberately NOT @Transactional: it makes blocking upstream calls (collector.fetch) for every
+    // region/indicator pair, so one transaction around the whole run would pin a JDBC connection for
+    // its entire duration. Each store() save commits on its own. Mirrors MarketCollectScheduler.
     @Scheduled(cron = "\${market.macro.collect.cron:0 0 6 * * ?}")
-    @Transactional
     fun collect() {
         val regions = configProvider[macroConfigKeys.regions, MacroConfigKeys.DEFAULT_REGIONS]
             .mapNotNull { resolveRegion(it) }
@@ -61,9 +59,7 @@ class MacroCollectScheduler(
     }
 
     private fun store(point: MacroDataPoint) {
-        // The resource id is generated here because the macro domain model has no natural identifier.
-        val resourceId = resourceIdGenerator.nextId(MacroDataResourceKind)
-        macroDataRepository.saveMacroData(point.toEntity(resourceId))
+        macroDataRepository.saveMacroData(point.toEntity())
     }
 
     private fun resolveRegion(name: String): MacroRegion? =

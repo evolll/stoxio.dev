@@ -3,12 +3,11 @@
 import {computed, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
-import {Sparkles, Star} from 'lucide-vue-next'
+import {Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {BoardItem, CalendarPoint, Candle, FundHolding, FundValuation, NewsItem, Position, Quote} from '@/lib/types'
+import type {BoardItem, CalendarPoint, Candle, FundHolding, FundValuation, Instrument, NewsItem, Position, Quote} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
-import {useChatStore} from '@/stores/chat'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
@@ -23,6 +22,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import {Badge} from '@/components/ui/badge'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
 import {splitInstrumentId} from '@/lib/instrument'
 
@@ -30,13 +30,17 @@ const props = defineProps<{ instrumentId: string }>()
 const router = useRouter()
 const { t } = useI18n()
 const prefs = usePrefsStore()
-const chat = useChatStore()
 
 const quote = ref<Quote | null>(null)
+const instrument = ref<Instrument | null>(null)
 const candles = ref<Candle[]>([])
 const news = ref<NewsItem[]>([])
 const position = ref<Position | null>(null)
-const calendarPoints = ref<CalendarPoint[]>([])
+// Calendar points accumulate by date so paging the day-view heatmap into history adds months
+// without dropping ones already loaded. Week/month/year periods need server-side aggregation, so
+// those refetch-and-replace instead of accumulating (see loadCalendar).
+const calendarMap = ref<Map<string, CalendarPoint>>(new Map())
+const calendarPoints = computed(() => Array.from(calendarMap.value.values()))
 const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
 const loading = ref(false)
 const fundHoldings = ref<FundHolding[]>([])
@@ -44,11 +48,27 @@ const fundValuation = ref<FundValuation | null>(null)
 const boards = ref<BoardItem[]>([])
 
 // A fund is priced by NAV and has disclosed constituents, so it gets its own valuation and holdings
-// sections instead of the generic OHLCV statistics.
-const isFund = computed(() => splitInstrumentId(props.instrumentId).type === 'FUND')
+// sections instead of the generic OHLCV statistics. Exchange-traded funds are typed ETF and
+// off-exchange ones FUND, so both count here.
+const isFund = computed(() => ['FUND', 'ETF'].includes(splitInstrumentId(props.instrumentId).type))
+
+// Quotes carry no name; the instrument's display name comes from the instrument record.
+const displayName = computed(() => instrument.value?.name ?? splitInstrumentId(props.instrumentId).code)
+
+// "Boards" (申万/行业/概念) only exist for A-shares and funds/ETFs (the latter inferred from
+// constituents). For markets without a board concept (e.g. US equities) we hide the section
+// entirely rather than show a misleading empty state.
+const hasBoardConcept = computed(() => {
+  const split = splitInstrumentId(props.instrumentId)
+  // A-share stocks have boards directly; funds/ETFs infer theirs from constituents. Other markets
+  // (e.g. US equities) have no board concept, so the section is hidden rather than shown empty.
+  return (split.type === 'STOCK' && split.region === 'CN') || split.type === 'FUND' || split.type === 'ETF'
+})
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
+  // Different granularity can't share the day-keyed accumulation; start fresh on switch.
+  calendarMap.value = new Map()
   loadCalendar()
 }
 const error = ref('')
@@ -63,20 +83,21 @@ async function load() {
   error.value = ''
   watchSaved.value = false
   try {
-    const [q, c, n, positions, cal, b] = await Promise.all([
+    const [q, c, n, positions, b, inst] = await Promise.all([
       marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
       marketApi.candles(props.instrumentId, 60).catch(() => []),
       newsApi.bySymbol(props.instrumentId, 8).catch(() => []),
       portfolioApi.positions().catch(() => []),
-      marketApi.calendar(props.instrumentId, 90, calendarPeriod.value).catch(() => []),
       marketApi.instrumentBoards(props.instrumentId).catch(() => []),
+      marketApi.instrument(props.instrumentId).catch(() => null),
     ])
     quote.value = q
+    instrument.value = inst
     candles.value = c ?? []
     news.value = n ?? []
     position.value = positions?.find((p) => p.instrumentId === props.instrumentId) ?? null
-    calendarPoints.value = cal ?? []
     boards.value = b ?? []
+    // Calendar is loaded by GainLossCalendar's mount-time navigate emit, not here.
     await loadFund()
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('instrument.loadFailed')
@@ -91,10 +112,9 @@ async function loadFund() {
     fundValuation.value = null
     return
   }
-  const code = splitInstrumentId(props.instrumentId).code
   const [holdings, valuation] = await Promise.all([
-    marketApi.fundHoldings(code).catch(() => []),
-    marketApi.fundValuation(code).catch(() => null),
+    marketApi.fundHoldings(props.instrumentId).catch(() => []),
+    marketApi.fundValuation(props.instrumentId).catch(() => null),
   ])
   fundHoldings.value = holdings ?? []
   fundValuation.value = valuation
@@ -107,9 +127,24 @@ async function addWatch() {
   } catch { /* Non-fatal */ }
 }
 
-async function loadCalendar() {
-  const limit = 120
-  calendarPoints.value = await marketApi.calendar(props.instrumentId, limit, calendarPeriod.value).catch(() => [])
+// Fetches one navigated window. For the day heatmap we page into history and accumulate by date;
+// for week/month/year the server aggregates the recent window, so we replace rather than merge.
+async function loadCalendar(start?: string, end?: string) {
+  if (calendarPeriod.value === 'day' && start && end) {
+    const points = await marketApi.calendar(props.instrumentId, 120, 'day', start, end).catch(() => [])
+    const next = new Map(calendarMap.value)
+    for (const p of points) {
+      next.set(p.date, p)
+    }
+    calendarMap.value = next
+    return
+  }
+  const points = await marketApi.calendar(props.instrumentId, 120, calendarPeriod.value).catch(() => [])
+  calendarMap.value = new Map(points.map((p) => [p.date, p]))
+}
+
+function onCalendarNavigate(payload: { start: string; end: string }) {
+  loadCalendar(payload.start, payload.end)
 }
 
 function openTrade(side: 'buy' | 'sell') {
@@ -125,15 +160,12 @@ async function confirmRemove() {
   } catch { /* Non-fatal */ }
 }
 
-function askAdvisor() {
-  const name = quote.value?.name ?? props.instrumentId
-  const context = `${name} (${props.instrumentId})`
-  chat.submit(t('instrument.analyzePrompt', { name }), context)
-  router.push({ name: 'agent' })
-}
-
 function openSymbol(instrumentId: string) {
   router.push({ name: 'instrument', params: { instrumentId } })
+}
+
+function openBoard(board: BoardItem) {
+  router.push({ name: 'board', params: { boardId: board.id }, query: { name: board.name } })
 }
 
 const latestCandle = computed(() => candles.value.length ? candles.value[candles.value.length - 1] : null)
@@ -145,6 +177,8 @@ const positionCurrency = computed(
 )
 
 watch(() => props.instrumentId, load)
+// Re-fetch when the display currency changes so prices/values reflect the new currency immediately.
+watch(() => prefs.displayCurrency, load)
 onMounted(load)
 </script>
 
@@ -162,19 +196,29 @@ onMounted(load)
       </div>
 
       <template v-else>
+        <!-- Action bar: top-right actions (watchlist). The AI-analysis entry moved to the global
+             Ask bar (context-aware); the title row stays clean with just code + type. -->
+        <div class="mb-4 flex items-center justify-end">
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button variant="outline" size="sm" :disabled="watchSaved" @click="addWatch">
+                <Star class="size-4" :class="{ 'fill-primary text-primary': watchSaved }" />
+                {{ watchSaved ? t('instrument.watching') : t('instrument.addToWatchlist') }}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {{ watchSaved ? t('instrument.watching') : t('instrument.addToWatchlist') }}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
         <!-- ═══ Centered hero ═══ -->
         <div class="mb-8 text-center">
           <div class="flex items-center justify-center gap-2">
             <h1 class="font-display text-3xl font-bold tracking-tight text-foreground">{{ splitInstrumentId(instrumentId).code }}</h1>
             <Badge v-if="splitInstrumentId(instrumentId).type" variant="secondary" class="text-xs">{{ splitInstrumentId(instrumentId).type }}</Badge>
-            <Button variant="ghost" size="icon-sm" :disabled="watchSaved" @click="addWatch">
-              <Star class="size-5" :class="{ 'fill-primary text-primary': watchSaved }" />
-            </Button>
-            <Button variant="ghost" size="icon-sm" :title="t('instrument.askAi')" @click="askAdvisor">
-              <Sparkles class="size-5" />
-            </Button>
           </div>
-          <p class="mt-1 text-base text-muted-foreground">{{ quote?.name ?? '—' }}</p>
+          <p class="mt-1 text-base text-muted-foreground">{{ displayName }}</p>
           <div class="mt-4 flex items-baseline justify-center gap-3">
             <span class="text-hero text-5xl text-foreground">{{ formatMoney(quote?.last, quoteCurrency) }}</span>
             <span class="text-xl font-semibold tabular-nums" :class="trendClass(quote?.changePercent)">
@@ -185,7 +229,7 @@ onMounted(load)
 
         <!-- Chart (self-loads candles by period + range) -->
         <div class="mb-8">
-          <PriceChart :symbol="instrumentId" :height="400" />
+          <PriceChart :instrument-id="instrumentId" :height="400" />
         </div>
 
         <!-- Position + Stats + News: 2-column on wide screens -->
@@ -264,13 +308,16 @@ onMounted(load)
             </div>
 
             <!-- Boards this instrument belongs to -->
-            <div v-if="boards.length" class="mt-6">
+            <div v-if="hasBoardConcept" class="mt-6">
               <div class="mb-2">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('instrument.boards') }}</span>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <Badge v-for="b in boards" :key="b.id" variant="secondary">{{ b.name }}</Badge>
+              <div v-if="boards.length" class="flex flex-wrap gap-2">
+                <button v-for="b in boards" :key="b.id" @click="openBoard(b)">
+                  <Badge variant="secondary" class="cursor-pointer hover:bg-secondary/80">{{ b.name }}</Badge>
+                </button>
               </div>
+              <p v-else class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
             </div>
 
             <!-- Fund valuation: official NAV/estimate vs self-computed constituent estimate -->
@@ -305,24 +352,43 @@ onMounted(load)
               </div>
             </div>
 
-            <!-- Fund constituents: latest disclosed holdings -->
-            <div v-if="isFund && fundHoldings.length" class="mt-6">
-              <div class="mb-2 flex items-center justify-between">
+            <!-- Fund constituents: latest disclosed holdings, with live price/change, disclosed
+                 weight, and each holding's pull on the fund's intraday estimate (weight × change). -->
+            <div v-if="isFund" class="mt-6">
+              <div class="mb-2 flex items-baseline justify-between">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('instrument.fund.holdings') }}</span>
-                <span class="text-[11px] text-muted-foreground">{{ fundHoldings[0].quarter }}</span>
+                <span v-if="fundHoldings.length" class="flex items-baseline gap-2 text-[11px] text-muted-foreground">
+                  <Badge variant="secondary" class="text-[10px]">
+                    {{ fundHoldings[0].level === 'INTERIM_ANNUAL' ? t('instrument.fund.interimAnnual') : t('instrument.fund.quarterly') }}
+                  </Badge>
+                  <span class="tabular-nums">{{ fundHoldings[0].reportDate }}</span>
+                </span>
               </div>
-              <button
-                v-for="h in fundHoldings"
-                :key="h.instrumentId"
-                class="flex w-full items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-left row-hover"
-                @click="openSymbol(h.instrumentId)"
-              >
-                <div class="min-w-0">
-                  <div class="truncate text-base font-medium text-foreground">{{ h.name }}</div>
-                  <div class="text-xs text-muted-foreground">{{ h.code }}</div>
+              <div v-if="fundHoldings.length" class="overflow-hidden rounded-lg border border-border/60">
+                <!-- Header -->
+                <div class="grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <span>{{ t('instrument.fund.colName') }}</span>
+                  <span class="w-20 text-right">{{ t('instrument.fund.colPrice') }}</span>
+                  <span class="w-16 text-right">{{ t('instrument.fund.colChange') }}</span>
+                  <span class="w-16 text-right">{{ t('instrument.fund.colWeight') }}</span>
                 </div>
-                <span class="text-sm font-semibold tabular-nums text-foreground">{{ formatNumber(h.weightPercent, 2) }}%</span>
-              </button>
+                <!-- Rows -->
+                <button
+                  v-for="h in fundHoldings"
+                  :key="h.instrumentId"
+                  class="grid w-full grid-cols-[1fr_auto_auto_auto] items-baseline gap-4 border-b border-border/40 px-3 py-2 text-left last:border-b-0 row-hover"
+                  @click="openSymbol(h.instrumentId)"
+                >
+                  <div class="min-w-0">
+                    <div class="truncate text-sm font-medium text-foreground">{{ h.name ?? h.code }}</div>
+                    <div class="text-xs text-muted-foreground tabular-nums">{{ h.code }}</div>
+                  </div>
+                  <span class="w-20 text-right text-sm tabular-nums text-foreground">{{ h.lastPrice ? formatMoney(h.lastPrice) : '—' }}</span>
+                  <span class="w-16 text-right text-sm tabular-nums" :class="trendClass(h.changePercent)">{{ formatPercent(h.changePercent) }}</span>
+                  <span class="w-16 text-right text-sm font-semibold tabular-nums text-foreground">{{ formatNumber(h.weightPercent, 2) }}%</span>
+                </button>
+              </div>
+              <p v-else class="text-sm text-muted-foreground">{{ t('instrument.fund.noHoldings') }}</p>
             </div>
 
             <!-- Gain/Loss Calendar -->
@@ -335,7 +401,7 @@ onMounted(load)
               <GainLossCalendar
                 :entries="calendarPoints"
                 :currency="quoteCurrency"
-                @navigate="loadCalendar()"
+                @navigate="onCalendarNavigate"
                 @update:period="onCalendarPeriodChange"
               />
             </div>
@@ -350,8 +416,8 @@ onMounted(load)
     <!-- Trade dialog -->
     <TradeDialog
       v-model:open="showTradeDialog"
-      :symbol="instrumentId"
-      :symbol-name="quote?.name"
+      :instrument-id="instrumentId"
+      :instrument-name="displayName"
       :initial-side="tradeSide"
       :current-price="quote?.last?.amount"
       :current-currency="quote?.last?.currency"

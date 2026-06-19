@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface MacroDataDao extends CommonDao<MacroDataEntity, String> {
+public interface MacroDataDao extends CommonDao<MacroDataEntity, Long> {
 }

@@ -2,7 +2,8 @@ package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Quote
-import java.time.OffsetDateTime
+import com.lamprism.stoxio.market.CollectedQuote
+import java.time.Instant
 import org.springframework.stereotype.Component
 
 /**
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component
 @Component
 class SinaStockQuoteParser {
 
-    fun parseCnQuote(code: String, body: String, currency: String): Quote? {
+    fun parseCnQuote(code: String, body: String, currency: String): CollectedQuote? {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
             return null
@@ -41,20 +42,22 @@ class SinaStockQuoteParser {
         val low = fields[5].toDoubleOrNull() ?: 0.0
         val volume = fields[8].toLongOrNull()
         val changePercent = if (prevClose == 0.0) 0.0 else (last - prevClose) / prevClose * 100.0
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, currency),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+                open = Money.of(open, currency),
+                high = Money.of(high, currency),
+                low = Money.of(low, currency),
+                volume = volume,
+            ),
             name = name,
-            last = Money.of(last, currency),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
-            open = Money.of(open, currency),
-            high = Money.of(high, currency),
-            low = Money.of(low, currency),
-            volume = volume,
         )
     }
 
-    fun parseUsQuote(code: String, body: String): Quote? {
+    fun parseUsQuote(code: String, body: String): CollectedQuote? {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
             return null
@@ -73,16 +76,18 @@ class SinaStockQuoteParser {
         val high = fields[6].toDoubleOrNull() ?: 0.0
         val low = fields[7].toDoubleOrNull() ?: 0.0
         val volume = fields[10].toLongOrNull()
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, USD),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+                open = Money.of(open, USD),
+                high = Money.of(high, USD),
+                low = Money.of(low, USD),
+                volume = volume,
+            ),
             name = name,
-            last = Money.of(last, USD),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
-            open = Money.of(open, USD),
-            high = Money.of(high, USD),
-            low = Money.of(low, USD),
-            volume = volume,
         )
     }
 

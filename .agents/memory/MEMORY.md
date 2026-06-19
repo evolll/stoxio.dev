@@ -9,6 +9,7 @@
 | Project structure & patterns | [project-structure.md](project-structure.md) |
 | Agent design (storage, SSE, tools) | [agent-design.md](agent-design.md) |
 | Market module capabilities | [market-module.md](market-module.md) |
+| Market HTTP client & malformed Content-Type guard | [market-http-client.md](market-http-client.md) |
 | Lampray framework patterns | [lampray-patterns.md](lampray-patterns.md) |
 | Instrument ID & Money type design | [instrument-id-design.md](instrument-id-design.md) |
 | Identifier vocabulary (instrumentId/code/type/symbol) | [identifier-vocabulary.md](identifier-vocabulary.md) |
@@ -19,6 +20,7 @@
 | Macro data region design (CN/US, region-required API) | [macro-region-design.md](macro-region-design.md) |
 | Social sentiment sources (cost/commercial limits, DEFERRED) | [social-sentiment-sources.md](social-sentiment-sources.md) |
 | Market query strategy | [market-query-strategy.md](market-query-strategy.md) |
+| No @Transactional around network I/O (pool exhaustion) | [no-transaction-around-network-io.md](no-transaction-around-network-io.md) |
 | EastMoney captcha (reverse-engineered) | [eastmoney-captcha.md](eastmoney-captcha.md) |
 | Portfolio aggregation, daily-PnL, trading calendar, boards | [portfolio-board-trading-calendar.md](portfolio-board-trading-calendar.md) |
 

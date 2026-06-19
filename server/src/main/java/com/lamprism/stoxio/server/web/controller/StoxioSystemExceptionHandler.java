@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
@@ -93,6 +94,19 @@ public class StoxioSystemExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<HttpResponse<Void>> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
         return buildResponse(WebCommonErrorCode.ERROR_BODY_MISSING, null);
+    }
+
+    @ExceptionHandler(HttpMessageNotWritableException.class)
+    public ResponseEntity<HttpResponse<Void>> handleHttpMessageNotWritableException(HttpMessageNotWritableException e) {
+        // A broken pipe / client abort here means the client closed the connection while we
+        // were still writing the response (e.g. page navigation cancelling a polling request).
+        // The socket is already dead, so there is nothing to write back; log at debug only.
+        if (isClientAbort(e)) {
+            logger.debug("Client disconnected before response was fully written: {}", e.getMessage());
+            return null;
+        }
+        logger.error("Failed to serialize response: {}", e.getMessage(), e);
+        return buildResponse(CommonErrorCode.ERROR_INTERNAL, e.getMessage());
     }
 
     // -- Validation exceptions --
@@ -172,6 +186,11 @@ public class StoxioSystemExceptionHandler {
 
     @ExceptionHandler(IOException.class)
     public ResponseEntity<HttpResponse<Void>> handleIOException(IOException e) {
+        // Broken pipe / connection reset: the client closed the connection. Nothing to write back.
+        if (isClientAbort(e)) {
+            logger.debug("Client disconnected during IO: {}", e.getMessage());
+            return null;
+        }
         logger.warn("IO error: {}", e.toString(), e);
         return buildResponse(CommonErrorCode.ERROR_INTERNAL, e.getMessage());
     }
@@ -186,12 +205,44 @@ public class StoxioSystemExceptionHandler {
         if (e instanceof BeanInstantiationException) {
             throw e;
         }
+        if (isClientAbort(e)) {
+            logger.debug("Client disconnected: {}", e.getMessage());
+            return null;
+        }
         logger.error("Unhandled exception: {}", e.getMessage(), e);
         ErrorCode errorCode = errorCodeFinder.fromThrowable(e);
         return buildResponse(errorCode, e.getMessage());
     }
 
     // -- Helpers --
+
+    /**
+     * Detects whether a throwable was caused by the client closing the connection
+     * (broken pipe, connection reset). These are not server faults: the socket is
+     * already gone, so we must not try to write a response and should not log as ERROR.
+     */
+    private boolean isClientAbort(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            String className = cause.getClass().getName();
+            if (className.endsWith("ClientAbortException")) {
+                return true;
+            }
+            String message = cause.getMessage();
+            if (message != null) {
+                String lower = message.toLowerCase(Locale.ROOT);
+                if (lower.contains("broken pipe")
+                        || lower.contains("connection reset")
+                        || lower.contains("connection reset by peer")
+                        || lower.contains("an established connection was aborted")) {
+                    return true;
+                }
+            }
+            if (cause == cause.getCause()) {
+                break;
+            }
+        }
+        return false;
+    }
 
     private ResponseEntity<HttpResponse<Void>> buildResponse(ErrorCode errorCode, String message) {
         // When the response content type is text/event-stream (SSE endpoint),

@@ -13,8 +13,8 @@ import DateTimePicker from '@/components/DateTimePicker.vue'
 
 const props = defineProps<{
   open: boolean
-  symbol: string
-  symbolName?: string
+  instrumentId: string
+  instrumentName?: string
   initialSide?: 'buy' | 'sell'
   currentPrice?: number
   currentCurrency?: string
@@ -90,7 +90,7 @@ async function submit() {
   priceWarning.value = ''
   try {
     const signedAmount = side.value === 'sell' ? -amt : amt
-    await portfolioApi.trade(props.symbol, {
+    await portfolioApi.trade(props.instrumentId, {
       amount: signedAmount,
       buyTime: tradeDate.value || undefined,
       currency: currency.value || undefined,
@@ -129,7 +129,7 @@ watch(() => props.open, (open) => {
     <DialogContent class="max-w-sm">
       <DialogHeader>
         <DialogTitle>
-          {{ t('trade.title', { symbol: symbolName || symbol }) }}
+          {{ t('trade.title', { symbol: instrumentName || instrumentId }) }}
         </DialogTitle>
       </DialogHeader>
 

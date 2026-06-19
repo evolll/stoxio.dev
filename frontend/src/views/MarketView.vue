@@ -5,7 +5,7 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {Loader2, Plus, Search} from 'lucide-vue-next'
 import {marketApi, portfolioApi} from '@/lib/services'
-import type {Instrument, Quote, WatchlistItem} from '@/lib/types'
+import type {Instrument, Money, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
@@ -13,6 +13,7 @@ import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
 import {Input} from '@/components/ui/input'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table'
 
 const router = useRouter()
@@ -28,7 +29,7 @@ const sentinel = ref<HTMLElement | null>(null)
 const PAGE_SIZE = 30
 let offset = 0
 
-const movers = ref<Quote[]>([])
+const movers = ref<Array<{ instrumentId: string; name: string | null; last: Money; changePercent: number }>>([])
 
 let debounce: ReturnType<typeof setTimeout> | undefined
 
@@ -76,14 +77,22 @@ useInfiniteScroll({
 })
 
 async function loadMovers() {
-  // Movers are derived from the watchlist quotes as a lightweight stand-in.
+  // Movers are derived from the watchlist quotes as a lightweight stand-in. The display name comes
+  // from the watchlist item (quotes no longer carry a name).
   try {
     const items: WatchlistItem[] = (await portfolioApi.watchlist()) ?? []
     const quotes = await Promise.all(
       items.map((item) => marketApi.quote(item.instrumentId, prefs.displayCurrency).catch(() => null)),
     )
-    movers.value = quotes
-      .filter((q): q is Quote => q !== null)
+    movers.value = items
+      .map((item, i) => ({ item, quote: quotes[i] }))
+      .filter((entry): entry is { item: WatchlistItem; quote: Quote } => entry.quote !== null)
+      .map(({ item, quote }) => ({
+        instrumentId: item.instrumentId,
+        name: item.name,
+        last: quote.last,
+        changePercent: quote.changePercent,
+      }))
       .sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent))
   } catch {
     movers.value = []
@@ -103,6 +112,8 @@ async function addWatch(instrumentId: string) {
   }
 }
 
+// Re-fetch movers when the display currency changes so prices reflect the new currency immediately.
+watch(() => prefs.displayCurrency, loadMovers)
 onMounted(loadMovers)
 </script>
 
@@ -150,9 +161,14 @@ onMounted(loadMovers)
                 <TableCell class="text-muted-foreground">{{ r.name }}</TableCell>
                 <TableCell><Badge variant="secondary">{{ r.type }}</Badge></TableCell>
                 <TableCell class="text-right">
-                  <Button variant="ghost" size="icon-sm" @click.stop="addWatch(r.id)">
-                    <Plus class="size-4" />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger as-child>
+                      <Button variant="ghost" size="icon-sm" :aria-label="t('instrument.addToWatchlist')" @click.stop="addWatch(r.id)">
+                        <Plus class="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{{ t('instrument.addToWatchlist') }}</TooltipContent>
+                  </Tooltip>
                 </TableCell>
               </TableRow>
               <TableRow v-if="!results.length && !searching">
@@ -182,7 +198,7 @@ onMounted(loadMovers)
           <button
             v-for="m in movers"
             :key="m.instrumentId"
-            class="flex w-full items-center justify-between rounded-md px-2 py-2 text-left hover:bg-accent"
+            class="row-hover flex w-full items-center justify-between rounded-md px-2 py-2 text-left"
             @click="open(m.instrumentId)"
           >
             <div>

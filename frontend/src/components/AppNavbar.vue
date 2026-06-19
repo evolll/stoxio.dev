@@ -97,6 +97,7 @@ function logout() {
     <!-- Search trigger -->
     <button
       class="ml-4 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+      :aria-label="t('market.searchPlaceholder')"
       @click="openSearch"
     >
       <Search class="size-3.5" />
@@ -125,7 +126,7 @@ function logout() {
       <!-- Settings dropdown -->
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="icon-sm">
+          <Button variant="ghost" size="icon-sm" :aria-label="t('nav.settings')">
             <Settings class="size-4" />
           </Button>
         </DropdownMenuTrigger>

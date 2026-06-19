@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector.yahoo
 
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 
 /**
  * Maps a unified instrument code to the symbol Yahoo Finance expects, and back again.
@@ -16,15 +17,17 @@ import com.lamprism.stoxio.market.InstrumentType
 object YahooSymbolFormat {
 
     /**
-     * Returns the Yahoo symbol for [code] of the given [type], or null when Yahoo cannot serve it.
+     * Returns the Yahoo symbol for [code] of the given [type] in [region], or null when Yahoo cannot
+     * serve it. Only a US stock passes through as a plain ticker; a stock in another region returns
+     * null.
      */
-    fun format(code: String, type: InstrumentType): String? {
+    fun format(code: String, type: InstrumentType, region: Region): String? {
         val trimmed = code.trim()
         if (trimmed.isEmpty()) {
             return null
         }
         return when (type) {
-            InstrumentType.STOCK_US -> trimmed.uppercase()
+            InstrumentType.STOCK -> if (region == Region.US) trimmed.uppercase() else null
             InstrumentType.CRYPTO -> formatCrypto(trimmed)
             InstrumentType.INDEX -> formatIndex(trimmed)
             else -> null

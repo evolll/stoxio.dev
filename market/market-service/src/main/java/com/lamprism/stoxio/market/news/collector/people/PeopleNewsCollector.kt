@@ -4,7 +4,7 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import java.time.OffsetDateTime
+import java.time.Instant
 import java.time.ZoneOffset
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -75,16 +75,16 @@ class PeopleNewsCollector(
         else first.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
     }
 
-    private fun parsePublishedAtFromUrl(url: String): OffsetDateTime {
+    private fun parsePublishedAtFromUrl(url: String): Instant {
         val match = DATE_PATTERN.find(url)
         if (match != null) {
             val (year, monthDay) = match.destructured
             return runCatching {
                 val dateStr = "$year-${monthDay.substring(0, 2)}-${monthDay.substring(2, 4)}"
-                java.time.LocalDate.parse(dateStr).atStartOfDay().atOffset(ZoneOffset.ofHours(8))
-            }.getOrElse { OffsetDateTime.now() }
+                java.time.LocalDate.parse(dateStr).atStartOfDay().atOffset(ZoneOffset.ofHours(8)).toInstant()
+            }.getOrElse { Instant.now() }
         }
-        return OffsetDateTime.now()
+        return Instant.now()
     }
 
     private data class ChannelConfig(

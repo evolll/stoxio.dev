@@ -235,6 +235,17 @@
   [class*="shadow"] {
     box-shadow: none !important;
   }
+
+  /* Tailwind v4 dropped the UA `cursor: pointer` on buttons, so clickable
+     elements no longer show the hand cursor. Restore it globally for every
+     interactive element that isn't disabled. A component may still opt out
+     with an explicit `cursor-*` utility (higher specificity wins). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  label[for],
+  summary {
+    cursor: pointer;
+  }
 }
 
 /* ═══════════════════════════════════════════
@@ -320,12 +331,56 @@
   opacity: 0;
 }
 
-/* Subtle row hover for tables */
+/* Unified hover language. Two classes cover every clickable surface so hover styling stays
+   consistent instead of each call site inventing its own bg-muted / bg-accent / border mix.
+   - .row-hover: full-width clickable rows, list items, nav entries, dropdown options — accent tint.
+   - .hover-surface: small clickable controls (icon buttons, collapse headers, chips, pager arrows)
+     — accent tint plus accent-foreground text, replacing the scattered bg-muted + text-foreground.
+   Links keep hover:underline, Buttons keep their variant hovers, CTA cards keep border-primary. */
 .row-hover {
   transition: background-color 0.15s ease;
 }
 .row-hover:hover {
   background-color: var(--accent);
+}
+
+.hover-surface {
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.hover-surface:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* Calendar / date-grid cell hover. Cells may carry trend-colored backgrounds (red gains / green
+   losses), so hover can't swap the background color (that would erase the trend tint) nor use accent
+   (itself red). Instead an ::after overlay lays a neutral foreground-tinted wash on top — a real
+   background change that darkens in light mode / lightens in dark mode, reads on colored and plain
+   cells alike, and never clashes with red/green. No ring/border: hover is purely a background shift,
+   matching .row-hover / .hover-surface. */
+.cell-hover {
+  position: relative;
+  transition: background-color 0.12s ease;
+}
+.cell-hover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: transparent;
+  transition: background-color 0.12s ease;
+  pointer-events: none;
+}
+.cell-hover:hover:not(:disabled)::after,
+.cell-hover:focus-visible::after {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.dark .cell-hover:hover:not(:disabled)::after,
+.dark .cell-hover:focus-visible::after {
+  background-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.cell-hover:focus-visible {
+  outline: none;
 }
 
 /* Trend text — use with text-[var(--trend-up)] */
@@ -367,4 +422,170 @@
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
   border-radius: var(--radius-sm);
+}
+
+/* ═══════════════════════════════════════════
+   Markdown prose — shared by chat answers and news bodies
+   ───────────────────────────────────────────
+   One rendered-content style for every markdown surface (assistant messages,
+   inline directive prose, news article bodies). Sizing is em-relative so it
+   adapts to the parent's text size; colors reference the design tokens
+   directly (var(--token), never hsl(var(--token)) since tokens are hex).
+   ═══════════════════════════════════════════ */
+.md-prose {
+  line-height: 1.7;
+  word-break: break-word;
+}
+.md-prose > :first-child {
+  margin-top: 0;
+}
+.md-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.md-prose p {
+  margin: 0 0 0.75em;
+}
+
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 1.4em 0 0.5em;
+}
+.md-prose h1 { font-size: 1.35em; }
+.md-prose h2 { font-size: 1.2em; }
+.md-prose h3 { font-size: 1.05em; }
+.md-prose h4 { font-size: 1em; }
+
+.md-prose ul,
+.md-prose ol {
+  margin: 0 0 0.75em;
+  padding-left: 1.4em;
+}
+.md-prose ul { list-style-type: disc; }
+.md-prose ol { list-style-type: decimal; }
+.md-prose li {
+  margin-bottom: 0.3em;
+}
+.md-prose li::marker {
+  color: var(--muted-foreground);
+}
+.md-prose li > ul,
+.md-prose li > ol {
+  margin-top: 0.3em;
+}
+
+.md-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: opacity 0.15s ease;
+}
+.md-prose a:hover {
+  opacity: 0.75;
+}
+/* External links open in a new tab (target="_blank"): append a small ↗ glyph as
+   an affordance, matching the ExternalLink icon used elsewhere in the app. */
+.md-prose a[target="_blank"]::after {
+  content: "↗";
+  display: inline-block;
+  margin-left: 0.15em;
+  font-size: 0.8em;
+  opacity: 0.6;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.md-prose strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.md-prose em {
+  font-style: italic;
+}
+
+.md-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.md-prose pre {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.875em 1em;
+  margin: 0 0 0.75em;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.md-prose pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8em;
+}
+
+.md-prose blockquote {
+  margin: 0 0 0.75em;
+  padding: 0.1em 0 0.1em 0.9em;
+  border-left: 3px solid var(--primary);
+  color: var(--muted-foreground);
+}
+.md-prose blockquote p {
+  margin-bottom: 0.4em;
+}
+
+/* Tables: tabular nums for the financial data they usually carry, muted header,
+   subtle row separators, horizontal scroll on overflow via the wrapper below. */
+.md-prose .md-table-wrap {
+  overflow-x: auto;
+  margin: 0 0 0.75em;
+  border-radius: var(--radius-md);
+}
+.md-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+.md-prose thead th {
+  background: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  color: var(--foreground);
+}
+.md-prose th,
+.md-prose td {
+  border: 1px solid var(--border);
+  padding: 0.45em 0.7em;
+}
+.md-prose tbody tr {
+  transition: background-color 0.15s ease;
+}
+.md-prose tbody tr:hover {
+  background: var(--accent);
+}
+
+.md-prose hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.25em 0;
+}
+
+.md-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  margin: 1em 0;
 }

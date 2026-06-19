@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {Loader2} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
 import type {CalendarPoint} from '@/lib/types'
 import {splitInstrumentId} from '@/lib/instrument'
@@ -17,24 +16,33 @@ const emit = defineEmits<{ open: [instrumentId: string] }>()
 
 const { t } = useI18n()
 const split = computed(() => splitInstrumentId(props.instrumentId))
-const entries = ref<CalendarPoint[]>([])
+// Accumulate points by date across navigation: paging to an earlier month adds its days without
+// dropping months already loaded, so flipping back and forth never loses data.
+const entryMap = ref<Map<string, CalendarPoint>>(new Map())
+const entries = computed(() => Array.from(entryMap.value.values()))
 const currency = ref<string | undefined>(undefined)
-const loading = ref(true)
 
-async function load() {
-  loading.value = true
-  try {
-    const points = (await marketApi.calendar(props.instrumentId, 365)) ?? []
-    entries.value = points
-    currency.value = points[0]?.currency
-  } catch {
-    entries.value = []
-  } finally {
-    loading.value = false
+function mergePoints(points: CalendarPoint[]) {
+  const next = new Map(entryMap.value)
+  for (const p of points) {
+    next.set(p.date, p)
   }
+  entryMap.value = next
 }
 
-onMounted(load)
+// GainLossCalendar emits navigate on mount (current month) and on every page/jump, so all fetching
+// flows through here as date ranges — no separate initial load.
+async function onNavigate({ start, end }: { start: string; end: string }) {
+  try {
+    const points = (await marketApi.calendar(props.instrumentId, 120, 'day', start, end)) ?? []
+    if (!currency.value) {
+      currency.value = points[0]?.currency
+    }
+    mergePoints(points)
+  } catch {
+    // ignore fetch errors; keep whatever is already loaded
+  }
+}
 </script>
 
 <template>
@@ -47,10 +55,7 @@ onMounted(load)
         <Badge v-if="split.type" variant="outline" class="text-[10px]">{{ split.type }}</Badge>
         <span class="text-xs text-muted-foreground">{{ t('market.calendar') }}</span>
       </div>
-      <div v-if="loading" class="flex h-[200px] items-center justify-center">
-        <Loader2 class="size-5 animate-spin text-muted-foreground" />
-      </div>
-      <GainLossCalendar v-else :entries="entries" :currency="currency" />
+      <GainLossCalendar :entries="entries" :currency="currency" @navigate="onNavigate" />
     </CardContent>
   </Card>
 </template>

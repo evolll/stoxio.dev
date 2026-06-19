@@ -2,6 +2,7 @@ import {defineStore} from 'pinia'
 import {computed, ref} from 'vue'
 import {authApi, userApi} from '@/lib/services'
 import {getStoredToken, setStoredToken} from '@/lib/api'
+import {userEventStream} from '@/lib/services/events.service'
 import type {AuthResult, LoginRequest, RegisterRequest, UserRole, UserVo} from '@/lib/types'
 
 const USER_KEY = 'stoxio_user'
@@ -66,6 +67,8 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     setStoredToken(null)
     localStorage.removeItem(USER_KEY)
+    // Tear down the per-user event stream so it does not keep reconnecting unauthenticated.
+    userEventStream.stop()
   }
 
   return { token, user, isAuthenticated, isAdmin, login, register, refreshUser, logout }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Compact index board showing major A-share, US, and HK indices.
 // Fetches quotes in parallel and renders a grid of clickable items.
-import {onMounted, ref} from 'vue'
+import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {RouterLink} from 'vue-router'
 import {TrendingDown, TrendingUp} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
 import type {Quote} from '@/lib/types'
@@ -11,17 +11,16 @@ import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
-const router = useRouter()
 const prefs = usePrefsStore()
 
 const INDICES = [
-  { id: 'INDEX.000001', label: '上证' },
-  { id: 'INDEX.399001', label: '深证' },
-  { id: 'INDEX.399006', label: '创业板' },
-  { id: 'INDEX.DJIA', label: '道琼斯' },
-  { id: 'INDEX.NDX', label: '纳斯达克' },
-  { id: 'INDEX.SPX', label: '标普500' },
-  { id: 'INDEX.HSI', label: '恒生' },
+  { id: 'INDEX.CN.000001', label: '上证' },
+  { id: 'INDEX.CN.399001', label: '深证' },
+  { id: 'INDEX.CN.399006', label: '创业板' },
+  { id: 'INDEX.US.DJIA', label: '道琼斯' },
+  { id: 'INDEX.US.NDX', label: '纳斯达克' },
+  { id: 'INDEX.US.SPX', label: '标普500' },
+  { id: 'INDEX.HK.HSI', label: '恒生' },
 ]
 
 interface IndexItem {
@@ -33,7 +32,8 @@ interface IndexItem {
 const items = ref<IndexItem[]>([])
 const loading = ref(true)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
   try {
     const quotes = await Promise.all(
       INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
@@ -42,11 +42,11 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
-
-function openIndex(id: string) {
-  router.push({ name: 'instrument', params: { instrumentId: id } })
 }
+
+onMounted(load)
+// Indices keep their native currency on display, but re-fetch on currency change for consistency.
+watch(() => prefs.displayCurrency, load)
 </script>
 
 <template>
@@ -60,11 +60,11 @@ function openIndex(id: string) {
       <div v-for="i in 6" :key="i" class="skeleton h-14 rounded-lg" />
     </div>
     <div v-else class="grid grid-cols-2 gap-2">
-      <button
+      <RouterLink
         v-for="item in items"
         :key="item.id"
-        class="flex flex-col items-start rounded-lg bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50"
-        @click="openIndex(item.id)"
+        :to="{ name: 'instrument', params: { instrumentId: item.id } }"
+        class="row-hover flex flex-col items-start rounded-lg bg-muted/30 px-3 py-2 text-left transition-colors"
       >
         <span class="truncate text-[10px] font-medium text-muted-foreground">{{ item.label }}</span>
         <div class="mt-0.5 flex items-baseline gap-1.5">
@@ -81,7 +81,7 @@ function openIndex(id: string) {
             {{ formatPercent(item.quote.changePercent) }}
           </span>
         </div>
-      </button>
+      </RouterLink>
     </div>
   </div>
 </template>

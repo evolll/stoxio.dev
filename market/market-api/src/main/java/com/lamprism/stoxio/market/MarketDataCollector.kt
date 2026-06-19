@@ -19,19 +19,22 @@ import java.time.LocalDate
 interface MarketDataCollector {
 
     /**
-     * Whether this collector can serve quotes for the given instrument type.
+     * Whether this collector can serve quotes for the given asset [type] in [region]. Both dimensions
+     * matter: a source may serve, say, US stocks but not Chinese ones, which the type alone (STOCK)
+     * can no longer express.
      */
-    fun supportsQuote(type: InstrumentType): Boolean
+    fun supportsQuote(type: InstrumentType, region: Region): Boolean
 
     /**
-     * Whether this collector can serve candles for the given instrument type.
+     * Whether this collector can serve candles for the given asset [type] in [region].
      */
-    fun supportsCandles(type: InstrumentType): Boolean
+    fun supportsCandles(type: InstrumentType, region: Region): Boolean
 
     /**
-     * Fetches the latest price snapshot for [id].
+     * Fetches the latest price snapshot for [id], together with the instrument's name parsed from the
+     * same response (see [CollectedQuote]).
      */
-    fun fetchQuote(id: InstrumentId): Quote
+    fun fetchQuote(id: InstrumentId): CollectedQuote
 
     /**
      * Fetches the latest quotes for many instruments at once, returning a map keyed by each
@@ -43,7 +46,7 @@ interface MarketDataCollector {
      * (EastMoney's `ulist.np`) override this to issue a single request, which is what lets the
      * scheduler refresh a whole watchlist with one upstream call per source instead of one per symbol.
      */
-    fun fetchQuotes(ids: List<InstrumentId>): Map<String, Quote> =
+    fun fetchQuotes(ids: List<InstrumentId>): Map<String, CollectedQuote> =
         ids.mapNotNull { id ->
             runCatching { id.canonical to fetchQuote(id) }.getOrNull()
         }.toMap()

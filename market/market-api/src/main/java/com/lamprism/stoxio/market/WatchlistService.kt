@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market
 
 /**
- * Manages the global instrument watchlist (symbols the system tracks for data collection).
+ * Manages the global instrument watchlist (instruments the system tracks for data collection).
  * Distinct from the per-user portfolio watchlist in the portfolio module.
  *
  * @author RollW
@@ -14,18 +14,18 @@ interface WatchlistService {
     fun listAll(): List<Instrument>
 
     /**
-     * Adds an instrument to the watchlist. If the symbol already exists, returns the existing
+     * Adds an instrument to the watchlist. If the instrument already exists, returns the existing
      * entry without modification.
      */
     fun add(instrument: Instrument): Instrument
 
     /**
      * Marks the instrument with canonical [instrumentId] as watched so the scheduler collects it,
-     * creating the row from [type] and [name] when it is not yet stored. Used when a position is
-     * opened: a held instrument must be collected even if the user never added it explicitly.
-     * Idempotent and never downgrades an already watched row.
+     * creating the row from the id (which carries type and region) and [name] when it is not yet
+     * stored. Used when a position is opened: a held instrument must be collected even if the user
+     * never added it explicitly. Idempotent and never downgrades an already watched row.
      */
-    fun markWatched(instrumentId: String, type: InstrumentType, name: String)
+    fun markWatched(instrumentId: InstrumentId, name: String)
 
     /**
      * Lands discovered instruments into storage without watching them, so search and resolve can be
@@ -35,7 +35,7 @@ interface WatchlistService {
     fun landDiscovered(instruments: List<Instrument>)
 
     /**
-     * Removes an instrument from the watchlist by symbol. No-op if the symbol is not watched.
+     * Removes an instrument from the watchlist by canonical id. No-op if the instrument is not watched.
      */
-    fun remove(symbol: String)
+    fun remove(instrumentId: InstrumentId)
 }

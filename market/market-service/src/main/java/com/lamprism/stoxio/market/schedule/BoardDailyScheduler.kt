@@ -3,7 +3,6 @@ package com.lamprism.stoxio.market.schedule
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.collector.board.EastMoneyBoardQuoteClient
 import com.lamprism.stoxio.market.persistence.BoardDailyEntity
-import com.lamprism.stoxio.market.persistence.BoardDailyId
 import com.lamprism.stoxio.market.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.persistence.BoardRepository
 import java.time.LocalDate
@@ -51,12 +50,11 @@ class BoardDailyScheduler(
     }
 
     private fun storeClose(boardId: String, sourceCode: String, date: LocalDate) {
-        val quote = responseParser.parseQuote(sourceCode, boardQuoteClient.getQuote(sourceCode))
+        val quote = responseParser.parseQuote(sourceCode, boardQuoteClient.getQuote(sourceCode)).quote
         if (quote.last.amount.signum() == 0) {
             return
         }
-        val id = BoardDailyId(boardId, date)
-        val entity = boardDailyRepository.findById(id).orElse(null) ?: BoardDailyEntity()
+        val entity = boardDailyRepository.findByBoardAndDate(boardId, date) ?: BoardDailyEntity()
         entity.boardId = boardId
         entity.date = date
         entity.closeValue = quote.last.amount

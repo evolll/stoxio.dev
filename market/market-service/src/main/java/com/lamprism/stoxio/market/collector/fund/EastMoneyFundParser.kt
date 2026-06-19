@@ -3,9 +3,9 @@ package com.lamprism.stoxio.market.collector.fund
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
 import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
@@ -42,17 +42,19 @@ class EastMoneyFundParser(
      * The latest NAV (dwjz) is the quote's last price so a fund returns a non-zero value where the
      * equities quote path returned zero. A blank or malformed body yields a zero quote.
      */
-    fun parseQuote(code: String, body: String): Quote {
+    fun parseQuote(code: String, body: String): CollectedQuote {
         val node = readJsonpObject(body) ?: return zeroQuote(code)
         val last = node.path("dwjz").asString("").toDoubleOrNull() ?: 0.0
         val changePercent = node.path("gszzl").asString("").toDoubleOrNull() ?: 0.0
         val name = node.path("name").asString("").ifEmpty { code }
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, CNY),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+            ),
             name = name,
-            last = Money.of(last, CNY),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
         )
     }
 
@@ -144,13 +146,15 @@ class EastMoneyFundParser(
         return runCatching { objectMapper.readTree(json) }.getOrNull()
     }
 
-    private fun zeroQuote(code: String): Quote {
-        return Quote(
-            instrumentId = code,
+    private fun zeroQuote(code: String): CollectedQuote {
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(0.0, CNY),
+                changePercent = 0.0,
+                timestamp = Instant.now(),
+            ),
             name = code,
-            last = Money.of(0.0, CNY),
-            changePercent = 0.0,
-            timestamp = OffsetDateTime.now(),
         )
     }
 

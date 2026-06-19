@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector.stooq
 
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 
 /**
  * Maps a unified instrument code to the symbol Stooq expects.
@@ -13,13 +14,13 @@ import com.lamprism.stoxio.market.InstrumentType
  */
 object StooqSymbolFormat {
 
-    fun format(code: String, type: InstrumentType): String? {
+    fun format(code: String, type: InstrumentType, region: Region): String? {
         val trimmed = code.trim()
         if (trimmed.isEmpty()) {
             return null
         }
-        return when (type) {
-            InstrumentType.STOCK_US -> "${trimmed.lowercase()}.us"
+        return when {
+            type == InstrumentType.STOCK && region == Region.US -> "${trimmed.lowercase()}.us"
             else -> null
         }
     }

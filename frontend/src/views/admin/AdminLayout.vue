@@ -108,7 +108,7 @@ function logout() {
         <div class="flex items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button variant="ghost" size="icon-sm">
+              <Button variant="ghost" size="icon-sm" :aria-label="t('nav.settings')">
                 <Settings class="size-4" />
               </Button>
             </DropdownMenuTrigger>

@@ -16,7 +16,9 @@ import org.springframework.web.client.RestClient
  *   Data_netWorthTrend array is the full NAV history, used for the NAV chart.
  *
  * Both return JavaScript text rather than JSON, so the bodies are fetched as plain strings and the
- * payload is extracted by [EastMoneyFundParser].
+ * payload is extracted by [EastMoneyFundParser]. (The estimate host sometimes sends a malformed
+ * `Content-Type` like `application/javascript; charset=UTF-8,gbk`; that is neutralized centrally by
+ * the response interceptor in MarketHttpConfiguration, so reads here stay simple.)
  *
  * @author RollW
  */

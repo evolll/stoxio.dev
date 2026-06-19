@@ -21,10 +21,11 @@ import tools.jackson.databind.ObjectMapper
  *  6. [TrajectoryBuilder] synthesizes a human-like drag track.
  *  7. The plaintext (`type=slide|u=<distance>|d=<track>|...`) is XXTEA-encrypted by [XxteaCipher]
  *     and posted to Titan `Validate`.
- *  8. On Titan `Validate` RC:0, its `Data.Result.validate` token is posted to the site `/api/valid`
- *     endpoint — THIS is the step that actually clears the IP. The IP is cleared only when `/api/valid`
- *     returns `ReturnCode:0` with `Data.ValidtyCode:1`, after which push2 quote calls recover on their
- *     own (per-IP, no cookie needed — confirmed by live capture of a human-completed drag).
+ *  8. On Titan `Validate` RC:0, its `Data.Result` (a JSON *string* carrying the `validate` token) is
+ *     parsed and that token is posted to the site `/api/valid` endpoint — THIS is the step that
+ *     actually clears the IP. The IP is cleared only when `/api/valid` returns `ReturnCode:0` with
+ *     `Data.ValidtyCode:1`, after which push2 quote calls recover on their own (per-IP, no cookie
+ *     needed — confirmed by live capture of a human-completed drag).
  *
  * Known limitation: gap detection is reliable on plain photographic backgrounds but can mis-locate
  * the notch when it blends into low-contrast regions (sky/foliage), because fullbg and bg are
@@ -39,6 +40,7 @@ import tools.jackson.databind.ObjectMapper
 class EastMoneyCaptchaSolver(
     private val client: CaptchaHttpClient,
     private val objectMapper: ObjectMapper,
+    private val cookieIdentity: EastMoneyCookieIdentity,
 ) {
 
     private val descrambler = CaptchaImageDescrambler()
@@ -157,7 +159,7 @@ class EastMoneyCaptchaSolver(
     }
 
     private fun fetchContextId(): String? {
-        val body = runCatching { client.getContextId() }.getOrNull() ?: return null
+        val body = runCatching { client.getContextId(cookieIdentity.browserId()) }.getOrNull() ?: return null
         val json = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         return json.path("contextid").asString("").ifEmpty { null }
     }
@@ -197,19 +199,42 @@ class EastMoneyCaptchaSolver(
         val returnCode = json.path("ReturnCode").asString("")
         val message = json.path("Msg").asString("")
         logger.info("Captcha Validate response: ReturnCode={} Msg={}", returnCode, message)
-        if (returnCode == CaptchaConstants.RETURN_CODE_TOO_MANY) {
+        if (returnCode in CaptchaConstants.RETURN_CODES_STOP) {
+            // abuse (3) / stop (10,11): the IP is being rate-limited; hammering deepens the lockout.
+            logger.warn("Captcha Validate returned stop/abuse code {}; backing off", returnCode)
             return AttemptResult.RATE_LIMITED
         }
         if (returnCode != CaptchaConstants.RETURN_CODE_OK) {
             return AttemptResult.FAILED
         }
         // Titan accepted the slide; the IP is NOT cleared until the token is posted to /api/valid.
-        val token = json.path("Data").path("Result").path("validate").asString("")
+        val token = extractValidateToken(json)
         if (token.isEmpty()) {
-            logger.warn("Captcha Validate RC:0 but no Data.Result.validate token; cannot finalize unblock")
+            logger.warn("Captcha Validate RC:0 but no validate token in Data={}; cannot finalize unblock", json.path("Data"))
             return AttemptResult.FAILED
         }
         return finalizeUnblock(contextId, token)
+    }
+
+    /**
+     * Extracts the `validate` token from a Titan `Validate` RC:0 response. The widget returns
+     * `Data.Result` as a JSON *string* (e.g. `"{\"validate\":\"...\"}"`) which `main.js`
+     * `parseJSON`-decodes before reading `.validate`; only rarely is it already an object. Reading the
+     * raw node as `path("Result").path("validate")` therefore yields nothing for the common
+     * string-encoded case, which is why an accepted slide previously failed to finalize the unblock.
+     */
+    private fun extractValidateToken(validateJson: JsonNode): String {
+        val result = validateJson.path("Data").path("Result")
+        val resultObject = if (result.isObject) {
+            result
+        } else {
+            val text = result.asString("")
+            if (text.isEmpty()) {
+                return ""
+            }
+            runCatching { objectMapper.readTree(text) }.getOrNull() ?: return ""
+        }
+        return resultObject.path("validate").asString("")
     }
 
     /**
@@ -231,6 +256,9 @@ class EastMoneyCaptchaSolver(
         val message = json.path("Msg").asString("")
         logger.info("Captcha /api/valid response: ReturnCode={} ValidtyCode={} Msg={}", returnCode, validtyCode, message)
         return if (returnCode == CaptchaConstants.RETURN_CODE_OK && validtyCode == CaptchaConstants.VALIDTY_CODE_OK) {
+            // The browser's widget sets wsc_checkuser_ok on success; the bare client must do it here so
+            // subsequent push2 requests carry the cleared-identity flag.
+            cookieIdentity.markCheckUserOk()
             AttemptResult.PASSED
         } else {
             AttemptResult.FAILED

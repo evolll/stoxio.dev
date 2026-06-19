@@ -2,7 +2,7 @@ package com.lamprism.stoxio.market.news.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.news.NewsCategory
-import java.time.OffsetDateTime
+import java.time.Instant
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
@@ -28,7 +28,7 @@ class MarketNewsRepository(
             return emptyList()
         }
         return findAll(
-            { root, _, _ -> root.get<String>(MarketNewsEntity_.RESOURCE_ID).`in`(newsResourceIds) },
+            { root, _, _ -> root.get(MarketNewsEntity_.resourceId).`in`(newsResourceIds) },
             // Capping the result keeps the query bounded regardless of how much history is stored.
             PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)),
         ).content
@@ -39,7 +39,7 @@ class MarketNewsRepository(
      */
     fun recentByCategory(category: NewsCategory, limit: Int): List<MarketNewsEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<NewsCategory>(MarketNewsEntity_.CATEGORY), category) },
+            { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.category), category) },
             // Capping the result keeps the query bounded regardless of how much history is stored.
             PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)),
         ).content
@@ -49,7 +49,7 @@ class MarketNewsRepository(
      */
     fun findByUrl(url: String): MarketNewsEntity? =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(MarketNewsEntity_.URL), url) },
+            { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.url), url) },
             PageRequest.of(0, 1),
         ).content.firstOrNull()
 
@@ -88,10 +88,10 @@ class MarketNewsRepository(
      * Returns the publish time of the newest stored item, or null when none is stored. Backs the
      * collection-freshness view in the admin API.
      */
-    fun latestPublishedAt(): OffsetDateTime? {
+    fun latestPublishedAt(): Instant? {
         val result = findAll(
             { root, query, cb ->
-                query.orderBy(cb.desc(root.get<OffsetDateTime>(MarketNewsEntity_.PUBLISHED_AT)))
+                query.orderBy(cb.desc(root.get(MarketNewsEntity_.publishedAt)))
                 cb.conjunction()
             },
             PageRequest.of(0, 1),

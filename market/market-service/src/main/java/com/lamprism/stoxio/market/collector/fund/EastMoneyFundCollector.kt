@@ -7,7 +7,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -36,15 +37,15 @@ class EastMoneyFundCollector(
 
     override val sourceName: String get() = "eastmoney-fund"
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.FUND
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.FUND
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val body = runCatching {
             client.getEstimate(id.code)
         }.getOrElse { cause ->

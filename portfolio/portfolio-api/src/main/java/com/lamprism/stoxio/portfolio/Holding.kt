@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio
 
+import com.lamprism.stoxio.market.InstrumentId
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -9,8 +10,7 @@ import java.time.LocalDate
  *
  * @param id the unique holding identifier
  * @param userId the owning user
- * @param instrumentId the instrument identifier that was bought, normally the canonical "TYPE.code" form
- *        (for example "STOCK_HK.00700"); legacy rows may still hold a bare upstream code
+ * @param instrumentId the instrument that was bought, in canonical TYPE.REGION.code form
  * @param quantity the number of units currently held (decreases on sell)
  * @param costPrice the price paid per unit, denominated in [currency]
  * @param currency the instrument's native currency the cost price is denominated in
@@ -21,7 +21,7 @@ import java.time.LocalDate
 data class Holding(
     val id: String,
     val userId: Long,
-    val instrumentId: String,
+    val instrumentId: InstrumentId,
     val quantity: BigDecimal,
     val costPrice: BigDecimal,
     val currency: String,

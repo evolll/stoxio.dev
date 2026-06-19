@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ContentBlock(
-    val type: String,
+    val type: ContentBlockType,
     val text: String? = null,
     val toolName: String? = null,
     val toolArgs: String? = null,
@@ -18,19 +18,15 @@ data class ContentBlock(
 ) {
 
     companion object {
-        const val TEXT = "text"
-        const val THINKING = "thinking"
-        const val TOOL_CALL = "tool_call"
-        const val TOOL_RESULT = "tool_result"
 
-        fun text(text: String): ContentBlock = ContentBlock(type = TEXT, text = text)
+        fun text(text: String): ContentBlock = ContentBlock(type = ContentBlockType.TEXT, text = text)
 
-        fun thinking(text: String): ContentBlock = ContentBlock(type = THINKING, text = text)
+        fun thinking(text: String): ContentBlock = ContentBlock(type = ContentBlockType.THINKING, text = text)
 
         fun toolCall(toolName: String, toolArgs: String): ContentBlock =
-            ContentBlock(type = TOOL_CALL, toolName = toolName, toolArgs = toolArgs)
+            ContentBlock(type = ContentBlockType.TOOL_CALL, toolName = toolName, toolArgs = toolArgs)
 
         fun toolResult(toolName: String, toolResult: String): ContentBlock =
-            ContentBlock(type = TOOL_RESULT, toolName = toolName, toolResult = toolResult)
+            ContentBlock(type = ContentBlockType.TOOL_RESULT, toolName = toolName, toolResult = toolResult)
     }
 }

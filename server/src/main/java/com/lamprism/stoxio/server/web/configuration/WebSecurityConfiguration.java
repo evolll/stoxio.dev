@@ -76,15 +76,11 @@ public class WebSecurityConfiguration {
         security.authorizeHttpRequests(configurer -> configurer
                 .requestMatchers(HttpMethod.OPTIONS).permitAll()
                 .requestMatchers("/api/{version}/auth/token:refresh").permitAll()
-                .requestMatchers("/api/{version}/admin/**").hasAnyAuthority("role:ADMIN")
                 .requestMatchers("/api/{version}/common/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/{version}/admin/**").hasAnyAuthority("role:ADMIN")
-                .requestMatchers(HttpMethod.GET).permitAll()
                 .requestMatchers("/api/{version}/user/login/**").permitAll()
                 .requestMatchers("/api/{version}/user/register/**").permitAll()
-                .requestMatchers("/api/{version}/user/logout/**").permitAll()
+                .requestMatchers("/api/{version}/admin/**").hasAnyAuthority("role:ADMIN")
                 .requestMatchers("/api/**").hasAnyAuthority("USER", "role:USER")
-                .requestMatchers(HttpMethod.GET, "/**").permitAll()
                 .anyRequest().hasAnyAuthority("USER", "role:USER")
         );
 

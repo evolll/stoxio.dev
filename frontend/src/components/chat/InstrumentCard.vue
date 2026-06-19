@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {RouterLink} from 'vue-router'
 import {marketApi, newsApi} from '@/lib/services'
 import type {Candle, NewsItem, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
@@ -14,24 +15,25 @@ const props = defineProps<{
   instrumentId: string
 }>()
 
-const emit = defineEmits<{ open: [instrumentId: string] }>()
-
 const { t } = useI18n()
 const prefs = usePrefsStore()
 const split = computed(() => splitInstrumentId(props.instrumentId))
 const quote = ref<Quote | null>(null)
+const instrumentName = ref<string | null>(null)
 const candles = ref<Candle[]>([])
 const news = ref<NewsItem[]>([])
 const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const [q, c, n] = await Promise.all([
+    const [q, c, n, inst] = await Promise.all([
       marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
       marketApi.candles(props.instrumentId, 30).catch(() => []),
       newsApi.bySymbol(props.instrumentId, 4).catch(() => []),
+      marketApi.instrument(props.instrumentId).catch(() => null),
     ])
     quote.value = q
+    instrumentName.value = inst?.name ?? null
     candles.value = c ?? []
     news.value = n ?? []
   } catch {
@@ -54,11 +56,14 @@ onMounted(async () => {
         <!-- Symbol + Price -->
         <div class="mb-3 flex items-start justify-between">
           <div>
-            <button class="flex items-center gap-1.5 text-lg font-bold hover:underline" @click="emit('open', instrumentId)">
+            <RouterLink
+              :to="{ name: 'instrument', params: { instrumentId } }"
+              class="flex items-center gap-1.5 text-lg font-bold hover:underline"
+            >
               {{ split.code }}
               <Badge v-if="split.type" variant="secondary" class="text-[10px]">{{ split.type }}</Badge>
-            </button>
-            <div class="text-sm text-muted-foreground">{{ quote?.name ?? '—' }}</div>
+            </RouterLink>
+            <div class="text-sm text-muted-foreground">{{ instrumentName ?? '—' }}</div>
           </div>
           <div class="text-right">
             <div class="text-hero text-xl text-foreground">{{ formatMoney(quote?.last) }}</div>
@@ -68,7 +73,7 @@ onMounted(async () => {
           </div>
         </div>
         <!-- Chart -->
-        <PriceChart :candles="candles" :height="200" />
+        <PriceChart bare :candles="candles" :height="200" />
         <!-- News (compact) -->
         <div v-if="news.length" class="mt-3 space-y-1">
           <div
@@ -82,12 +87,12 @@ onMounted(async () => {
         </div>
         <!-- View full details -->
         <div class="mt-2 text-right">
-          <button
+          <RouterLink
+            :to="{ name: 'instrument', params: { instrumentId } }"
             class="text-xs text-muted-foreground hover:text-primary transition-colors"
-            @click="emit('open', instrumentId)"
           >
             {{ t('chat.viewFullDetails') }} →
-          </button>
+          </RouterLink>
         </div>
       </template>
     </CardContent>

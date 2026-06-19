@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 class AgentConfigKeys : ConfigSpecificationSupplier {
 
     override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(PROVIDER, BASE_URL, API_KEY, MODEL_NAME, SYSTEM_PROMPT)
+        get() = listOf(PROVIDER, BASE_URL, API_KEY, MODEL_NAME, SYSTEM_PROMPT, CONTEXT_WINDOW)
 
     companion object {
         val PROVIDER: AttributedConfigSpecification<String, String> =
@@ -58,6 +58,16 @@ class AgentConfigKeys : ConfigSpecificationSupplier {
                     "Advisor system prompt template, rendered per turn. Supports interpolation of " +
                         "{{current_date}}, {{current_time}}, {{current_date_time}} (auto), plus " +
                         "{{username}} and {{preferences}} of the asking user."
+                )
+                .supportedSources(ConfigSource.VALUES)
+                .build()
+
+        val CONTEXT_WINDOW: AttributedConfigSpecification<Int, String> =
+            ConfigSpecificationBuilder(ConfigKey.ofInt("agent.context-window"))
+                .defaultValue(128000)
+                .description(
+                    "Model context window in tokens. Compaction thresholds and the displayed " +
+                        "context-usage percentage are computed against it."
                 )
                 .supportedSources(ConfigSource.VALUES)
                 .build()

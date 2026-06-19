@@ -1,65 +1,91 @@
 package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
-import java.time.LocalDate
-import java.time.OffsetDateTime
+import com.lamprism.stoxio.market.InstrumentId
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.LocalDate
 
 /**
- * Access to the quote table. Each instrument keeps at most one row per day, the latest snapshot for
- * that date. Inserting a new quote on the same day replaces the previous one, so the table grows
- * proportionally to (instruments x days) rather than (instruments x collection runs). Rows are keyed
- * by the canonical instrument code ("TYPE.code").
+ * Access to the quote table. Each instrument keeps at most one row per trading day, the latest
+ * snapshot for that day. Inserting a new quote on the same trade date replaces the previous one, so
+ * the table grows proportionally to (instruments x days) rather than (instruments x collection
+ * runs). Rows are keyed by the canonical instrument code ("TYPE.code") and the session [tradeDate].
  *
  * @author RollW
  */
 @Component
 class QuoteRepository(
     quoteDao: QuoteDao,
-) : CommonRepository<QuoteEntity, String>(quoteDao) {
+) : CommonRepository<QuoteEntity, Long>(quoteDao) {
 
     /**
      * Returns the most recent snapshot for [code], or null if none is stored.
      */
-    fun latestByCode(code: String): QuoteEntity? =
+    fun latestByCode(code: InstrumentId): QuoteEntity? =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(QuoteEntity_.CODE), code) },
-            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, QuoteEntity_.TS)),
+            { root, _, cb -> cb.equal(root.get(QuoteEntity_.code), code) },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, QuoteEntity_.TRADE_DATE)),
         ).content.firstOrNull()
 
     /**
-     * Returns the most recent quote for [code] whose timestamp falls on the same calendar day as
-     * [timestamp], or null if none exists for that day.
+     * Returns the stored quote for [code] on the session [tradeDate], or null if none exists.
      */
-    fun findByCodeAndDate(code: String, timestamp: OffsetDateTime): QuoteEntity? =
+    fun findByCodeAndTradeDate(code: InstrumentId, tradeDate: LocalDate): QuoteEntity? =
         findOne { root, _, cb ->
             cb.and(
-                cb.equal(root.get<String>(QuoteEntity_.CODE), code),
-                cb.equal(
-                    cb.function("date", LocalDate::class.java, root.get<OffsetDateTime>(QuoteEntity_.TS)),
-                    cb.function("date", LocalDate::class.java, cb.literal(timestamp)),
-                ),
+                cb.equal(root.get(QuoteEntity_.code), code),
+                cb.equal(root.get(QuoteEntity_.tradeDate), tradeDate),
             )
         }.orElse(null)
 
     /**
-     * Upserts a quote for the current day: if a row for the same code already exists today, it is
-     * replaced; otherwise a new row is inserted. This keeps at most one row per code per day so the
-     * table grows as O(codes x days) instead of O(codes x collection runs).
+     * Upserts a quote for its trade date: if a row for the same code and trade date already exists it
+     * is replaced; otherwise a new row is inserted. This keeps at most one row per code per trading
+     * day so the table grows as O(codes x days) instead of O(codes x collection runs).
+     *
+     * Runs in its own transaction (REQUIRES_NEW) so a constraint violation rolls back only this write
+     * rather than poisoning the caller's (often read-path) transaction.
+     *
+     * The find-then-insert is not atomic, so two concurrent fetches for the same instrument can race
+     * to insert the first row of a day. The unique constraint on (code, trade_date) is the real guard.
+     * A losing insert is deliberately NOT caught here: once saveAndFlush trips the constraint this
+     * transaction is rollback-only, so catching it and continuing would make Spring throw
+     * UnexpectedRollbackException on commit. The exception propagates instead, letting Spring cleanly
+     * roll back this transaction; the caller catches it and retries via [updateExisting] in a fresh
+     * transaction, applying this snapshot onto the row the winner just wrote.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun saveQuote(entity: QuoteEntity): QuoteEntity {
-        val existing = findByCodeAndDate(entity.code, entity.ts)
+        val existing = findByCodeAndTradeDate(entity.code, entity.tradeDate)
         if (existing != null) {
-            existing.name = entity.name
-            existing.last = entity.last
-            existing.changePercent = entity.changePercent
-            existing.currency = entity.currency
-            existing.ts = entity.ts
-            return save(existing)
+            return save(copyInto(existing, entity))
         }
-        return save(entity)
+        return saveAndFlush(entity)
+    }
+
+    /**
+     * Applies [entity]'s snapshot onto the already-stored row for the same code and trade date, used
+     * by the caller to recover from a lost insert race. Runs in its own transaction so it is isolated
+     * from the rolled-back insert attempt. Returns the stored row, or null if the row vanished between
+     * the failed insert and this update (no row to apply onto).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun updateExisting(entity: QuoteEntity): QuoteEntity? {
+        val existing = findByCodeAndTradeDate(entity.code, entity.tradeDate) ?: return null
+        return save(copyInto(existing, entity))
+    }
+
+    private fun copyInto(target: QuoteEntity, source: QuoteEntity): QuoteEntity {
+        target.last = source.last
+        target.changePercent = source.changePercent
+        target.currency = source.currency
+        target.ts = source.ts
+        return target
     }
 
     /**
@@ -71,10 +97,10 @@ class QuoteRepository(
      * Returns the timestamp of the newest stored quote across all instruments, or null when none is
      * stored. Backs the collection-freshness view in the admin API.
      */
-    fun latestTimestamp(): OffsetDateTime? {
+    fun latestTimestamp(): Instant? {
         val result = findAll(
             { root, query, cb ->
-                query.orderBy(cb.desc(root.get<OffsetDateTime>(QuoteEntity_.TS)))
+                query.orderBy(cb.desc(root.get(QuoteEntity_.ts)))
                 cb.conjunction()
             },
             PageRequest.of(0, 1),

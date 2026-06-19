@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.tools
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.HoldingProvider
 import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
 import com.lamprism.stoxio.user.UserPreferenceProvider
@@ -25,7 +26,7 @@ class PortfolioAdvisorTool(
     fun getMyHoldings(@MemoryId userId: Long): ToolCallResult<List<HoldingBrief>> {
         val holdings = analyzer.positions(userId, displayCurrencyOf(userId)).map {
             HoldingBrief(
-                instrumentId = it.instrumentId,
+                instrumentId = it.instrumentId.canonical,
                 name = it.name,
                 quantity = it.quantity.toDouble(),
                 costPrice = it.costPrice.toCompactString(),
@@ -52,12 +53,15 @@ class PortfolioAdvisorTool(
     @Tool("Record a trade for the current user. Positive amount = buy, negative = sell. The system resolves the unit price and computes the share count. Sell consumes lots in FIFO order.")
     fun trade(
         @MemoryId userId: Long,
-        @P("Instrument canonical id, e.g. 'STOCK_CN.600519' or 'STOCK_US.AAPL'") instrumentId: String,
+        @P("Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'") instrumentId: String,
         @P("Signed money amount in the instrument's native currency. Positive = buy, negative = sell.") amount: Double,
         @P("Trade time in yyyy-MM-dd format, optionally with time HH:mm:ss") tradeTime: String,
     ): ToolCallResult<TradeResult> {
         if (amount == 0.0) {
             return ToolCallResult.fail("amount must not be zero.")
+        }
+        val id = runCatching { InstrumentId.parse(instrumentId) }.getOrElse {
+            return ToolCallResult.fail("Invalid instrument id '$instrumentId'.")
         }
         val instant = ToolArguments.requireInstant(tradeTime)
             ?: return ToolCallResult.fail("Invalid trade time '$tradeTime'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.")
@@ -65,7 +69,7 @@ class PortfolioAdvisorTool(
         return try {
             val affected = holdingProvider.trade(
                 userId,
-                instrumentId,
+                id,
                 BigDecimal.valueOf(amount),
                 instant,
             )
@@ -74,7 +78,7 @@ class PortfolioAdvisorTool(
             val qty = first?.quantity ?: BigDecimal.ZERO
             ToolCallResult.ok(
                 TradeResult(
-                    instrumentId = first?.instrumentId ?: instrumentId,
+                    instrumentId = first?.instrumentId?.canonical ?: instrumentId,
                     quantity = qty,
                     message = "$direction ${qty.abs()} shares of $instrumentId.",
                 ),

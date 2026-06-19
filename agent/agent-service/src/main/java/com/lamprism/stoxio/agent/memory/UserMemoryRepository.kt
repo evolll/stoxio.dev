@@ -19,15 +19,15 @@ class UserMemoryRepository(
     fun find(userId: Long, key: String): UserMemoryEntity? =
         findOne { root, _, cb ->
             cb.and(
-                cb.equal(root.get<Long>(UserMemoryEntity_.USER_ID), userId),
-                cb.equal(root.get<String>(UserMemoryEntity_.KEY), key),
+                cb.equal(root.get(UserMemoryEntity_.userId), userId),
+                cb.equal(root.get(UserMemoryEntity_.key), key),
             )
         }.orElse(null)
 
     fun listForUser(userId: Long): List<UserMemoryEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get<Long>(UserMemoryEntity_.USER_ID), userId) },
-            Sort.by(Sort.Direction.DESC, UserMemoryEntity_.UPDATE_TIME_COLUMN),
+            { root, _, cb -> cb.equal(root.get(UserMemoryEntity_.userId), userId) },
+            Sort.by(Sort.Direction.DESC, UserMemoryEntity_.UPDATED_AT),
         )
 
     @Transactional

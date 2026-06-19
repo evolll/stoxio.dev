@@ -29,9 +29,20 @@ period/range/type selectors, theme sync. Interactive zoom/pan enabled in non-com
 
 **Styling:**
 - No Card overuse: prefer `rounded-lg border border-border/60` for list items
-- `row-hover` class for consistent hover: `background-color: var(--accent)`
+- Unified hover: `.row-hover` (clickable rows/nav/dropdown items → accent bg), `.hover-surface`
+  (small controls: icon buttons, collapse headers, chips, pager arrows → accent bg + accent-foreground),
+  `.cell-hover` (date-grid cells → neutral inset ring + brightness, avoids clashing with trend
+  red/green backgrounds). Links keep `hover:underline`; Buttons keep variant hovers.
 - No box shadows (Robinhood style: depth via borders)
 - Tabular nums for financial data
+
+**Date/time picking (no native inputs):** `DatePanel.vue` is the shared self-made 3-level date grid
+(days/months/years drill, v-model:year/month/viewMode, slot-driven cell content via #day-cell etc.,
+no native `<select>`/date input). `DateTimePicker.vue` (trade) = DatePanel + `TimeColumnSelect.vue`
+(self-made hour/minute dropdown, inline non-teleported list so it doesn't trip the parent Popover's
+outside-click). `GainLossCalendar.vue` uses DatePanel for its day heatmap; its week/month/year views
+are custom aggregate layouts. Reuse these — do not reintroduce native date controls or shadcn
+`ui/calendar`/`ui/native-select` (now unused).
 
 **Instrument display:** show `code` + type Badge (split on first dot of canonical id).
 Pass full canonical id to API calls.

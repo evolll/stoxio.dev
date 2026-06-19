@@ -25,7 +25,7 @@ class BoardRepository(
      */
     fun findByBoardId(id: String): BoardEntity? =
         findAll(
-            { root, _, cb -> cb.equal(root.get<String>(BoardEntity_.ID), id) },
+            { root, _, cb -> cb.equal(root.get(BoardEntity_.id), id) },
         ).firstOrNull()
 
     /**
@@ -37,7 +37,7 @@ class BoardRepository(
             return emptyList()
         }
         return findAll(
-            { root, _, _ -> root.get<String>(BoardEntity_.ID).`in`(ids) },
+            { root, _, _ -> root.get(BoardEntity_.id).`in`(ids) },
         )
     }
 }

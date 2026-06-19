@@ -4,6 +4,7 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
+import com.lamprism.stoxio.market.Region
 import org.springframework.stereotype.Component
 
 /**
@@ -25,21 +26,21 @@ class CollectorRegistry(
     private val collectors: List<MarketDataCollector>,
 ) {
 
-    fun quoteCollector(type: InstrumentType): MarketDataCollector {
-        return collectors.firstOrNull { it.supportsQuote(type) }
+    fun quoteCollector(type: InstrumentType, region: Region): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsQuote(type, region) }
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    fun candleCollector(type: InstrumentType): MarketDataCollector {
-        return collectors.firstOrNull { it.supportsCandles(type) }
+    fun candleCollector(type: InstrumentType, region: Region): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsCandles(type, region) }
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    fun quoteCollectors(type: InstrumentType): List<MarketDataCollector> {
-        return collectors.filter { it.supportsQuote(type) }
+    fun quoteCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
+        return collectors.filter { it.supportsQuote(type, region) }
     }
 
-    fun candleCollectors(type: InstrumentType): List<MarketDataCollector> {
-        return collectors.filter { it.supportsCandles(type) }
+    fun candleCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
+        return collectors.filter { it.supportsCandles(type, region) }
     }
 }

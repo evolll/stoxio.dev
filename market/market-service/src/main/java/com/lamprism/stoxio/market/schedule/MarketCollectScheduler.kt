@@ -1,17 +1,15 @@
 package com.lamprism.stoxio.market.schedule
 
-import com.lamprism.stoxio.common.data.ResourceIdGenerator
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
-import com.lamprism.stoxio.market.persistence.CandleResourceKind
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
-import com.lamprism.stoxio.market.persistence.QuoteResourceKind
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -35,7 +33,6 @@ class MarketCollectScheduler(
     private val instrumentRepository: InstrumentRepository,
     private val quoteRepository: QuoteRepository,
     private val candleRepository: CandleRepository,
-    private val resourceIdGenerator: ResourceIdGenerator,
 ) {
 
     private val logger = LoggerFactory.getLogger(MarketCollectScheduler::class.java)
@@ -55,7 +52,7 @@ class MarketCollectScheduler(
     @Scheduled(cron = "\${market.collect.cron:0 0 9 * * ?}")
     fun collect() {
         val instruments = instrumentRepository.findWatched()
-            .map { InstrumentId.parse(it.code) }
+            .map { it.code }
         if (instruments.isEmpty()) {
             return
         }
@@ -69,15 +66,15 @@ class MarketCollectScheduler(
      */
     private fun collectQuotesBatched(instruments: List<InstrumentId>) {
         val byCollector = instruments
-            .groupBy { id -> runCatching { collectorRegistry.quoteCollector(id.type) }.getOrNull() }
+            .groupBy { id -> runCatching { collectorRegistry.quoteCollector(id.type, id.region) }.getOrNull() }
             .filterKeys { it != null }
         IsolatedCollection.forEachIsolated(
             logger = logger,
             items = byCollector.entries,
             label = { (collector, ids) -> "quotes for ${ids.size} instruments via ${collector?.sourceName}" },
         ) { (collector, ids) ->
-            collector!!.fetchQuotes(ids).forEach { (canonical, quote) ->
-                store(InstrumentId.parse(canonical), quote)
+            collector!!.fetchQuotes(ids).forEach { (canonical, result) ->
+                store(InstrumentId.parse(canonical), result)
             }
         }
     }
@@ -92,21 +89,24 @@ class MarketCollectScheduler(
             items = instruments,
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
-            val collector = collectorRegistry.candleCollector(id.type)
+            val collector = collectorRegistry.candleCollector(id.type, id.region)
             collector.fetchDailyCandles(id, DAILY_CANDLE_LIMIT).forEach { candle ->
                 storeCandle(id, candle)
             }
         }
     }
 
-    private fun store(id: InstrumentId, quote: Quote) {
-        val resourceId = resourceIdGenerator.nextId(QuoteResourceKind)
-        quoteRepository.saveQuote(quote.toEntity(id.canonical, resourceId))
+    private fun store(id: InstrumentId, result: CollectedQuote) {
+        val quote = result.quote
+        val tradeDate = MarketRegion.tradeDateOf(id.region, quote.timestamp)
+        quoteRepository.saveQuote(quote.toEntity(id, tradeDate))
+        // The quote table stores no name; seed/upgrade the instrument's name from the parsed result so
+        // the watchlist's instruments carry a real name rather than their bare code.
+        instrumentRepository.upsertName(id, result.name)
     }
 
     private fun storeCandle(id: InstrumentId, candle: Candle) {
-        val resourceId = resourceIdGenerator.nextId(CandleResourceKind)
-        candleRepository.saveCandle(candle.toEntity(id.canonical, resourceId))
+        candleRepository.saveCandle(candle.toEntity(id))
     }
 
     companion object {

@@ -8,7 +8,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
@@ -43,26 +44,35 @@ class YahooMarketCollector(
 
     override val sourceName: String get() = SOURCE_NAME
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
-        return type in SUPPORTED_TYPES && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
+        return supported(type, region) && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
-        return type in SUPPORTED_TYPES && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
+        return supported(type, region) && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    /**
+     * The instrument shapes Yahoo serves: US stocks (native USD data) and crypto. A-share indices and
+     * other domestic instruments are deliberately left to the domestic sources.
+     */
+    private fun supported(type: InstrumentType, region: Region): Boolean {
+        return type == InstrumentType.CRYPTO ||
+            (type == InstrumentType.STOCK && region == Region.US)
+    }
+
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val symbol = yahooSymbol(id)
         val body = client.getChart(symbol, INTERVAL_DAILY, RANGE_QUOTE)
         if (body == null) {
             return failQuote()
         }
-        val quote = parser.parseQuote(id.code, body)
-        if (quote == null) {
+        val result = parser.parseQuote(id.code, body)
+        if (result == null) {
             return failQuote()
         }
         healthMonitor.recordSuccess(SOURCE_NAME)
-        return quote
+        return result
     }
 
     override fun fetchCandles(
@@ -91,7 +101,7 @@ class YahooMarketCollector(
     }
 
     private fun yahooSymbol(id: InstrumentId): String {
-        return YahooSymbolFormat.format(id.code, id.type)
+        return YahooSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
@@ -143,10 +153,5 @@ class YahooMarketCollector(
         private const val INTERVAL_DAILY = "1d"
         private const val RANGE_QUOTE = "5d"
         private const val RANGE_DEFAULT = "2y"
-
-        private val SUPPORTED_TYPES = setOf(
-            InstrumentType.STOCK_US,
-            InstrumentType.CRYPTO,
-        )
     }
 }

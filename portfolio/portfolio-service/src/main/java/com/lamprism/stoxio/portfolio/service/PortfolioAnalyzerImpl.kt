@@ -2,6 +2,7 @@ package com.lamprism.stoxio.portfolio.service
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.ExchangeRateProvider
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.PortfolioCalendarEntry
@@ -40,9 +41,10 @@ class PortfolioAnalyzerImpl(
         // instrument and aggregate before enriching so a position renders once, with a quantity that
         // sums the lots and a cost that is their quantity-weighted average.
         return holdingRepository.findByUser(userId)
-            .groupBy { it.symbol }
-            .mapNotNull { (symbol, lots) ->
-                val quote = marketQuery.latestQuote(symbol) ?: return@mapNotNull null
+            .groupBy { it.instrumentId }
+            .mapNotNull { (canonical, lots) ->
+                val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return@mapNotNull null
+                val quote = marketQuery.latestQuote(id) ?: return@mapNotNull null
 
                 val quantity = lots.sumOf { it.quantity }
                 if (quantity.signum() == 0) {
@@ -79,8 +81,8 @@ class PortfolioAnalyzerImpl(
                 val convertedTodayPl = convert(nativeTodayPl, nativeCurrency, target)
 
                 PortfolioPosition(
-                    instrumentId = symbol,
-                    name = quote.name,
+                    instrumentId = id,
+                    name = marketQuery.instrumentName(id) ?: canonical,
                     quantity = quantity,
                     costPrice = Money.of(cost, nativeCurrency),
                     lastPrice = quote.last,

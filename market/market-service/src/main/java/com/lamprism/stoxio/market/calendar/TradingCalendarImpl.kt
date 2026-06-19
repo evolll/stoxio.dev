@@ -2,8 +2,9 @@ package com.lamprism.stoxio.market.calendar
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.TradingCalendar
 import java.time.Duration
 import java.time.LocalDate
@@ -45,20 +46,20 @@ class TradingCalendarImpl(
         .expireAfterWrite(Duration.ofHours(INFERRED_TTL_HOURS))
         .build()
 
-    override fun isTradingDay(type: InstrumentType, date: LocalDate): Boolean {
-        return when (MarketRegion.of(type)) {
+    override fun isTradingDay(region: Region, date: LocalDate): Boolean {
+        return when (MarketRegion.of(region)) {
             MarketRegion.CONTINUOUS -> true
             MarketRegion.CN -> date in cnSessions
-            MarketRegion.US, MarketRegion.HK -> date in inferredSessionsFor(MarketRegion.of(type)).toSet()
+            MarketRegion.US, MarketRegion.HK -> date in inferredSessionsFor(MarketRegion.of(region)).toSet()
         }
     }
 
-    override fun lastTradingDay(type: InstrumentType, onOrBefore: LocalDate): LocalDate {
-        return when (MarketRegion.of(type)) {
+    override fun lastTradingDay(region: Region, onOrBefore: LocalDate): LocalDate {
+        return when (MarketRegion.of(region)) {
             MarketRegion.CONTINUOUS -> onOrBefore
             MarketRegion.CN -> cnSessions.filter { !it.isAfter(onOrBefore) }.maxOrNull() ?: onOrBefore
             MarketRegion.US, MarketRegion.HK -> {
-                inferredSessionsFor(MarketRegion.of(type))
+                inferredSessionsFor(MarketRegion.of(region))
                     .filter { !it.isAfter(onOrBefore) }
                     .maxOrNull() ?: onOrBefore
             }
@@ -77,7 +78,7 @@ class TradingCalendarImpl(
     private fun loadInferredSessions(region: MarketRegion): List<LocalDate> {
         val repIndex = REPRESENTATIVE_INDEX[region] ?: return emptyList()
         return runCatching {
-            marketQuery.dailyCandles(repIndex, INFERRED_LOOKBACK_BARS).map { it.date }
+            marketQuery.dailyCandles(InstrumentId.parse(repIndex), INFERRED_LOOKBACK_BARS).map { it.date }
         }.getOrElse { cause ->
             log.warn("Failed to infer {} trading sessions from {}", region, repIndex, cause)
             emptyList()
@@ -105,8 +106,8 @@ class TradingCalendarImpl(
 
         // A representative index per overseas region; its bars stand in for the market's sessions.
         private val REPRESENTATIVE_INDEX = mapOf(
-            MarketRegion.US to "INDEX.NDX",
-            MarketRegion.HK to "INDEX.HSI",
+            MarketRegion.US to "INDEX.US.NDX",
+            MarketRegion.HK to "INDEX.HK.HSI",
         )
     }
 }

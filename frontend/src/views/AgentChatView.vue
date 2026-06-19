@@ -2,7 +2,14 @@
 // Agent-first chat view — the primary interface.
 // Left: collapsible conversation history sidebar. Center: chat with inline component cards.
 // Right: portfolio context with navigation to detail pages.
-import {computed, nextTick, onMounted, ref, watch} from 'vue'
+//
+// Conversation model (frontend, in-session):
+//   A conversation is a list of Turns. Each Turn is one user message that may have several
+//   *versions* (edits): every version keeps its own user text and its own assistant response, so
+//   editing a message branches it (ChatGPT-style ‹1/2›) instead of discarding the old answer. Only
+//   the active version of each turn is rendered. The backend conversation memory stays linear — a
+//   branch is a client-side record, and a reload keeps only whatever the server stored last.
+import {computed, nextTick, onActivated, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {advisorApi} from '@/lib/services'
@@ -13,16 +20,18 @@ import ConversationList from '@/components/chat/ConversationList.vue'
 import EmptyState from '@/components/chat/EmptyState.vue'
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble.vue'
 import DirectiveRenderer from '@/components/chat/DirectiveRenderer.vue'
-import ThinkingBlock from '@/components/chat/ThinkingBlock.vue'
-import ToolCallChip from '@/components/chat/ToolCallChip.vue'
+import AgentProcessGroup from '@/components/chat/AgentProcessGroup.vue'
 import PortfolioSidebar from '@/components/chat/PortfolioSidebar.vue'
-import {ChevronRight, MessageSquare, Pencil, Square} from 'lucide-vue-next'
+import {Check, ChevronLeft, ChevronRight, MessageSquare, Pencil, X} from 'lucide-vue-next'
+
+// Named so <KeepAlive :include="['AgentChatView']"> in App.vue caches this view: navigating away and
+// back must keep an in-progress streamed answer rendering instead of remounting into a blank chat.
+defineOptions({ name: 'AgentChatView' })
 
 interface TextMessage {
   type: 'text'
-  role: 'user' | 'assistant'
+  role: 'assistant'
   text: string
-  context?: string
 }
 
 interface ThinkingMessage {
@@ -38,24 +47,97 @@ interface ToolMessage {
   resultPreview?: string
 }
 
-type Message = TextMessage | ThinkingMessage | ToolMessage
+// A response is the ordered stream of assistant output for one turn version.
+type ResponseMessage = TextMessage | ThinkingMessage | ToolMessage
+
+// One attempt at a turn: the user's text plus the assistant response it produced. When loaded from
+// the server, messageId/parentId carry the conversation-tree identity so edits can branch off the
+// right parent and version switches can address the right sibling; they are undefined for a freshly
+// sent version that has not yet been reloaded from the server.
+interface TurnVersion {
+  userText: string
+  userContext?: string
+  response: ResponseMessage[]
+  messageId?: string
+  parentId?: string | null
+}
+
+// One user message and all its edit versions; `active` selects the visible one.
+interface Turn {
+  versions: TurnVersion[]
+  active: number
+}
+
+// A rendered response is either prose (one assistant text message) or a folded process group
+// (a run of adjacent thinking/tool steps). `groupResponse` collapses a flat response into these.
+type ResponseSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'process'; steps: (ThinkingMessage | ToolMessage)[] }
 
 const router = useRouter()
 const { t } = useI18n()
 const chat = useChatStore()
 
-const messages = ref<Message[]>([])
+const turns = ref<Turn[]>([])
 const input = ref('')
 const scrollEl = ref<HTMLElement | null>(null)
 const showHistory = ref(false)
 const userScrolledUp = ref(false)
 const historyRef = ref<InstanceType<typeof ConversationList> | null>(null)
 let abortController: AbortController | null = null
+// Set while a user-initiated stop is rolling the turn back, so the aborted stream's trailing
+// onError/onDone callbacks become no-ops instead of writing an error into the wrong (rolled-back) turn.
+let stopping = false
 
-const hasMessages = computed(() => messages.value.length > 0)
+// Index of the turn currently being edited, and its working text. -1 = not editing.
+const editingTurn = ref(-1)
+const editingText = ref('')
+
+const hasMessages = computed(() => turns.value.length > 0)
 const lastConversation = computed<ConversationView | null>(
   () => historyRef.value?.lastConversation ?? null,
 )
+
+// The active version of a turn (the one rendered / appended to while streaming).
+function activeVersion(turn: Turn): TurnVersion {
+  return turn.versions[turn.active]
+}
+
+// The response of the turn currently streaming (last turn, active version), or null when idle.
+function streamingResponse(): ResponseMessage[] | null {
+  const turn = turns.value[turns.value.length - 1]
+  return turn ? activeVersion(turn).response : null
+}
+
+// Folds a flat response into rendered segments: assistant text stays inline, while adjacent
+// thinking/tool steps merge into one collapsible process group.
+function groupResponse(response: ResponseMessage[]): ResponseSegment[] {
+  const segments: ResponseSegment[] = []
+  let group: (ThinkingMessage | ToolMessage)[] = []
+  const flush = () => {
+    if (group.length) {
+      segments.push({ kind: 'process', steps: group })
+      group = []
+    }
+  }
+  for (const msg of response) {
+    if (msg.type === 'text') {
+      flush()
+      segments.push({ kind: 'text', text: msg.text })
+    } else {
+      group.push(msg)
+    }
+  }
+  flush()
+  return segments
+}
+
+// Whether a turn's active response carries actual assistant prose (not just thinking/tool steps).
+// Drives the per-answer disclaimer: a turn with only a process group, or one not yet started,
+// shows none.
+function responseHasText(turn: Turn): boolean {
+  return activeVersion(turn).response.some((m) => m.type === 'text' && m.text.trim().length > 0)
+}
 
 async function scrollToBottom(force = false) {
   if (!force && userScrolledUp.value) {
@@ -77,25 +159,138 @@ function onScroll() {
 }
 
 function newChat() {
-  messages.value = []
+  turns.value = []
   chat.conversationId = undefined
+  chat.setContextTokens(null)
   input.value = ''
+  editingTurn.value = -1
+}
+
+// When the history list deletes a conversation: if it was the one on screen, reset to a blank chat
+// (its transcript is now gone); otherwise the current view is unaffected.
+function onConversationDeleted(id: string) {
+  if (chat.conversationId === id) {
+    newChat()
+  }
 }
 
 async function selectConversation(id: string) {
+  // Re-selecting the conversation already on screen is a no-op — never tear down its live stream.
+  if (id === chat.conversationId) {
+    return
+  }
+  // Leaving a conversation that is streaming in THIS tab: detach the local stream but leave the
+  // backend generating, so it keeps running and can be resumed later (the sidebar spinner stays).
+  if (chat.sending) {
+    detachStream()
+  }
   try {
     const history: ChatMessageView[] = await advisorApi.messages(id)
-    messages.value = history.flatMap((m) => mapHistoryMessage(m))
+    turns.value = mapHistoryToTurns(history)
     chat.conversationId = id
+    chat.setContextTokens(latestUsageTokens(history))
     userScrolledUp.value = false
     await scrollToBottom(true)
+    // If this conversation is still generating (here, another tab, or left running), reconnect to its
+    // live stream instead of showing a frozen transcript.
+    await attachResumeStream(id)
   } catch {
     // ignore load errors
   }
 }
 
-function mapHistoryMessage(m: ChatMessageView): Message[] {
-  const result: Message[] = []
+// The latest turn's input tokens for [history]: the most recent on-path assistant message's usage.
+// Used to seed the context-usage display when opening or reloading a conversation.
+function latestUsageTokens(history: ChatMessageView[]): number | null {
+  const assistant = [...history].reverse().find((m) => m.role === 'assistant' && m.onActivePath && m.usage?.inputTokens != null)
+  return assistant?.usage?.inputTokens ?? null
+}
+
+// Detaches this tab from the live stream WITHOUT cancelling the backend generation: aborts the local
+// fetch and clears the streaming state, but does not call the stop endpoint and does not roll back the
+// turn. Used when navigating away to another conversation while one is still generating.
+function detachStream() {
+  stopping = true
+  if (abortController) {
+    abortController.abort()
+    abortController = null
+  }
+  chat.sending = false
+  chat.clearStopHandler()
+}
+
+// Rebuilds the multi-version turns from the stored conversation tree. User messages sharing a parent
+// are the edit versions of one turn; the active path (onActivePath rows) orders the turns top-to-bottom
+// and selects which version each turn shows. Each version's response is the blocks of its own
+// assistant answer, so switching ‹n/total› reveals that version's answer.
+function mapHistoryToTurns(history: ChatMessageView[]): Turn[] {
+  // Group the edit versions of each turn by parent (sibling user messages), oldest first. The root
+  // group (parentId === null) uses a sentinel key.
+  const ROOT_KEY = ' root'
+  const groupKey = (m: ChatMessageView) => m.parentId ?? ROOT_KEY
+  const groups = new Map<string, ChatMessageView[]>()
+  for (const m of history) {
+    if (m.role !== 'user') {
+      continue
+    }
+    const key = groupKey(m)
+    const list = groups.get(key) ?? []
+    list.push(m)
+    groups.set(key, list)
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  }
+
+  // The active assistant answer of a user message (single ACTIVE child), then the next user message
+  // it leads to on the active path.
+  const activeAssistantOf = (userMsg: ChatMessageView) =>
+    history.find((m) => m.role === 'assistant' && m.parentId === userMsg.id && m.onActivePath)
+  const nextActiveUser = (assistant: ChatMessageView) =>
+    history.find((m) => m.role === 'user' && m.parentId === assistant.id && m.onActivePath)
+
+  // Build one turn from a user message's whole sibling group, with `active` pointing at the on-path
+  // version (the one the walk arrived through).
+  const turnFor = (activeUser: ChatMessageView): Turn => {
+    const group = groups.get(groupKey(activeUser)) ?? [activeUser]
+    const versions: TurnVersion[] = group.map((u) => {
+      // A version's response is its own assistant answer (any ACTIVE child; on-path for the active
+      // version, the lone child for the others).
+      const assistant = history.find((m) => m.role === 'assistant' && m.parentId === u.id)
+      return {
+        userText: userTextOf(u),
+        response: assistant ? mapAssistantBlocks(assistant) : [],
+        messageId: u.id,
+        parentId: u.parentId,
+      }
+    })
+    const active = Math.max(0, group.findIndex((u) => u.id === activeUser.id))
+    return { versions, active }
+  }
+
+  // Walk the active path from its root user message, emitting one turn per branch group.
+  const result: Turn[] = []
+  let current: ChatMessageView | undefined =
+    history.find((m) => m.role === 'user' && m.parentId == null && m.onActivePath)
+  const visited = new Set<string>()
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id)
+    result.push(turnFor(current))
+    const assistant = activeAssistantOf(current)
+    current = assistant ? nextActiveUser(assistant) : undefined
+  }
+  return result
+}
+
+function userTextOf(m: ChatMessageView): string {
+  return m.content.blocks
+    .filter((b) => b.type === 'text' && b.text)
+    .map((b) => b.text)
+    .join('')
+}
+
+function mapAssistantBlocks(m: ChatMessageView): ResponseMessage[] {
+  const result: ResponseMessage[] = []
   const blocks = m.content.blocks
   let i = 0
   while (i < blocks.length) {
@@ -125,7 +320,7 @@ function mapHistoryMessage(m: ChatMessageView): Message[] {
         break
       case 'text':
         if (block.text) {
-            result.push({ type: 'text', role: m.role as 'user' | 'assistant', text: block.text })
+            result.push({ type: 'text', role: 'assistant', text: block.text })
         }
         break
     }
@@ -141,60 +336,188 @@ async function continueLast() {
   }
 }
 
+// True stop (Gemini-style): cancel the backend generation, abort the local stream, then roll the
+// turn back — the question returns to the input box and the in-flight turn is removed. The backend
+// soft-marks the stopped turn aborted (kept for audit) so it never reappears on reload.
 function stopGeneration() {
+  // Guard the aborted stream's trailing callbacks before we abort and roll back.
+  stopping = true
+  // Tell the backend to cancel; it unwinds at its next checkpoint and rolls the turn back server-side.
+  const id = chat.conversationId
+  if (id) {
+    advisorApi.stop(id).catch(() => { /* best-effort; local rollback proceeds regardless */ })
+  }
   if (abortController) {
     abortController.abort()
     abortController = null
   }
   chat.sending = false
+  chat.clearStopHandler()
+  chat.clearActiveStream()
+  rollbackLastTurn()
 }
 
-function editMessage(index: number) {
-  const msg = messages.value[index]
-  if (msg.type !== 'text' || msg.role !== 'user') {
+// Rolls back the last (just-stopped) turn and restores its question to the input box. Handles the two
+// shapes a turn can have: a plain send (single version → remove the whole turn) and an edit branch
+// (multiple versions → drop just the empty version that was being generated, falling back to the
+// previous version so the earlier answer and the ‹n/total› switcher stay intact).
+function rollbackLastTurn() {
+  const turn = turns.value[turns.value.length - 1]
+  if (!turn) {
+    return
+  }
+  // Restore this attempt's question text so the user can edit and resend it.
+  input.value = activeVersion(turn).userText
+
+  if (turn.versions.length > 1) {
+    // Edit branch: discard the empty version being generated, return to the prior version.
+    turn.versions.pop()
+    turn.active = turn.versions.length - 1
+  } else {
+    // Plain send: the whole turn goes away.
+    turns.value.pop()
+  }
+}
+
+// ── Editing & version switching ──
+
+function startEdit(turnIndex: number) {
+  if (chat.sending) {
       return
   }
-  input.value = msg.text
-  messages.value = messages.value.slice(0, index)
+  editingTurn.value = turnIndex
+  editingText.value = activeVersion(turns.value[turnIndex]).userText
 }
+
+function cancelEdit() {
+  editingTurn.value = -1
+  editingText.value = ''
+}
+
+// Confirms an edit: branches a new version off the edited message's parent and re-sends. The new
+// version is appended locally for immediate feedback, then the turn becomes the last (its old
+// downstream lives on as an off-path branch on the server, not destroyed). Once generation finishes
+// the tree is reloaded so ids, the ‹n/total› switcher, and the preserved old branch all reconcile.
+async function confirmEdit(turnIndex: number) {
+  const text = editingText.value.trim()
+  if (!text || chat.sending) {
+      return
+  }
+  const turn = turns.value[turnIndex]
+  const edited = activeVersion(turn)
+  const context = edited.userContext
+  // The new version branches off the same parent as the edited version (an edit is a sibling, not a
+  // descendant, of what it replaces).
+  const parentMessageId = edited.parentId ?? undefined
+  cancelEdit()
+  // Show the new attempt immediately: drop the now-stale downstream turns locally and add the version.
+  // The server keeps the old branch; the post-generation reload restores it as switchable.
+  turns.value = turns.value.slice(0, turnIndex + 1)
+  turn.versions.push({ userText: text, userContext: context, response: [], parentId: edited.parentId })
+  turn.active = turn.versions.length - 1
+  await runGeneration(text, context, false, parentMessageId)
+  await reloadTree()
+}
+
+// Switches to another edit version of a turn. With a persisted branch (the version has a server id),
+// this asks the backend to make that version active and rebuilds turns from the returned tree, so the
+// switch survives reload and the model's context follows the selected branch. Versions not yet
+// persisted (a brand-new local send) fall back to a local-only switch.
+async function switchVersion(turnIndex: number, delta: number) {
+  const turn = turns.value[turnIndex]
+  const next = turn.active + delta
+  if (next < 0 || next >= turn.versions.length || chat.sending) {
+      return
+  }
+  const targetId = turn.versions[next].messageId
+  const conversationId = chat.conversationId
+  if (targetId && conversationId) {
+    try {
+      const tree = await advisorApi.switchBranch(conversationId, targetId)
+      turns.value = mapHistoryToTurns(tree)
+      return
+    } catch {
+      // fall through to a local switch if the server call fails
+    }
+  }
+  turn.active = next
+}
+
+// Reloads the conversation tree from the server and rebuilds turns, preserving scroll position.
+async function reloadTree() {
+  const id = chat.conversationId
+  if (!id) {
+      return
+  }
+  try {
+    const history = await advisorApi.messages(id)
+    turns.value = mapHistoryToTurns(history)
+    chat.setContextTokens(latestUsageTokens(history))
+  } catch {
+    // keep the optimistic local state on load failure
+  }
+}
+
+// ── Sending ──
 
 async function send(question?: string, context?: string) {
   const q = question?.trim() || input.value.trim()
   if (!q || chat.sending) {
       return
   }
+  const wasNewConversation = !chat.conversationId
   input.value = ''
-  userScrolledUp.value = false
-  messages.value.push({ type: 'text', role: 'user', text: q, context: context || undefined })
-  await scrollToBottom(true)
+  turns.value.push({ versions: [{ userText: q, userContext: context || undefined, response: [] }], active: 0 })
+  await runGeneration(q, context, true)
+  // Reload so the freshly sent turn (and its answer) pick up their server ids, enabling later edits
+  // and version switches on this turn.
+  await reloadTree()
+  // A new conversation's title is generated asynchronously server-side from this first exchange;
+  // refresh the history list shortly after so the generated title appears without a manual reload.
+  if (wasNewConversation) {
+    setTimeout(() => historyRef.value?.load(), 2500)
+  }
+}
 
-  chat.sending = true
-  abortController = new AbortController()
-
-  await advisorApi.chatStream(q, chat.conversationId, {
-    onToken(chunk) {
-      const last = messages.value[messages.value.length - 1]
-      if (last && last.type === 'text' && last.role === 'assistant') {
+// The streaming callbacks that append model output into the active (last) turn's response. Shared by
+// a freshly sent generation and a reconnected (resumed) one, since both speak the same event stream.
+function streamCallbacks() {
+  return {
+    onToken(chunk: string) {
+      const response = streamingResponse()
+      if (!response) {
+          return
+      }
+      const last = response[response.length - 1]
+      if (last && last.type === 'text') {
         last.text += chunk
       } else {
-        messages.value.push({ type: 'text', role: 'assistant', text: chunk })
+        response.push({ type: 'text', role: 'assistant', text: chunk })
       }
       scrollToBottom()
     },
-    onThinking(chunk) {
-      const prev = messages.value[messages.value.length - 1]
+    onThinking(chunk: string) {
+      const response = streamingResponse()
+      if (!response) {
+          return
+      }
+      const prev = response[response.length - 1]
       if (prev && prev.type === 'thinking') {
         prev.text += chunk
       } else {
-        messages.value.push({ type: 'thinking', text: chunk })
+        response.push({ type: 'thinking', text: chunk })
       }
       scrollToBottom()
     },
     onToolEvent(event: ToolEvent) {
+      const response = streamingResponse()
+      if (!response) {
+          return
+      }
       if (event.phase === 'start') {
-        messages.value.push({ type: 'tool', name: event.name, phase: 'start', args: event.args })
+        response.push({ type: 'tool', name: event.name, phase: 'start', args: event.args })
       } else {
-        const toolMsg = [...messages.value].reverse().find(
+        const toolMsg = [...response].reverse().find(
           (m) => m.type === 'tool' && m.name === event.name && m.phase === 'start',
         )
         if (toolMsg && toolMsg.type === 'tool') {
@@ -204,25 +527,127 @@ async function send(question?: string, context?: string) {
       }
       scrollToBottom()
     },
-    onConversationId(id) {
+    onConversationId(id: string) {
       chat.conversationId = id
+      // Remember the in-flight stream so a full-page refresh can reconnect to it.
+      chat.markActiveStream(id)
       historyRef.value?.load()
     },
-    onError(error) {
-      const last = messages.value[messages.value.length - 1]
-      if (last && last.type === 'text' && last.role === 'assistant') {
+    onUsage(usage) {
+      // The just-completed turn's input tokens are the conversation's current context usage.
+      chat.setContextTokens(usage.inputTokens)
+    },
+    onError(error: string) {
+      if (stopping) {
+          return
+      }
+      const response = streamingResponse()
+      if (!response) {
+          return
+      }
+      const last = response[response.length - 1]
+      if (last && last.type === 'text') {
         if (!last.text) {
             last.text = error || t('chat.unavailable')
         }
       } else {
-        messages.value.push({ type: 'text', role: 'assistant', text: error || t('chat.unavailable') })
+        response.push({ type: 'text', role: 'assistant', text: error || t('chat.unavailable') })
       }
     },
     onDone() {
+      if (stopping) {
+          return
+      }
       chat.sending = false
       abortController = null
+      chat.clearStopHandler()
+      chat.clearActiveStream()
     },
-  }, abortController.signal, context)
+  }
+}
+
+// Streams one generation into the active version of the last turn. `scrollFirst` forces a scroll to
+// the freshly added user message before tokens arrive. `parentMessageId` is set for an edit (the new
+// version branches off that parent); omitted for a normal send, which extends the active path.
+async function runGeneration(q: string, context: string | undefined, scrollFirst: boolean, parentMessageId?: string) {
+  stopping = false
+  userScrolledUp.value = false
+  if (scrollFirst) {
+    await scrollToBottom(true)
+  }
+
+  chat.sending = true
+  abortController = new AbortController()
+  // Let the global Ask bar's stop button abort this generation.
+  chat.registerStopHandler(stopGeneration)
+
+  await advisorApi.chatStream(q, chat.conversationId, streamCallbacks(), abortController.signal, context, parentMessageId)
+}
+
+// On first mount after a full-page refresh, or when a new tab opens the app, reconnect to a
+// generation that is still running. The in-flight stream id is shared via localStorage (so a fresh
+// tab sees it too). The transcript is loaded from history; attachResumeStream then replays the answer
+// so far and continues live, or falls back to the persisted transcript if nothing is live.
+async function resumeActiveStreamIfAny() {
+  const id = chat.peekActiveStream()
+  if (!id) {
+    return
+  }
+  try {
+    const history: ChatMessageView[] = await advisorApi.messages(id)
+    turns.value = mapHistoryToTurns(history)
+    chat.conversationId = id
+    chat.setContextTokens(latestUsageTokens(history))
+  } catch {
+    // Owned-elsewhere or gone: drop the marker so we don't keep retrying a dead id.
+    chat.clearActiveStream()
+    return
+  }
+  await attachResumeStream(id)
+}
+
+// Reconnects to a possibly-live generation for [id], assuming its transcript is already loaded into
+// `turns`. Only conversations marked as generating (this id == the shared active-stream id) are
+// reconnected; others just show their persisted transcript. Shared by the refresh/new-tab path
+// (resumeActiveStreamIfAny) and the history-list path (selectConversation).
+async function attachResumeStream(id: string) {
+  // Not the generating conversation: nothing to resume, and must NOT touch the active-stream marker
+  // (another conversation, possibly in another tab, may own it).
+  if (!chat.generatingIds.has(id)) {
+    await scrollToBottom(true)
+    return
+  }
+  // The last turn is the in-flight question; its answer (if any) replays fresh, so clear it.
+  const lastTurn = turns.value[turns.value.length - 1]
+  if (!lastTurn || activeVersion(lastTurn).response.length > 0) {
+    // No turn to resume into, or the last turn already has a stored answer (generation finished).
+    chat.clearActiveStream()
+    await scrollToBottom(true)
+    return
+  }
+
+  chat.sending = true
+  abortController = new AbortController()
+  chat.registerStopHandler(stopGeneration)
+  chat.markActiveStream(id)
+  stopping = false
+  await scrollToBottom(true)
+
+  const result = await advisorApi.resumeStream(id, streamCallbacks(), abortController.signal)
+  if (result !== 'streaming') {
+    // Nothing live to reconnect to: drop the streaming state and show the persisted transcript by
+    // reloading history (the turn finished server-side between load and reconnect).
+    chat.sending = false
+    abortController = null
+    chat.clearStopHandler()
+    chat.clearActiveStream()
+    if (result === 'no-active-stream') {
+      try {
+        turns.value = mapHistoryToTurns(await advisorApi.messages(id))
+        await scrollToBottom(true)
+      } catch { /* ignore */ }
+    }
+  }
 }
 
 function openSymbol(symbol: string) {
@@ -243,11 +668,32 @@ watch(() => chat.pendingQuestion, (q) => {
   }
 })
 
-onMounted(async () => {
+// Consumes a question queued by the global Ask bar, if any. Returns true if one was sent.
+function consumeAndSend(): boolean {
   const pending = chat.consumePending()
   if (pending) {
     send(pending.question, pending.context ?? undefined)
+    return true
   }
+  return false
+}
+
+onMounted(async () => {
+  // First mount of the cached view. Subscribe to the server-driven generating status so the sidebar
+  // spinner reflects every tab and device. A pending question from the Ask bar starts a fresh chat; an
+  // in-progress generation left running before a full-page refresh is reattached. Otherwise the view
+  // stays empty (EmptyState), since resuming a past conversation is explicit via the history list.
+  chat.bindGeneratingStatus()
+  if (consumeAndSend()) {
+    return
+  }
+  await resumeActiveStreamIfAny()
+})
+
+// KeepAlive re-entry (navigated back to the chat). The component instance, and any in-flight stream,
+// is preserved, so we must NOT clear here. We only pick up a question queued from another page.
+onActivated(() => {
+  consumeAndSend()
 })
 </script>
 
@@ -262,9 +708,11 @@ onMounted(async () => {
         class="hidden md:flex"
         :collapsed="!showHistory"
         :active-id="chat.conversationId"
+        :generating-ids="chat.generatingIds"
         @select="selectConversation"
         @new-chat="newChat"
         @toggle="showHistory = !showHistory"
+        @deleted="onConversationDeleted"
       />
 
       <!-- Center: Agent conversation -->
@@ -274,7 +722,7 @@ onMounted(async () => {
             <!-- Continue last conversation prompt -->
             <button
               v-if="lastConversation"
-              class="mx-auto mt-6 mb-24 flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30 hover:bg-muted"
+              class="mx-auto mt-6 mb-24 flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30"
               @click="continueLast()"
             >
               <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -291,53 +739,110 @@ onMounted(async () => {
           </EmptyState>
 
           <div v-else class="space-y-4">
-            <template v-for="(m, i) in messages" :key="i">
-              <!-- User message with edit button -->
-              <div v-if="m.type === 'text' && m.role === 'user'" class="group relative">
-                <div v-if="m.context" class="mb-1 flex justify-end">
-                  <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                    {{ m.context }}
-                  </span>
+            <template v-for="(turn, ti) in turns" :key="ti">
+              <!-- User message: bubble, edit control, and version switcher -->
+              <div class="group relative">
+                <!-- Inline editor -->
+                <div v-if="editingTurn === ti" class="flex flex-col items-end gap-2">
+                  <textarea
+                    v-model="editingText"
+                    rows="3"
+                    class="w-full max-w-[75%] resize-none rounded-2xl border border-primary/30 bg-background px-4 py-2.5 text-base leading-relaxed text-foreground outline-none focus:ring-1 focus:ring-primary/20"
+                    @keydown.esc="cancelEdit"
+                  />
+                  <div class="flex items-center gap-2">
+                    <button
+                      class="hover-surface flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors"
+                      @click="cancelEdit"
+                    >
+                      <X class="size-3" />
+                      {{ t('common.cancel') }}
+                    </button>
+                    <button
+                      class="flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                      :disabled="!editingText.trim()"
+                      @click="confirmEdit(ti)"
+                    >
+                      <Check class="size-3" />
+                      {{ t('chat.saveAndResend') }}
+                    </button>
+                  </div>
                 </div>
-                <ChatMessageBubble :role="m.role" :text="m.text" />
-                <button
-                  v-if="!chat.sending"
-                  class="absolute -left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
-                  @click="editMessage(i)"
-                >
-                  <Pencil class="size-3" />
-                </button>
+                <!-- Rendered user message -->
+                <template v-else>
+                  <div v-if="activeVersion(turn).userContext" class="mb-1 flex justify-end">
+                    <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                      {{ activeVersion(turn).userContext }}
+                    </span>
+                  </div>
+                  <ChatMessageBubble role="user" :text="activeVersion(turn).userText" />
+                  <!-- Controls under the bubble: version switcher (when branched) + edit -->
+                  <div class="mt-1 flex items-center justify-end gap-2">
+                    <div
+                      v-if="turn.versions.length > 1"
+                      class="flex items-center gap-1 text-[11px] text-muted-foreground"
+                    >
+                      <button
+                        class="hover-surface rounded p-0.5 disabled:opacity-30"
+                        :disabled="turn.active === 0"
+                        :aria-label="t('chat.prevVersion')"
+                        @click="switchVersion(ti, -1)"
+                      >
+                        <ChevronLeft class="size-3.5" />
+                      </button>
+                      <span class="tabular-nums">
+                        {{ t('chat.versionIndicator', { current: turn.active + 1, total: turn.versions.length }) }}
+                      </span>
+                      <button
+                        class="hover-surface rounded p-0.5 disabled:opacity-30"
+                        :disabled="turn.active === turn.versions.length - 1"
+                        :aria-label="t('chat.nextVersion')"
+                        @click="switchVersion(ti, 1)"
+                      >
+                        <ChevronRight class="size-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      v-if="!chat.sending"
+                      class="hover-surface rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                      :aria-label="t('chat.editMessage')"
+                      :title="t('chat.editMessage')"
+                      @click="startEdit(ti)"
+                    >
+                      <Pencil class="size-3" />
+                    </button>
+                  </div>
+                </template>
+
+                <!-- Assistant response: grouped into prose + folded process blocks -->
+                <div class="mt-2 space-y-3">
+                  <template
+                    v-for="(seg, si) in groupResponse(activeVersion(turn).response)"
+                    :key="si"
+                  >
+                    <DirectiveRenderer
+                      v-if="seg.kind === 'text'"
+                      :text="seg.text"
+                      @open="openSymbol"
+                      @open-portfolio="openPortfolio"
+                    />
+                    <AgentProcessGroup
+                      v-else
+                      :steps="seg.steps"
+                      :running="chat.sending && ti === turns.length - 1"
+                    />
+                  </template>
+                  <!-- Static disclaimer under each answered turn (replaces the model-emitted line).
+                       Hidden while the final turn is still streaming so it never appears mid-answer. -->
+                  <p
+                    v-if="responseHasText(turn) && !(chat.sending && ti === turns.length - 1)"
+                    class="text-xs text-muted-foreground"
+                  >
+                    {{ t('chat.disclaimer') }}
+                  </p>
+                </div>
               </div>
-              <!-- Assistant message: prose with inline directive widgets -->
-              <DirectiveRenderer
-                v-else-if="m.type === 'text' && m.role === 'assistant'"
-                :text="m.text"
-                @open="openSymbol"
-                @open-portfolio="openPortfolio"
-              />
-
-              <!-- Thinking block -->
-              <ThinkingBlock v-else-if="m.type === 'thinking'" :text="m.text" />
-
-              <!-- Tool call chip -->
-              <ToolCallChip
-                v-else-if="m.type === 'tool'"
-                :name="m.name"
-                :phase="m.phase"
-                :args="m.args"
-                :result-preview="m.resultPreview"
-              />
             </template>
-            <!-- Stop generation button -->
-            <div v-if="chat.sending" class="flex justify-center">
-              <button
-                class="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                @click="stopGeneration"
-              >
-                <Square class="size-3" />
-                {{ t('chat.stop') }}
-              </button>
-            </div>
             <!-- Spacer to keep last message above the floating input bar -->
             <div class="h-24" />
           </div>
@@ -345,7 +850,7 @@ onMounted(async () => {
       </div>
 
       <!-- Right: Portfolio context -->
-      <PortfolioSidebar @open-symbol="openSymbol" />
+      <PortfolioSidebar />
     </div>
   </div>
 </template>

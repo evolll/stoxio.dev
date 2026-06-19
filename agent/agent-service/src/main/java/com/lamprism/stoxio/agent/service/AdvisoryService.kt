@@ -2,6 +2,7 @@ package com.lamprism.stoxio.agent.service
 
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
+import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
@@ -15,6 +16,8 @@ class AdvisoryService(
     private val streamingAdvisor: StreamingInvestmentAdvisor,
     private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
+    private val compactor: ConversationCompactor,
+    private val postTurnHooks: List<PostTurnHook>,
 ) {
 
     fun adviseStreaming(
@@ -22,6 +25,9 @@ class AdvisoryService(
         question: String,
         conversationId: String?,
         context: String?,
+        parentMessageId: String? = null,
+        cancellation: () -> Boolean,
+        onConversationReady: (conversationId: String) -> Unit,
         onToken: (String) -> Unit,
         onThinking: (String) -> Unit,
         onToolStart: (name: String, args: String) -> Unit,
@@ -29,51 +35,117 @@ class AdvisoryService(
         onComplete: (conversationId: String, metadata: ChatMessageMetadata?) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
+        // A brand-new conversation (no id supplied) gets an auto-generated title from its first
+        // exchange once this turn completes.
+        val isNewConversation = conversationId == null
         val conversation = ensureConversation(userId, question, conversationId)
-        conversationHistory.appendUser(conversation, question)
+        // Tell the caller the conversation id up front, before any generation, so a client that
+        // disconnects mid-stream can still reconnect to (or refresh into) the right conversation: the
+        // backend persists regardless of the SSE connection, but the client needs the id to find it.
+        onConversationReady(conversation)
+        // Append the user message. A non-null parentMessageId means this is an edit: the new version
+        // branches off that parent and appendUser drops the old sibling subtree out of the window
+        // BEFORE generation, so the model never sees the edited-away version. A null parent extends the
+        // active path (a normal next turn). Keep the user row's id so an aborted turn can be rolled back.
+        val userMessageId = conversationHistory.appendUser(conversation, question, parentMessageId).id
+        // The memory window was just recomputed by appendUser; drop the cached langchain window so the
+        // model rebuilds from the current active path (excludes any edited-away branch).
+        chatMemoryStore.evict(conversation)
+        // Hybrid compaction: if the previous turn already exceeded the hard token limit, compact now
+        // (synchronously) so THIS turn is not sent over the model's context window. Best effort: if it
+        // cannot run (an async compaction is mid-flight, or data is insufficient) the turn proceeds and
+        // the message-count backstop guards against a truly unbounded window.
+        runCatching { compactor.compactNowIfOverHardLimit(conversation) }
         val input = buildInput(question, context)
 
-        val textBuffer = StringBuilder()
-        val thinkingBuffer = StringBuilder()
+        // Ordered segments of the assistant turn, captured in the order events arrive so thinking,
+        // tool calls, and text are stored (and later replayed) exactly as the model interleaved
+        // them, with no grouping by kind. Consecutive thinking or text chunks merge onto the open
+        // segment of the same kind; a tool call opens a new segment that its result later fills in.
+        val segments = mutableListOf<TurnSegment>()
 
-        data class ToolRecord(val name: String, val args: String, var result: String? = null)
-        val toolRecords = mutableListOf<ToolRecord>()
+        fun appendThinking(text: String) {
+            val last = segments.lastOrNull()
+            if (last is TurnSegment.Thinking) {
+                last.text.append(text)
+            } else {
+                segments.add(TurnSegment.Thinking(StringBuilder(text)))
+            }
+        }
+
+        fun appendText(text: String) {
+            val last = segments.lastOrNull()
+            if (last is TurnSegment.Text) {
+                last.text.append(text)
+            } else {
+                segments.add(TurnSegment.Text(StringBuilder(text)))
+            }
+        }
+
+        // Assembles the assistant turn from the ordered segments. Shared by the normal completion path
+        // and the error path so an interrupted turn is stored in the same block shape and order.
+        fun buildBlocks(): List<ContentBlock> {
+            val blocks = mutableListOf<ContentBlock>()
+            for (segment in segments) {
+                when (segment) {
+                    is TurnSegment.Thinking -> {
+                        val text = segment.text.toString()
+                        if (text.isNotEmpty()) {
+                            blocks.add(ContentBlock.thinking(text))
+                        }
+                    }
+                    is TurnSegment.Text -> {
+                        val text = segment.text.toString()
+                        if (text.isNotEmpty()) {
+                            blocks.add(ContentBlock.text(text))
+                        }
+                    }
+                    is TurnSegment.Tool -> {
+                        blocks.add(ContentBlock.toolCall(segment.name, segment.args))
+                        blocks.add(ContentBlock.toolResult(segment.name, segment.result ?: ""))
+                    }
+                }
+            }
+            return blocks
+        }
 
         streamingAdvisor.advise(conversation, input)
             .onPartialResponse { chunk ->
-                textBuffer.append(chunk)
+                if (cancellation()) {
+                    return@onPartialResponse
+                }
+                appendText(chunk)
                 onToken(chunk)
             }
             .onPartialThinking { partial ->
-                thinkingBuffer.append(partial.text())
+                if (cancellation()) {
+                    return@onPartialThinking
+                }
+                appendThinking(partial.text())
                 onThinking(partial.text())
             }
             .beforeToolExecution { before ->
+                // The decisive cancellation checkpoint: throwing here prevents this tool from running
+                // and unwinds the tool-calling loop before any further model round-trip, so a stopped
+                // turn does not keep burning tool calls and tokens. The library routes this to onError.
+                if (cancellation()) {
+                    throw GenerationCancelledException()
+                }
                 val name = before.request().name()
                 val args = before.request().arguments()
-                toolRecords.add(ToolRecord(name, args))
+                segments.add(TurnSegment.Tool(name, args))
                 onToolStart(name, args)
             }
             .onToolExecuted { executed ->
                 val name = executed.request().name()
                 val result = executed.result()
-                toolRecords.lastOrNull { it.name == name && it.result == null }?.result = result
+                // Fill the most recent still-open tool segment for this name, so interleaved calls to
+                // the same tool match their own results.
+                segments.lastOrNull { it is TurnSegment.Tool && it.name == name && it.result == null }
+                    ?.let { (it as TurnSegment.Tool).result = result }
                 onToolEnd(name, truncatePreview(result))
             }
             .onCompleteResponse { response ->
-                val blocks = mutableListOf<ContentBlock>()
-                val thinking = thinkingBuffer.toString()
-                if (thinking.isNotEmpty()) {
-                    blocks.add(ContentBlock.thinking(thinking))
-                }
-                for (record in toolRecords) {
-                    blocks.add(ContentBlock.toolCall(record.name, record.args))
-                    blocks.add(ContentBlock.toolResult(record.name, record.result ?: ""))
-                }
-                val text = textBuffer.toString()
-                if (text.isNotEmpty()) {
-                    blocks.add(ContentBlock.text(text))
-                }
                 val metadata = response.tokenUsage()?.let {
                     ChatMessageMetadata(
                         inputTokens = it.inputTokenCount(),
@@ -83,22 +155,73 @@ class AdvisoryService(
                 }
                 conversationHistory.appendAssistant(
                     conversation,
-                    ChatMessageContent.assistantBlocks(blocks),
+                    userMessageId,
+                    ChatMessageContent.assistantBlocks(buildBlocks()),
                     metadata,
                 )
                 chatMemoryStore.evict(conversation)
+                // Run post-turn side effects (title generation, compaction, future hooks). Each hook is
+                // best effort and offloads its own slow work, so this does not delay completion.
+                val answerText = segments.filterIsInstance<TurnSegment.Text>()
+                    .joinToString("") { it.text.toString() }
+                val turnContext = PostTurnContext(
+                    userId = userId,
+                    conversationId = conversation,
+                    isNewConversation = isNewConversation,
+                    question = question,
+                    answerText = answerText,
+                    metadata = metadata,
+                )
+                postTurnHooks.forEach { hook ->
+                    runCatching { hook.onTurnComplete(turnContext) }
+                }
                 onComplete(conversation, metadata)
             }
             .onError { error ->
+                if (error is GenerationCancelledException || cancellation()) {
+                    // User stopped the turn: roll it back. The user row is soft-marked aborted (kept
+                    // for audit, hidden from transcript and memory), and any partial answer is stored
+                    // as an aborted assistant row: audited but never shown nor sent to the model.
+                    val blocks = buildBlocks()
+                    if (blocks.isNotEmpty()) {
+                        conversationHistory.appendAssistant(
+                            conversation,
+                            userMessageId,
+                            ChatMessageContent.assistantBlocks(blocks),
+                            ChatMessageMetadata(incomplete = true),
+                            ChatMessageStatus.ABORTED,
+                        )
+                    }
+                    conversationHistory.markAborted(listOf(userMessageId))
+                    chatMemoryStore.evict(conversation)
+                    onComplete(conversation, null)
+                    return@onError
+                }
+                // Persist whatever was generated before the failure so an interrupted turn is not lost
+                // (the user row already exists; dropping the partial answer would leave a dangling
+                // question with no reply). Skip an empty turn so a failure before any output adds no
+                // empty row. Persist before evict so the rebuilt memory window includes this turn.
+                val blocks = buildBlocks()
+                if (blocks.isNotEmpty()) {
+                    conversationHistory.appendAssistant(
+                        conversation,
+                        userMessageId,
+                        ChatMessageContent.assistantBlocks(blocks),
+                        ChatMessageMetadata(incomplete = true),
+                    )
+                }
                 chatMemoryStore.evict(conversation)
                 onError(error)
             }
             .start()
     }
 
+    // A new conversation starts with an empty title (the client renders a placeholder); the real title
+    // is generated from the first exchange once the turn completes, so it never overwrites a later
+    // manual rename and reads better than a truncated first question.
     private fun ensureConversation(userId: Long, question: String, conversationId: String?): String =
         conversationId
-            ?: conversationHistory.startConversation(userId, question.take(TITLE_MAX_LENGTH)).id
+            ?: conversationHistory.startConversation(userId, "").id
 
     private fun buildInput(question: String, context: String?): String {
         if (context.isNullOrBlank()) {
@@ -111,7 +234,20 @@ class AdvisoryService(
         if (result.length <= PREVIEW_MAX_LENGTH) result else result.take(PREVIEW_MAX_LENGTH)
 
     companion object {
-        private const val TITLE_MAX_LENGTH = 60
         private const val PREVIEW_MAX_LENGTH = 500
     }
+}
+
+/**
+ * One segment of an assistant turn, captured in the order the model produced it. Streaming events are
+ * appended to a list of these so the persisted block order mirrors the real interleaving of thinking,
+ * tool calls, and text rather than grouping by kind.
+ */
+private sealed interface TurnSegment {
+
+    class Thinking(val text: StringBuilder) : TurnSegment
+
+    class Text(val text: StringBuilder) : TurnSegment
+
+    class Tool(val name: String, val args: String, var result: String? = null) : TurnSegment
 }

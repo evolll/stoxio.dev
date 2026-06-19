@@ -152,6 +152,10 @@ dist/
 nbdist/
 .nb-gradle/
 
+### Frontend TS build artifacts (vue-tsc -b emits these next to sources)
+frontend/src/**/*.vue.js
+frontend/**/*.tsbuildinfo
+
 ### Text
 *.doc
 *.docx

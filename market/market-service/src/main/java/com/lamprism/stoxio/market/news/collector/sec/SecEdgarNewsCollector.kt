@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import org.jsoup.nodes.Element
@@ -101,12 +102,12 @@ class SecEdgarNewsCollector(
         }
     }
 
-    private fun parseUpdated(raw: String?): OffsetDateTime {
+    private fun parseUpdated(raw: String?): Instant {
         if (raw.isNullOrBlank()) {
-            return OffsetDateTime.now()
+            return Instant.now()
         }
-        return runCatching { OffsetDateTime.parse(raw, DateTimeFormatter.ISO_OFFSET_DATE_TIME) }
-            .getOrElse { OffsetDateTime.now() }
+        return runCatching { OffsetDateTime.parse(raw, DateTimeFormatter.ISO_OFFSET_DATE_TIME).toInstant() }
+            .getOrElse { Instant.now() }
     }
 
     private fun isEnabled(): Boolean {

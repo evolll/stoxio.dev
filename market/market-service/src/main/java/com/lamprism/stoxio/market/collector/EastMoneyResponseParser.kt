@@ -3,8 +3,9 @@ package com.lamprism.stoxio.market.collector
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -35,37 +36,40 @@ class EastMoneyResponseParser(
 ) {
 
     /**
-     * Parses a push2 quote payload into a [Quote] for [symbol].
+     * Parses a push2 quote payload into a [CollectedQuote] for [symbol], carrying the snapshot and the
+     * parsed name separately.
      *
      * With fltt=2, EastMoney returns price and change percent as plain floats (no scaling).
      */
-    fun parseQuote(symbol: String, body: String, currency: String = DEFAULT_CURRENCY): Quote {
+    fun parseQuote(symbol: String, body: String, currency: String = DEFAULT_CURRENCY): CollectedQuote {
         val data = readData(body)
         val last = data?.path("f43")?.asDouble(0.0) ?: 0.0
         val changePercent = data?.path("f170")?.asDouble(0.0) ?: 0.0
         val name = data?.path("f58")?.asString(symbol).orEmpty().ifEmpty { symbol }
-        return Quote(
-            instrumentId = symbol,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = symbol,
+                last = Money.of(last, currency),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+            ),
             name = name,
-            last = Money.of(last, currency),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
         )
     }
 
     /**
-     * Parses a push2 `ulist.np` batch payload (`data.diff[]`) into quotes keyed by secid ("market.code",
-     * i.e. "f13.f12") — the same form the request was built from, so callers can map each row back to
-     * its instrument. Rows must carry `f12` (code) and `f13` (market); [currencyOf] supplies the
-     * currency per secid, since one batch can mix markets (HK/US/CN). A row with a zero or missing
-     * price is skipped so callers never cache a non-quote.
+     * Parses a push2 `ulist.np` batch payload (`data.diff[]`) into quote results keyed by secid
+     * ("market.code", i.e. "f13.f12") — the same form the request was built from, so callers can map
+     * each row back to its instrument. Rows must carry `f12` (code) and `f13` (market); [currencyOf]
+     * supplies the currency per secid, since one batch can mix markets (HK/US/CN). A row with a zero or
+     * missing price is skipped so callers never cache a non-quote.
      */
-    fun parseBatchQuotes(body: String, currencyOf: (secid: String) -> String): Map<String, Quote> {
+    fun parseBatchQuotes(body: String, currencyOf: (secid: String) -> String): Map<String, CollectedQuote> {
         val diff = readData(body)?.path("diff") ?: return emptyMap()
         if (!diff.isArray) {
             return emptyMap()
         }
-        val result = LinkedHashMap<String, Quote>()
+        val result = LinkedHashMap<String, CollectedQuote>()
         for (node in diff) {
             val code = node.path("f12").asString("")
             val market = node.path("f13").asInt(-1)
@@ -78,12 +82,14 @@ class EastMoneyResponseParser(
             }
             val secid = "$market.$code"
             val name = node.path("f58").asString(code).ifEmpty { code }
-            result[secid] = Quote(
-                instrumentId = code,
+            result[secid] = CollectedQuote(
+                quote = Quote(
+                    instrumentId = code,
+                    last = Money.of(last, currencyOf(secid)),
+                    changePercent = node.path("f170").asDouble(0.0),
+                    timestamp = Instant.now(),
+                ),
                 name = name,
-                last = Money.of(last, currencyOf(secid)),
-                changePercent = node.path("f170").asDouble(0.0),
-                timestamp = OffsetDateTime.now(),
             )
         }
         return result

@@ -4,15 +4,18 @@ import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
+import com.lamprism.stoxio.agent.history.ChatMessageRole
+import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
-import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -29,7 +32,7 @@ import tech.rollw.common.web.system.SystemResourceKind
         Index(name = "idx_chat_message_conversation", columnList = "conversation_id"),
         Index(
             name = "idx_chat_message_window",
-            columnList = "conversation_id, included_in_window, create_time",
+            columnList = "conversation_id, included_in_window, created_at",
         ),
     ],
 )
@@ -42,8 +45,9 @@ class ChatMessageEntity : DataEntity<String> {
     @Column(name = "conversation_id", nullable = false, length = 64)
     var conversationId: String = ""
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 32)
-    var role: String = ROLE_USER
+    var role: ChatMessageRole = ChatMessageRole.USER
 
     @Convert(converter = ChatMessageContentConverter::class)
     @Column(name = "content", columnDefinition = "text", nullable = false)
@@ -53,33 +57,51 @@ class ChatMessageEntity : DataEntity<String> {
     @Column(name = "metadata", columnDefinition = "text")
     var metadata: ChatMessageMetadata? = null
 
+    /**
+     * The parent message in the conversation tree. A user message points at the assistant message
+     * that preceded it (or null at the conversation root); an assistant message points at the user
+     * message it answers. User messages sharing a [parentId] are edit versions of one turn (the
+     * sibling group the transcript renders as a version switcher).
+     */
+    @Column(name = "parent_id", length = 64)
+    var parentId: String? = null
+
+    /**
+     * Of this message's children, the one currently on the active path. Switching an edit version
+     * re-points the parent's [activeChildId]. Null for a leaf or a node whose children are all
+     * off-path / aborted.
+     */
+    @Column(name = "active_child_id", length = 64)
+    var activeChildId: String? = null
+
     @Column(name = "included_in_window", nullable = false)
     var includedInWindow: Boolean = true
 
-    @Column(name = "create_time", nullable = false, updatable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    /**
+     * Lifecycle status of the row. [ChatMessageStatus.ABORTED] rows were stopped mid-turn by the
+     * user: kept for audit (the row is never deleted) but filtered out of both the user-visible
+     * transcript and the memory window. Orthogonal to [includedInWindow].
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
+    var status: ChatMessageStatus = ChatMessageStatus.ACTIVE
 
-    @Column(name = "update_time", nullable = false)
-    var updateTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
+
+    // A chat message row is effectively immutable once written (only branch pointers change, and those
+    // carry no business-meaningful update instant), so there is no separate updated_at column; the
+    // TimeAttributed contract is satisfied by reporting the creation instant.
+    override val updatedAt: Instant
+        get() = createdAt
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = ChatMessageResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = updateTimeColumn
-
     @PrePersist
     fun onCreate() {
-        val now = OffsetDateTime.now()
-        createTimeColumn = now
-        updateTimeColumn = now
-    }
-
-    @PreUpdate
-    fun onUpdate() {
-        updateTimeColumn = OffsetDateTime.now()
+        createdAt = Instant.now()
     }
 
     fun toMessage(): ChatMessage = ChatMessage(
@@ -87,25 +109,34 @@ class ChatMessageEntity : DataEntity<String> {
         conversationId = conversationId,
         role = role,
         content = content,
-        createdAt = createTimeColumn,
+        createdAt = createdAt,
+        parentId = parentId,
+        activeChildId = activeChildId,
+        // The window flag is maintained to equal "ACTIVE and on the active path", so for the ACTIVE
+        // rows the transcript exposes it is exactly the active-path membership.
+        onActivePath = includedInWindow,
+        metadata = metadata,
     )
 
     companion object {
-        const val ROLE_USER = "user"
-        const val ROLE_ASSISTANT = "assistant"
-
         fun create(
             id: String,
             conversationId: String,
-            role: String,
+            role: ChatMessageRole,
             content: ChatMessageContent,
             metadata: ChatMessageMetadata? = null,
+            status: ChatMessageStatus = ChatMessageStatus.ACTIVE,
+            includedInWindow: Boolean = true,
+            parentId: String? = null,
         ): ChatMessageEntity = ChatMessageEntity().apply {
             this.id = id
             this.conversationId = conversationId
             this.role = role
             this.content = content
             this.metadata = metadata
+            this.status = status
+            this.includedInWindow = includedInWindow
+            this.parentId = parentId
         }
     }
 }

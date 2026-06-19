@@ -28,7 +28,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
-import java.time.OffsetDateTime
+import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -81,9 +81,11 @@ class RegisterTokenEntity(
         return id!!
     }
 
-    override fun getCreateTime(): OffsetDateTime = TimeAttributed.NONE_TIME
+    override val createdAt: Instant
+        get() = TimeAttributed.NONE_TIME
 
-    override fun getUpdateTime(): OffsetDateTime = TimeAttributed.NONE_TIME
+    override val updatedAt: Instant
+        get() = TimeAttributed.NONE_TIME
 
     override fun getSystemResourceKind(): SystemResourceKind =
         RegisterTokenResourceKind

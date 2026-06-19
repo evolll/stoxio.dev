@@ -7,8 +7,10 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
+import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
 import java.time.LocalDate
@@ -40,15 +42,15 @@ class EastMoneyMarketCollector(
 
     override val sourceName: String get() = "eastmoney"
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return type in SUPPORTED_TYPES && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type in SUPPORTED_TYPES && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val secid = secidResolver.resolve(id)
         val body = runCatching {
             client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
@@ -58,11 +60,11 @@ class EastMoneyMarketCollector(
             recordFailure()
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val quote = parser.parseQuote(id.code, body, currencyOf(id.type))
-        if (quote.last.amount.signum() == 0) {
+        val result = parser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region))
+        if (result.quote.last.amount.signum() == 0) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        return quote
+        return result
     }
 
     /**
@@ -70,7 +72,7 @@ class EastMoneyMarketCollector(
      * id. One upstream call serves the whole batch (the scheduler's main win); mixed markets are fine
      * since each row's currency is resolved from its own type via the secid map.
      */
-    override fun fetchQuotes(ids: List<InstrumentId>): Map<String, Quote> {
+    override fun fetchQuotes(ids: List<InstrumentId>): Map<String, CollectedQuote> {
         if (ids.isEmpty()) {
             return emptyMap()
         }
@@ -86,12 +88,17 @@ class EastMoneyMarketCollector(
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
         val bySecid = parser.parseBatchQuotes(body) { secid ->
-            currencyOf(secidToId[secid]?.type ?: InstrumentType.STOCK_CN)
+            val resolved = secidToId[secid]
+            if (resolved != null) {
+                InstrumentCurrency.of(resolved.type, resolved.region)
+            } else {
+                InstrumentCurrency.of(InstrumentType.STOCK, Region.CN)
+            }
         }
-        val result = LinkedHashMap<String, Quote>()
-        for ((secid, quote) in bySecid) {
+        val result = LinkedHashMap<String, CollectedQuote>()
+        for ((secid, collected) in bySecid) {
             val id = secidToId[secid] ?: continue
-            result[id.canonical] = quote
+            result[id.canonical] = collected
         }
         return result
     }
@@ -121,7 +128,7 @@ class EastMoneyMarketCollector(
             recordFailure()
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseCandles(body, currencyOf(id.type))
+        return parser.parseCandles(body, InstrumentCurrency.of(id.type, id.region))
     }
 
     private fun recordFailure() {
@@ -129,24 +136,17 @@ class EastMoneyMarketCollector(
         unblocker.requestUnblock(SOURCE_NAME)
     }
 
-    private fun currencyOf(type: InstrumentType): String = when (type) {
-        InstrumentType.STOCK_HK -> "HKD"
-        InstrumentType.STOCK_US -> "USD"
-        else -> "CNY"
-    }
-
     companion object {
         private const val SOURCE_NAME = "eastmoney"
         private val logger = LoggerFactory.getLogger(EastMoneyMarketCollector::class.java)
+        // EastMoney serves every exchange-traded asset class across all regions through push2 (the
+        // secid prefix, resolved in SecidResolver, encodes the market), so support is by type alone.
         private val SUPPORTED_TYPES = setOf(
-            InstrumentType.STOCK_CN,
-            InstrumentType.STOCK_US,
-            InstrumentType.STOCK_HK,
+            InstrumentType.STOCK,
             InstrumentType.INDEX,
             InstrumentType.BOND,
             InstrumentType.ETF,
             InstrumentType.FUTURES,
-            InstrumentType.FUTURES_GLOBAL,
         )
     }
 }

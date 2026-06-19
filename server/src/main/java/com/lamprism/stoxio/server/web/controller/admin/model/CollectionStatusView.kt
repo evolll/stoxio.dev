@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
 import java.time.LocalDate
-import java.time.OffsetDateTime
+import java.time.Instant
 
 /**
  * Data-freshness view for the admin collection panel: when the newest stored quote, news item and
@@ -10,7 +10,7 @@ import java.time.OffsetDateTime
  * @author RollW
  */
 data class CollectionStatusView(
-    val lastQuoteTime: OffsetDateTime?,
-    val lastNewsTime: OffsetDateTime?,
+    val lastQuoteTime: Instant?,
+    val lastNewsTime: Instant?,
     val lastMacroTime: LocalDate?,
 )

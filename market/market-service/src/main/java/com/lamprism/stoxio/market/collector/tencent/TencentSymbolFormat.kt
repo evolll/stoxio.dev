@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector.tencent
 
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 
 /**
  * Converts standard symbols to Tencent Finance API format.
@@ -12,17 +13,22 @@ import com.lamprism.stoxio.market.InstrumentType
 object TencentSymbolFormat {
 
     /**
-     * Returns the Tencent-format symbol for the given instrument type and symbol.
-     * E.g. ("AAPL", STOCK_US) -> "usAAPL", ("600519", STOCK_CN) -> "sh600519"
+     * Returns the Tencent-format symbol for the given instrument type, region and symbol.
+     * E.g. ("AAPL", STOCK, US) -> "usAAPL", ("600519", STOCK, CN) -> "sh600519"
      */
-    fun format(symbol: String, type: InstrumentType): String = when (type) {
-        InstrumentType.STOCK_US -> "us$symbol"
-        InstrumentType.STOCK_HK -> "hk$symbol"
-        InstrumentType.STOCK_CN -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
+    fun format(symbol: String, type: InstrumentType, region: Region): String = when (type) {
+        InstrumentType.STOCK -> formatStock(symbol, region)
         InstrumentType.INDEX -> formatIndex(symbol)
         InstrumentType.BOND -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
         InstrumentType.FUND -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
+        InstrumentType.ETF -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
         else -> symbol
+    }
+
+    private fun formatStock(symbol: String, region: Region): String = when (region) {
+        Region.US -> "us$symbol"
+        Region.HK -> "hk$symbol"
+        else -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
     }
 
     private fun formatIndex(symbol: String): String {

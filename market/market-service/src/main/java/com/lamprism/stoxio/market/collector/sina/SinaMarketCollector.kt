@@ -8,9 +8,12 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.InstrumentCurrency
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -37,19 +40,24 @@ class SinaMarketCollector(
 
     override val sourceName: String get() = "sina"
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return type in QUOTE_TYPES
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type in CANDLE_TYPES
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
+        if (id.type == InstrumentType.STOCK) {
+            return when (id.region) {
+                Region.HK -> fetchHkQuote(id)
+                Region.US -> fetchUsQuote(id)
+                else -> fetchCnQuote(id)
+            }
+        }
         return when (id.type) {
-            InstrumentType.STOCK_HK -> fetchHkQuote(id)
             InstrumentType.FUTURES -> fetchFuturesQuote(id)
-            InstrumentType.STOCK_US -> fetchUsQuote(id)
             else -> fetchCnQuote(id)
         }
     }
@@ -60,7 +68,7 @@ class SinaMarketCollector(
         startDate: LocalDate?,
         endDate: LocalDate?,
     ): List<Candle> {
-        val sinaSymbol = SinaSymbolFormat.formatForKline(id.code, id.type)
+        val sinaSymbol = SinaSymbolFormat.formatForKline(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val scale = periodToScale(period)
         val body = runCatching {
@@ -68,7 +76,7 @@ class SinaMarketCollector(
         }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val candles = klineParser.parseKline(body, currencyOf(id.type))
+        val candles = klineParser.parseKline(body, InstrumentCurrency.of(id.type, id.region))
         if (startDate == null && endDate == null) {
             return candles
         }
@@ -78,18 +86,18 @@ class SinaMarketCollector(
         }
     }
 
-    private fun fetchCnQuote(id: InstrumentId): Quote {
-        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type)
+    private fun fetchCnQuote(id: InstrumentId): CollectedQuote {
+        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val body = runCatching { stockClient.getQuote(sinaSymbol) }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return quoteParser.parseCnQuote(id.code, body, currencyOf(id.type))
+        return quoteParser.parseCnQuote(id.code, body, InstrumentCurrency.of(id.type, id.region))
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    private fun fetchUsQuote(id: InstrumentId): Quote {
-        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type)
+    private fun fetchUsQuote(id: InstrumentId): CollectedQuote {
+        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val body = runCatching { stockClient.getQuote(sinaSymbol) }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
@@ -98,15 +106,15 @@ class SinaMarketCollector(
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    private fun fetchHkQuote(id: InstrumentId): Quote {
+    private fun fetchHkQuote(id: InstrumentId): CollectedQuote {
         val body = runCatching { hkClient.getRealtimeQuote(id.code) }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
         return parseHkQuote(id.code, body)
     }
 
-    private fun fetchFuturesQuote(id: InstrumentId): Quote {
-        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type)
+    private fun fetchFuturesQuote(id: InstrumentId): CollectedQuote {
+        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val body = runCatching { futuresClient.getRealtimeQuote(id.code) }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
@@ -114,7 +122,7 @@ class SinaMarketCollector(
         return parseFuturesQuote(id.code, body)
     }
 
-    private fun parseHkQuote(code: String, body: String): Quote {
+    private fun parseHkQuote(code: String, body: String): CollectedQuote {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
@@ -130,19 +138,21 @@ class SinaMarketCollector(
         val low = fields[5].toDoubleOrNull() ?: 0.0
         val last = fields[6].toDoubleOrNull() ?: 0.0
         val changePercent = if (prevClose == 0.0) 0.0 else (last - prevClose) / prevClose * PERCENT_SCALE
-        return Quote(
-            instrumentId = code,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = code,
+                last = Money.of(last, "HKD"),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+                open = Money.of(open, "HKD"),
+                high = Money.of(high, "HKD"),
+                low = Money.of(low, "HKD"),
+            ),
             name = name,
-            last = Money.of(last, "HKD"),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
-            open = Money.of(open, "HKD"),
-            high = Money.of(high, "HKD"),
-            low = Money.of(low, "HKD"),
         )
     }
 
-    private fun parseFuturesQuote(contract: String, body: String): Quote {
+    private fun parseFuturesQuote(contract: String, body: String): CollectedQuote {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
@@ -158,15 +168,17 @@ class SinaMarketCollector(
         val lastClose = fields[5].toDoubleOrNull() ?: 0.0
         val current = fields[8].toDoubleOrNull() ?: 0.0
         val changePercent = if (lastClose == 0.0) 0.0 else (current - lastClose) / lastClose * PERCENT_SCALE
-        return Quote(
-            instrumentId = contract,
+        return CollectedQuote(
+            quote = Quote(
+                instrumentId = contract,
+                last = Money.of(current, "CNY"),
+                changePercent = changePercent,
+                timestamp = Instant.now(),
+                open = Money.of(open, "CNY"),
+                high = Money.of(high, "CNY"),
+                low = Money.of(low, "CNY"),
+            ),
             name = name,
-            last = Money.of(current, "CNY"),
-            changePercent = changePercent,
-            timestamp = OffsetDateTime.now(),
-            open = Money.of(open, "CNY"),
-            high = Money.of(high, "CNY"),
-            low = Money.of(low, "CNY"),
         )
     }
 
@@ -177,12 +189,6 @@ class SinaMarketCollector(
             return ""
         }
         return body.substring(start + 1, end)
-    }
-
-    private fun currencyOf(type: InstrumentType): String = when (type) {
-        InstrumentType.STOCK_HK -> "HKD"
-        InstrumentType.STOCK_US -> "USD"
-        else -> "CNY"
     }
 
     private fun periodToScale(period: CandlePeriod): Int = when (period) {
@@ -200,17 +206,18 @@ class SinaMarketCollector(
         private const val HK_MIN_FIELDS = 7
         private const val FUTURES_MIN_FIELDS = 9
 
+        // Sina formats stocks across CN/US/HK plus indices, ETFs and futures; the region only changes
+        // the symbol prefix (SinaSymbolFormat), and an unmappable code returns null there and is
+        // skipped, so support is by type.
         private val QUOTE_TYPES = setOf(
-            InstrumentType.STOCK_CN,
-            InstrumentType.STOCK_US,
-            InstrumentType.STOCK_HK,
+            InstrumentType.STOCK,
             InstrumentType.INDEX,
             InstrumentType.ETF,
             InstrumentType.FUTURES,
         )
 
         private val CANDLE_TYPES = setOf(
-            InstrumentType.STOCK_CN,
+            InstrumentType.STOCK,
             InstrumentType.INDEX,
             InstrumentType.ETF,
         )

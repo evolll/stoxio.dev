@@ -11,8 +11,8 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.Table
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
@@ -25,7 +25,7 @@ import tech.rollw.common.web.system.SystemResourceKind
 @Table(
     name = "transaction_record",
     indexes = [
-        Index(name = "idx_transaction_user_symbol", columnList = "user_id,symbol"),
+        Index(name = "idx_transaction_user_instrument", columnList = "user_id,instrument_id"),
         Index(name = "idx_transaction_date", columnList = "tx_date"),
     ],
 )
@@ -38,8 +38,8 @@ class TransactionRecordEntity : DataEntity<String> {
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
 
-    @Column(name = "symbol", nullable = false, length = 32)
-    var symbol: String = ""
+    @Column(name = "instrument_id", nullable = false, length = 32)
+    var instrumentId: String = ""
 
     @Enumerated(EnumType.STRING)
     @Column(name = "tx_type", nullable = false, length = 32)
@@ -60,20 +60,19 @@ class TransactionRecordEntity : DataEntity<String> {
     @Column(name = "tx_date", nullable = false)
     var txDate: LocalDate = LocalDate.now()
 
-    @Column(name = "create_time", nullable = false)
-    var createTimeColumn: OffsetDateTime = OffsetDateTime.now()
+    @Column(name = "created_at", nullable = false)
+    override var createdAt: Instant = Instant.EPOCH
+
+    override val updatedAt: Instant
+        get() = createdAt
 
     override fun getEntityId(): String? = id.ifEmpty { null }
 
     override fun getSystemResourceKind(): SystemResourceKind = TransactionRecordResourceKind
 
-    override fun getCreateTime(): OffsetDateTime = createTimeColumn
-
-    override fun getUpdateTime(): OffsetDateTime = createTimeColumn
-
     @PrePersist
     fun onCreate() {
-        createTimeColumn = OffsetDateTime.now()
+        createdAt = Instant.now()
     }
 
     companion object {

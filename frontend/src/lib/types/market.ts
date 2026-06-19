@@ -5,7 +5,6 @@ export interface Money {
 
 export interface Quote {
   instrumentId: string
-  name: string
   last: Money
   changePercent: number
   timestamp: number | string
@@ -43,11 +42,14 @@ export interface Instrument {
   code: string
   name: string
   type: string
-  currency?: string
+  region: string
+  currency: string
 }
 
 export interface WatchlistItem {
   instrumentId: string
+  name: string | null
+  type: string | null
   addedAt: string
 }
 
@@ -57,14 +59,19 @@ export interface TradingDay {
   lastTradingDay: string
 }
 
+export type DisclosureLevel = 'QUARTERLY' | 'INTERIM_ANNUAL'
+
 export interface FundHolding {
   instrumentId: string
   code: string
-  name: string
+  name: string | null
   weightPercent: number
   shares: number | null
   marketValue: number | null
-  quarter: string
+  reportDate: string
+  level: DisclosureLevel
+  lastPrice: Money | null
+  changePercent: number | null
 }
 
 export interface FundValuation {
@@ -81,4 +88,27 @@ export interface BoardItem {
   id: string
   type: string
   name: string
+}
+
+export interface BoardRankingItem {
+  id: string
+  type: string
+  name: string
+  closeValue: Money
+  changePercent: number
+  date: string
+}
+
+export interface BoardDailyPoint {
+  date: string
+  closeValue: Money
+  changePercent: number
+}
+
+export interface BoardMember {
+  instrumentId: string
+  code: string
+  name: string | null
+  last: Money | null
+  changePercent: number | null
 }

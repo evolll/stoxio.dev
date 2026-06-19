@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Dashboard: portfolio summary, macro strip, positions/watchlist, news feed.
-import {onMounted, ref} from 'vue'
+import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
@@ -65,6 +65,8 @@ function openSymbol(instrumentId: string) {
   router.push({ name: 'instrument', params: { instrumentId } })
 }
 
+// Re-fetch when the display currency changes so prices/values reflect the new currency immediately.
+watch(() => prefs.displayCurrency, load)
 onMounted(load)
 </script>
 
@@ -224,7 +226,7 @@ onMounted(load)
                         </div>
                       </TableCell>
                       <TableCell class="text-muted-foreground">
-                        {{ watchlistQuotes.get(item.instrumentId)?.name ?? '—' }}
+                        {{ item.name ?? '—' }}
                       </TableCell>
                       <TableCell class="text-right tabular-nums">
                         {{ formatMoney(watchlistQuotes.get(item.instrumentId)?.last) }}
@@ -260,7 +262,7 @@ onMounted(load)
               :href="n.url || '#'"
               target="_blank"
               rel="noopener"
-              class="block rounded-md px-2 py-2 hover:bg-accent"
+              class="row-hover block rounded-md px-2 py-2"
             >
               <div class="line-clamp-2 text-base font-medium">{{ n.title }}</div>
               <div class="mt-0.5 text-xs text-muted-foreground">{{ n.source }}</div>

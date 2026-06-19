@@ -1,18 +1,22 @@
 package com.lamprism.stoxio.portfolio.persistence
 
+import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.market.InstrumentId
 import java.time.LocalDate
 import org.springframework.data.domain.Sort
-import org.springframework.data.jpa.repository.JpaRepository
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor
+import org.springframework.stereotype.Component
 
 /**
- * Access to the portfolio_daily_pnl table. Uses a composite (user, instrument, date) key, so it is a
- * plain JpaRepository, but queries go through Specifications and the generated metamodel rather than
- * JPQL, matching the rest of the codebase.
+ * Access to the portfolio_daily_pnl table. Keyed by an auto-increment id with a unique natural key
+ * (user, instrument, date); queries go through Specifications and the generated metamodel rather
+ * than JPQL, matching the rest of the codebase.
  *
  * @author RollW
  */
-interface DailyPnlRepository : JpaRepository<DailyPnlEntity, DailyPnlId>, JpaSpecificationExecutor<DailyPnlEntity> {
+@Component
+class DailyPnlRepository(
+    dailyPnlDao: DailyPnlDao,
+) : CommonRepository<DailyPnlEntity, Long>(dailyPnlDao) {
 
     /**
      * Returns the stored daily P/L rows for [userId] within [start]..[end] inclusive, oldest first.
@@ -21,8 +25,8 @@ interface DailyPnlRepository : JpaRepository<DailyPnlEntity, DailyPnlId>, JpaSpe
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get<Long>(DailyPnlEntity_.USER_ID), userId),
-                    cb.between(root.get(DailyPnlEntity_.DATE), start, end),
+                    cb.equal(root.get(DailyPnlEntity_.userId), userId),
+                    cb.between(root.get(DailyPnlEntity_.date), start, end),
                 )
             },
             Sort.by(Sort.Direction.ASC, DailyPnlEntity_.DATE),
@@ -33,12 +37,12 @@ interface DailyPnlRepository : JpaRepository<DailyPnlEntity, DailyPnlId>, JpaSpe
      * rebuild that instrument's series after a trade changes the held quantity timeline. Returns the
      * number of rows removed.
      */
-    fun deleteByUserAndInstrumentFrom(userId: Long, instrumentId: String, fromDate: LocalDate): Long =
+    fun deleteByUserAndInstrumentFrom(userId: Long, instrumentId: InstrumentId, fromDate: LocalDate): Long =
         delete { root, _, cb ->
             cb.and(
-                cb.equal(root.get<Long>(DailyPnlEntity_.USER_ID), userId),
-                cb.equal(root.get<String>(DailyPnlEntity_.INSTRUMENT_ID), instrumentId),
-                cb.greaterThanOrEqualTo(root.get(DailyPnlEntity_.DATE), fromDate),
+                cb.equal(root.get(DailyPnlEntity_.userId), userId),
+                cb.equal(root.get(DailyPnlEntity_.instrumentId), instrumentId.canonical),
+                cb.greaterThanOrEqualTo(root.get(DailyPnlEntity_.date), fromDate),
             )
         }
 }

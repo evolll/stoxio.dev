@@ -7,7 +7,6 @@ import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Periodically refreshes stored news for the configured category set.
@@ -27,8 +26,11 @@ class NewsCollectScheduler(
 
     private val logger = LoggerFactory.getLogger(NewsCollectScheduler::class.java)
 
+    // Deliberately NOT @Transactional: collectCategory fetches from every supporting source (blocking
+    // upstream calls), so one transaction around the whole run would pin a JDBC connection for its
+    // entire duration. The actual write path (NewsIngestionImpl.ingest) is itself @Transactional at the
+    // right granularity. Mirrors MarketCollectScheduler.
     @Scheduled(cron = "\${market.news.collect.cron:0 */30 * * * ?}")
-    @Transactional
     fun collect() {
         val configured = configProvider[newsConfigKeys.categories, NewsConfigKeys.DEFAULT_CATEGORIES]
         IsolatedCollection.forEachIsolated(

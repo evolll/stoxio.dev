@@ -21,6 +21,14 @@ import org.jsoup.nodes.TextNode
 object ArticleMarkdownRenderer {
 
     /**
+     * Whether article images are kept in the rendered body. Off by default: news bodies embed many
+     * decorative or low-value images (charts already shown elsewhere, source watermarks, tracking
+     * pixels) that add weight without informing the reader, and the detail page reads better as clean
+     * text. Flip to true to restore image rendering without touching call sites.
+     */
+    private const val RENDER_IMAGES = false
+
+    /**
      * Renders the children of [root] as Markdown, collapsing the blank-line runs that nested block
      * elements tend to produce.
      */
@@ -84,6 +92,10 @@ object ArticleMarkdownRenderer {
                 renderBlockquote(element, builder)
             }
 
+            "table" -> {
+                renderTable(element, builder)
+            }
+
             else -> {
                 // Unknown wrappers contribute only their content, so styling tags never leak.
                 renderChildren(element, builder)
@@ -138,6 +150,9 @@ object ArticleMarkdownRenderer {
     }
 
     private fun renderImage(element: Element, builder: StringBuilder) {
+        if (!RENDER_IMAGES) {
+            return
+        }
         val src = element.attr("src").trim()
         if (src.isEmpty()) {
             return
@@ -186,6 +201,57 @@ object ArticleMarkdownRenderer {
         builder.append("\n\n> ")
         builder.append(text.replace("\n", "\n> "))
         builder.append("\n\n")
+    }
+
+    /**
+     * Renders an HTML table as a GitHub-flavored Markdown table. Without this a table would fall into
+     * the generic-wrapper branch and collapse every cell into one unreadable run of text (headers,
+     * rows and numbers all concatenated with no separator). Rows are collected from any nested
+     * `tr` (covering an optional `thead`/`tbody`), the first row becomes the header with the required
+     * delimiter line, and a ragged row is padded so the column count stays consistent. A table with no
+     * cells contributes nothing.
+     */
+    private fun renderTable(element: Element, builder: StringBuilder) {
+        val rows = element.select("tr").map { row ->
+            row.children()
+                .filter { it.tagName().equals("td", ignoreCase = true) || it.tagName().equals("th", ignoreCase = true) }
+                .map { renderCell(it) }
+        }.filter { it.isNotEmpty() }
+        if (rows.isEmpty()) {
+            return
+        }
+        val columns = rows.maxOf { it.size }
+        builder.append("\n\n")
+        rows.forEachIndexed { index, cells ->
+            appendRow(builder, cells, columns)
+            if (index == 0) {
+                appendRow(builder, List(columns) { "---" }, columns)
+            }
+        }
+        builder.append("\n")
+    }
+
+    private fun appendRow(builder: StringBuilder, cells: List<String>, columns: Int) {
+        builder.append("| ")
+        for (column in 0 until columns) {
+            builder.append(cells.getOrElse(column) { "" })
+            builder.append(" | ")
+        }
+        builder.append("\n")
+    }
+
+    /**
+     * Renders a single cell's subtree to inline Markdown: a cell cannot contain raw newlines or
+     * unescaped pipes without breaking the table, so block-level whitespace is collapsed to single
+     * spaces and pipes are escaped.
+     */
+    private fun renderCell(element: Element): String {
+        val inner = StringBuilder()
+        renderChildren(element, inner)
+        return inner.toString()
+            .replace("|", "\\|")
+            .replace("\\s+".toRegex(), " ")
+            .trim()
     }
 
     /**

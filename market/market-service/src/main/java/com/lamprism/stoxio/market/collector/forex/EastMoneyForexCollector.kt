@@ -7,7 +7,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.EastMoneyClient
@@ -40,15 +41,15 @@ class EastMoneyForexCollector(
 
     override val sourceName: String get() = "eastmoney-forex"
 
-    override fun supportsQuote(type: InstrumentType): Boolean {
+    override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.CURRENCY && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun supportsCandles(type: InstrumentType): Boolean {
+    override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.CURRENCY && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
-    override fun fetchQuote(id: InstrumentId): Quote {
+    override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val secid = resolveSecid(id)
         val body = runCatching {
             client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
@@ -66,7 +67,7 @@ class EastMoneyForexCollector(
      * id. Forex shares the push2 batch endpoint with equities; only the secid prefix differs (from
      * [ForexMarketMap]). Each row's currency is the pair's own quote leg, resolved from the secid map.
      */
-    override fun fetchQuotes(ids: List<InstrumentId>): Map<String, Quote> {
+    override fun fetchQuotes(ids: List<InstrumentId>): Map<String, CollectedQuote> {
         if (ids.isEmpty()) {
             return emptyMap()
         }
@@ -82,10 +83,10 @@ class EastMoneyForexCollector(
         val bySecid = parser.parseBatchQuotes(body) { secid ->
             quoteCurrencyOf(secidToId[secid]?.code ?: "")
         }
-        val result = LinkedHashMap<String, Quote>()
-        for ((secid, quote) in bySecid) {
+        val result = LinkedHashMap<String, CollectedQuote>()
+        for ((secid, collected) in bySecid) {
             val id = secidToId[secid] ?: continue
-            result[id.canonical] = quote
+            result[id.canonical] = collected
         }
         return result
     }
