@@ -32,29 +32,25 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
     private final String username;
     private final String password;
     private final Role role;
-    private final Instant registerTime;
+    private final Instant registeredAt;
     private final Instant updateTime;
     private final String email;
     private final String phone;
-    private final boolean enabled;
-    private final boolean locked;
-    private final boolean canceled;
+    private final UserStatus status;
 
     public User(Long id, String username, String password,
-                Role role, Instant registerTime,
+                Role role, Instant registeredAt,
                 Instant updateTime, String email, String phone,
-                boolean enabled, boolean locked, boolean canceled) {
+                UserStatus status) {
         this.id = id;
         this.username = username;
         this.password = password;
         this.role = role;
-        this.registerTime = registerTime;
+        this.registeredAt = registeredAt;
         this.updateTime = updateTime;
         this.email = email;
         this.phone = phone;
-        this.enabled = enabled;
-        this.locked = locked;
-        this.canceled = canceled;
+        this.status = status;
     }
 
     @Override
@@ -71,7 +67,7 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
     @NonNull
     @Override
     public Instant getCreatedAt() {
-        return registerTime;
+        return registeredAt;
     }
 
     @NonNull
@@ -100,8 +96,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         return role;
     }
 
-    public Instant getRegisterTime() {
-        return registerTime;
+    public Instant getRegisteredAt() {
+        return registeredAt;
     }
 
     public String getEmail() {
@@ -112,17 +108,10 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         return phone;
     }
 
+    @NonNull
     @Override
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public boolean isLocked() {
-        return locked;
-    }
-
-    public boolean isCanceled() {
-        return canceled;
+    public UserStatus getStatus() {
+        return status;
     }
 
     public static Builder builder() {
@@ -140,12 +129,12 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         }
         if (o == null || getClass() != o.getClass()) return false;
         User user = (User) o;
-        return registerTime == user.registerTime && enabled == user.enabled && locked == user.locked && canceled == user.canceled && Objects.equals(id, user.id) && Objects.equals(username, user.username) && Objects.equals(password, user.password) && role == user.role && Objects.equals(email, user.email) && Objects.equals(phone, user.phone);
+        return registeredAt == user.registeredAt && status == user.status && Objects.equals(id, user.id) && Objects.equals(username, user.username) && Objects.equals(password, user.password) && role == user.role && Objects.equals(email, user.email) && Objects.equals(phone, user.phone);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, username, password, role, registerTime, email, phone, enabled, locked, canceled);
+        return Objects.hash(id, username, password, role, registeredAt, email, phone, status);
     }
 
     @Override
@@ -155,12 +144,10 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
                 ", username='" + username + '\'' +
                 ", password='" + password + '\'' +
                 ", role=" + role +
-                ", registerTime=" + registerTime +
+                ", registeredAt=" + registeredAt +
                 ", email='" + email + '\'' +
                 ", phone='" + phone + '\'' +
-                ", enabled=" + enabled +
-                ", locked=" + locked +
-                ", canceled=" + canceled +
+                ", status=" + status +
                 '}';
     }
 
@@ -182,13 +169,11 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         private String username;
         private String password;
         private Role role = Role.USER;
-        private Instant registerTime;
+        private Instant registeredAt;
         private Instant updateTime;
         private String email;
         private String phone;
-        private boolean enabled;
-        private boolean locked = false;
-        private boolean canceled = false;
+        private UserStatus status = UserStatus.DISABLED;
 
         public Builder() {
 
@@ -199,12 +184,10 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
             this.username = user.username;
             this.password = user.password;
             this.role = user.role;
-            this.registerTime = user.registerTime;
+            this.registeredAt = user.registeredAt;
             this.email = user.email;
             this.phone = user.phone;
-            this.enabled = user.enabled;
-            this.locked = user.locked;
-            this.canceled = user.canceled;
+            this.status = user.status;
         }
 
         @Override
@@ -228,8 +211,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
             return this;
         }
 
-        public Builder setRegisterTime(Instant registerTime) {
-            this.registerTime = registerTime;
+        public Builder setRegisteredAt(Instant registeredAt) {
+            this.registeredAt = registeredAt;
             return this;
         }
 
@@ -248,18 +231,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
             return this;
         }
 
-        public Builder setEnabled(boolean enabled) {
-            this.enabled = enabled;
-            return this;
-        }
-
-        public Builder setLocked(boolean locked) {
-            this.locked = locked;
-            return this;
-        }
-
-        public Builder setCanceled(boolean canceled) {
-            this.canceled = canceled;
+        public Builder setStatus(UserStatus status) {
+            this.status = status;
             return this;
         }
 
@@ -267,9 +240,8 @@ public class User implements AttributedUserDetails, DataEntity<Long> {
         public User build() {
             return new User(
                     id, username, password,
-                    role, registerTime,
-                    updateTime, email, phone, enabled, locked,
-                    canceled
+                    role, registeredAt,
+                    updateTime, email, phone, status
             );
         }
     }

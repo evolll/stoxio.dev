@@ -53,8 +53,8 @@ class RegisterTokenEntity(
     @Column(name = "user_id")
     private var userId: Long = 0,
 
-    @Column(name = "expiry_time")
-    var expiryTime: Long = 0,
+    @Column(name = "expires_at")
+    var expiresAt: Instant = Instant.EPOCH,
 
     @Column(name = "used")
     var used: Boolean = false
@@ -91,7 +91,7 @@ class RegisterTokenEntity(
         RegisterTokenResourceKind
 
     fun lock(): RegisterVerificationToken = RegisterVerificationToken(
-        id, token, userId, expiryTime, used
+        id, token, userId, expiresAt, used
     )
 
     fun toBuilder(): Builder {
@@ -103,7 +103,7 @@ class RegisterTokenEntity(
     }
 
     fun isExpired(): Boolean {
-        return System.currentTimeMillis() > expiryTime
+        return Instant.now().isAfter(expiresAt)
     }
 
     companion object {
@@ -117,7 +117,7 @@ class RegisterTokenEntity(
         private var id: Long? = null
         private var token: String = ""
         private var userId: Long = 0
-        private var expiryTime: Long = 0
+        private var expiresAt: Instant = Instant.EPOCH
         private var used = false
 
         internal constructor()
@@ -126,7 +126,7 @@ class RegisterTokenEntity(
             id = registerTokenEntity.id
             token = registerTokenEntity.token
             userId = registerTokenEntity.userId
-            expiryTime = registerTokenEntity.expiryTime
+            expiresAt = registerTokenEntity.expiresAt
             used = registerTokenEntity.used
         }
 
@@ -145,8 +145,8 @@ class RegisterTokenEntity(
             return this
         }
 
-        fun setExpiryTime(expiryTime: Long): Builder {
-            this.expiryTime = expiryTime
+        fun setExpiresAt(expiresAt: Instant): Builder {
+            this.expiresAt = expiresAt
             return this
         }
 
@@ -160,7 +160,7 @@ class RegisterTokenEntity(
                 id = id,
                 token = token,
                 userId = userId,
-                expiryTime = expiryTime,
+                expiresAt = expiresAt,
                 used = used
             )
         }

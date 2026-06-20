@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.agent.service
 
-import com.lamprism.stoxio.agent.config.AgentConfigKeys
+import com.lamprism.stoxio.agent.config.DynamicChatModel
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ContentBlockType
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
@@ -9,9 +9,9 @@ import com.lamprism.stoxio.agent.history.persistence.ConversationSummaryEntity
 import com.lamprism.stoxio.agent.history.persistence.ConversationSummaryRepository
 import com.lamprism.stoxio.agent.memory.CompactionTuning
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
+import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.common.id.IdentifierGenerator
-import com.lamprism.stoxio.config.ConfigProvider
-import dev.langchain4j.model.chat.ChatModel
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -35,27 +35,28 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Service
 open class ConversationCompactorImpl(
-    private val chatModel: ChatModel,
     private val chatMessageRepository: ChatMessageRepository,
     private val summaryRepository: ConversationSummaryRepository,
     private val identifierGenerator: IdentifierGenerator,
     private val chatMemoryStore: DatabaseChatMemoryStore,
-    private val configProvider: ConfigProvider,
+    private val aiModelProvider: AiModelProvider,
     @param:Qualifier("agentBackgroundExecutor") private val executor: ExecutorService,
 ) : ConversationCompactor {
 
     // Guards against two concurrent compactions of the same conversation producing two ACTIVE rows.
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
-    override fun maybeCompactAsync(conversationId: String) {
+    private val summaryModels = AiModelTier.entries.associateWith { DynamicChatModel(aiModelProvider, it) }
+
+    override fun maybeCompactAsync(conversationId: String, tier: AiModelTier) {
         executor.submit {
-            runCatching { compact(conversationId, hardLimit = false) }
+            runCatching { compact(conversationId, tier, hardLimit = false) }
                 .onFailure { logger.warn("Compaction failed for {}: {}", conversationId, it.message) }
         }
     }
 
-    override fun compactNowIfOverHardLimit(conversationId: String): Boolean =
-        runCatching { compact(conversationId, hardLimit = true) }
+    override fun compactNowIfOverHardLimit(conversationId: String, tier: AiModelTier): Boolean =
+        runCatching { compact(conversationId, tier, hardLimit = true) }
             .onFailure { logger.warn("Blocking compaction failed for {}: {}", conversationId, it.message) }
             .getOrDefault(false)
 
@@ -65,14 +66,16 @@ open class ConversationCompactorImpl(
      * false without doing work when under threshold, when token data is insufficient, or when another
      * compaction for this conversation is already running.
      */
-    private fun compact(conversationId: String, hardLimit: Boolean): Boolean {
+    private fun compact(conversationId: String, tier: AiModelTier, hardLimit: Boolean): Boolean {
         if (!inFlight.add(conversationId)) {
             return false
         }
         try {
             val window = chatMessageRepository.findWindow(conversationId)
             val used = lastInputTokens(window) ?: return false
-            val contextWindow = configProvider.get(AgentConfigKeys.CONTEXT_WINDOW, DEFAULT_CONTEXT_WINDOW)
+            val contextWindow = aiModelProvider.listForTier(tier)
+                ?.contextWindow
+                ?: DEFAULT_CONTEXT_WINDOW
             val ratio = if (hardLimit) CompactionTuning.HARD_TRIGGER_RATIO else CompactionTuning.SOFT_TRIGGER_RATIO
             if (used < contextWindow * ratio) {
                 return false
@@ -87,7 +90,7 @@ open class ConversationCompactorImpl(
             }
             val anchor = window[anchorIndex]
             val existing = summaryRepository.findActive(conversationId)
-            val summaryText = summarize(renderTranscript(covered), existing?.summaryText)
+            val summaryText = summarize(tier, renderTranscript(covered), existing?.summaryText)
             if (summaryText.isBlank()) {
                 return false
             }
@@ -208,7 +211,11 @@ open class ConversationCompactorImpl(
         return null
     }
 
-    private fun summarize(transcript: String, existing: String?): String {
+    private fun summarize(
+        tier: AiModelTier,
+        transcript: String,
+        existing: String?,
+    ): String {
         val prompt = buildString {
             append(SUMMARY_INSTRUCTION)
             if (!existing.isNullOrBlank()) {
@@ -218,7 +225,7 @@ open class ConversationCompactorImpl(
             append("\n\nConversation to summarize:\n")
             append(transcript)
         }
-        return chatModel.chat(prompt).trim()
+        return summaryModels[tier]!!.chat(prompt).trim()
     }
 
     /** Renders covered rows as a plain User/Assistant transcript for the summarizer. */
@@ -241,7 +248,7 @@ open class ConversationCompactorImpl(
     companion object {
         private val logger = LoggerFactory.getLogger(ConversationCompactorImpl::class.java)
 
-        // Mirrors AgentConfigKeys.CONTEXT_WINDOW default; used when the config read returns nothing.
+        // Falls back when no FREE-tier catalog row exists yet.
         private const val DEFAULT_CONTEXT_WINDOW = 128000
 
         private const val SUMMARY_INSTRUCTION =

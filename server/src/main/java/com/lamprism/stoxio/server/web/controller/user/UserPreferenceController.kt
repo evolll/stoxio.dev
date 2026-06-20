@@ -43,7 +43,6 @@ class UserPreferenceController(
         private val ALLOWED_KEYS = setOf(
             PreferenceKeys.LANGUAGE,
             PreferenceKeys.CURRENCY,
-            PreferenceKeys.RISK_TOLERANCE,
         )
     }
 }

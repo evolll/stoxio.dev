@@ -25,11 +25,12 @@ import java.time.Instant;
  * @author RollW
  */
 public interface AttributedUser extends UserIdentity, TimeAttributed {
-    boolean isEnabled();
-
-    boolean isLocked();
-
-    boolean isCanceled();
+    /**
+     * The single lifecycle status of the account. The orthogonal Spring Security flags below are
+     * all derived from this one value.
+     */
+    @NonNull
+    UserStatus getStatus();
 
     @NonNull
     @Override
@@ -39,7 +40,19 @@ public interface AttributedUser extends UserIdentity, TimeAttributed {
     @NonNull
     Instant getUpdatedAt();
 
+    default boolean isEnabled() {
+        return getStatus() == UserStatus.ACTIVE;
+    }
+
+    default boolean isLocked() {
+        return getStatus() == UserStatus.LOCKED;
+    }
+
+    default boolean isCanceled() {
+        return getStatus() == UserStatus.CANCELED;
+    }
+
     default boolean isNormal() {
-        return isEnabled() && !isLocked() && !isCanceled();
+        return getStatus() == UserStatus.ACTIVE;
     }
 }

@@ -6,15 +6,19 @@ import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router'
 import {
     ArrowLeft,
     ArrowUpDown,
+    Bot,
     Check,
     Database,
     Languages,
     LayoutGrid,
     LogOut,
+    Megaphone,
+    MessageSquare,
     Moon,
     Settings,
     Shield,
     Sun,
+    Ticket,
     UserCog,
     Users,
 } from 'lucide-vue-next'
@@ -41,7 +45,12 @@ const navItems = [
   { name: 'admin-overview', labelKey: 'admin.overview', icon: LayoutGrid },
   { name: 'admin-users', labelKey: 'admin.users', icon: Users },
   { name: 'admin-config', labelKey: 'admin.config', icon: Settings },
+  { name: 'admin-invitation-codes', labelKey: 'admin.invitationCodes', icon: Ticket },
+  { name: 'admin-announcements', labelKey: 'admin.announcements', icon: Megaphone },
+  { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
+  { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
   { name: 'admin-collection', labelKey: 'admin.collection', icon: Database },
+  { name: 'admin-data', labelKey: 'admin.data', icon: Database },
 ]
 
 const pageTitle = computed(() => {

@@ -1,7 +1,8 @@
 package com.lamprism.stoxio.agent.tools
 
 /**
- * Acknowledgement returned after recording a user preference.
+ * Acknowledgement returned after saving or deleting a memory entry. [saved] is true when the write
+ * succeeded; the model infers a failure from a false value.
  *
  * @author RollW
  */

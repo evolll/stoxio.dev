@@ -2,8 +2,8 @@ package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.server.web.controller.AdminApi
-import com.lamprism.stoxio.server.web.controller.admin.model.EnabledRequest
 import com.lamprism.stoxio.server.web.controller.admin.model.RoleRequest
+import com.lamprism.stoxio.server.web.controller.admin.model.UserStatusRequest
 import com.lamprism.stoxio.server.web.controller.user.model.UserView
 import com.lamprism.stoxio.user.Role
 import com.lamprism.stoxio.user.UserManageService
@@ -50,14 +50,14 @@ class AdminUserController(
     }
 
     /**
-     * Enables or disables a user account.
+     * Sets the lifecycle status of a user account.
      */
-    @PutMapping("/users/{id}/enabled")
-    fun setEnabled(
+    @PutMapping("/users/{id}/status")
+    fun setStatus(
         @PathVariable id: Long,
-        @RequestBody request: EnabledRequest,
+        @RequestBody request: UserStatusRequest,
     ): HttpResponse<UserView> {
-        val user = userManageService.setUserEnabled(id, request.enabled)
+        val user = userManageService.setUserStatus(id, request.status)
         return HttpResponse.success(UserView.from(user))
     }
 

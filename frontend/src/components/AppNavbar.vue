@@ -23,6 +23,7 @@ import {userApi} from '@/lib/services'
 import type {AppLocale} from '@/i18n'
 import type {AcceptableValue} from 'reka-ui'
 import MarketMarquee from '@/components/MarketMarquee.vue'
+import NotificationBell from '@/components/notification/NotificationBell.vue'
 import {Button} from '@/components/ui/button'
 import {
     DropdownMenu,
@@ -122,6 +123,9 @@ function logout() {
       </Select>
 
       <slot name="extra" />
+
+      <!-- Notification bell + center -->
+      <NotificationBell />
 
       <!-- Settings dropdown -->
       <DropdownMenu>

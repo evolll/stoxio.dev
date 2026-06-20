@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class MarketAdvisorTool(
     private val marketQuery: MarketQuery,
-) : AdvisorTool {
+) : HeadlessAdvisorTool {
 
     @Tool("Resolve a free text query (name or code) to candidate instruments. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
     fun resolveInstrument(

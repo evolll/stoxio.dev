@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import {computed, onMounted, ref} from 'vue'
+import {useRoute} from 'vue-router'
+import {useI18n} from 'vue-i18n'
+import {adminApi} from '@/lib/services'
+import type {HoldingVo} from '@/lib/types'
+import {Badge} from '@/components/ui/badge'
+import {Loader2} from 'lucide-vue-next'
+
+const { t } = useI18n()
+const route = useRoute()
+const userId = computed(() => Number(route.params.userId))
+const items = ref<HoldingVo[]>([])
+const loading = ref(false)
+const error = ref('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    items.value = (await adminApi.userHoldings(userId.value)) ?? []
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : t('admin.loadFailed')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <p v-if="error" class="mb-4 text-destructive">{{ error }}</p>
+    <div v-if="loading" class="flex items-center justify-center py-16">
+      <Loader2 class="size-5 animate-spin text-muted-foreground" />
+    </div>
+    <div v-else class="space-y-2">
+      <div v-for="h in items" :key="h.instrumentId" class="flex items-center gap-4 rounded-lg border border-border/60 px-4 py-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-sm font-medium">{{ h.instrumentId }}</span>
+            <Badge variant="secondary" class="text-[10px]">{{ h.currency }}</Badge>
+          </div>
+          <p class="mt-0.5 text-xs text-muted-foreground">
+            {{ t('admin.userDetail.qty') }}: {{ h.quantity }} · {{ t('admin.userDetail.cost') }}: {{ h.costPrice }} · {{ h.buyDate }}
+          </p>
+        </div>
+      </div>
+      <p v-if="!items.length" class="py-8 text-center text-muted-foreground">--</p>
+    </div>
+  </div>
+</template>

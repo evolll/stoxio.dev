@@ -69,6 +69,9 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(USER_KEY)
     // Tear down the per-user event stream so it does not keep reconnecting unauthenticated.
     userEventStream.stop()
+    // Clear cached notifications so the next user never sees the previous user's feed. Imported
+    // lazily to avoid a store-init cycle (the notifications store pulls in API services).
+    import('@/stores/notifications').then((m) => m.useNotificationsStore().reset())
   }
 
   return { token, user, isAuthenticated, isAdmin, login, register, refreshUser, logout }

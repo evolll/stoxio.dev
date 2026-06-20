@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.portfolio.persistence
 
 import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.portfolio.TransactionRecord
 import com.lamprism.stoxio.portfolio.TransactionType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -74,6 +76,22 @@ class TransactionRecordEntity : DataEntity<String> {
     fun onCreate() {
         createdAt = Instant.now()
     }
+
+    /**
+     * Maps this row to its domain model.
+     */
+    fun toTransactionRecord(): TransactionRecord = TransactionRecord(
+        id = id,
+        userId = userId,
+        instrumentId = InstrumentId.parse(instrumentId),
+        type = txType,
+        quantity = quantity,
+        price = price,
+        currency = currency,
+        fxRate = fxRate,
+        txDate = txDate,
+        createdAt = createdAt,
+    )
 
     companion object {
         private const val DEFAULT_CURRENCY = "CNY"

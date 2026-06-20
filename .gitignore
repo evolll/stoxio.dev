@@ -214,3 +214,15 @@ Icon
 Network Trash Folder
 Temporary Items
 .apdisk
+/server/src/main/resources/email_templates/email-activation.html_template
+/server/src/main/resources/email_templates/email-activation.html_template_en
+/server/src/main/resources/email_templates/email-activation.html_template_zh-Hans
+/server/src/main/resources/email_templates/email-activation.subject
+/server/src/main/resources/email_templates/email-activation.subject_en
+/server/src/main/resources/email_templates/email-activation.subject_zh-Hans
+/server/src/main/resources/email_templates/email-login-code.html_template
+/server/src/main/resources/email_templates/email-login-code.html_template_en
+/server/src/main/resources/email_templates/email-login-code.html_template_zh-Hans
+/server/src/main/resources/email_templates/email-login-code.subject
+/server/src/main/resources/email_templates/email-login-code.subject_en
+/server/src/main/resources/email_templates/email-login-code.subject_zh-Hans

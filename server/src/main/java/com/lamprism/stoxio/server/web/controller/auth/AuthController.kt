@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.server.web.controller.auth
 
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.config.ConfigReader
 import com.lamprism.stoxio.security.authentication.login.LoginProvider
 import com.lamprism.stoxio.security.authentication.login.LoginStrategyType
 import com.lamprism.stoxio.security.authentication.registration.RegisterProvider
+import com.lamprism.stoxio.security.authentication.registration.RegistrationConfigKeys
 import com.lamprism.stoxio.security.authentication.registration.SimpleRegistration
 import com.lamprism.stoxio.security.token.AuthorizationTokenManager
 import com.lamprism.stoxio.security.token.InheritedAuthorizationScope
@@ -11,13 +13,18 @@ import com.lamprism.stoxio.security.token.TokenSubjectSignKeyProvider
 import com.lamprism.stoxio.security.token.TokenType
 import com.lamprism.stoxio.security.token.UserTokenSubject
 import com.lamprism.stoxio.server.web.controller.Api
+import com.lamprism.stoxio.server.web.controller.auth.model.ActivationRequest
 import com.lamprism.stoxio.server.web.controller.auth.model.AuthView
 import com.lamprism.stoxio.server.web.controller.auth.model.LoginRequest
+import com.lamprism.stoxio.server.web.controller.auth.model.RegisterPolicyView
 import com.lamprism.stoxio.server.web.controller.auth.model.RegisterRequest
+import com.lamprism.stoxio.server.web.controller.auth.model.VerificationRequest
 import com.lamprism.stoxio.server.web.controller.user.model.UserView
 import com.lamprism.stoxio.user.Role
+import com.lamprism.stoxio.user.UserProvider
 import jakarta.validation.Valid
 import java.time.Duration
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 
@@ -33,6 +40,9 @@ class AuthController(
     private val registerProvider: RegisterProvider,
     private val authorizationTokenManager: AuthorizationTokenManager,
     private val tokenSubjectSignKeyProvider: TokenSubjectSignKeyProvider,
+    private val userProvider: UserProvider,
+    private val configReader: ConfigReader,
+    private val registrationConfigKeys: RegistrationConfigKeys,
 ) {
 
     /**
@@ -62,8 +72,9 @@ class AuthController(
 
     /**
      * Creates a new account via the register provider. The provider runs registration interceptors
-     * (e.g. first-user-becomes-admin), hashes the password, and persists the user.
-     * New users are enabled by default (no email verification flow yet).
+     * (channel switch, invitation check, first-user-becomes-admin), hashes the password, and persists
+     * the user. The account starts disabled and is activated through the email link; the first user is
+     * promoted and enabled by the interceptor chain.
      */
     @PostMapping("/user/register")
     fun register(@Valid @RequestBody request: RegisterRequest): HttpResponse<UserView> {
@@ -73,9 +84,46 @@ class AuthController(
                 request.password,
                 request.email,
                 Role.USER,
-                true,
+                false,
+                request.invitationCode,
             )
         )
         return HttpResponse.success(UserView.from(attributedUser))
+    }
+
+    /**
+     * Activates an account from the token carried by the activation email link, marking the user
+     * enabled.
+     */
+    @PostMapping("/user/register/activation")
+    fun activate(@Valid @RequestBody request: ActivationRequest): HttpResponse<Void> {
+        registerProvider.verifyRegisterToken(request.token)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Resends a fresh verification email to the account with the given address.
+     */
+    @PostMapping("/user/register/verification")
+    fun resendVerification(@Valid @RequestBody request: VerificationRequest): HttpResponse<Void> {
+        val user = userProvider.getUserByEmail(request.email)
+        registerProvider.resendRegisterToken(user)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Returns the registration policy so the frontend can decide whether to show the register entry,
+     * require an invitation code, and whether email activation applies.
+     */
+    @GetMapping("/user/register/policy")
+    fun policy(): HttpResponse<RegisterPolicyView> {
+        val view = RegisterPolicyView(
+            registrationEnabled = configReader.get(registrationConfigKeys.registrationEnabled, true),
+            invitationRequired = configReader.get(registrationConfigKeys.invitationRequired, false),
+            emailVerificationRequired = configReader.get(
+                registrationConfigKeys.emailVerificationRequired, true
+            ),
+        )
+        return HttpResponse.success(view)
     }
 }

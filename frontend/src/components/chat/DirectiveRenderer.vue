@@ -5,12 +5,15 @@
 // trailing fence is withheld by the parser until it completes.
 import {computed} from 'vue'
 import {parseMessageSegments} from '@/lib/directives'
+import type {StepItem, TimelineItem} from '@/lib/types'
 import MarkdownText from '@/components/MarkdownText.vue'
 import ChartCard from '@/components/chat/ChartCard.vue'
 import InstrumentCard from '@/components/chat/InstrumentCard.vue'
 import PortfolioCard from '@/components/chat/PortfolioCard.vue'
 import CalendarCard from '@/components/chat/CalendarCard.vue'
 import CompareCard from '@/components/chat/CompareCard.vue'
+import TimelineCard from '@/components/chat/TimelineCard.vue'
+import StepsCard from '@/components/chat/StepsCard.vue'
 
 const props = defineProps<{
   text: string
@@ -19,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [instrumentId: string]
   openPortfolio: []
+  openLink: [link: string]
 }>()
 
 const segments = computed(() => parseMessageSegments(props.text))
@@ -29,6 +33,16 @@ function asString(value: unknown): string {
 
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+}
+
+// Object arrays carried by by-value directives (timeline items, steps). Filters to plain objects so a
+// malformed directive degrades to an empty widget instead of throwing in the child component.
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value.filter((v) => v && typeof v === 'object') as T[]) : []
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined
 }
 </script>
 
@@ -64,6 +78,16 @@ function asStringArray(value: unknown): string[] {
           :instrument-ids="asStringArray(seg.directive.instrumentIds)"
           :period="asString(seg.directive.period) || '3m'"
           @open="emit('open', $event)"
+        />
+        <TimelineCard
+          v-else-if="seg.directive.type === 'timeline'"
+          :items="asArray<TimelineItem>(seg.directive.items)"
+          @open-link="emit('openLink', $event)"
+        />
+        <StepsCard
+          v-else-if="seg.directive.type === 'steps'"
+          :items="asArray<StepItem>(seg.directive.items)"
+          :current="asNumber(seg.directive.current)"
         />
       </template>
     </template>

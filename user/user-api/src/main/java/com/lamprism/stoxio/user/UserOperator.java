@@ -76,12 +76,6 @@ public interface UserOperator extends SystemResourceOperator<Long>,
     UserOperator setPassword(String oldPassword, String password)
             throws CommonRuntimeException;
 
-    UserOperator setEnabled(boolean enabled)
-            throws CommonRuntimeException;
-
-    UserOperator setLocked(boolean locked)
-            throws CommonRuntimeException;
-
-    UserOperator setCanceled(boolean canceled)
+    UserOperator setStatus(UserStatus status)
             throws CommonRuntimeException;
 }

@@ -33,6 +33,7 @@ import com.lamprism.stoxio.security.authentication.registration.RegisterTokenPro
 import com.lamprism.stoxio.security.authentication.registration.RegisterVerificationToken;
 import com.lamprism.stoxio.security.authentication.registration.Registration;
 import com.lamprism.stoxio.security.authentication.registration.RegistrationInterceptor;
+import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider;
 import com.lamprism.stoxio.security.authentication.registration.repository.RegisterTokenEntity;
 import com.lamprism.stoxio.security.authentication.registration.repository.RegisterTokenRepository;
 import com.lamprism.stoxio.security.firewall.FirewallAccessRequest;
@@ -44,6 +45,7 @@ import com.lamprism.stoxio.user.UserManageService;
 import com.lamprism.stoxio.user.UserOperator;
 import com.lamprism.stoxio.user.UserProvider;
 import com.lamprism.stoxio.user.UserSignatureProvider;
+import com.lamprism.stoxio.user.UserStatus;
 import com.lamprism.stoxio.user.UserTrait;
 import com.lamprism.stoxio.user.UserViewException;
 import org.slf4j.Logger;
@@ -54,6 +56,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import space.lingu.NonNull;
 import tech.rollw.common.web.AuthErrorCode;
 import tech.rollw.common.web.ErrorCode;
@@ -63,6 +66,7 @@ import tech.rollw.common.web.system.AuthenticationException;
 import tech.rollw.common.web.system.SystemResourceOperatorProvider;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +88,7 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
     private final AuthenticationManager authenticationManager;
     private final UserSignatureProvider userSignatureProvider;
     private final List<RegistrationInterceptor> registrationInterceptors;
+    private final InvitationCodeProvider invitationCodeProvider;
     private final Map<LoginStrategyType, LoginStrategy> loginStrategyMap =
             new EnumMap<>(LoginStrategyType.class);
 
@@ -96,7 +101,8 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
                                 ApplicationEventPublisher eventPublisher,
                                 AuthenticationManager authenticationManager,
                                 UserSignatureProvider userSignatureProvider,
-                                List<RegistrationInterceptor> registrationInterceptors) {
+                                List<RegistrationInterceptor> registrationInterceptors,
+                                InvitationCodeProvider invitationCodeProvider) {
         this.registerTokenRepository = registerTokenRepository;
         this.firewallRegistry = firewallRegistry;
         this.systemResourceOperatorProvider = systemResourceOperatorProvider;
@@ -106,6 +112,7 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
         this.authenticationManager = authenticationManager;
         this.userSignatureProvider = userSignatureProvider;
         this.registrationInterceptors = registrationInterceptors;
+        this.invitationCodeProvider = invitationCodeProvider;
         strategies.forEach(strategy ->
                 loginStrategyMap.put(strategy.getStrategyType(), strategy));
     }
@@ -196,16 +203,24 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
 
     @Override
     @NonNull
+    @Transactional
     public AttributedUser register(@NonNull final Registration registration) {
         Registration iter = registration;
         for (RegistrationInterceptor interceptor : registrationInterceptors) {
-            iter = interceptor.preRegistration(registration);
+            iter = interceptor.preRegistration(iter);
         }
 
         AttributedUser user = userManageService.createUser(
                 iter.getUsername(), iter.getPassword(),
                 iter.getEmail(), iter.getRole(), iter.getEnabled()
         );
+
+        // Record the invitation usage in the same transaction as createUser, so the trace row and the
+        // used-count stay consistent even if registration later fails and rolls back.
+        String invitationCode = iter.getInvitationCode();
+        if (invitationCode != null && !invitationCode.isBlank()) {
+            invitationCodeProvider.recordUsage(invitationCode, user.getUserId());
+        }
 
         // TODO: replace with UserNotifier to send email
         OnUserRegistrationEvent event = new OnUserRegistrationEvent(user, LocaleContextHolder.getLocale());
@@ -235,11 +250,11 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
     public VerifiableToken createRegisterToken(UserIdentity userIdentity) {
         UUID uuid = UUID.randomUUID();
         String token = uuid.toString();
-        long expiryTime = RegisterVerificationToken.calculateExpiryDate();
+        Instant expiresAt = RegisterVerificationToken.calculateExpiryDate();
         RegisterTokenEntity registerVerificationToken = RegisterTokenEntity.builder()
                 .setToken(token)
                 .setUserId(userIdentity.getUserId())
-                .setExpiryTime(expiryTime)
+                .setExpiresAt(expiresAt)
                 .setUsed(false)
                 .build();
         registerVerificationToken = registerTokenRepository.save(registerVerificationToken);
@@ -295,7 +310,7 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
             throw new AuthenticationException(UserErrorCode.ERROR_USER_ALREADY_ACTIVATED);
         }
         userOperator.disableAutoUpdate()
-                .setEnabled(true)
+                .setStatus(UserStatus.ACTIVE)
                 .update();
     }
 }

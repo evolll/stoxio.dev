@@ -24,6 +24,9 @@ class InstrumentRepository(
     /**
      * Returns all stored instruments.
      */
+    fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<InstrumentEntity> =
+        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)))
+
     fun findAllInstruments(): List<InstrumentEntity> =
         findAll(Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE))
 

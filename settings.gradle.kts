@@ -41,6 +41,11 @@ include(":agent")
 include(":agent:agent-api")
 include(":agent:agent-service")
 
+include(":push")
+include(":push:push-api")
+include(":push:notification-api")
+include(":push:notification-service")
+
 include(":server")
 
 project(":config:config-api").projectDir = file("config/config-api")
@@ -55,3 +60,6 @@ project(":portfolio:portfolio-api").projectDir = file("portfolio/portfolio-api")
 project(":portfolio:portfolio-service").projectDir = file("portfolio/portfolio-service")
 project(":agent:agent-api").projectDir = file("agent/agent-api")
 project(":agent:agent-service").projectDir = file("agent/agent-service")
+project(":push:push-api").projectDir = file("push/push-api")
+project(":push:notification-api").projectDir = file("push/notification-api")
+project(":push:notification-service").projectDir = file("push/notification-service")

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // Login + register. On success stores JWT in the auth store and redirects.
-import {computed, nextTick, ref} from 'vue'
+import {computed, nextTick, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
-import {AlertCircle, Check, Loader2, TrendingUp, X} from 'lucide-vue-next'
+import {AlertCircle, Check, Loader2, MailCheck, TrendingUp, X} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Card, CardContent, CardDescription, CardHeader, CardTitle,} from '@/components/ui/card'
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {ApiError} from '@/lib/api'
+import {authApi} from '@/lib/services'
+import type {RegisterPolicy} from '@/lib/types'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -22,7 +24,26 @@ const errorMsg = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 
 const loginForm = ref({ username: '', password: '' })
-const registerForm = ref({ username: '', email: '', password: '' })
+const registerForm = ref({ username: '', email: '', password: '', invitationCode: '' })
+
+// Registration policy from the server, decides whether the register tab and the invitation field
+// show. Defaults keep the register entry visible until the real policy lands.
+const policy = ref<RegisterPolicy>({
+  registrationEnabled: true,
+  invitationRequired: false,
+  emailVerificationRequired: true,
+})
+// Set after a successful signup so the form is replaced by a "check your email" notice.
+const registered = ref(false)
+const resendStatus = ref<'idle' | 'loading' | 'sent'>('idle')
+
+onMounted(async () => {
+  try {
+    policy.value = await authApi.getRegisterPolicy()
+  } catch {
+    // Keep the permissive defaults when the policy cannot be fetched.
+  }
+})
 
 const loginButtonText = computed(() => {
   switch (status.value) {
@@ -41,6 +62,10 @@ const registerButtonText = computed(() => {
     default: return t('auth.createAccount')
   }
 })
+
+const invitationLabel = computed(() =>
+  policy.value.invitationRequired ? t('auth.invitationCode') : t('auth.invitationCodeOptional')
+)
 
 function clearFieldError(field: string) {
   delete fieldErrors.value[field]
@@ -80,16 +105,18 @@ async function submitRegister() {
   fieldErrors.value = {}
   errorMsg.value = ''
   status.value = 'loading'
+  const invitationCode = registerForm.value.invitationCode.trim()
   try {
-    // Register returns a UserVo without a token, so log in right after to obtain one.
-    await auth.register({ ...registerForm.value })
-    await auth.login({
+    // The account is created disabled and must be activated via the email link, so we do not log in
+    // automatically; instead we show the "check your email" notice.
+    await auth.register({
       username: registerForm.value.username,
+      email: registerForm.value.email,
       password: registerForm.value.password,
+      invitationCode: invitationCode || undefined,
     })
-    status.value = 'success'
-    await nextTick()
-    await redirectAfterAuth()
+    status.value = 'idle'
+    registered.value = true
   } catch (e) {
     errorMsg.value = e instanceof ApiError ? e.message : t('auth.registerFailed')
     // Map specific API errors to fields when possible
@@ -100,6 +127,7 @@ async function submitRegister() {
       }
       else if (lower.includes('email')) fieldErrors.value.email = e.message
       else if (lower.includes('password')) fieldErrors.value.password = e.message
+      else if (lower.includes('invitation')) fieldErrors.value.invitationCode = e.message
     }
     if (Object.keys(fieldErrors.value).length === 0) {
       fieldErrors.value = { username: errorMsg.value }
@@ -107,6 +135,25 @@ async function submitRegister() {
     status.value = 'error'
     setTimeout(() => { status.value = 'idle' }, 2000)
   }
+}
+
+async function resendVerification() {
+  if (resendStatus.value !== 'idle') {
+    return
+  }
+  resendStatus.value = 'loading'
+  try {
+    await authApi.resendVerification({ email: registerForm.value.email })
+    resendStatus.value = 'sent'
+  } catch {
+    resendStatus.value = 'idle'
+  }
+}
+
+function backToLogin() {
+  registered.value = false
+  resendStatus.value = 'idle'
+  mode.value = 'login'
 }
 </script>
 
@@ -128,9 +175,9 @@ async function submitRegister() {
         </CardHeader>
         <CardContent>
           <Tabs v-model="mode">
-            <TabsList class="grid w-full grid-cols-2">
+            <TabsList class="grid w-full" :class="policy.registrationEnabled ? 'grid-cols-2' : 'grid-cols-1'">
               <TabsTrigger value="login">{{ t('auth.login') }}</TabsTrigger>
-              <TabsTrigger value="register">{{ t('auth.register') }}</TabsTrigger>
+              <TabsTrigger v-if="policy.registrationEnabled" value="register">{{ t('auth.register') }}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="login">
@@ -160,7 +207,21 @@ async function submitRegister() {
             </TabsContent>
 
             <TabsContent value="register">
-              <form class="mt-2 space-y-3" @submit.prevent="submitRegister">
+              <div v-if="registered" class="mt-2 flex flex-col items-center gap-3 py-4 text-center">
+                <div class="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <MailCheck class="size-6" />
+                </div>
+                <p class="text-base font-medium">{{ t('auth.verificationSent') }}</p>
+                <p class="text-sm text-muted-foreground">{{ t('auth.verificationSentHint', { email: registerForm.email }) }}</p>
+                <div class="flex items-center gap-2">
+                  <Button variant="outline" size="sm" :disabled="resendStatus !== 'idle'" @click="resendVerification">
+                    <Loader2 v-if="resendStatus === 'loading'" class="size-4 animate-spin" />
+                    {{ resendStatus === 'sent' ? t('auth.verificationResent') : t('auth.resendVerification') }}
+                  </Button>
+                  <Button variant="ghost" size="sm" @click="backToLogin">{{ t('auth.backToLogin') }}</Button>
+                </div>
+              </div>
+              <form v-else class="mt-2 space-y-3" @submit.prevent="submitRegister">
                 <div class="space-y-1.5">
                   <label class="text-sm font-medium" for="reg-user">{{ t('auth.username') }}</label>
                   <Input id="reg-user" v-model="registerForm.username" :placeholder="t('auth.usernamePlaceholder')" autocomplete="username" :aria-invalid="!!fieldErrors.username" @focus="clearFieldError('username')" />
@@ -180,6 +241,13 @@ async function submitRegister() {
                   <Input id="reg-pass" v-model="registerForm.password" type="password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="new-password" :aria-invalid="!!fieldErrors.password" @focus="clearFieldError('password')" />
                   <p v-if="fieldErrors.password" class="flex items-center gap-1 text-xs text-destructive">
                     <AlertCircle class="size-3" />{{ fieldErrors.password }}
+                  </p>
+                </div>
+                <div class="space-y-1.5">
+                  <label class="text-sm font-medium" for="reg-invite">{{ invitationLabel }}</label>
+                  <Input id="reg-invite" v-model="registerForm.invitationCode" :placeholder="t('auth.invitationCodePlaceholder')" :required="policy.invitationRequired" :aria-required="policy.invitationRequired" :aria-invalid="!!fieldErrors.invitationCode" autocomplete="off" @focus="clearFieldError('invitationCode')" />
+                  <p v-if="fieldErrors.invitationCode" class="flex items-center gap-1 text-xs text-destructive">
+                    <AlertCircle class="size-3" />{{ fieldErrors.invitationCode }}
                   </p>
                 </div>
                 <Button type="submit" class="w-full" :disabled="status !== 'idle'"

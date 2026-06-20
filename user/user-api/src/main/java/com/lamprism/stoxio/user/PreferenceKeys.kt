@@ -8,5 +8,6 @@ package com.lamprism.stoxio.user
 object PreferenceKeys {
     const val LANGUAGE = "language"
     const val CURRENCY = "currency"
-    const val RISK_TOLERANCE = "risk_tolerance"
+    // risk_tolerance moved to UserMemory (MemoryEntryType.PREFERENCE); the agent fetches it via
+    // recallMemory("risk-tolerance") and the richer content field captures nuances the old KV could not.
 }

@@ -33,6 +33,26 @@ class ChatMessageRepository(
         )
 
     /**
+     * Returns every ACTIVE row across the given [conversationIds] in one query. Used by the admin
+     * token aggregation, which sums message metadata over all of a user's conversations; returns an
+     * empty list for an empty input rather than issuing a degenerate query.
+     */
+    fun findByConversationIds(conversationIds: Collection<String>): List<ChatMessageEntity> {
+        if (conversationIds.isEmpty()) {
+            return emptyList()
+        }
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    root.get(ChatMessageEntity_.conversationId).`in`(conversationIds),
+                    cb.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
+                )
+            },
+            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATED_AT),
+        )
+    }
+
+    /**
      * Returns the rows that still belong to the live window for [conversationId], oldest first. This
      * is the source the langchain4j chat memory window is rebuilt from. Aborted rows are excluded so a
      * stopped turn never leaks into the model's context.

@@ -91,6 +91,9 @@ class QuoteRepository(
     /**
      * Returns the total number of stored quote rows.
      */
+    fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<QuoteEntity> =
+        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, QuoteEntity_.TRADE_DATE)))
+
     fun countAll(): Long = count()
 
     /**

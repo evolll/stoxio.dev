@@ -16,4 +16,19 @@ export interface RegisterRequest {
   username: string
   email: string
   password: string
+  invitationCode?: string
+}
+
+export interface ActivationRequest {
+  token: string
+}
+
+export interface VerificationRequest {
+  email: string
+}
+
+export interface RegisterPolicy {
+  registrationEnabled: boolean
+  invitationRequired: boolean
+  emailVerificationRequired: boolean
 }

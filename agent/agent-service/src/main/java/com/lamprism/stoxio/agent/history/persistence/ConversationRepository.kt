@@ -48,6 +48,27 @@ class ConversationRepository(
         )
 
     /**
+     * Lists conversations across all users, newest first. For the admin console; soft-deleted rows
+     * are excluded the same way the per-user listing excludes them.
+     */
+    fun findAllPaged(pageRequest: PageRequest): Page<ConversationEntity> {
+        val spec = { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
+            cb.isFalse(root.get(ConversationEntity_.deleted))
+        }
+        val springPage = findAll(
+            spec,
+            org.springframework.data.domain.PageRequest.of(pageRequest.page, pageRequest.size)
+                .withSort(Sort.by(Sort.Order.desc(ConversationEntity_.UPDATED_AT))),
+        )
+        return Page(
+            content = springPage.content,
+            page = springPage.number,
+            size = springPage.size,
+            total = springPage.totalElements,
+        )
+    }
+
+    /**
      * Returns the total number of stored conversations. Exposes the protected base count so the
      * admin overview can report it without reaching into persistence internals.
      */

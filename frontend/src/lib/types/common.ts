@@ -16,3 +16,5 @@ export interface Page<T> {
 }
 
 export type UserRole = 'USER' | 'ADMIN'
+
+export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED' | 'CANCELED'

@@ -22,4 +22,5 @@ data class ChatRequest(
     val conversationId: String? = null,
     val context: String? = null,
     val parentMessageId: String? = null,
+    val tier: String? = null,
 )

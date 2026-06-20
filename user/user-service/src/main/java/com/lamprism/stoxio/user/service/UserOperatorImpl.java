@@ -20,6 +20,7 @@ import com.lamprism.stoxio.LampException;
 import com.lamprism.stoxio.user.Role;
 import com.lamprism.stoxio.user.User;
 import com.lamprism.stoxio.user.UserOperator;
+import com.lamprism.stoxio.user.UserStatus;
 import com.lamprism.stoxio.user.UserViewException;
 import com.lamprism.stoxio.user.filter.UserFilteringInfo;
 import com.lamprism.stoxio.user.filter.UserFilteringInfoType;
@@ -105,7 +106,7 @@ public class UserOperatorImpl implements UserOperator {
     @Override
     public UserOperator delete() throws CommonRuntimeException {
         checkDelete();
-        userBuilder.setCanceled(true);
+        userBuilder.setStatus(UserStatus.CANCELED);
         return updateInternal();
     }
 
@@ -212,32 +213,15 @@ public class UserOperatorImpl implements UserOperator {
     }
 
     @Override
-    public UserOperator setEnabled(boolean enabled) throws CommonRuntimeException {
+    public UserOperator setStatus(UserStatus status) throws CommonRuntimeException {
         checkDelete();
-        if (user.isEnabled() == enabled) {
+        if (status == null) {
+            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "status is null");
+        }
+        if (user.getStatus() == status) {
             return this;
         }
-        userBuilder.setEnabled(enabled);
-        return updateInternal();
-    }
-
-    @Override
-    public UserOperator setLocked(boolean locked) throws CommonRuntimeException {
-        checkDelete();
-        if (user.isLocked() == locked) {
-            return this;
-        }
-        userBuilder.setLocked(locked);
-        return updateInternal();
-    }
-
-    @Override
-    public UserOperator setCanceled(boolean canceled) throws CommonRuntimeException {
-        checkDelete();
-        if (user.isCanceled() == canceled) {
-            return this;
-        }
-        userBuilder.setCanceled(canceled);
+        userBuilder.setStatus(status);
         return updateInternal();
     }
 
@@ -292,19 +276,10 @@ public class UserOperatorImpl implements UserOperator {
         return user.getEmail();
     }
 
+    @NonNull
     @Override
-    public boolean isEnabled() {
-        return user.isEnabled();
-    }
-
-    @Override
-    public boolean isLocked() {
-        return user.isLocked();
-    }
-
-    @Override
-    public boolean isCanceled() {
-        return user.isCanceled();
+    public UserStatus getStatus() {
+        return user.getStatus();
     }
 
     @NonNull

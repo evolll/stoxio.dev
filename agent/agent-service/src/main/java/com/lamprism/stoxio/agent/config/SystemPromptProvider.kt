@@ -54,16 +54,23 @@ class SystemPromptProvider(
         runCatching { conversationRepository.findById(conversationId).orElse(null)?.userId }
             .getOrNull()
 
+    /**
+     * Builds a lightweight Memory Index: one `name — description` line per entry. The model reads
+     * this to decide which entries are relevant to the current question, then fetches the full
+     * [UserMemoryEntity.content] on demand via the `recallMemory` tool. A user with many memories
+     * still gets a short prompt.
+     */
     private fun formatMemories(memories: List<UserMemoryEntity>): String =
         if (memories.isEmpty()) "(none recorded)"
-        else memories.joinToString("; ") { "${it.key}=${it.value}" }
+        else memories.joinToString("\n") { "- ${it.toIndexLine()}" }
 
     private fun formatProfile(prefs: Map<String, String>): String {
         val parts = buildList {
-            prefs[PreferenceKeys.RISK_TOLERANCE]?.let { add("risk tolerance: $it") }
             prefs[PreferenceKeys.CURRENCY]?.let { add("display currency: $it") }
             prefs[PreferenceKeys.LANGUAGE]?.let { add("language: $it") }
         }
+        // risk_tolerance now lives in the Memory Index (UserMemory, type=PREFERENCE); the agent
+        // retrieves it on demand via recallMemory("risk-tolerance").
         if (parts.isEmpty()) {
             return "(not set)"
         }

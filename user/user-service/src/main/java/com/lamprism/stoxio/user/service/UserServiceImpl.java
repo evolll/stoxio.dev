@@ -23,6 +23,7 @@ import com.lamprism.stoxio.user.UserManageService;
 import com.lamprism.stoxio.user.UserProvider;
 import com.lamprism.stoxio.user.UserSearchService;
 import com.lamprism.stoxio.user.UserSignatureProvider;
+import com.lamprism.stoxio.user.UserStatus;
 import com.lamprism.stoxio.user.UserTrait;
 import com.lamprism.stoxio.user.UserViewException;
 import com.lamprism.stoxio.user.event.NewUserCreatedEvent;
@@ -90,8 +91,8 @@ public class UserServiceImpl implements UserSignatureProvider,
                 .setUsername(username)
                 .setPassword(passwordEncoder.encode(password))
                 .setRole(role)
-                .setEnabled(enable)
-                .setRegisterTime(time)
+                .setStatus(enable ? UserStatus.ACTIVE : UserStatus.DISABLED)
+                .setRegisteredAt(time)
                 .setUpdateTime(time)
                 .setEmail(email)
                 .build();
@@ -102,12 +103,12 @@ public class UserServiceImpl implements UserSignatureProvider,
     }
 
     @Override
-    public AttributedUser setUserEnabled(long userId, boolean enabled) {
+    public AttributedUser setUserStatus(long userId, UserStatus status) {
         UserEntity user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             throw new UserViewException(UserErrorCode.ERROR_USER_NOT_EXIST);
         }
-        user.setEnabled(enabled);
+        user.setStatus(status);
         user.setUpdateTime(Instant.now());
         return userRepository.save(user);
     }

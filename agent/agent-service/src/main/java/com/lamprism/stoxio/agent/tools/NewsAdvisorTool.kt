@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 class NewsAdvisorTool(
     private val marketNewsQuery: MarketNewsQuery,
     private val newsCollection: NewsCollection,
-) : AdvisorTool {
+) : HeadlessAdvisorTool {
 
     @Tool("Recent news for one instrument by symbol. Returns each item's id, title, source and publish time (not the body). Use the id with the news detail tool to read the full article. n is capped at 15.")
     fun stockNews(

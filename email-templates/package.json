@@ -1,0 +1,20 @@
+{
+  "name": "email-templates",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@10.18.3",
+  "description": "Build-time renderer for transactional email templates (vue-email -> MessageFormat HTML), decoupled from the frontend app bundle.",
+  "scripts": {
+    "build": "vite-node scripts/build-emails.ts"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.6",
+    "@vue-email/components": "^0.0.21",
+    "@vue-email/render": "^0.0.9",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12",
+    "vite-node": "^6.0.0",
+    "vue": "^3.5.34"
+  }
+}

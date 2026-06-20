@@ -1,21 +1,21 @@
 package com.lamprism.stoxio.agent.service
 
+import com.lamprism.stoxio.agent.config.DynamicChatModel
 import com.lamprism.stoxio.agent.history.ConversationHistory
-import dev.langchain4j.model.chat.ChatModel
+import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelTier
 import org.springframework.stereotype.Component
 
 /**
- * Default [ConversationTitleGenerator]: asks the chat model for a short title summarizing the first
- * exchange, then stores it. The model is instructed in English but free to answer in the user's
- * language; output is sanitized (first non-blank line, surrounding quotes stripped, length capped).
- *
  * @author RollW
  */
 @Component
 class ConversationTitleGeneratorImpl(
-    private val chatModel: ChatModel,
     private val conversationHistory: ConversationHistory,
+    aiModelProvider: AiModelProvider,
 ) : ConversationTitleGenerator {
+
+    private val titleModel = DynamicChatModel(aiModelProvider, AiModelTier.FREE)
 
     override fun generateAndStore(conversationId: String, question: String, answer: String) {
         val prompt = buildString {
@@ -25,7 +25,7 @@ class ConversationTitleGeneratorImpl(
             append("\n\nAssistant:\n")
             append(answer.take(EXCERPT_MAX))
         }
-        val title = sanitize(chatModel.chat(prompt))
+        val title = sanitize(titleModel.chat(prompt))
         if (title.isNotEmpty()) {
             conversationHistory.renameConversation(conversationId, title)
         }
@@ -38,8 +38,6 @@ class ConversationTitleGeneratorImpl(
             .orEmpty()
             .trim()
             .trim(*QUOTE_CHARS)
-            .trim()
-            .take(TITLE_MAX)
 
     companion object {
         private const val TITLE_INSTRUCTION =
@@ -51,10 +49,9 @@ class ConversationTitleGeneratorImpl(
         // full-width / CJK quotes, written as code points to keep this source ASCII-only
         // (U+201C/201D curly, U+300C/300D corner, U+300A/300B angle brackets).
         private val QUOTE_CHARS = charArrayOf(
-            '"', '\'', '\u201C', '\u201D', '\u300C', '\u300D', '\u300A', '\u300B',
+            '"', '\'', '“', '”', '「', '」', '《', '》',
         )
 
         private const val EXCERPT_MAX = 500
-        private const val TITLE_MAX = 30
     }
 }

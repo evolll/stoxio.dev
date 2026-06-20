@@ -6,8 +6,14 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Stores durable per-user preferences. Uses a plain EntityManager (no Spring Data) to stay
- * consistent with the base repository pattern.
+ * Stores durable per-user memories. Queries are always scoped to one user.
+ *
+ * The two-tier index design:
+ * - [listIndexForUser] returns only the index fields (`name` + `description`), used by
+ *   [com.lamprism.stoxio.agent.config.SystemPromptProvider] to build the lightweight Memory Index
+ *   block injected into every prompt.
+ * - [findByName] fetches the full entity (including [UserMemoryEntity.content]), used by the
+ *   `recallMemory` tool when the model decides an entry is relevant.
  *
  * @author RollW
  */
@@ -16,34 +22,58 @@ class UserMemoryRepository(
     userMemoryDao: UserMemoryDao,
 ) : CommonRepository<UserMemoryEntity, String>(userMemoryDao) {
 
-    fun find(userId: Long, key: String): UserMemoryEntity? =
-        findOne { root, _, cb ->
-            cb.and(
-                cb.equal(root.get(UserMemoryEntity_.userId), userId),
-                cb.equal(root.get(UserMemoryEntity_.key), key),
-            )
-        }.orElse(null)
-
+    /**
+     * Every entry for [userId], newest first, with only the index columns populated. The model sees
+     * one line per entry in the prompt and decides whether to call `recallMemory` for the full text.
+     */
     fun listForUser(userId: Long): List<UserMemoryEntity> =
         findAll(
             { root, _, cb -> cb.equal(root.get(UserMemoryEntity_.userId), userId) },
             Sort.by(Sort.Direction.DESC, UserMemoryEntity_.UPDATED_AT),
         )
 
+    fun findByName(userId: Long, name: String): UserMemoryEntity? =
+        findOne { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(UserMemoryEntity_.userId), userId),
+                cb.equal(root.get(UserMemoryEntity_.name), name),
+            )
+        }.orElse(null)
+
+    fun findByIdOrNull(id: String): UserMemoryEntity? =
+        findById(id).orElse(null)
+
     @Transactional
-    fun put(id: String, userId: Long, key: String, value: String) {
-        val existing = find(userId, key)
+    fun upsertByName(
+        id: String,
+        userId: Long,
+        name: String,
+        description: String,
+        content: String,
+        type: MemoryEntryType,
+    ): UserMemoryEntity {
+        val existing = findByName(userId, name)
         if (existing != null) {
-            existing.value = value
-            save(existing)
-        } else {
-            val entity = UserMemoryEntity().apply {
-                this.id = id
-                this.userId = userId
-                this.key = key
-                this.value = value
-            }
-            save(entity)
+            existing.description = description
+            existing.content = content
+            existing.type = type
+            return save(existing)
         }
+        val entity = UserMemoryEntity().apply {
+            this.id = id
+            this.userId = userId
+            this.name = name
+            this.description = description
+            this.content = content
+            this.type = type
+        }
+        return save(entity)
+    }
+
+    @Transactional
+    fun deleteByName(userId: Long, name: String): Boolean {
+        val existing = findByName(userId, name) ?: return false
+        delete(existing)
+        return true
     }
 }

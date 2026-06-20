@@ -20,6 +20,7 @@ import com.lamprism.stoxio.user.AttributedUserDetails
 import com.lamprism.stoxio.user.Role
 import com.lamprism.stoxio.user.User
 import com.lamprism.stoxio.user.UserResourceKind
+import com.lamprism.stoxio.user.UserStatus
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -62,8 +63,8 @@ class UserEntity(
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private var role: Role = Role.USER,
 
-    @Column(name = "register_time", nullable = false)
-    var registerTime: Instant = Instant.EPOCH,
+    @Column(name = "registered_at", nullable = false)
+    var registeredAt: Instant = Instant.EPOCH,
 
     @Column(name = "updated_at", nullable = false)
     private var updateTime: Instant = Instant.EPOCH,
@@ -75,14 +76,10 @@ class UserEntity(
     @Column(name = "phone", length = 255, nullable = false)
     var phone: String = "",
 
-    @Column(name = "enabled", nullable = false)
-    private var enabled: Boolean = false,
-
-    @Column(name = "locked", nullable = false)
-    private var locked: Boolean = false,
-
-    @Column(name = "account_canceled", nullable = false)
-    private var canceled: Boolean = false
+    @Column(name = "status", length = 20, nullable = false)
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private var status: UserStatus = UserStatus.DISABLED
 ) : Serializable, DataEntity<Long>, AttributedUserDetails {
     override fun getEntityId(): Long? {
         return id
@@ -102,7 +99,7 @@ class UserEntity(
     }
 
     override val createdAt: Instant
-        get() = registerTime
+        get() = registeredAt
 
     override val updatedAt: Instant
         get() = updateTime
@@ -131,20 +128,12 @@ class UserEntity(
         this.role = role
     }
 
-    override fun isLocked(): Boolean {
-        return locked
+    override fun getStatus(): UserStatus {
+        return status
     }
 
-    fun setLocked(locked: Boolean) {
-        this.locked = locked
-    }
-
-    override fun isCanceled(): Boolean {
-        return canceled
-    }
-
-    fun setCanceled(canceled: Boolean) {
-        this.canceled = canceled
+    fun setStatus(status: UserStatus) {
+        this.status = status
     }
 
     override fun getPassword(): String {
@@ -159,35 +148,25 @@ class UserEntity(
         return username
     }
 
-    override fun isEnabled(): Boolean {
-        return enabled
-    }
-
-    fun setEnabled(enabled: Boolean) {
-        this.enabled = enabled
-    }
-
     override fun toString(): String {
         return "UserEntity{" +
                 "id=" + id +
                 ", username='" + username + '\'' +
                 ", password='" + password + '\'' +
                 ", role=" + role +
-                ", registerTime=" + registerTime +
+                ", registeredAt=" + registeredAt +
                 ", updateTime=" + updateTime +
                 ", email='" + email + '\'' +
                 ", phone='" + phone + '\'' +
-                ", enabled=" + enabled +
-                ", locked=" + locked +
-                ", canceled=" + canceled +
+                ", status=" + status +
                 '}'
     }
 
     fun lock(): User {
         return User(
             id, username, password, role,
-            registerTime, updateTime, email, phone,
-            enabled, locked, canceled
+            registeredAt, updateTime, email, phone,
+            status
         )
     }
 
@@ -198,13 +177,11 @@ class UserEntity(
         private var username: String = ""
         private var password: String = ""
         private var role: Role = Role.USER
-        private var registerTime: Instant = Instant.EPOCH
+        private var registeredAt: Instant = Instant.EPOCH
         private var updateTime: Instant = Instant.EPOCH
         private var email: String = ""
         private var phone: String = ""
-        private var enabled = false
-        private var locked = false
-        private var canceled = false
+        private var status = UserStatus.DISABLED
 
         constructor()
 
@@ -213,13 +190,11 @@ class UserEntity(
             this.username = other.username
             this.password = other.password
             this.role = other.role
-            this.registerTime = other.registerTime
+            this.registeredAt = other.registeredAt
             this.updateTime = other.updateTime
             this.email = other.email
             this.phone = other.phone
-            this.enabled = other.isEnabled
-            this.locked = other.isLocked
-            this.canceled = other.isCanceled
+            this.status = other.status
         }
 
         fun setId(id: Long?) = apply {
@@ -238,8 +213,8 @@ class UserEntity(
             this.role = role
         }
 
-        fun setRegisterTime(registerTime: Instant) = apply {
-            this.registerTime = registerTime
+        fun setRegisteredAt(registeredAt: Instant) = apply {
+            this.registeredAt = registeredAt
         }
 
         fun setUpdateTime(updateTime: Instant) = apply {
@@ -254,16 +229,8 @@ class UserEntity(
             this.phone = phone
         }
 
-        fun setEnabled(enabled: Boolean) = apply {
-            this.enabled = enabled
-        }
-
-        fun setLocked(locked: Boolean) = apply {
-            this.locked = locked
-        }
-
-        fun setCanceled(canceled: Boolean) = apply {
-            this.canceled = canceled
+        fun setStatus(status: UserStatus) = apply {
+            this.status = status
         }
 
         fun build(): UserEntity {
@@ -272,13 +239,11 @@ class UserEntity(
                 username,
                 password,
                 role,
-                registerTime,
+                registeredAt,
                 updateTime,
                 email,
                 phone,
-                enabled,
-                locked,
-                canceled
+                status
             )
         }
     }
@@ -288,8 +253,8 @@ class UserEntity(
         fun User.toEntity(): UserEntity {
             return UserEntity(
                 entityId, username, password, role,
-                registerTime, updatedAt, email, phone,
-                isEnabled, isLocked, isCanceled
+                registeredAt, updatedAt, email, phone,
+                status
             )
         }
 

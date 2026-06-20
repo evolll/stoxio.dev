@@ -26,6 +26,7 @@ data class SimpleRegistration @JvmOverloads constructor(
     override val password: String,
     override val email: String,
     override val role: Role = Role.USER,
-    override val enabled: Boolean = false
+    override val enabled: Boolean = false,
+    override val invitationCode: String? = null
 ) : Registration {
 }

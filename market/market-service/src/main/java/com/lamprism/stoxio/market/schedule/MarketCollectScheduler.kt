@@ -5,12 +5,14 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.CollectorRegistry
+import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
@@ -33,6 +35,7 @@ class MarketCollectScheduler(
     private val instrumentRepository: InstrumentRepository,
     private val quoteRepository: QuoteRepository,
     private val candleRepository: CandleRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     private val logger = LoggerFactory.getLogger(MarketCollectScheduler::class.java)
@@ -103,6 +106,11 @@ class MarketCollectScheduler(
         // The quote table stores no name; seed/upgrade the instrument's name from the parsed result so
         // the watchlist's instruments carry a real name rather than their bare code.
         instrumentRepository.upsertName(id, result.name)
+        // Announce the fresh quote so price-cross alert tasks can evaluate their predicate for just
+        // this instrument (no polling). Best effort: a listener failure must not break collection, and
+        // the save above has already committed, so the event reflects stored state.
+        runCatching { eventPublisher.publishEvent(QuoteUpdatedEvent(id.canonical, quote)) }
+            .onFailure { logger.warn("Failed to publish quote update event for {}", id.canonical, it) }
     }
 
     private fun storeCandle(id: InstrumentId, candle: Candle) {

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import {onMounted, ref} from 'vue'
+import {useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
 import {adminApi} from '@/lib/services'
-import type {UserRole, UserVo} from '@/lib/types'
-import {Button} from '@/components/ui/button'
+import type {UserRole, UserStatus, UserVo} from '@/lib/types'
 import {Badge} from '@/components/ui/badge'
 import {Loader2} from 'lucide-vue-next'
 
 const { t } = useI18n()
+const router = useRouter()
+
+const STATUS_OPTIONS: UserStatus[] = ['ACTIVE', 'DISABLED', 'LOCKED', 'CANCELED']
 
 const users = ref<UserVo[]>([])
 const loading = ref(false)
@@ -26,36 +29,32 @@ async function load() {
   }
 }
 
-function statusText(u: UserVo): string {
-  if (u.canceled) {
-      return t('admin.statusCanceled')
-  }
-  if (u.locked) {
-      return t('admin.statusLocked')
-  }
-  if (!u.enabled) {
-      return t('admin.statusDisabled')
-  }
-  return t('admin.statusActive')
+function statusText(status: UserStatus): string {
+  return t(`admin.userStatus.${status}`)
 }
 
-function statusVariant(u: UserVo): 'default' | 'secondary' | 'destructive' | 'outline' {
-  if (u.canceled || !u.enabled) {
+function statusVariant(status: UserStatus): 'default' | 'secondary' | 'destructive' | 'outline' {
+  switch (status) {
+    case 'ACTIVE':
+      return 'secondary'
+    case 'LOCKED':
+      return 'outline'
+    default:
       return 'destructive'
   }
-  if (u.locked) {
-      return 'outline'
-  }
-  return 'secondary'
 }
 
-async function toggleEnabled(u: UserVo) {
+async function changeStatus(u: UserVo, status: UserStatus) {
+  if (status === u.status) {
+      return
+  }
   try {
-    const updated = await adminApi.setUserEnabled(u.userId, !u.enabled)
+    const updated = await adminApi.setUserStatus(u.userId, status)
     Object.assign(u, updated)
     toast.success(t('admin.userUpdated'))
   } catch (e) {
     toast.error(e instanceof Error ? e.message : t('admin.updateFailed'))
+    await load()
   }
 }
 
@@ -92,23 +91,24 @@ onMounted(load)
       <div
         v-for="u in users"
         :key="u.userId"
-        class="flex items-center gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        class="flex cursor-pointer items-center gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        @click="router.push({ name: 'admin-user-detail', params: { userId: u.userId } })"
       >
         <!-- User info -->
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="font-medium">{{ u.username }}</span>
             <Badge variant="outline" class="text-xs">{{ u.role }}</Badge>
-            <Badge :variant="statusVariant(u)" class="text-xs">{{ statusText(u) }}</Badge>
+            <Badge :variant="statusVariant(u.status)" class="text-xs">{{ statusText(u.status) }}</Badge>
           </div>
           <div class="mt-0.5 flex items-center gap-3 text-sm text-muted-foreground">
             <span>{{ u.email || '—' }}</span>
-            <span>{{ formatDate(u.createTime) }}</span>
+            <span>{{ formatDate(u.createdAt) }}</span>
           </div>
         </div>
 
         <!-- Actions -->
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2" @click.stop>
           <select
             class="h-8 rounded-md border border-border bg-background px-2 text-sm"
             :value="u.role"
@@ -118,13 +118,13 @@ onMounted(load)
             <option value="ADMIN">ADMIN</option>
           </select>
 
-          <Button
-            size="sm"
-            :variant="u.enabled ? 'outline' : 'default'"
-            @click="toggleEnabled(u)"
+          <select
+            class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+            :value="u.status"
+            @change="changeStatus(u, ($event.target as HTMLSelectElement).value as UserStatus)"
           >
-            {{ u.enabled ? t('admin.disable') : t('admin.enable') }}
-          </Button>
+            <option v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ statusText(s) }}</option>
+          </select>
         </div>
       </div>
 

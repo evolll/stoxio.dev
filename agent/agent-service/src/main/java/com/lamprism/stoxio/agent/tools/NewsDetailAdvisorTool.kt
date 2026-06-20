@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 @Component
 class NewsDetailAdvisorTool(
     private val marketNewsQuery: MarketNewsQuery,
-) : AdvisorTool {
+) : HeadlessAdvisorTool {
 
     @Tool(
         "Full body of one news article by its id. Use the id from a news list tool (stockNews, " +

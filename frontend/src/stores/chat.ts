@@ -2,7 +2,7 @@ import {defineStore} from 'pinia'
 import {ref, watch} from 'vue'
 import {userEventStream} from '@/lib/services/events.service'
 import {advisorApi} from '@/lib/services'
-import type {ModelInfo} from '@/lib/types'
+import type {ModelTier} from '@/lib/types'
 
 const CHANNEL_NAME = 'stoxio_chat_sync'
 // Survives a full-page refresh AND is shared across tabs so any tab (including one opened fresh in a
@@ -29,7 +29,8 @@ export const useChatStore = defineStore('chat', () => {
   // Context usage of the conversation on screen: the latest turn's input tokens, and the model's
   // context window (fetched once). null tokens means "nothing to show yet".
   const contextTokens = ref<number | null>(null)
-  const modelInfo = ref<ModelInfo | null>(null)
+  const tiers = ref<ModelTier[]>([])
+  const tier = ref<string>('FREE')
 
   // -- Transient --
   const pendingQuestion = ref<string | null>(null)
@@ -81,9 +82,9 @@ export const useChatStore = defineStore('chat', () => {
     // start() is idempotent; calling it on every mount also revives the stream after a prior stop
     // (for example a logout/login cycle in the same page session).
     userEventStream.start()
-    // Fetch the model's context window once, so the context-usage display has its denominator.
-    if (!modelInfo.value) {
-      advisorApi.modelInfo().then((info) => { modelInfo.value = info }).catch(() => { /* non-critical */ })
+    // Fetch the tier list once so the selector and context-usage bar have the context windows.
+    if (tiers.value.length === 0) {
+      advisorApi.models().then((list) => { tiers.value = list }).catch(() => { /* non-critical */ })
     }
   }
 
@@ -171,7 +172,8 @@ export const useChatStore = defineStore('chat', () => {
     sending,
     generatingIds,
     contextTokens,
-    modelInfo,
+    tiers,
+    tier,
     pendingQuestion,
     pendingContext,
     bindGeneratingStatus,

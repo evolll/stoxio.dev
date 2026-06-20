@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 RollW
+ * Copyright (C) 2023-2026 RollW
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,29 +16,34 @@
 
 package com.lamprism.stoxio.security.authentication.login;
 
+import com.google.common.io.ByteStreams;
+import com.lamprism.stoxio.push.MailTemplateRenderer;
+import com.lamprism.stoxio.push.MessageMimeType;
+import com.lamprism.stoxio.push.PushMessageStrategy;
+import com.lamprism.stoxio.push.PushMessageStrategyProvider;
+import com.lamprism.stoxio.push.PushType;
+import com.lamprism.stoxio.push.SimplePushMessageBody;
+import com.lamprism.stoxio.push.mail.MailConfigKeys;
+import com.lamprism.stoxio.push.mail.MailPushUser;
 import com.lamprism.stoxio.user.AttributedUserDetails;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import space.lingu.NonNull;
 import space.lingu.Nullable;
 import tech.rollw.common.web.AuthErrorCode;
 import tech.rollw.common.web.ErrorCode;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
-
-// TODO: push module not yet available in stoxio
-// import org.springframework.boot.autoconfigure.mail.MailProperties;
-// TODO: push module not yet available in stoxio
-// import com.lamprism.stoxio.push.MessageMimeType;
-// import com.lamprism.stoxio.push.PushMessageStrategy;
-// import com.lamprism.stoxio.push.PushMessageStrategyProvider;
-// import com.lamprism.stoxio.push.PushType;
-// import com.lamprism.stoxio.push.SimplePushMessageBody;
-// import com.lamprism.stoxio.push.mail.MailPushUser;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * 5-character random alphanumeric string, non case-sensitive.
@@ -50,21 +55,19 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
     private static final Logger logger = LoggerFactory.getLogger(EmailTokenLoginStrategy.class);
 
     private static final String CACHE = "login-email-token";
+    private static final String BODY_BASE = "email_templates/email-login-code";
+    private static final String SITE_NAME = "Stoxio";
 
     private final Cache cache;
-    // TODO: push module not yet available in stoxio
-    // private final MailProperties mailProperties;
-    // private final PushMessageStrategyProvider pushMessageStrategyProvider;
+    private final MailProperties mailProperties;
+    private final PushMessageStrategyProvider pushMessageStrategyProvider;
 
-    public EmailTokenLoginStrategy(CacheManager cacheManager
-                                   // TODO: push module not yet available in stoxio
-                                   // MailProperties mailProperties,
-                                   // PushMessageStrategyProvider pushMessageStrategyProvider
-                                   ) {
+    public EmailTokenLoginStrategy(CacheManager cacheManager,
+                                   MailProperties mailProperties,
+                                   PushMessageStrategyProvider pushMessageStrategyProvider) {
         this.cache = cacheManager.getCache(CACHE);
-        // TODO: push module not yet available in stoxio
-        // this.mailProperties = mailProperties;
-        // this.pushMessageStrategyProvider = pushMessageStrategyProvider;
+        this.mailProperties = mailProperties;
+        this.pushMessageStrategyProvider = pushMessageStrategyProvider;
     }
 
     private static final String FULL_SEQUENCE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890";
@@ -106,27 +109,31 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
     @Override
     public void sendToken(LoginVerifiableToken token, AttributedUserDetails user,
                           @Nullable Options requestInfo) throws LoginTokenException, IOException {
-        // TODO: push module not yet available in stoxio
-        // if (!(token instanceof LoginConfirmToken confirmToken)) {
-        //     throw new LoginTokenException(AuthErrorCode.ERROR_INVALID_TOKEN);
-        // }
-        // try {
-        //     String text = getMailText(confirmToken.token(), user,
-        //             requestInfo != null ? requestInfo.getLocale() : null);
-        //     PushMessageStrategy pushMessageStrategy = pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL);
-        //     pushMessageStrategy.push(
-        //             new MailPushUser(mailProperties.getUsername(), null),
-        //             user,
-        //             new SimplePushMessageBody("[Stoxio] Login token confirmation", text, MessageMimeType.HTML)
-        //     );
-        // } catch (FileNotFoundException e) {
-        //     logger.error("Mail template not found", e);
-        //     throw e;
-        // } catch (IOException e) {
-        //     logger.error("Failed to read mail template", e);
-        //     throw e;
-        // }
-        throw new UnsupportedOperationException("Push module not yet available in stoxio");
+        if (!(token instanceof LoginConfirmToken confirmToken)) {
+            throw new LoginTokenException(AuthErrorCode.ERROR_INVALID_TOKEN);
+        }
+        if (MailConfigKeys.isDisabled(mailProperties.getHost())) {
+            logger.debug("Mail is disabled, skip sending login token to {}.", user.getUsername());
+            return;
+        }
+        try {
+            Locale locale = requestInfo != null ? requestInfo.getLocale() : null;
+            String text = getMailText(confirmToken.token(), user, locale);
+            String subject = getSubject(user, locale);
+            PushMessageStrategy pushMessageStrategy =
+                    pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL);
+            pushMessageStrategy.push(
+                    new MailPushUser(mailProperties.getUsername(), null),
+                    user,
+                    new SimplePushMessageBody(subject, text, MessageMimeType.HTML)
+            );
+        } catch (FileNotFoundException e) {
+            logger.error("Mail template not found", e);
+            throw e;
+        } catch (IOException e) {
+            logger.error("Failed to read mail template", e);
+            throw e;
+        }
     }
 
     @Override
@@ -134,42 +141,63 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
         return LoginStrategyType.EMAIL_TOKEN;
     }
 
-    // TODO: push module not yet available in stoxio
-    // private String getMailText(String token, AttributedUser user, Locale locale) throws IOException {
-    //     String path = getHtmlTemplatePath(locale);
-    //     // TODO: allow set by user in the future
-    //
-    //     // 1: web title,
-    //     // 2: user name,
-    //     // 3: token
-    //     // 4: contact email address
-    //     String text = read(path);
-    //     return MessageFormat.format(text,
-    //             "Stoxio",
-    //             user.getUsername(),
-    //             token,
-    //             mailProperties.getUsername());
-    // }
-    //
-    // private String read(String resourcePath) throws IOException {
-    //     ClassPathResource resource = new ClassPathResource(resourcePath);
-    //     if (resource.exists()) {
-    //         byte[] data = ByteStreams.toByteArray(resource.getInputStream());
-    //         return new String(data, StandardCharsets.UTF_8);
-    //     }
-    //     resource = new ClassPathResource("email_templates/email-login-code.html_template");
-    //     if (!resource.exists()) {
-    //         throw new FileNotFoundException("Default resource not found: email_templates/email-login-code.html_template");
-    //     }
-    //     byte[] data = ByteStreams.toByteArray(resource.getInputStream());
-    //     return new String(data, StandardCharsets.UTF_8);
-    // }
-    //
-    // private String getHtmlTemplatePath(Locale locale) {
-    //     if (locale == null) {
-    //         return "email_templates/email-login-code.html_template";
-    //     }
-    //     return "email_templates/email-login-code_" + locale + ".html_template";
-    // }
+    private Map<String, String> tokens(String token, AttributedUserDetails user) {
+        return Map.of(
+                "SITE_NAME", SITE_NAME,
+                "USERNAME", user.getUsername(),
+                "CODE", token,
+                "CONTACT", mailProperties.getUsername()
+        );
+    }
 
+    private String getMailText(String token, AttributedUserDetails user, Locale locale) throws IOException {
+        String text = read(localizedPath(BODY_BASE, ".html_template", locale), BODY_BASE + ".html_template");
+        return MailTemplateRenderer.render(text, tokens(token, user));
+    }
+
+    private String getSubject(AttributedUserDetails user, Locale locale) {
+        String subjectTemplate = readOptional(localizedPath(BODY_BASE, ".subject", locale));
+        if (subjectTemplate == null) {
+            subjectTemplate = readOptional(BODY_BASE + ".subject");
+        }
+        if (subjectTemplate == null) {
+            return "[" + SITE_NAME + "] Login token confirmation";
+        }
+        return MailTemplateRenderer.render(subjectTemplate, tokens("", user));
+    }
+
+    private String read(String resourcePath, String fallbackPath) throws IOException {
+        ClassPathResource resource = new ClassPathResource(resourcePath);
+        if (resource.exists()) {
+            byte[] data = ByteStreams.toByteArray(resource.getInputStream());
+            return new String(data, StandardCharsets.UTF_8);
+        }
+        resource = new ClassPathResource(fallbackPath);
+        if (!resource.exists()) {
+            throw new FileNotFoundException("Default resource not found: " + fallbackPath);
+        }
+        byte[] data = ByteStreams.toByteArray(resource.getInputStream());
+        return new String(data, StandardCharsets.UTF_8);
+    }
+
+    @Nullable
+    private String readOptional(String resourcePath) {
+        ClassPathResource resource = new ClassPathResource(resourcePath);
+        if (!resource.exists()) {
+            return null;
+        }
+        try {
+            byte[] data = ByteStreams.toByteArray(resource.getInputStream());
+            return new String(data, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private String localizedPath(String base, String suffix, Locale locale) {
+        if (locale == null) {
+            return base + suffix;
+        }
+        return base + suffix + "_" + locale.toLanguageTag();
+    }
 }

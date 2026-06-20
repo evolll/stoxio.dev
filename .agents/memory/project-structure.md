@@ -9,6 +9,10 @@ Multi-module Gradle build with convention plugins:
 - `:market` — **core financial data module** (instruments, quotes, candles, funds, news, macro)
 - `:portfolio` — virtual holdings, P&L analysis, watchlist
 - `:agent` — LangChain4j AI advisor, conversation history, memory, tools
+- `:push` — push channels (outbound email + in-app notification)
+  - `:push:push-api` — mail config, push message strategies
+  - `:push:notification-api` — Announcement/UserNotification interfaces, providers
+  - `:push:notification-service` — entities, repositories, provider implementations
 - `:server` — Spring Boot app, REST controllers, Liquibase migrations
 - `frontend/` — Vue 3 + TypeScript SPA
 

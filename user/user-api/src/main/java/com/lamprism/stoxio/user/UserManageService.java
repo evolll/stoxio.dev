@@ -24,13 +24,13 @@ public interface UserManageService {
                               String email, Role role, boolean enable);
 
     /**
-     * Enables or disables the account identified by {@code userId}.
+     * Sets the lifecycle status of the account identified by {@code userId}.
      *
      * @param userId the target user id
-     * @param enabled whether the account should be enabled
+     * @param status the new status
      * @return the updated user
      */
-    AttributedUser setUserEnabled(long userId, boolean enabled);
+    AttributedUser setUserStatus(long userId, UserStatus status);
 
     /**
      * Reassigns the authorization role of the account identified by {@code userId}.

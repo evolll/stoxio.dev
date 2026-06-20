@@ -2,6 +2,10 @@
  * An inline directive embedded in an assistant message via a ```directive fenced JSON block.
  * The model places it in its prose; the frontend renders the matching widget in that position.
  * Discriminated by `type`. `instrumentId` / `instrumentIds` carry canonical ids (TYPE.code).
+ *
+ * Two families: by-reference (chart/instrument/portfolio/calendar/compare carry only an id; the
+ * widget fetches its own data) and by-value (timeline/steps carry their data inline, transcribed by
+ * the model from tool results — generic, not bound to any instrument).
  */
 export type ChatDirective =
   | { type: 'chart'; instrumentId: string; period?: string }
@@ -9,6 +13,24 @@ export type ChatDirective =
   | { type: 'portfolio' }
   | { type: 'calendar'; instrumentId: string }
   | { type: 'compare'; instrumentIds: string[]; period?: string }
+  | { type: 'timeline'; items: TimelineItem[] }
+  | { type: 'steps'; current?: number; items: StepItem[] }
+
+/** One event on a generic vertical timeline. `link`, when set, makes the item clickable. */
+export interface TimelineItem {
+  time: string
+  title: string
+  detail?: string
+  tag?: string
+  link?: string
+}
+
+/** One step in a generic process list. `status` drives the marker (done/active/pending). */
+export interface StepItem {
+  title: string
+  detail?: string
+  status?: 'done' | 'active' | 'pending'
+}
 
 export interface ConversationView {
   id: string
@@ -57,5 +79,12 @@ export interface ChatMessageView {
 // Active model name and its context window in tokens, for the context-usage display.
 export interface ModelInfo {
   modelName: string
+  contextWindow: number
+}
+
+// A user-visible model tier from the catalog.
+export interface ModelTier {
+  resourceId: string
+  tier: string
   contextWindow: number
 }

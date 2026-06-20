@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class MacroAdvisorTool(
     private val macroQuery: MacroQuery,
-) : AdvisorTool {
+) : HeadlessAdvisorTool {
 
     @Tool("Latest value for one macro economic indicator in one region. Region is required: CN for China, US for the United States.")
     fun latestMacro(

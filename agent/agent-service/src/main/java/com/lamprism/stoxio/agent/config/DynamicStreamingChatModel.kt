@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.config
 
-import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelTier
 import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler
@@ -8,13 +9,18 @@ import dev.langchain4j.model.openai.OpenAiStreamingChatModel
 import java.time.Duration
 
 /**
- * Streaming variant of [DynamicChatModel]. Uses [OpenAiStreamingChatModel] which also speaks
- * the DeepSeek protocol.
+ * A [StreamingChatModel] that resolves from the model catalog, pinned to one [tier]. The delegate
+ * is cached keyed by (baseUrl, apiKey, modelName) and rebuilt only when the catalog row for this
+ * tier changes, so admin edits take effect on the next turn.
+ *
+ * Immutable: [tier] is baked at construction time. No ThreadLocal, no mutable shared state — the
+ * caller (the advisor factory) creates one per request.
  *
  * @author RollW
  */
 class DynamicStreamingChatModel(
-    private val configProvider: ConfigProvider,
+    private val provider: AiModelProvider,
+    private val tier: AiModelTier,
 ) : StreamingChatModel {
 
     private data class ModelKey(
@@ -49,11 +55,21 @@ class DynamicStreamingChatModel(
         }
     }
 
-    private fun currentKey(): ModelKey = ModelKey(
-        baseUrl = configProvider[AgentConfigKeys.BASE_URL, "https://api.openai.com/v1"],
-        apiKey = configProvider[AgentConfigKeys.API_KEY, PLACEHOLDER_KEY],
-        modelName = configProvider[AgentConfigKeys.MODEL_NAME, "gpt-4o-mini"],
-    )
+    private fun currentKey(): ModelKey {
+        val conn = provider.resolve(tier)
+        if (conn != null) {
+            return ModelKey(
+                baseUrl = conn.baseUrl,
+                apiKey = conn.apiKey.ifEmpty { PLACEHOLDER_KEY },
+                modelName = conn.modelName,
+            )
+        }
+        return ModelKey(
+            baseUrl = DEFAULT_BASE_URL,
+            apiKey = PLACEHOLDER_KEY,
+            modelName = DEFAULT_MODEL_NAME,
+        )
+    }
 
     private fun build(key: ModelKey): StreamingChatModel =
         OpenAiStreamingChatModel.builder()
@@ -67,5 +83,7 @@ class DynamicStreamingChatModel(
 
     companion object {
         private const val PLACEHOLDER_KEY = "not-configured"
+        private const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
+        private const val DEFAULT_MODEL_NAME = "gpt-4o-mini"
     }
 }

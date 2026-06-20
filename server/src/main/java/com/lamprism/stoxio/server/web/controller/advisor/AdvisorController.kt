@@ -2,21 +2,22 @@ package com.lamprism.stoxio.server.web.controller.advisor
 
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ConversationHistory
-import com.lamprism.stoxio.agent.config.AgentConfigKeys
+import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.AdvisoryService
 import com.lamprism.stoxio.common.StoxioErrorCode
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
-import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
+import com.lamprism.stoxio.server.web.controller.advisor.model.AnswerRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.GeneratingStatusView
-import com.lamprism.stoxio.server.web.controller.advisor.model.ModelInfoView
+import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.UpdateConversationRequest
 import jakarta.validation.Valid
@@ -48,7 +49,7 @@ class AdvisorController(
     private val conversationHistory: ConversationHistory,
     private val generationRegistry: ActiveGenerationRegistry,
     private val generatingStatusPublisher: GeneratingStatusPublisher,
-    private val configProvider: ConfigProvider,
+    private val aiModelProvider: AiModelProvider,
 ) {
 
     /**
@@ -65,6 +66,55 @@ class AdvisorController(
     fun chat(
         @Valid @RequestBody request: ChatRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
+    ): SseEmitter =
+        streamInto(
+            user = user,
+            question = request.question,
+            conversationId = request.conversationId,
+            context = request.context,
+            parentMessageId = request.parentMessageId,
+            tier = request.tier?.let { runCatching { AiModelTier.valueOf(it) }.getOrDefault(AiModelTier.FREE) },
+        )
+
+    /**
+     * Answers a question the advisor asked via the askUser tool and resumes the paused conversation.
+     * The selected option labels become the next user turn, which lands right after the asking turn on
+     * the active path, so the model continues from the question with the user's choice in hand. Streams
+     * the continuation as SSE, the same protocol as [chat]. Ownership is enforced as not-found.
+     */
+    @PostMapping("/advisor/conversations/{id}/answer", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun answer(
+        @PathVariable id: String,
+        @Valid @RequestBody request: AnswerRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): ResponseEntity<SseEmitter> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return ResponseEntity.notFound().build()
+        }
+        val answerText = request.selectedLabels.joinToString(", ")
+        return ResponseEntity.ok(
+            streamInto(
+                user = user,
+                question = answerText,
+                conversationId = id,
+                context = null,
+                parentMessageId = null,
+            ),
+        )
+    }
+
+    /**
+     * Runs one streaming advisory turn (an initial question or a resume answer) into a fresh emitter,
+     * wiring every generation callback into the conversation's [GenerationSession]. Shared by [chat]
+     * and [answer] so both speak the identical event protocol and session lifecycle.
+     */
+    private fun streamInto(
+        user: PrivilegedUser,
+        question: String,
+        conversationId: String?,
+        context: String?,
+        parentMessageId: String?,
+        tier: AiModelTier? = null,
     ): SseEmitter {
         val emitter = SseEmitter(STREAM_TIMEOUT_MS)
         // The session is created inside onConversationReady (the conversation id is only known then).
@@ -77,16 +127,17 @@ class AdvisorController(
 
         advisoryService.adviseStreaming(
             userId = user.userId,
-            question = request.question,
-            conversationId = request.conversationId,
-            context = request.context,
-            parentMessageId = request.parentMessageId,
+            question = question,
+            conversationId = conversationId,
+            context = context,
+            parentMessageId = parentMessageId,
+            tier = tier ?: AiModelTier.FREE,
             cancellation = { session?.isCancelled() ?: false },
-            onConversationReady = { conversationId ->
+            onConversationReady = { id ->
                 // Rejects with 409 if a generation for this conversation is already running.
-                val newSession = generationRegistry.startOrReject(conversationId, user.userId, emitter)
+                val newSession = generationRegistry.startOrReject(id, user.userId, emitter)
                 session = newSession
-                newSession.append(ChatStreamEvent.Conversation(conversationId))
+                newSession.append(ChatStreamEvent.Conversation(id))
                 // Notify the user's other tabs/devices that this conversation is now generating.
                 generatingStatusPublisher.publishFor(user.userId)
             },
@@ -102,10 +153,15 @@ class AdvisorController(
             onToolEnd = { name, resultPreview ->
                 session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
             },
-            onComplete = { conversationId, metadata ->
+            onComplete = { id, metadata ->
                 // append() marks the session terminal and completes the attached emitter.
-                session?.append(ChatStreamEvent.Done(conversationId, metadata))
+                session?.append(ChatStreamEvent.Done(id, metadata))
                 generatingStatusPublisher.publishFor(user.userId)
+            },
+            onAsk = { ask ->
+                session?.append(
+                    ChatStreamEvent.Ask(ask.askId, ask.question, ask.inputType, ask.options),
+                )
             },
             onError = { error ->
                 logger.warn("Streaming advise failed: {}", error.message, error)
@@ -197,17 +253,15 @@ class AdvisorController(
         HttpResponse.success(GeneratingStatusView(generationRegistry.runningConversationIds(user.userId)))
 
     /**
-     * Returns the active model name and context window, so the client can render the context-usage
-     * display (usage percentage = a turn's input tokens / context window).
+     * Returns the active tier and context window, so the client can render the context-usage display
+     * (usage percentage = a turn's input tokens / context window). The tier is the user-facing label;
+     * the actual backing model is an admin detail.
      */
-    @GetMapping("/advisor/model")
-    fun modelInfo(): HttpResponse<ModelInfoView> =
-        HttpResponse.success(
-            ModelInfoView(
-                modelName = configProvider.get(AgentConfigKeys.MODEL_NAME, "gpt-4o-mini"),
-                contextWindow = configProvider.get(AgentConfigKeys.CONTEXT_WINDOW, 128000),
-            )
-        )
+    @GetMapping("/advisor/models")
+    fun models(): HttpResponse<List<ModelTierView>> {
+        val tiers = aiModelProvider.listEnabled()
+        return HttpResponse.success(tiers.map { ModelTierView.from(it) })
+    }
 
     /**
      * Updates a conversation's list-level attributes: rename (title) and/or pin (pinned). Only the

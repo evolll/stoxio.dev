@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.web.controller.user.model
 
 import com.lamprism.stoxio.user.AttributedUser
 import com.lamprism.stoxio.user.Role
+import com.lamprism.stoxio.user.UserStatus
 import java.time.Instant
 
 /**
@@ -12,9 +13,7 @@ data class UserView(
     val username: String,
     val email: String,
     val role: Role,
-    val enabled: Boolean,
-    val locked: Boolean,
-    val canceled: Boolean,
+    val status: UserStatus,
     val createdAt: Instant,
     val updatedAt: Instant,
 ) {
@@ -25,9 +24,7 @@ data class UserView(
             username = user.username,
             email = user.email,
             role = user.role,
-            enabled = user.isEnabled,
-            locked = user.isLocked,
-            canceled = user.isCanceled,
+            status = user.status,
             createdAt = user.createdAt,
             updatedAt = user.updatedAt,
         )

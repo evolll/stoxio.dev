@@ -33,7 +33,7 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: register_time
+                  name: registered_at
                   type: timestamp
                   constraints:
                     nullable: false
@@ -53,18 +53,8 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: enabled
-                  type: boolean
-                  constraints:
-                    nullable: false
-              - column:
-                  name: locked
-                  type: boolean
-                  constraints:
-                    nullable: false
-              - column:
-                  name: account_canceled
-                  type: boolean
+                  name: status
+                  type: varchar(20)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -118,8 +108,8 @@ databaseChangeLog:
                   name: user_id
                   type: bigint
               - column:
-                  name: expiry_time
-                  type: bigint
+                  name: expires_at
+                  type: timestamp
               - column:
                   name: used
                   type: boolean
@@ -211,11 +201,6 @@ databaseChangeLog:
                   type: varchar(8)
                   constraints:
                     nullable: false
-              - column:
-                  name: meta
-                  type: text
-                  constraints:
-                    nullable: true
               - column:
                   name: watched
                   type: boolean
@@ -1006,13 +991,23 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: key
+                  name: name
                   type: varchar(64)
                   constraints:
                     nullable: false
               - column:
-                  name: value
+                  name: description
                   type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(20)
                   constraints:
                     nullable: false
               - column:
@@ -1025,6 +1020,395 @@ databaseChangeLog:
                   type: timestamp
                   constraints:
                     nullable: false
+        - addUniqueConstraint:
+            tableName: user_memory
+            columnNames: user_id, name
+            constraintName: uk_user_memory_user_name
+        - createIndex:
+            indexName: idx_user_memory_user
+            tableName: user_memory
+            columns:
+              - column:
+                  name: user_id
+        # ============================================================
+        # Agent: Scheduled task (String PK, ULID). One row per user task; the action JSON decides
+        # whether firing pushes pre-stored text (STATIC_NOTIFY) or runs the agent (AGENT_RUN).
+        # The table is the source of truth for the schedule; the in-memory timer is rebuilt from it.
+        # ============================================================
+        - createTable:
+            tableName: scheduled_agent_task
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trigger_type
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trigger
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_key
+                  type: varchar(128)
+              - column:
+                  name: action
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: delivery
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: conversation_id
+                  type: varchar(64)
+              - column:
+                  name: status
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_fire_at
+                  type: timestamp
+              - column:
+                  name: last_fired_at
+                  type: timestamp
+              - column:
+                  name: run_count
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_runs
+                  type: int
+              - column:
+                  name: expires_at
+                  type: timestamp
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_scheduled_task_user
+            tableName: scheduled_agent_task
+            columns:
+              - column:
+                  name: user_id
+        - createIndex:
+            indexName: idx_scheduled_task_due
+            tableName: scheduled_agent_task
+            columns:
+              - column:
+                  name: enabled
+              - column:
+                  name: status
+              - column:
+                  name: next_fire_at
+        - createIndex:
+            indexName: idx_scheduled_task_event
+            tableName: scheduled_agent_task
+            columns:
+              - column:
+                  name: enabled
+              - column:
+                  name: trigger_type
+              - column:
+                  name: event_key
+
+        # ============================================================
+        # Notification: announcement (broadcast). Read state is held by announcement_read.
+        # ============================================================
+        - createTable:
+            tableName: announcement
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: published_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamp
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: announcement
+            columnNames: resource_id
+            constraintName: uk_announcement_resource_id
+        - createIndex:
+            indexName: idx_announcement_published_at
+            tableName: announcement
+            columns:
+              - column:
+                  name: published_at
+
+        # ============================================================
+        # Notification: per-user announcement read watermark.
+        # ============================================================
+        - createTable:
+            tableName: announcement_read
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: read_until
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: announcement_read
+            columnNames: user_id
+            constraintName: uk_announcement_read_user
+        # ============================================================
+        # Notification: per-user notification (dual id: Long PK + resource_id ULID). Distinct from
+        # announcement (broadcast); read state is intrinsic via read_at. Fed by scheduled tasks etc.
+        # ============================================================
+        - createTable:
+            tableName: user_notification
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: link
+                  type: varchar(128)
+              - column:
+                  name: conversation_id
+                  type: varchar(64)
+              - column:
+                  name: read_at
+                  type: timestamp
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: user_notification
+            columnNames: resource_id
+            constraintName: uk_user_notification_resource_id
+        - createIndex:
+            indexName: idx_user_notification_user
+            tableName: user_notification
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
+        - createIndex:
+            indexName: idx_user_notification_unread
+            tableName: user_notification
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: read_at
+        # ============================================================
+        # Agent: AI model catalog (dual id: Long PK + slug). One row per user-selectable model;
+        # supersedes the global agent.model-name / agent.base-url / agent.api-key config keys.
+        # ============================================================
+        - createTable:
+            tableName: ai_model
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: slug
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: base_url
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: api_key
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model_name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tier
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: context_window
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_model
+            columnNames: resource_id
+            constraintName: uk_ai_model_resource_id
+        - addUniqueConstraint:
+            tableName: ai_model
+            columnNames: tier
+            constraintName: uk_ai_model_tier
+        - createIndex:
+            indexName: idx_ai_model_enabled
+            tableName: ai_model
+            columns:
+              - column:
+                  name: enabled
         # ============================================================
         # Board dictionary (self-owned id "BOARD_TYPE.slug")
         # ============================================================
@@ -1247,7 +1631,129 @@ databaseChangeLog:
                   name: disclosure_level
               - column:
                   name: report_date
+
+        # ============================================================
+        # Invitation code (Long PK, auto-increment) - gates registration
+        # ============================================================
+        - createTable:
+            tableName: invitation_code
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_invitation_code
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_uses
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: used_count
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: metadata
+                  type: text
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: invitation_code
+            columnNames: code
+            constraintName: index__invitation_code
+
+        # ============================================================
+        # Invitation code usage (Long PK) - one row per redemption, for tracing
+        # ============================================================
+        - createTable:
+            tableName: invitation_code_usage
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_invitation_code_usage
+                    nullable: false
+              - column:
+                  name: invitation_code_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: invitation_code_usage
+            columnNames: invitation_code_id, user_id
+            constraintName: index__invitation_code_usage__code_user
+        - createIndex:
+            indexName: idx_invitation_code_usage_code
+            tableName: invitation_code_usage
+            columns:
+              - column:
+                  name: code
+        - createIndex:
+            indexName: idx_invitation_code_usage_user
+            tableName: invitation_code_usage
+            columns:
+              - column:
+                  name: user_id
       rollback:
+        - dropTable:
+            tableName: announcement_read
+        - dropTable:
+            tableName: announcement
+        - dropTable:
+            tableName: invitation_code_usage
+        - dropTable:
+            tableName: invitation_code
         - dropTable:
             tableName: fund_holding
         - dropTable:

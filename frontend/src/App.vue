@@ -14,13 +14,31 @@ import {Toaster} from '@/components/ui/sonner'
 import {Badge} from '@/components/ui/badge'
 import {TooltipProvider, Tooltip, TooltipTrigger, TooltipContent} from '@/components/ui/tooltip'
 import AppNavbar from '@/components/AppNavbar.vue'
-import ContextUsageBar from "@/components/chat/ContextUsageBar.vue";
+import ContextUsageBar from '@/components/chat/ContextUsageBar.vue'
+import TierSelector from '@/components/chat/TierSelector.vue'
+import GlobalBanner from '@/components/notification/GlobalBanner.vue'
+import {useNotificationsStore} from '@/stores/notifications'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const chat = useChatStore()
+const notifications = useNotificationsStore()
+
+// Show announcement banners once authenticated, outside the admin shell (which has its own layout).
+const showBanner = computed(() => {
+  if (!auth.isAuthenticated) {
+      return false
+  }
+  if (route.meta.public || route.meta.hideShell) {
+      return false
+  }
+  if (route.path.startsWith('/admin')) {
+      return false
+  }
+  return true
+})
 
 const showNavbar = computed(() => {
   if (!auth.isAuthenticated) {
@@ -51,7 +69,7 @@ const showBackButton = computed(() => {
   return true
 })
 
-// ── Ask bar ──
+// -- Ask bar --
 const askInput = ref('')
 const inputFocused = ref(false)
 // The Ask bar is a multi-line textarea that grows with its content up to a cap, then scrolls.
@@ -127,7 +145,7 @@ function askAnalysis() {
   }
 }
 
-// ── Search overlay ──
+// -- Search overlay --
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const searchResults = ref<Instrument[]>([])
@@ -208,6 +226,9 @@ function handleOpenSearch() { openSearch() }
 onMounted(() => {
   window.addEventListener('stoxio:open-search', handleOpenSearch)
   window.addEventListener('keydown', handleKeydown)
+  if (auth.isAuthenticated) {
+    notifications.refresh()
+  }
 })
 
 onUnmounted(() => {
@@ -230,6 +251,7 @@ function handleKeydown(e: KeyboardEvent) {
   <TooltipProvider :delay-duration="300">
   <div class="flex h-screen flex-col">
     <AppNavbar v-if="showNavbar" />
+    <GlobalBanner v-if="showBanner" />
     <div class="min-h-0 flex-1">
       <!-- Keep the chat view alive across navigation so an in-progress streamed answer keeps
            rendering when the user visits another page and comes back. Only the chat view is cached;
@@ -307,11 +329,12 @@ function handleKeydown(e: KeyboardEvent) {
           <Send class="size-3.5" />
         </button>
       </form>
-      <div v-if="route.name === 'agent' && chat.contextTokens != null" class="mt-1.5 flex justify-center">
+      <div v-if="route.name === 'agent'" class="mt-1.5 flex items-center justify-center gap-2">
+        <TierSelector />
         <ContextUsageBar
           :tokens="chat.contextTokens"
-          :context-window="chat.modelInfo?.contextWindow ?? 0"
-          :model="chat.modelInfo?.modelName"
+          :context-window="chat.tiers.find(t => t.tier === chat.tier)?.contextWindow ?? 0"
+          :model="chat.tier"
         />
       </div>
       <p v-if="route.name === 'agent'" class="mt-1.5 text-center text-[10px] text-muted-foreground">

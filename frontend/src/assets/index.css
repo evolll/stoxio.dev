@@ -545,6 +545,36 @@
   margin-bottom: 0.4em;
 }
 
+/* GFM callouts (alerts): a tinted, left-bordered box keyed by type. The colour token drives both the
+   left border and a faint background wash; the title row carries the same colour. Five severities map
+   onto the app's semantic palette (chart greens/blues, primary, destructive). See markdown.ts. */
+.md-prose blockquote.md-callout {
+  border-left-width: 4px;
+  border-left-style: solid;
+  border-left-color: var(--callout-color);
+  background: color-mix(in srgb, var(--callout-color) 8%, transparent);
+  border-radius: var(--radius-md);
+  padding: 0.6em 0.9em;
+  color: var(--foreground);
+}
+.md-prose blockquote.md-callout .md-callout-title {
+  font-weight: 600;
+  color: var(--callout-color);
+  margin-bottom: 0.35em;
+  font-size: 0.95em;
+}
+.md-prose blockquote.md-callout p {
+  color: var(--foreground);
+}
+.md-prose blockquote.md-callout > :last-child {
+  margin-bottom: 0;
+}
+.md-prose blockquote.md-callout-note { --callout-color: var(--chart-2); }
+.md-prose blockquote.md-callout-tip { --callout-color: var(--chart-3); }
+.md-prose blockquote.md-callout-important { --callout-color: var(--chart-5); }
+.md-prose blockquote.md-callout-warning { --callout-color: var(--chart-4); }
+.md-prose blockquote.md-callout-caution { --callout-color: var(--destructive); }
+
 /* Tables: tabular nums for the financial data they usually carry, muted header,
    subtle row separators, horizontal scroll on overflow via the wrapper below. */
 .md-prose .md-table-wrap {

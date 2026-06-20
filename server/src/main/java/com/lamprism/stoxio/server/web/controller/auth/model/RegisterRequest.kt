@@ -19,4 +19,5 @@ data class RegisterRequest(
     @field:NotBlank
     @field:Size(min = 6)
     val password: String,
+    val invitationCode: String? = null,
 )

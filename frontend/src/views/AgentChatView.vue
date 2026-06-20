@@ -13,14 +13,16 @@ import {computed, nextTick, onActivated, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {advisorApi} from '@/lib/services'
-import type {ToolEvent} from '@/lib/services/advisor.service'
+import type {AskEvent, ToolEvent} from '@/lib/services/advisor.service'
 import {useChatStore} from '@/stores/chat'
-import type {ChatMessageView, ConversationView} from '@/lib/types'
+import type {ChatMessageView, ConversationView, TokenUsage} from '@/lib/types'
 import ConversationList from '@/components/chat/ConversationList.vue'
+import SidebarModeSwitch from '@/components/chat/SidebarModeSwitch.vue'
 import EmptyState from '@/components/chat/EmptyState.vue'
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble.vue'
 import DirectiveRenderer from '@/components/chat/DirectiveRenderer.vue'
 import AgentProcessGroup from '@/components/chat/AgentProcessGroup.vue'
+import AskForm from '@/components/chat/AskForm.vue'
 import PortfolioSidebar from '@/components/chat/PortfolioSidebar.vue'
 import {Check, ChevronLeft, ChevronRight, MessageSquare, Pencil, X} from 'lucide-vue-next'
 
@@ -47,8 +49,20 @@ interface ToolMessage {
   resultPreview?: string
 }
 
+// The advisor paused the turn to ask the user a structured question (askUser tool). Carries the
+// question payload; `answer` is set once the user has responded (and on history reload), which the
+// AskForm renders read-only. Unlike a ToolMessage it is never folded into the process group.
+interface AskMessage {
+  type: 'ask'
+  askId: string
+  question: string
+  inputType: 'single' | 'multi'
+  options: { label: string; description?: string }[]
+  answer?: string
+}
+
 // A response is the ordered stream of assistant output for one turn version.
-type ResponseMessage = TextMessage | ThinkingMessage | ToolMessage
+type ResponseMessage = TextMessage | ThinkingMessage | ToolMessage | AskMessage
 
 // One attempt at a turn: the user's text plus the assistant response it produced. When loaded from
 // the server, messageId/parentId carry the conversation-tree identity so edits can branch off the
@@ -68,11 +82,13 @@ interface Turn {
   active: number
 }
 
-// A rendered response is either prose (one assistant text message) or a folded process group
-// (a run of adjacent thinking/tool steps). `groupResponse` collapses a flat response into these.
+// A rendered response is prose (one assistant text message), a folded process group (a run of
+// adjacent thinking/tool steps), or an ask widget (a question the user must answer, never folded).
+// `groupResponse` collapses a flat response into these.
 type ResponseSegment =
   | { kind: 'text'; text: string }
   | { kind: 'process'; steps: (ThinkingMessage | ToolMessage)[] }
+  | { kind: 'ask'; ask: AskMessage }
 
 const router = useRouter()
 const { t } = useI18n()
@@ -109,8 +125,9 @@ function streamingResponse(): ResponseMessage[] | null {
   return turn ? activeVersion(turn).response : null
 }
 
-// Folds a flat response into rendered segments: assistant text stays inline, while adjacent
-// thinking/tool steps merge into one collapsible process group.
+// Folds a flat response into rendered segments: assistant text stays inline and an ask widget stands
+// on its own (it is an action the user must take), while adjacent thinking/tool steps merge into one
+// collapsible process group.
 function groupResponse(response: ResponseMessage[]): ResponseSegment[] {
   const segments: ResponseSegment[] = []
   let group: (ThinkingMessage | ToolMessage)[] = []
@@ -124,6 +141,9 @@ function groupResponse(response: ResponseMessage[]): ResponseSegment[] {
     if (msg.type === 'text') {
       flush()
       segments.push({ kind: 'text', text: msg.text })
+    } else if (msg.type === 'ask') {
+      flush()
+      segments.push({ kind: 'ask', ask: msg })
     } else {
       group.push(msg)
     }
@@ -279,6 +299,16 @@ function mapHistoryToTurns(history: ChatMessageView[]): Turn[] {
     const assistant = activeAssistantOf(current)
     current = assistant ? nextActiveUser(assistant) : undefined
   }
+  // Mark answered questions: when a turn's response ends with an askUser widget and another turn
+  // follows, that next turn IS the user's answer (its text is the selected labels). Fill it so the
+  // AskForm renders read-only with the choice highlighted, instead of re-prompting.
+  for (let t = 0; t < result.length - 1; t++) {
+    const response = activeVersion(result[t]).response
+    const lastMsg = response[response.length - 1]
+    if (lastMsg && lastMsg.type === 'ask' && lastMsg.answer == null) {
+      lastMsg.answer = activeVersion(result[t + 1]).userText
+    }
+  }
   return result
 }
 
@@ -304,6 +334,18 @@ function mapAssistantBlocks(m: ChatMessageView): ResponseMessage[] {
       case 'tool_call': {
         const next = blocks[i + 1]
         const preview = next?.type === 'tool_result' ? next.toolResult : undefined
+        // askUser is the pause-for-input tool: render it as the ask widget, not a folded tool chip.
+        // Its args carry the question payload we stored (askId/question/inputType/options).
+        if (block.toolName === 'askUser') {
+          const ask = parseAskMessage(block.toolArgs)
+          if (ask) {
+            result.push(ask)
+            if (next?.type === 'tool_result') {
+              i++
+            }
+            break
+          }
+        }
         result.push({
           type: 'tool',
           name: block.toolName ?? '',
@@ -327,6 +369,34 @@ function mapAssistantBlocks(m: ChatMessageView): ResponseMessage[] {
     i++
   }
   return result
+}
+
+// Parses an askUser tool_call's stored args into an AskMessage; null if the JSON is malformed (caller
+// then falls back to rendering it as an ordinary tool). Options are filtered to well-formed entries.
+function parseAskMessage(args: string | undefined): AskMessage | null {
+  if (!args) {
+    return null
+  }
+  try {
+    const parsed = JSON.parse(args)
+    if (!parsed || typeof parsed.question !== 'string') {
+      return null
+    }
+    const options = Array.isArray(parsed.options)
+      ? parsed.options
+          .filter((o: unknown) => o && typeof (o as { label?: unknown }).label === 'string')
+          .map((o: { label: string; description?: string }) => ({ label: o.label, description: o.description }))
+      : []
+    return {
+      type: 'ask',
+      askId: typeof parsed.askId === 'string' ? parsed.askId : '',
+      question: parsed.question,
+      inputType: parsed.inputType === 'MULTI' || parsed.inputType === 'multi' ? 'multi' : 'single',
+      options,
+    }
+  } catch {
+    return null
+  }
 }
 
 async function continueLast() {
@@ -533,9 +603,23 @@ function streamCallbacks() {
       chat.markActiveStream(id)
       historyRef.value?.load()
     },
-    onUsage(usage) {
+    onUsage(usage: TokenUsage) {
       // The just-completed turn's input tokens are the conversation's current context usage.
       chat.setContextTokens(usage.inputTokens)
+    },
+    onAsk(event: AskEvent) {
+      const response = streamingResponse()
+      if (!response) {
+          return
+      }
+      response.push({
+        type: 'ask',
+        askId: event.askId,
+        question: event.question,
+        inputType: event.inputType === 'MULTI' || event.inputType === 'multi' ? 'multi' : 'single',
+        options: event.options,
+      })
+      scrollToBottom()
     },
     onError(error: string) {
       if (stopping) {
@@ -581,7 +665,28 @@ async function runGeneration(q: string, context: string | undefined, scrollFirst
   // Let the global Ask bar's stop button abort this generation.
   chat.registerStopHandler(stopGeneration)
 
-  await advisorApi.chatStream(q, chat.conversationId, streamCallbacks(), abortController.signal, context, parentMessageId)
+  await advisorApi.chatStream(q, chat.conversationId, streamCallbacks(), abortController.signal, context, parentMessageId, chat.tier)
+}
+
+// Answers an askUser question and streams the resumed turn. The selected labels become a new user
+// turn (so the choice is visible in the transcript), the asked widget is marked answered so it stops
+// prompting, then the continuation streams through the same callbacks as a normal send.
+async function submitAnswer(ask: AskMessage, labels: string[]) {
+  const conversationId = chat.conversationId
+  if (!conversationId || chat.sending || labels.length === 0) {
+    return
+  }
+  ask.answer = labels.join(', ')
+  turns.value.push({ versions: [{ userText: ask.answer, response: [] }], active: 0 })
+  stopping = false
+  userScrolledUp.value = false
+  await scrollToBottom(true)
+  chat.sending = true
+  abortController = new AbortController()
+  chat.registerStopHandler(stopGeneration)
+  await advisorApi.answer(conversationId, labels, ask.askId, streamCallbacks(), abortController.signal)
+  // Reload so the freshly answered turn and its continuation pick up their server ids.
+  await reloadTree()
 }
 
 // On first mount after a full-page refresh, or when a new tab opens the app, reconnect to a
@@ -658,6 +763,16 @@ function openPortfolio() {
   router.push({ name: 'portfolio' })
 }
 
+// A timeline item's optional link. External URLs open in a new tab; anything else is treated as an
+// in-app instrument id (the common case the model produces) and routed to its detail page.
+function openLink(link: string) {
+  if (/^https?:\/\//i.test(link)) {
+    window.open(link, '_blank', 'noopener,noreferrer')
+  } else {
+    openSymbol(link)
+  }
+}
+
 // Consume questions from the global ask bar (App.vue) via the chat store
 watch(() => chat.pendingQuestion, (q) => {
   if (q) {
@@ -702,8 +817,25 @@ onActivated(() => {
 
     <!-- Main: three-column (history | chat | portfolio) -->
     <div class="flex min-h-0 flex-1">
-      <!-- Left: Conversation history (hidden on mobile, collapsed by default) -->
+      <!-- Left: mode switch (Chat | Tasks) + conversation history (hidden on mobile) -->
+      <div v-if="showHistory" class="hidden flex-col md:flex">
+        <div class="px-2 pt-3">
+          <SidebarModeSwitch />
+        </div>
+        <ConversationList
+          ref="historyRef"
+          class="flex-1"
+          :collapsed="!showHistory"
+          :active-id="chat.conversationId"
+          :generating-ids="chat.generatingIds"
+          @select="selectConversation"
+          @new-chat="newChat"
+          @toggle="showHistory = !showHistory"
+          @deleted="onConversationDeleted"
+        />
+      </div>
       <ConversationList
+        v-else
         ref="historyRef"
         class="hidden md:flex"
         :collapsed="!showHistory"
@@ -825,6 +957,17 @@ onActivated(() => {
                       :text="seg.text"
                       @open="openSymbol"
                       @open-portfolio="openPortfolio"
+                      @open-link="openLink"
+                    />
+                    <AskForm
+                      v-else-if="seg.kind === 'ask'"
+                      :ask-id="seg.ask.askId"
+                      :question="seg.ask.question"
+                      :input-type="seg.ask.inputType"
+                      :options="seg.ask.options"
+                      :answer="seg.ask.answer"
+                      :pending="chat.sending"
+                      @submit="submitAnswer(seg.ask, $event)"
                     />
                     <AgentProcessGroup
                       v-else

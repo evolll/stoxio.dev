@@ -82,6 +82,9 @@ class MarketNewsRepository(
      * Returns the total number of stored news items. Exposes the protected base count so the admin
      * overview can report it without reaching into persistence internals.
      */
+    fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<MarketNewsEntity> =
+        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)))
+
     fun countAll(): Long = count()
 
     /**

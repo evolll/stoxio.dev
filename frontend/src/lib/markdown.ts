@@ -117,6 +117,55 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 md.renderer.rules.table_open = () => '<div class="md-table-wrap">\n<table>\n'
 md.renderer.rules.table_close = () => '</table>\n</div>\n'
 
+// GitHub/Obsidian-flavored callouts (alerts). A blockquote whose first line is `> [!WARNING]`
+// (optionally followed by a custom title) renders as a styled callout instead of a plain quote, so
+// the model can highlight a conclusion or a risk in place — the body stays full markdown.
+// Implemented as a blockquote transform (not a directive) because a callout IS prose: it must keep
+// inline bold/links/lists, and it streams line-by-line without waiting for a fence to close.
+const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i
+
+// Default titles, Chinese-first to match the app's language mandate; a custom title after the marker
+// (e.g. `> [!WARNING] 估值偏高`) overrides these.
+const CALLOUT_TITLES: Record<string, string> = {
+  note: '注释',
+  tip: '提示',
+  important: '重要',
+  warning: '警告',
+  caution: '谨慎',
+}
+
+// Runs before `inline` so we edit the raw inline content (the marker line) before it is tokenized
+// into children; tagging the blockquote and injecting the title token here both survive rendering.
+md.core.ruler.before('inline', 'gfm_callouts', (state) => {
+  const tokens = state.tokens
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== 'blockquote_open') {
+      continue
+    }
+    // The blockquote's first paragraph: blockquote_open, paragraph_open, inline.
+    const inline = tokens[i + 2]
+    if (!inline || inline.type !== 'inline') {
+      continue
+    }
+    const firstLine = inline.content.split('\n', 1)[0]
+    const match = ALERT_RE.exec(firstLine)
+    if (!match) {
+      continue
+    }
+    const type = match[1].toLowerCase()
+    const customTitle = match[2].trim()
+    tokens[i].attrJoin('class', `md-callout md-callout-${type}`)
+    // Drop the marker line from the body; the remaining lines stay as the callout's prose.
+    const newlineIndex = inline.content.indexOf('\n')
+    inline.content = newlineIndex === -1 ? '' : inline.content.slice(newlineIndex + 1)
+    // Inject the title as a raw block right after the opening tag.
+    const title = customTitle || CALLOUT_TITLES[type]
+    const titleToken = new state.Token('html_block', '', 0)
+    titleToken.content = `<div class="md-callout-title">${md.utils.escapeHtml(title)}</div>\n`
+    tokens.splice(i + 1, 0, titleToken)
+  }
+})
+
 export function renderMarkdown(source: string | null | undefined): string {
   if (!source) {
       return ''

@@ -34,4 +34,11 @@ interface Registration {
 
     val enabled: Boolean
         get() = false
+
+    /**
+     * The invitation code carried by the registration, or null when no code applies (invitation not
+     * enabled, or the channel does not require one).
+     */
+    val invitationCode: String?
+        get() = null
 }

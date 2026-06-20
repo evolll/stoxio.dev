@@ -8,6 +8,7 @@
 | Build & run setup | [build-setup.md](build-setup.md) |
 | Project structure & patterns | [project-structure.md](project-structure.md) |
 | Agent design (storage, SSE, tools) | [agent-design.md](agent-design.md) |
+| Chat directives & askUser (display widgets, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
 | Market module capabilities | [market-module.md](market-module.md) |
 | Market HTTP client & malformed Content-Type guard | [market-http-client.md](market-http-client.md) |
 | Lampray framework patterns | [lampray-patterns.md](lampray-patterns.md) |
@@ -23,12 +24,17 @@
 | No @Transactional around network I/O (pool exhaustion) | [no-transaction-around-network-io.md](no-transaction-around-network-io.md) |
 | EastMoney captcha (reverse-engineered) | [eastmoney-captcha.md](eastmoney-captcha.md) |
 | Portfolio aggregation, daily-PnL, trading calendar, boards | [portfolio-board-trading-calendar.md](portfolio-board-trading-calendar.md) |
+| User lifecycle status (single enum, no booleans) | [user-status-design.md](user-status-design.md) |
+| Notification module (push sub-module, Announcement + UserNotification, watermark reads) | [notification-module.md](notification-module.md) |
+| Admin console patterns (lampray drill-in, config grouping, data browsing, provider layer) | [admin-console-patterns.md](admin-console-patterns.md) |
 
 ## Active work
 
 | Workflow | Folder |
 |----------|--------|
 | Financial agent capabilities | `.workflow/active/2026-06-11-financial-agent-capabilities/` |
+| Agent scheduling · memory index · model tiers | `.workflow/active/2026-06-20-agent-scheduling-memory-models/` |
+| Admin console revamp + notifications | `.workflow/active/2026-06-20-admin-console-revamp-notifications/` |
 
 ## Reference checkouts
 

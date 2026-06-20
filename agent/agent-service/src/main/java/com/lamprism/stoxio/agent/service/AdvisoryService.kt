@@ -6,18 +6,26 @@ import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
+import com.lamprism.stoxio.agent.model.AiModelTier
+import com.lamprism.stoxio.agent.tools.AskInputType
+import com.lamprism.stoxio.agent.tools.AskOption
+import com.lamprism.stoxio.agent.tools.AskUserTool
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
 
 /**
  * @author RollW
  */
 @Service
 class AdvisoryService(
-    private val streamingAdvisor: StreamingInvestmentAdvisor,
+    private val streamingAdvisors: Map<AiModelTier, StreamingInvestmentAdvisor>,
     private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val compactor: ConversationCompactor,
     private val postTurnHooks: List<PostTurnHook>,
+    private val objectMapper: ObjectMapper,
+    private val identifierGenerator: IdentifierGenerator,
 ) {
 
     fun adviseStreaming(
@@ -25,6 +33,7 @@ class AdvisoryService(
         question: String,
         conversationId: String?,
         context: String?,
+        tier: AiModelTier = AiModelTier.FREE,
         parentMessageId: String? = null,
         cancellation: () -> Boolean,
         onConversationReady: (conversationId: String) -> Unit,
@@ -33,6 +42,7 @@ class AdvisoryService(
         onToolStart: (name: String, args: String) -> Unit,
         onToolEnd: (name: String, resultPreview: String) -> Unit,
         onComplete: (conversationId: String, metadata: ChatMessageMetadata?) -> Unit,
+        onAsk: (ask: AskUserInterruptException) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
         // A brand-new conversation (no id supplied) gets an auto-generated title from its first
@@ -55,7 +65,7 @@ class AdvisoryService(
         // (synchronously) so THIS turn is not sent over the model's context window. Best effort: if it
         // cannot run (an async compaction is mid-flight, or data is insufficient) the turn proceeds and
         // the message-count backstop guards against a truly unbounded window.
-        runCatching { compactor.compactNowIfOverHardLimit(conversation) }
+        runCatching { compactor.compactNowIfOverHardLimit(conversation, tier) }
         val input = buildInput(question, context)
 
         // Ordered segments of the assistant turn, captured in the order events arrive so thinking,
@@ -109,7 +119,7 @@ class AdvisoryService(
             return blocks
         }
 
-        streamingAdvisor.advise(conversation, input)
+        streamingAdvisors[tier]!!.advise(conversation, input)
             .onPartialResponse { chunk ->
                 if (cancellation()) {
                     return@onPartialResponse
@@ -133,6 +143,15 @@ class AdvisoryService(
                 }
                 val name = before.request().name()
                 val args = before.request().arguments()
+                // askUser is a pause-for-input tool, not a normal one: intercept it here (a throw from
+                // the tool body would be swallowed into a tool result by the executor). Emit the
+                // question and unwind the loop so the model cannot continue past it; the turn is then
+                // persisted with a trailing askUser tool_call (no result) and resumed when the user
+                // answers. Done at beforeToolExecution, the proven interrupt point, so the askUser tool
+                // body never runs.
+                if (name == AskUserTool.NAME) {
+                    throw buildAskInterrupt(args)
+                }
                 segments.add(TurnSegment.Tool(name, args))
                 onToolStart(name, args)
             }
@@ -171,6 +190,7 @@ class AdvisoryService(
                     question = question,
                     answerText = answerText,
                     metadata = metadata,
+                    tier = tier,
                 )
                 postTurnHooks.forEach { hook ->
                     runCatching { hook.onTurnComplete(turnContext) }
@@ -178,6 +198,23 @@ class AdvisoryService(
                 onComplete(conversation, metadata)
             }
             .onError { error ->
+                if (error is AskUserInterruptException) {
+                    // The model asked the user a question: this is a normal, complete turn whose last
+                    // block is the askUser tool_call (no result yet). Persist it ACTIVE and finish the
+                    // stream cleanly; the user's answer arrives on a later turn and the dangling
+                    // tool_call is paired with a synthesized result when the window is rebuilt.
+                    val blocks = buildBlocks() +
+                        ContentBlock.toolCall(AskUserTool.NAME, askArgs(error))
+                    conversationHistory.appendAssistant(
+                        conversation,
+                        userMessageId,
+                        ChatMessageContent.assistantBlocks(blocks),
+                    )
+                    chatMemoryStore.evict(conversation)
+                    onAsk(error)
+                    onComplete(conversation, null)
+                    return@onError
+                }
                 if (error is GenerationCancelledException || cancellation()) {
                     // User stopped the turn: roll it back. The user row is soft-marked aborted (kept
                     // for audit, hidden from transcript and memory), and any partial answer is stored
@@ -232,6 +269,43 @@ class AdvisoryService(
 
     private fun truncatePreview(result: String): String =
         if (result.length <= PREVIEW_MAX_LENGTH) result else result.take(PREVIEW_MAX_LENGTH)
+
+    // Parses the askUser tool-call arguments (built by langchain4j from the model's structured call:
+    // question / inputType / options) into the interrupt that pauses the turn, stamping a fresh askId
+    // that ties the emitted question, the stored tool_call, and the eventual answer together.
+    private fun buildAskInterrupt(args: String): AskUserInterruptException {
+        val node = objectMapper.readTree(args)
+        val options = node.path("options").mapNotNull { option ->
+            val label = option.path("label").asString("")
+            if (label.isEmpty()) {
+                null
+            } else {
+                val description = option.path("description")
+                AskOption(
+                    label,
+                    if (description.isMissingNode || description.isNull) null else description.asString(),
+                )
+            }
+        }
+        return AskUserInterruptException(
+            askId = identifierGenerator.nextId(),
+            question = node.path("question").asString(""),
+            inputType = node.path("inputType").asString(AskInputType.SINGLE.name),
+            options = options,
+        )
+    }
+
+    // The args stored on the persisted askUser tool_call block: the full question payload plus the
+    // askId, so the transcript can re-render the question and a later answer can be paired to it.
+    private fun askArgs(ask: AskUserInterruptException): String =
+        objectMapper.writeValueAsString(
+            mapOf(
+                "askId" to ask.askId,
+                "question" to ask.question,
+                "inputType" to ask.inputType,
+                "options" to ask.options,
+            ),
+        )
 
     companion object {
         private const val PREVIEW_MAX_LENGTH = 500

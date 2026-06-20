@@ -1,15 +1,13 @@
-import type {UserRole} from './common'
+import type {UserRole, UserStatus} from './common'
 
 export interface UserVo {
   userId: number
   username: string
   email: string
   role: UserRole
-  enabled: boolean
-  locked: boolean
-  canceled: boolean
-  createTime: string
-  updateTime: string
+  status: UserStatus
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ChangePasswordRequest {

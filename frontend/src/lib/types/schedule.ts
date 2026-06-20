@@ -1,0 +1,61 @@
+// Scheduled agent tasks: a trigger (when) paired with an action (what). A reminder/price-alert is a
+// STATIC_NOTIFY action (no AI run); a brief/analysis is an AGENT_RUN. Mirrors the backend value model.
+
+export type TaskTriggerType = 'ONCE' | 'CRON' | 'INTERVAL' | 'EVENT'
+
+export type TaskActionType = 'STATIC_NOTIFY' | 'AGENT_RUN'
+
+export type TaskComparator = 'GTE' | 'LTE'
+
+export type ScheduledTaskStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
+
+export interface TaskTrigger {
+  type: TaskTriggerType
+  fireAt?: string | null
+  cron?: string | null
+  zone?: string | null
+  intervalSeconds?: number | null
+  eventType?: string | null
+  instrumentId?: string | null
+  comparator?: TaskComparator | null
+  threshold?: number | null
+}
+
+export interface TaskAction {
+  type: TaskActionType
+  title?: string | null
+  body?: string | null
+  link?: string | null
+  instruction?: string | null
+  modelId?: string | null
+}
+
+export interface DeliverySpec {
+  channels: string[]
+}
+
+export interface ScheduledTaskVo {
+  id: string
+  title: string
+  enabled: boolean
+  trigger: TaskTrigger
+  action: TaskAction
+  delivery: DeliverySpec
+  conversationId: string | null
+  status: ScheduledTaskStatus
+  nextFireAt: string | null
+  lastFiredAt: string | null
+  runCount: number
+  maxRuns: number | null
+  expiresAt: string | null
+}
+
+export interface ScheduledTaskRequest {
+  title: string
+  trigger: TaskTrigger
+  action: TaskAction
+  channels?: string[] | null
+  maxRuns?: number | null
+  expiresAt?: string | null
+  enabled?: boolean
+}

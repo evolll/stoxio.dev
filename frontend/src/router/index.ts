@@ -10,11 +10,25 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, hideShell: true, titleKey: 'route.login' },
   },
   {
+    path: '/activate',
+    name: 'activate',
+    component: () => import('@/views/ActivateView.vue'),
+    meta: { public: true, hideShell: true, titleKey: 'route.activate' },
+  },
+  {
     // Agent-first: single page with two columns.
     path: '/',
     name: 'agent',
     component: () => import('@/views/AgentChatView.vue'),
     meta: { titleKey: 'route.agent' },
+  },
+  {
+    // Scheduled tasks page. Same agent-first shell as the chat view, with the left column showing
+    // the task list instead of conversations; the sidebar switcher toggles between the two routes.
+    path: '/tasks',
+    name: 'tasks',
+    component: () => import('@/views/TasksView.vue'),
+    meta: { titleKey: 'route.tasks' },
   },
   {
     // Portfolio detail page.
@@ -92,14 +106,69 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/UsersView.vue'),
       },
       {
+        path: 'users/:userId',
+        name: 'admin-user-detail',
+        component: () => import('@/views/admin/UserDetailView.vue'),
+      },
+      {
+        path: 'users/:userId/holdings',
+        name: 'admin-user-holdings',
+        component: () => import('@/views/admin/UserHoldingsView.vue'),
+      },
+      {
+        path: 'users/:userId/transactions',
+        name: 'admin-user-transactions',
+        component: () => import('@/views/admin/UserTransactionsView.vue'),
+      },
+      {
+        path: 'users/:userId/watchlist',
+        name: 'admin-user-watchlist',
+        component: () => import('@/views/admin/UserWatchlistView.vue'),
+      },
+      {
+        path: 'users/:userId/memory',
+        name: 'admin-user-memory',
+        component: () => import('@/views/admin/UserMemoryView.vue'),
+      },
+      {
         path: 'config',
         name: 'admin-config',
         component: () => import('@/views/admin/ConfigView.vue'),
       },
       {
+        path: 'invitation-codes',
+        name: 'admin-invitation-codes',
+        component: () => import('@/views/admin/InvitationCodesView.vue'),
+      },
+      {
+        path: 'announcements',
+        name: 'admin-announcements',
+        component: () => import('@/views/admin/AnnouncementsView.vue'),
+      },
+      {
+        path: 'models',
+        name: 'admin-models',
+        component: () => import('@/views/admin/ModelsView.vue'),
+      },
+      {
+        path: 'conversations',
+        name: 'admin-conversations',
+        component: () => import('@/views/admin/ConversationsView.vue'),
+      },
+      {
+        path: 'conversations/:id/messages',
+        name: 'admin-conversation-messages',
+        component: () => import('@/views/admin/ConversationMessagesView.vue'),
+      },
+      {
         path: 'collection',
         name: 'admin-collection',
         component: () => import('@/views/admin/CollectionView.vue'),
+      },
+      {
+        path: 'data',
+        name: 'admin-data',
+        component: () => import('@/views/admin/DataView.vue'),
       },
     ],
   },

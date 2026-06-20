@@ -124,6 +124,13 @@ class DatabaseChatMemoryStore(
         val pendingThinking = StringBuilder()
         val pendingText = StringBuilder()
         var lastToolCallId: String? = null
+        // The most recent tool_call that has not yet been matched by a tool_result. A pause-for-input
+        // tool (askUser) leaves its call open: the user's answer arrives as a separate user message on
+        // a later turn, not as a tool_result in this row. The model API still requires every tool_use
+        // to be answered by a tool_result before the next message, so an open call is closed with a
+        // synthesized result at the end of this row.
+        var openToolCallId: String? = null
+        var openToolName: String? = null
 
         fun hasPending(): Boolean = pendingThinking.isNotEmpty() || pendingText.isNotEmpty()
 
@@ -138,6 +145,8 @@ class DatabaseChatMemoryStore(
                 ContentBlockType.TOOL_CALL -> {
                     val callId = "${block.toolName}_${out.size}"
                     lastToolCallId = callId
+                    openToolCallId = callId
+                    openToolName = block.toolName
                     val request = ToolExecutionRequest.builder()
                         .id(callId)
                         .name(block.toolName.orEmpty())
@@ -164,9 +173,22 @@ class DatabaseChatMemoryStore(
                                 block.toolResult.orEmpty(),
                             )
                         )
+                        openToolCallId = null
+                        openToolName = null
                     }
                 }
             }
+        }
+        // Close an open tool call (askUser pausing for input) so the window never ends on an
+        // unanswered tool_use; the user's actual answer follows as the next user message.
+        if (openToolCallId != null) {
+            out.add(
+                ToolExecutionResultMessage.from(
+                    openToolCallId,
+                    openToolName.orEmpty(),
+                    AWAITING_ANSWER_RESULT,
+                )
+            )
         }
         if (hasPending()) {
             val builder = AiMessage.builder().text(pendingText.toString())
@@ -175,5 +197,12 @@ class DatabaseChatMemoryStore(
             }
             out.add(builder.build())
         }
+    }
+
+    companion object {
+        // Synthetic tool_result for an askUser call still awaiting the user's reply, so the rebuilt
+        // window satisfies the model API's tool_use/tool_result pairing. The real answer follows as
+        // the next user message.
+        private const val AWAITING_ANSWER_RESULT = "The user was shown this question; their answer follows."
     }
 }

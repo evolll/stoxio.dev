@@ -22,8 +22,8 @@ import com.lamprism.stoxio.security.authentication.VerifiableToken;
 import space.lingu.NonNull;
 import tech.rollw.common.web.system.SystemResourceKind;
 
+import java.time.Duration;
 import java.time.Instant;
-import java.util.Date;
 
 /**
  * Register Verification Token.
@@ -34,28 +34,22 @@ public record RegisterVerificationToken(
         Long id,
         String token,
         long userId,
-        long expiryTime,
+        Instant expiresAt,
         boolean used
 ) implements VerifiableToken, DataEntity<Long> {
 
     public boolean isExpired() {
-        return System.currentTimeMillis() > expiryTime;
+        return Instant.now().isAfter(expiresAt);
     }
 
     private static final int EXPIRATION = 60 * 24;
 
-    public static long calculateExpiryDate(int expiryTimeInMinutes) {
-        long now = System.currentTimeMillis();
-        long millis = expiryTimeInMinutes * 60 * 1000L;
-        return now + millis;
+    public static Instant calculateExpiryDate(int expiryTimeInMinutes) {
+        return Instant.now().plus(Duration.ofMinutes(expiryTimeInMinutes));
     }
 
-    public static long calculateExpiryDate() {
+    public static Instant calculateExpiryDate() {
         return calculateExpiryDate(EXPIRATION);
-    }
-
-    public Date toDate() {
-        return new Date(expiryTime);
     }
 
     @Override
@@ -107,7 +101,7 @@ public record RegisterVerificationToken(
         private Long id;
         private String token;
         private long userId;
-        private long expiryTime;
+        private Instant expiresAt;
         private boolean used;
 
         public Builder() {
@@ -117,7 +111,7 @@ public record RegisterVerificationToken(
             this.id = source.id;
             this.token = source.token;
             this.userId = source.userId;
-            this.expiryTime = source.expiryTime;
+            this.expiresAt = source.expiresAt;
             this.used = source.used;
         }
 
@@ -141,8 +135,8 @@ public record RegisterVerificationToken(
             return this;
         }
 
-        public Builder setExpiryTime(long expiryTime) {
-            this.expiryTime = expiryTime;
+        public Builder setExpiresAt(Instant expiresAt) {
+            this.expiresAt = expiresAt;
             return this;
         }
 
@@ -153,7 +147,7 @@ public record RegisterVerificationToken(
 
         @Override
         public RegisterVerificationToken build() {
-            return new RegisterVerificationToken(id, token, userId, expiryTime, used);
+            return new RegisterVerificationToken(id, token, userId, expiresAt, used);
         }
     }
 }

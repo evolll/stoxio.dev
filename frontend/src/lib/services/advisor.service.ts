@@ -1,11 +1,26 @@
 import {apiDelete, apiGet, apiPost, apiPut, getStoredToken} from '../api'
-import type {ChatMessageView, ConversationView, ModelInfo, Page, TokenUsage} from '../types'
+import type {ChatMessageView, ConversationView, ModelTier, Page, TokenUsage} from '../types'
 
 export interface ToolEvent {
   phase: 'start' | 'end'
   name: string
   args?: string
   resultPreview?: string
+}
+
+// One option in an askUser question, mirrored from the backend Ask event.
+export interface AskOption {
+  label: string
+  description?: string
+}
+
+// The askUser tool paused the turn to ask the user a structured question. The client renders a form
+// and posts the selection back via `answer` to resume the conversation.
+export interface AskEvent {
+  askId: string
+  question: string
+  inputType: string
+  options: AskOption[]
 }
 
 export interface StreamCallbacks {
@@ -15,6 +30,8 @@ export interface StreamCallbacks {
   onConversationId: (id: string) => void
   // Token usage for the just-completed turn, from the terminal `done` event (may be absent).
   onUsage?: (usage: TokenUsage) => void
+  // The model asked the user a question; the turn pauses here until the user answers.
+  onAsk?: (event: AskEvent) => void
   onError: (error: string) => void
   onDone: () => void
 }
@@ -66,6 +83,14 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
             callbacks.onUsage?.(event.usage)
           }
           break
+        case 'ask':
+          callbacks.onAsk?.({
+            askId: event.askId,
+            question: event.question,
+            inputType: event.inputType,
+            options: Array.isArray(event.options) ? event.options : [],
+          })
+          break
         case 'error':
           callbacks.onError(event.message ?? 'Unknown error')
           break
@@ -110,7 +135,7 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
 }
 
 export const advisorApi = {
-  chatStream: async (question: string, conversationId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal, context?: string, parentMessageId?: string) => {
+  chatStream: async (question: string, conversationId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal, context?: string, parentMessageId?: string, tier?: string) => {
     const token = getStoredToken()
     const res = await fetch('/api/v1/advisor/chat', {
       method: 'POST',
@@ -118,7 +143,28 @@ export const advisorApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ question, conversationId, context: context || undefined, parentMessageId: parentMessageId || undefined }),
+      body: JSON.stringify({ question, conversationId, context: context || undefined, parentMessageId: parentMessageId || undefined, tier: tier || undefined }),
+      signal,
+    })
+    if (!res.ok) {
+      callbacks.onError(`HTTP ${res.status}`)
+      callbacks.onDone()
+      return
+    }
+    await readSseStream(res, callbacks)
+  },
+
+  // Answers a question the advisor asked via askUser and streams the resumed turn. Same SSE protocol
+  // as chatStream: the selected labels become the next user turn, and the model continues from there.
+  answer: async (conversationId: string, selectedLabels: string[], askId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+    const token = getStoredToken()
+    const res = await fetch(`/api/v1/advisor/conversations/${conversationId}/answer`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ selectedLabels, askId: askId || undefined }),
       signal,
     })
     if (!res.ok) {
@@ -182,7 +228,7 @@ export const advisorApi = {
   deleteConversation: (id: string) =>
     apiDelete<void>(`/advisor/conversations/${id}`),
 
-  // Active model name and context window, for the context-usage display.
-  modelInfo: () =>
-    apiGet<ModelInfo>('/advisor/model'),
+  // All enabled tiers with their context windows, for the tier selector and context-usage bar.
+  models: () =>
+    apiGet<ModelTier[]>('/advisor/models'),
 }

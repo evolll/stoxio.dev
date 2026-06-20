@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
+import com.lamprism.stoxio.agent.tools.AskOption
 
 /**
  * Unified SSE event for the chat stream. Each SSE data line carries one subtype as JSON,
@@ -41,6 +42,20 @@ sealed interface ChatStreamEvent {
     data class Done(
         val conversationId: String,
         val usage: ChatMessageMetadata? = null,
+    ) : ChatStreamEvent
+
+    /**
+     * Sent when the model calls the askUser tool: it pauses the turn and asks the user a structured
+     * question. The client renders the choices and posts the selection back to the answer endpoint,
+     * which resumes the conversation. [askId] ties this question to the stored tool_call and the
+     * eventual answer.
+     */
+    @JsonTypeName("ask")
+    data class Ask(
+        val askId: String,
+        val question: String,
+        val inputType: String,
+        val options: List<AskOption>,
     ) : ChatStreamEvent
 
     @JsonTypeName("error")

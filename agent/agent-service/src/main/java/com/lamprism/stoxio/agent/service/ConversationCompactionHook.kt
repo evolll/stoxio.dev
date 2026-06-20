@@ -15,6 +15,6 @@ class ConversationCompactionHook(
 ) : PostTurnHook {
 
     override fun onTurnComplete(context: PostTurnContext) {
-        compactor.maybeCompactAsync(context.conversationId)
+        compactor.maybeCompactAsync(context.conversationId, context.tier)
     }
 }
