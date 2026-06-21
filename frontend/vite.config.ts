@@ -13,12 +13,5 @@ export default defineConfig({
   },
   server: {
     port: 6800,
-    proxy: {
-      // Dev proxy: forward API calls to the backend.
-      '/api': {
-        target: 'http://localhost:6900',
-        changeOrigin: true,
-      },
-    },
   },
 })

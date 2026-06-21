@@ -7,6 +7,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 /**
  * REST client for the Google News RSS search feed (news.google.com).
@@ -57,7 +58,7 @@ class GoogleNewsClient(
             restClient.get()
                 .uri(URI(url))
                 .retrieve()
-                .body(String::class.java)
+                .body<String>()
         }.getOrNull() ?: return null
         return extractContent(html, url)
     }

@@ -201,7 +201,7 @@ router.afterEach((to) => {
   const appName = 'Stoxio'
   const matched = [...to.matched].reverse().find((r) => r.meta.titleKey)
   const key = matched?.meta.titleKey as string | undefined
-  document.title = key ? `${i18n.global.t(key)} · ${appName}` : appName
+  document.title = key ? `${i18n.global.t(key)} | ${appName}` : appName
 })
 
 export default router

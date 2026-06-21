@@ -16,9 +16,7 @@ const props = withDefaults(defineProps<DialogContentProps & { class?: HTMLAttrib
 })
 const emits = defineEmits<DialogContentEmits>()
 
-// Omit aria-describedby so reka-ui can resolve it through DialogDescription context.
-// When the parent explicitly sets aria-describedby it still comes through $attrs.
-const delegatedProps = reactiveOmit(props, "class", "aria-describedby")
+const delegatedProps = reactiveOmit(props, "class", "showCloseButton")
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>

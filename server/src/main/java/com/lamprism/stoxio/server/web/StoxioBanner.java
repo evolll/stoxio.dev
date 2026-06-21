@@ -16,7 +16,7 @@
 
 package com.lamprism.stoxio.server.web;
 
-import com.lamprism.stoxio.server.Version;
+import com.lamprism.stoxio.Version;
 import org.springframework.boot.Banner;
 import org.springframework.boot.ansi.AnsiColor;
 import org.springframework.boot.ansi.AnsiOutput;

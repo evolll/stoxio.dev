@@ -1,6 +1,7 @@
 import axios, {type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig,} from 'axios'
 import type {ApiEnvelope} from './types'
 import i18n from '@/i18n'
+import {getApiBaseUrl} from '@/lib/runtimeConfig'
 
 // Unified backend success code.
 const SUCCESS_CODE = '00000'
@@ -28,7 +29,7 @@ export class ApiError extends Error {
 }
 
 const api: AxiosInstance = axios.create({
-  baseURL: '/api/v1',
+  baseURL: getApiBaseUrl(),
   timeout: 20000,
   headers: { 'Content-Type': 'application/json' },
 })

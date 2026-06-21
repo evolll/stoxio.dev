@@ -4,6 +4,10 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlockType
+import com.lamprism.stoxio.agent.history.TextContentBlock
+import com.lamprism.stoxio.agent.history.ThinkingContentBlock
+import com.lamprism.stoxio.agent.history.ToolCallContentBlock
+import com.lamprism.stoxio.agent.history.ToolResultContentBlock
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageRepository
 import com.lamprism.stoxio.agent.history.persistence.ConversationSummaryRepository
@@ -97,7 +101,8 @@ class DatabaseChatMemoryStore(
             when (entity.role) {
                 ChatMessageRole.USER -> {
                     val text = entity.content.blocks
-                        .firstOrNull { it.type == ContentBlockType.TEXT }?.text.orEmpty()
+                        .filterIsInstance<TextContentBlock>()
+                        .firstOrNull()?.text.orEmpty()
                     messages.add(UserMessage.from(text))
                 }
                 ChatMessageRole.ASSISTANT -> {
@@ -111,94 +116,87 @@ class DatabaseChatMemoryStore(
     /**
      * Expands assistant content blocks into the langchain4j message sequence the API expects, walking
      * the blocks in their stored (chronological) order so interleaved thinking/text/tool steps replay
-     * faithfully. Pending thinking and text are buffered and flushed onto the [AiMessage] that carries
-     * the next tool request, mirroring how a provider groups "the assistant's words plus the tool call
-     * it then makes" into one turn; a tool result becomes a [ToolExecutionResultMessage]; any thinking
-     * or text left after the last tool call becomes a final [AiMessage].
-     *
-     * Each tool_call block is immediately followed by its tool_result block (see AdvisoryService), so a
-     * tool round-trip is one AiMessage(request) + one ToolExecutionResultMessage, matching the prior
-     * behaviour while now preserving the order of text relative to tool calls.
+     * faithfully. Consecutive tool_call blocks are rebuilt as a single [AiMessage] with multiple tool
+     * requests, matching the shape produced by LangChain4j and expected by provider APIs.
      */
     private fun expandAssistantBlocks(blocks: List<ContentBlock>, out: MutableList<ChatMessage>) {
         val pendingThinking = StringBuilder()
         val pendingText = StringBuilder()
-        var lastToolCallId: String? = null
-        // The most recent tool_call that has not yet been matched by a tool_result. A pending askUser
-        // call is closed with a synthesized result only while it is still awaiting the user's answer.
-        var openToolCallId: String? = null
-        var openToolName: String? = null
+        val pendingRequests = mutableListOf<ToolExecutionRequest>()
+        val pendingFallbackIds = ArrayDeque<String>()
 
         fun hasPending(): Boolean = pendingThinking.isNotEmpty() || pendingText.isNotEmpty()
 
-        for (block in blocks) {
-            when (block.type) {
-                ContentBlockType.THINKING -> {
-                    pendingThinking.append(block.text.orEmpty())
-                }
-                ContentBlockType.TEXT -> {
-                    pendingText.append(block.text.orEmpty())
-                }
-                ContentBlockType.TOOL_CALL -> {
-                    val callId = "${block.toolName}_${out.size}"
-                    lastToolCallId = callId
-                    openToolCallId = callId
-                    openToolName = block.toolName
-                    val request = ToolExecutionRequest.builder()
-                        .id(callId)
-                        .name(block.toolName.orEmpty())
-                        .arguments(block.toolArgs.orEmpty())
-                        .build()
-                    val builder = AiMessage.builder()
-                        .toolExecutionRequests(listOf(request))
-                    if (pendingText.isNotEmpty()) {
-                        builder.text(pendingText.toString())
-                    }
-                    if (pendingThinking.isNotEmpty()) {
-                        builder.thinking(pendingThinking.toString())
-                    }
-                    out.add(builder.build())
-                    pendingThinking.setLength(0)
-                    pendingText.setLength(0)
-                }
-                ContentBlockType.TOOL_RESULT -> {
-                    if (lastToolCallId != null) {
-                        out.add(
-                            ToolExecutionResultMessage.from(
-                                lastToolCallId,
-                                block.toolName.orEmpty(),
-                                block.toolResult.orEmpty(),
-                            )
-                        )
-                        openToolCallId = null
-                        openToolName = null
-                    }
-                }
+        fun flushToolCalls() {
+            if (pendingRequests.isEmpty()) {
+                return
             }
+            val builder = AiMessage.builder()
+                .toolExecutionRequests(pendingRequests.toList())
+            if (pendingText.isNotEmpty()) {
+                builder.text(pendingText.toString())
+            }
+            if (pendingThinking.isNotEmpty()) {
+                builder.thinking(pendingThinking.toString())
+            }
+            out.add(builder.build())
+            pendingRequests.clear()
+            pendingThinking.setLength(0)
+            pendingText.setLength(0)
         }
-        // Close an open tool call (askUser pausing for input) so the window never ends on an
-        // unanswered tool_use while the user has not answered yet.
-        if (openToolCallId != null) {
-            out.add(
-                ToolExecutionResultMessage.from(
-                    openToolCallId,
-                    openToolName.orEmpty(),
-                    AWAITING_ANSWER_RESULT,
-                )
-            )
-        }
-        if (hasPending()) {
+
+        fun flushText() {
+            if (!hasPending()) {
+                return
+            }
             val builder = AiMessage.builder().text(pendingText.toString())
             if (pendingThinking.isNotEmpty()) {
                 builder.thinking(pendingThinking.toString())
             }
             out.add(builder.build())
+            pendingThinking.setLength(0)
+            pendingText.setLength(0)
         }
-    }
 
-    companion object {
-        // Synthetic tool_result for an askUser call still awaiting the user's reply, so the rebuilt
-        // window satisfies the model API's tool_use/tool_result pairing until the real result is stored.
-        private const val AWAITING_ANSWER_RESULT = "The user has not answered this askUser prompt yet."
+        for (block in blocks) {
+            when (block.type) {
+                ContentBlockType.THINKING -> {
+                    flushToolCalls()
+                    pendingThinking.append((block as ThinkingContentBlock).text)
+                }
+                ContentBlockType.TEXT -> {
+                    flushToolCalls()
+                    pendingText.append((block as TextContentBlock).text)
+                }
+                ContentBlockType.TOOL_CALL -> {
+                    val toolCall = block as ToolCallContentBlock
+                    val callId = toolCall.toolCallId ?: "${toolCall.toolName}_${out.size}_${pendingRequests.size}"
+                    pendingFallbackIds.addLast(callId)
+                    val request = ToolExecutionRequest.builder()
+                        .id(callId)
+                        .name(toolCall.toolName)
+                        .arguments(toolCall.toolArgs)
+                        .build()
+                    pendingRequests.add(request)
+                }
+                ContentBlockType.TOOL_RESULT -> {
+                    flushToolCalls()
+                    val toolResult = block as ToolResultContentBlock
+                    val callId = toolResult.toolCallId ?: pendingFallbackIds.removeFirstOrNull()
+                    if (callId != null) {
+                        out.add(
+                            ToolExecutionResultMessage.builder()
+                                .id(callId)
+                                .toolName(toolResult.toolName)
+                                .text(toolResult.toolResult)
+                                .isError(toolResult.isError)
+                                .build()
+                        )
+                    }
+                }
+            }
+        }
+        flushToolCalls()
+        flushText()
     }
 }

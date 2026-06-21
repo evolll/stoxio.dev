@@ -27,6 +27,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
   const loading = ref(false)
 
   const dismissed = ref<Set<string>>(new Set())
+  let unreadLoad: Promise<void> | null = null
 
   const unreadCount = computed(() => announcementUnread.value + notificationUnread.value)
 
@@ -77,12 +78,21 @@ export const useNotificationsStore = defineStore('notifications', () => {
   }
 
   async function loadUnread() {
-    const [a, n] = await Promise.all([
+    if (unreadLoad) {
+      return unreadLoad
+    }
+    unreadLoad = Promise.all([
       notificationApi.announcementUnreadCount().then((r) => r?.count ?? 0).catch(() => 0),
       notificationApi.notificationUnreadCount().then((r) => r?.count ?? 0).catch(() => 0),
     ])
-    announcementUnread.value = a
-    notificationUnread.value = n
+      .then(([a, n]) => {
+        announcementUnread.value = a
+        notificationUnread.value = n
+      })
+      .finally(() => {
+        unreadLoad = null
+      })
+    return unreadLoad
   }
 
   async function safeAnnouncementFeed(): Promise<UserAnnouncementVo[]> {

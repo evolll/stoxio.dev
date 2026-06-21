@@ -66,10 +66,10 @@ const entries = computed<RelatedEntry[]>(() => {
 
 function navigateTo(key: string) {
   // Keys that don't follow the admin-user-{key} pattern
-  const customRoutes: Record<string, { name: string; query?: Record<string, unknown> }> = {
-    conversations: { name: 'admin-conversations', query: { userId: userId.value } },
-    messages: { name: 'admin-conversations', query: { userId: userId.value } },
-    invitationUsages: { name: 'admin-invitation-codes', query: { userId: userId.value } },
+  const customRoutes: Record<string, { name: string; query?: Record<string, string> }> = {
+    conversations: { name: 'admin-conversations', query: { userId: String(userId.value) } },
+    messages: { name: 'admin-conversations', query: { userId: String(userId.value) } },
+    invitationUsages: { name: 'admin-invitation-codes', query: { userId: String(userId.value) } },
   }
   const target = customRoutes[key]
   if (target) {

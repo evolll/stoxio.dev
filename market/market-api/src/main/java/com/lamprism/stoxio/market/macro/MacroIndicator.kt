@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.macro
 
 /**
- * Region-independent macro-economic indicators.
+ * Region-independent macroeconomic indicators.
  *
  * The enum carries only the concept, not any source-specific mapping: how an indicator maps to an
  * upstream report or series differs per region (EastMoney report names for China, FRED series ids

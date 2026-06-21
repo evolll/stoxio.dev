@@ -3,7 +3,7 @@ import {computed, onMounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {adminApi} from '@/lib/services'
-import type {ChatMessageView} from '@/lib/types'
+import type {ChatMessageView, ContentBlock} from '@/lib/types'
 import {Badge} from '@/components/ui/badge'
 import {Loader2} from 'lucide-vue-next'
 
@@ -31,15 +31,15 @@ function roleVariant(role: string): 'default' | 'secondary' | 'destructive' | 'o
   return role === 'USER' ? 'secondary' : 'outline'
 }
 
-function contentText(content: ChatMessageView['content']): string {
+function contentText(content: ChatMessageView['content'] | string | ContentBlock[] | null): string {
   if (typeof content === 'string') {
     return content
   }
   // ContentBlock array — extract text blocks
   if (content && typeof content === 'object') {
-    const blocks = Array.isArray(content) ? content : (content as Record<string, unknown>).blocks
+    const blocks = Array.isArray(content) ? content : content.blocks
     if (Array.isArray(blocks)) {
-      return blocks.map((b: Record<string, unknown>) => b.text ?? '').filter(Boolean).join(' ')
+      return blocks.map((block) => block.text ?? '').filter(Boolean).join(' ')
     }
   }
   return JSON.stringify(content)

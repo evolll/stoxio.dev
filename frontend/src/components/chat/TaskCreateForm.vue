@@ -26,7 +26,11 @@ const message = ref('')
 const instruction = ref('')
 const instrumentId = ref('')
 const direction = ref<TaskComparator>('GTE')
-const threshold = ref<number | null>(null)
+const threshold = ref<string | number>('')
+
+const numericThreshold = computed(() => {
+  return typeof threshold.value === 'number' ? threshold.value : null
+})
 
 const valid = computed(() => {
   if (!title.value.trim()) {
@@ -38,7 +42,7 @@ const valid = computed(() => {
   if (kind.value === 'agent') {
     return !!cron.value.trim() && !!instruction.value.trim()
   }
-  return !!instrumentId.value.trim() && threshold.value != null && !!message.value.trim()
+  return !!instrumentId.value.trim() && numericThreshold.value != null && !!message.value.trim()
 })
 
 function build(): ScheduledTaskRequest {
@@ -50,6 +54,10 @@ function build(): ScheduledTaskRequest {
     }
   }
   if (kind.value === 'alert') {
+    const alertThreshold = numericThreshold.value
+    if (alertThreshold == null) {
+      throw new Error('Missing alert threshold')
+    }
     return {
       title: title.value.trim(),
       trigger: {
@@ -57,7 +65,7 @@ function build(): ScheduledTaskRequest {
         eventType: 'QUOTE_UPDATED',
         instrumentId: instrumentId.value.trim(),
         comparator: direction.value,
-        threshold: threshold.value,
+        threshold: alertThreshold,
       },
       action: {
         type: 'STATIC_NOTIFY',

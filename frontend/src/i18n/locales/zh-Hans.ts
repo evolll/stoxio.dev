@@ -2,9 +2,11 @@
 export default {
   app: {
     name: 'Stoxio',
-    tagline: '您的散户投资顾问',
+    tagline: '您的投资顾问',
+    disclaimer: 'Stoxio 仅提供信息参考，不构成财务或投资建议。',
+    footerCopyright: 'Copyright (C) {year} ',
+    footerRights: 'All rights reserved.',
   },
-  // 各路由的页面标题，统一拼接应用名（见 router afterEach）。
   route: {
     agent: '对话',
     tasks: '任务',
@@ -245,6 +247,11 @@ export default {
     title: '投资顾问',
     askAdvisor: '向您的顾问提问',
     tryExample: '试试：「AAPL 这个月表现如何？」',
+    quickPrompts: {
+      aapl: 'AAPL 最近表现如何？',
+      portfolio: '查看我的投资组合盈亏',
+      movers: '今日哪些股票异动？',
+    },
     inputPlaceholder: '询问某只股票或您的投资组合……',
     send: '发送',
     stop: '停止生成',
@@ -287,6 +294,7 @@ export default {
     thinking: '思考',
     thoughtFor: '思考过程',
     usingTools: '处理中……',
+    processSummaryNone: '已思考',
     processSummary: '已思考 · 调用 {n} 个工具',
     editMessage: '编辑消息',
     saveAndResend: '保存并重新发送',
@@ -330,6 +338,7 @@ export default {
     },
   },
   model: {
+    selectorLabel: '模型',
     tierFree: '快速',
     tierStandard: '标准',
     tierPro: '专业',
@@ -435,7 +444,6 @@ export default {
     save: '保存',
     saved: '已保存',
     saveFailed: '保存失败',
-    loadFailed: '加载失败',
     announcement: {
       create: '新建公告',
       createTitle: '新建公告',

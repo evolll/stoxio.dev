@@ -16,7 +16,7 @@
 
 package com.lamprism.stoxio.server.system.console.cli;
 
-import com.lamprism.stoxio.server.Version;
+import com.lamprism.stoxio.Version;
 import com.lamprism.stoxio.server.system.console.CommandGroups;
 import com.lamprism.stoxio.server.system.console.CommandSpecification;
 import com.lamprism.stoxio.server.system.console.CommandTree;

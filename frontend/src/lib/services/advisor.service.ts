@@ -1,5 +1,6 @@
 import {apiDelete, apiGet, apiPost, apiPut, getStoredToken} from '../api'
 import type {ChatMessageView, ConversationView, ModelTier, Page, TokenUsage} from '../types'
+import {apiUrl} from '@/lib/runtimeConfig'
 
 export interface ToolEvent {
   phase: 'start' | 'end'
@@ -150,7 +151,7 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
 export const advisorApi = {
   chatStream: async (question: string, conversationId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal, context?: string, parentMessageId?: string, tier?: string) => {
     const token = getStoredToken()
-    const res = await fetch('/api/v1/advisor/chat', {
+    const res = await fetch(apiUrl('/advisor/chat'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -171,7 +172,7 @@ export const advisorApi = {
   // protocol as chatStream: answers become the askUser tool result, not a separate user message.
   answer: async (conversationId: string, answers: AskAnswer[], askId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal) => {
     const token = getStoredToken()
-    const res = await fetch(`/api/v1/advisor/conversations/${conversationId}/answer`, {
+    const res = await fetch(apiUrl(`/advisor/conversations/${conversationId}/answer`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -196,7 +197,7 @@ export const advisorApi = {
     const token = getStoredToken()
     let res: Response
     try {
-      res = await fetch(`/api/v1/advisor/conversations/${conversationId}/stream?lastEventId=-1`, {
+      res = await fetch(apiUrl(`/advisor/conversations/${conversationId}/stream?lastEventId=-1`), {
         method: 'GET',
         headers: {
           Accept: 'text/event-stream',

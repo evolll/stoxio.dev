@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Collects US company filings from SEC EDGAR as news items — the authoritative source for material
+ * Collects US company filings from SEC EDGAR as news items: the authoritative source for material
  * corporate events (8-K), annual and quarterly reports (10-K/10-Q).
  *
  * This is a per-symbol source: a ticker is resolved to a CIK via [SecTickerCikResolver], then the

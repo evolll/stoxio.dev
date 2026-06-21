@@ -2,9 +2,11 @@
 export default {
   app: {
     name: 'Stoxio',
-    tagline: 'Your retail-investing advisor',
+    tagline: 'Your investing advisor',
+    disclaimer: 'Stoxio provides information only, not financial advice.',
+    footerCopyright: 'Copyright (C) {year} ',
+    footerRights: 'All rights reserved.',
   },
-  // Document titles per route, suffixed with the app name (see router afterEach).
   route: {
     agent: 'Chat',
     tasks: 'Tasks',
@@ -245,6 +247,11 @@ export default {
     title: 'Advisor',
     askAdvisor: 'Ask your advisor',
     tryExample: 'Try: "How is AAPL doing this month?"',
+    quickPrompts: {
+      aapl: 'How is AAPL doing?',
+      portfolio: 'Show my portfolio P/L',
+      movers: "What are today's movers?",
+    },
     inputPlaceholder: 'Ask about a stock or your portfolio...',
     send: 'Send',
     stop: 'Stop generating',
@@ -287,6 +294,7 @@ export default {
     thinking: 'Thinking',
     thoughtFor: 'Thought process',
     usingTools: 'Working...',
+    processSummaryNone: 'Thought',
     processSummary: 'Thought · {n} tool call(s)',
     editMessage: 'Edit message',
     saveAndResend: 'Save & resend',
@@ -330,6 +338,7 @@ export default {
     },
   },
   model: {
+    selectorLabel: 'Model',
     tierFree: 'Fast',
     tierStandard: 'Standard',
     tierPro: 'Pro',
@@ -435,7 +444,6 @@ export default {
     save: 'Save',
     saved: 'Saved',
     saveFailed: 'Save failed',
-    loadFailed: 'Load failed',
     announcement: {
       create: 'New announcement',
       createTitle: 'New announcement',

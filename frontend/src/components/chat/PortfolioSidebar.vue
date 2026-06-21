@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onMounted, ref} from 'vue'
+import {onActivated, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
 import {marketApi, portfolioApi} from '@/lib/services'
@@ -18,7 +18,8 @@ const watchlistItems = ref<WatchlistItem[]>([])
 const watchlistQuotes = ref<Map<string, Quote>>(new Map())
 const contextLoading = ref(true)
 
-onMounted(async () => {
+async function loadContext() {
+  contextLoading.value = true
   try {
     const [s, p, w] = await Promise.all([
       portfolioApi.summary(),
@@ -46,7 +47,10 @@ onMounted(async () => {
   } finally {
     contextLoading.value = false
   }
-})
+}
+
+onMounted(loadContext)
+onActivated(loadContext)
 </script>
 
 <template>

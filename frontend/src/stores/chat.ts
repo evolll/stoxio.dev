@@ -11,6 +11,11 @@ const CHANNEL_NAME = 'stoxio_chat_sync'
 // stream started elsewhere. It means "this tab's own stream is in progress for this id", which is
 // different from conversationId (intentionally not persisted, to avoid silently continuing an old chat).
 const ACTIVE_STREAM_KEY = 'stoxio_active_stream'
+const TIER_ORDER: Record<string, number> = {
+  FREE: 0,
+  STANDARD: 1,
+  PRO: 2,
+}
 
 /**
  * Global chat store. Entering the chat view always starts a fresh conversation, so the
@@ -83,8 +88,26 @@ export const useChatStore = defineStore('chat', () => {
     // (for example a logout/login cycle in the same page session).
     userEventStream.start()
     // Fetch the tier list once so the selector and context-usage bar have the context windows.
+    loadTiers()
+  }
+
+  function setTiers(list: ModelTier[] | null | undefined) {
+    tiers.value = [...(list ?? [])].sort((a, b) => {
+      const aRank = TIER_ORDER[a.tier] ?? Number.MAX_SAFE_INTEGER
+      const bRank = TIER_ORDER[b.tier] ?? Number.MAX_SAFE_INTEGER
+      if (aRank !== bRank) {
+        return aRank - bRank
+      }
+      return a.tier.localeCompare(b.tier)
+    })
+    if (tiers.value.length > 0 && !tiers.value.some((item) => item.tier === tier.value)) {
+      tier.value = tiers.value[0].tier
+    }
+  }
+
+  function loadTiers() {
     if (tiers.value.length === 0) {
-      advisorApi.models().then((list) => { tiers.value = list }).catch(() => { /* non-critical */ })
+      advisorApi.models().then(setTiers).catch(() => { /* non-critical */ })
     }
   }
 
@@ -178,6 +201,8 @@ export const useChatStore = defineStore('chat', () => {
     pendingContext,
     bindGeneratingStatus,
     unbindGeneratingStatus,
+    setTiers,
+    loadTiers,
     setContextTokens,
     submit,
     consumePending,

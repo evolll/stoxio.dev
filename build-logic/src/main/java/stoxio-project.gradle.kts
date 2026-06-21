@@ -1,5 +1,5 @@
 group = "com.lamprism.stoxio"
-version = "2.0.0-SNAPSHOT"
+version = "0.1.0"
 
 val ci: Boolean = "true".equals(System.getProperty("ci"), ignoreCase = true) ||
         "true".equals(System.getenv("CI"), ignoreCase = true)

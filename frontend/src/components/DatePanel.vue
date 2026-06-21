@@ -250,7 +250,7 @@ function formatIso(d: Date): string {
           class="cell-hover relative flex flex-col items-center justify-center rounded-md px-0.5 py-2"
           :class="[
             cell.inMonth ? (dayCellClass ? dayCellClass(cell.date) : '') : 'opacity-30 pointer-events-none',
-            selectedDate === cell.date ? 'bg-primary text-primary-foreground' : '',
+            selectedDate === cell.date ? 'bg-primary/80 text-primary-foreground [&_span]:text-primary-foreground' : '',
           ]"
           :disabled="!cell.inMonth"
           @click="onDayClick(cell)"

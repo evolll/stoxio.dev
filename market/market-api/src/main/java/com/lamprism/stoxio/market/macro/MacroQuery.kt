@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.macro
 
 /**
- * Read-side macro-economic data API consumed by the REST layer and the agent tools.
+ * Read-side macroeconomic data API consumed by the REST layer and the agent tools.
  *
  * Reads come from persisted data rather than upstream sources so that callers stay fast and are
  * insulated from upstream outages; collection into storage is a separate concern.

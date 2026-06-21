@@ -22,7 +22,7 @@ import java.time.LocalDate
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for a macro-economic data observation. Maps to table macro_data, with a unique
+ * Persistent storage for a macroeconomic data observation. Maps to table macro_data, with a unique
  * constraint on (indicator, region, data_date) so re-collecting an observation overwrites it rather
  * than duplicating, and an index on (indicator, region) for the latest-value lookup.
  *

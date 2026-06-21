@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
 /**
- * REST client for the EastMoney datacenter macro-economic data API.
+ * REST client for the EastMoney datacenter macroeconomic data API.
  *
  * The datacenter-web endpoint returns paginated JSON reports for indicators like GDP, CPI, PPI,
  * PMI, M2 and LPR. Each report is identified by a reportName and returns an array of data rows
@@ -18,7 +18,7 @@ class EastMoneyMacroClient(
 ) {
 
     /**
-     * Fetches one page of macro-economic data for the given report.
+     * Fetches one page of macroeconomic data for the given report.
      *
      * @param reportName the EastMoney report identifier, e.g. "RPT_ECONOMY_GDP"
      * @param pageSize maximum rows per page

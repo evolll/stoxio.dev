@@ -44,9 +44,11 @@ export interface ConversationView {
 export interface ContentBlock {
   type: 'text' | 'thinking' | 'tool_call' | 'tool_result'
   text?: string
+  toolCallId?: string
   toolName?: string
   toolArgs?: string
   toolResult?: string
+  isError?: boolean
 }
 
 export interface ChatMessageContent {

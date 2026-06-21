@@ -9,7 +9,7 @@
 //   editing a message branches it (ChatGPT-style ‹1/2›) instead of discarding the old answer. Only
 //   the active version of each turn is rendered. The backend conversation memory stays linear — a
 //   branch is a client-side record, and a reload keeps only whatever the server stored last.
-import {computed, nextTick, onActivated, onMounted, ref, watch} from 'vue'
+import {computed, nextTick, onActivated, onMounted, ref, watch, watchEffect} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {advisorApi} from '@/lib/services'
@@ -106,11 +106,22 @@ let stopping = false
 // Index of the turn currently being edited, and its working text. -1 = not editing.
 const editingTurn = ref(-1)
 const editingText = ref('')
+let activeTitleHint: string | null = null
+
+const TITLE_HINT_MAX_LENGTH = 36
+const TITLE_REFRESH_DELAYS = [800, 1800, 3500, 6500, 10000, 15000]
 
 const hasMessages = computed(() => turns.value.length > 0)
-const lastConversation = computed<ConversationView | null>(
-  () => historyRef.value?.lastConversation ?? null,
-)
+
+// Cached — never resets to null so the continue-conversation button doesn't flicker
+// during sidebar collapse/expand transitions (historyRef briefly unmounts).
+const lastConversation = ref<ConversationView | null>(null)
+watchEffect(() => {
+  const lc = historyRef.value?.lastConversation ?? null
+  if (lc) {
+    lastConversation.value = lc
+  }
+})
 
 // The active version of a turn (the one rendered / appended to while streaming).
 function activeVersion(turn: Turn): TurnVersion {
@@ -465,6 +476,28 @@ function rollbackLastTurn() {
   }
 }
 
+function titleHintFromQuestion(question: string): string {
+  const title = question
+    .split('\n')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ')
+  if (title.length <= TITLE_HINT_MAX_LENGTH) {
+    return title
+  }
+  return `${title.slice(0, TITLE_HINT_MAX_LENGTH).trim()}...`
+}
+
+function scheduleTitleRefresh(conversationId: string) {
+  for (const delay of TITLE_REFRESH_DELAYS) {
+    window.setTimeout(() => {
+      if (chat.conversationId === conversationId) {
+        historyRef.value?.load({ silent: true })
+      }
+    }, delay)
+  }
+}
+
 // ── Editing & version switching ──
 
 function startEdit(turnIndex: number) {
@@ -552,16 +585,29 @@ async function send(question?: string, context?: string) {
       return
   }
   const wasNewConversation = !chat.conversationId
+  const titleHint = wasNewConversation ? titleHintFromQuestion(q) : null
+  if (titleHint) {
+    activeTitleHint = titleHint
+  }
   input.value = ''
   turns.value.push({ versions: [{ userText: q, userContext: context || undefined, response: [] }], active: 0 })
-  await runGeneration(q, context, true)
+  try {
+    await runGeneration(q, context, true)
+  } finally {
+    if (activeTitleHint === titleHint) {
+      activeTitleHint = null
+    }
+  }
   // Reload so the freshly sent turn (and its answer) pick up their server ids, enabling later edits
   // and version switches on this turn.
   await reloadTree()
   // A new conversation's title is generated asynchronously server-side from this first exchange;
   // refresh the history list shortly after so the generated title appears without a manual reload.
-  if (wasNewConversation) {
-    setTimeout(() => historyRef.value?.load(), 2500)
+  if (wasNewConversation && chat.conversationId) {
+    if (titleHint) {
+      historyRef.value?.applyTitleHint(chat.conversationId, titleHint)
+    }
+    scheduleTitleRefresh(chat.conversationId)
   }
 }
 
@@ -617,7 +663,10 @@ function streamCallbacks() {
       chat.conversationId = id
       // Remember the in-flight stream so a full-page refresh can reconnect to it.
       chat.markActiveStream(id)
-      historyRef.value?.load()
+      if (activeTitleHint) {
+        historyRef.value?.applyTitleHint(id, activeTitleHint)
+      }
+      historyRef.value?.load({ silent: true })
     },
     onUsage(usage: TokenUsage) {
       // The just-completed turn's input tokens are the conversation's current context usage.
@@ -831,37 +880,29 @@ onActivated(() => {
 
     <!-- Main: three-column (history | chat | portfolio) -->
     <div class="flex min-h-0 flex-1">
-      <!-- Left: mode switch (Chat | Tasks) + conversation history (hidden on mobile) -->
-      <Transition name="sidebar-slide" mode="out-in">
-        <div v-if="showHistory" key="expanded" class="hidden flex-col md:flex">
-          <div class="px-2 pt-3">
-            <SidebarModeSwitch />
-          </div>
-          <ConversationList
-            ref="historyRef"
-            class="flex-1"
-            :collapsed="!showHistory"
-            :active-id="chat.conversationId"
-            :generating-ids="chat.generatingIds"
-            @select="selectConversation"
-            @new-chat="newChat"
-            @toggle="showHistory = !showHistory"
-            @deleted="onConversationDeleted"
-          />
+      <!-- Left: mode switch (Chat | Tasks) + conversation history (hidden on mobile).
+           Stable outer container with a smooth width transition — a single ConversationList
+           instance handles its own collapsed/expanded fade internally, so the center column
+           never jumps during sidebar toggle. -->
+      <div
+        class="hidden shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30 transition-[width] duration-300 ease-in-out md:flex"
+        :style="{ width: showHistory ? '16rem' : '2.5rem' }"
+      >
+        <div v-if="showHistory" class="shrink-0 px-2 pt-3">
+          <SidebarModeSwitch />
         </div>
-        <div v-else key="collapsed" class="hidden md:flex">
-          <ConversationList
-            ref="historyRef"
-            :collapsed="!showHistory"
-            :active-id="chat.conversationId"
-            :generating-ids="chat.generatingIds"
-            @select="selectConversation"
-            @new-chat="newChat"
-            @toggle="showHistory = !showHistory"
-            @deleted="onConversationDeleted"
-          />
-        </div>
-      </Transition>
+        <ConversationList
+          ref="historyRef"
+          class="min-h-0 flex-1"
+          :collapsed="!showHistory"
+          :active-id="chat.conversationId"
+          :generating-ids="chat.generatingIds"
+          @select="selectConversation"
+          @new-chat="newChat"
+          @toggle="showHistory = !showHistory"
+          @deleted="onConversationDeleted"
+        />
+      </div>
 
       <!-- Center: Agent conversation -->
       <div ref="scrollEl" class="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-4 md:px-12 lg:px-16" @scroll="onScroll">

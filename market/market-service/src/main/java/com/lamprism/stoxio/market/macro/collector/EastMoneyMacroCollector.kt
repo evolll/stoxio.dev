@@ -11,7 +11,7 @@ import com.lamprism.stoxio.market.macro.MacroRegion
 import org.springframework.stereotype.Service
 
 /**
- * Collects Chinese macro-economic data from EastMoney's datacenter API.
+ * Collects Chinese macroeconomic data from EastMoney's datacenter API.
  *
  * Serves [MacroRegion.CN] only. The China-specific mapping that used to live on the indicator enum —
  * the EastMoney report name, the value column to read, and the display unit — lives here as an

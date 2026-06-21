@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.news.schedule
 
-import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollection
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
@@ -19,23 +18,16 @@ import org.springframework.stereotype.Service
  */
 @Service
 class NewsCollectScheduler(
-    private val newsCollection: NewsCollection,
-    private val configProvider: ConfigProvider,
-    private val newsConfigKeys: NewsConfigKeys,
+    private val newsCollection: NewsCollection
 ) {
 
     private val logger = LoggerFactory.getLogger(NewsCollectScheduler::class.java)
 
-    // Deliberately NOT @Transactional: collectCategory fetches from every supporting source (blocking
-    // upstream calls), so one transaction around the whole run would pin a JDBC connection for its
-    // entire duration. The actual write path (NewsIngestionImpl.ingest) is itself @Transactional at the
-    // right granularity. Mirrors MarketCollectScheduler.
-    @Scheduled(cron = "\${market.news.collect.cron:0 */30 * * * ?}")
+    @Scheduled(cron = "0 */30 * * * ?")
     fun collect() {
-        val configured = configProvider[newsConfigKeys.categories, NewsConfigKeys.DEFAULT_CATEGORIES]
         IsolatedCollection.forEachIsolated(
             logger = logger,
-            items = configured,
+            items = CATEGORIES,
             label = { name -> "news category $name" },
         ) { name ->
             val category = resolve(name)
@@ -54,5 +46,7 @@ class NewsCollectScheduler(
 
     companion object {
         private const val DEFAULT_LIMIT = 20
+
+        private val CATEGORIES: Set<String> = NewsCategory.entries.map { it.name }.toSet()
     }
 }

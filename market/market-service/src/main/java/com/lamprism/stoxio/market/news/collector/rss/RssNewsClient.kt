@@ -8,6 +8,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 /**
  * REST client for plain RSS/Atom feeds served by the major financial outlets (CNBC, MarketWatch,
@@ -39,7 +40,7 @@ class RssNewsClient(
                 restClient.get()
                     .uri(URI(feedUrl))
                     .retrieve()
-                    .body(String::class.java)
+                    .body<String>()
             }.getOrNull()
         } ?: return null
         return runCatching { Jsoup.parse(xml, feedUrl, Parser.xmlParser()) }.getOrNull()
@@ -64,7 +65,7 @@ class RssNewsClient(
                 restClient.get()
                     .uri(URI(url))
                     .retrieve()
-                    .body(String::class.java)
+                    .body<String>()
             }.getOrNull()
         } ?: return null
         return extractContent(html, url)

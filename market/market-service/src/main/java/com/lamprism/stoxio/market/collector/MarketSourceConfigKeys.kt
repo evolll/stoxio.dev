@@ -58,7 +58,7 @@ class MarketSourceConfigKeys : ConfigSpecificationSupplier {
     val fredApiKey: AttributedConfigSpecification<String, String> =
         ConfigSpecificationBuilder(ConfigKey.ofString(FRED_API_KEY))
             .defaultValue(DEFAULT_BLANK)
-            .description("FRED API key; blank disables the US macro-economic source")
+            .description("FRED API key; blank disables the US macroeconomic source")
             .build()
 
     override val specifications: List<AttributedConfigSpecification<*, *>>

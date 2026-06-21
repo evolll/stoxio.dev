@@ -10,7 +10,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /**
- * Translates EastMoney datacenter macro-economic JSON into [MacroDataPoint] domain objects.
+ * Translates EastMoney datacenter macroeconomic JSON into [MacroDataPoint] domain objects.
  *
  * The response envelope wraps data in result.data[], where each element contains a REPORT_DATE
  * and indicator-specific value columns. Different indicators use different column names for the
@@ -29,7 +29,7 @@ class EastMoneyMacroParser(
 ) {
 
     /**
-     * Parses a macro-economic report response into [MacroDataPoint]s for [indicator], reading the
+     * Parses a macroeconomic report response into [MacroDataPoint]s for [indicator], reading the
      * primary value from [valueColumn] and tagging each point with [unit].
      */
     fun parse(body: String, indicator: MacroIndicator, valueColumn: String, unit: String): List<MacroDataPoint> {

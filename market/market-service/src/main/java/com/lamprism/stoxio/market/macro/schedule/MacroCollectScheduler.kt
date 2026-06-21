@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.macro.schedule
 
-import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
@@ -13,13 +12,10 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
- * Periodically refreshes stored macro-economic data for every configured region and indicator.
+ * Periodically refreshes stored macroeconomic data for every configured region and indicator.
  *
  * Each (region, indicator) pair is routed through [MacroCollectorRegistry] to the source that serves
- * it (EastMoney for China, FRED for the United States); pairs no source supports are skipped. The
- * collectors are pure fetchers, so the scheduler owns persistence — it generates the resource id and
- * stores idempotently. Region and indicator sets are read at run time so a config change takes
- * effect without a redeploy.
+ * it (EastMoney for China, FRED for the United States); pairs no source supports are skipped. 
  *
  * @author RollW
  */
@@ -27,8 +23,6 @@ import org.springframework.stereotype.Service
 class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
-    private val configProvider: ConfigProvider,
-    private val macroConfigKeys: MacroConfigKeys,
 ) {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
@@ -36,13 +30,11 @@ class MacroCollectScheduler(
     // Deliberately NOT @Transactional: it makes blocking upstream calls (collector.fetch) for every
     // region/indicator pair, so one transaction around the whole run would pin a JDBC connection for
     // its entire duration. Each store() save commits on its own. Mirrors MarketCollectScheduler.
-    @Scheduled(cron = "\${market.macro.collect.cron:0 0 6 * * ?}")
+    @Scheduled(cron = "0 0 6 * * ?")
     fun collect() {
-        val regions = configProvider[macroConfigKeys.regions, MacroConfigKeys.DEFAULT_REGIONS]
-            .mapNotNull { resolveRegion(it) }
-        val indicators = configProvider[macroConfigKeys.enabledIndicators, MacroConfigKeys.DEFAULT_INDICATORS]
-            .mapNotNull { resolveIndicator(it) }
-        val pairs = regions.flatMap { region -> indicators.map { region to it } }
+        val pairs = DEFAULT_REGIONS.flatMap { region ->
+            DEFAULT_INDICATORS.map { region to it }
+        }
         IsolatedCollection.forEachIsolated(
             logger = logger,
             items = pairs,
@@ -62,17 +54,8 @@ class MacroCollectScheduler(
         macroDataRepository.saveMacroData(point.toEntity())
     }
 
-    private fun resolveRegion(name: String): MacroRegion? =
-        runCatching { MacroRegion.valueOf(name.trim().uppercase()) }
-            .getOrElse {
-                logger.warn("Ignoring unknown macro region {}", name)
-                null
-            }
-
-    private fun resolveIndicator(name: String): MacroIndicator? =
-        runCatching { MacroIndicator.valueOf(name.trim().uppercase()) }
-            .getOrElse {
-                logger.warn("Ignoring unknown macro indicator {}", name)
-                null
-            }
+    companion object {
+        private val DEFAULT_REGIONS = MacroRegion.entries
+        private val DEFAULT_INDICATORS = MacroIndicator.entries
+    }
 }

@@ -7,7 +7,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * Web-layer projection for a macro-economic data point. Provides a stable API contract independent
+ * Web-layer projection for a macroeconomic data point. Provides a stable API contract independent
  * of service-layer changes.
  *
  * @author RollW

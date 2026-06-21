@@ -22,7 +22,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import {Badge} from '@/components/ui/badge'
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
 import {splitInstrumentId} from '@/lib/instrument'
 
@@ -196,26 +195,17 @@ onMounted(load)
       </div>
 
       <template v-else>
-        <!-- Action bar: top-right actions (watchlist). The AI-analysis entry moved to the global
-             Ask bar (context-aware); the title row stays clean with just code + type. -->
-        <div class="mb-4 flex items-center justify-end">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button variant="outline" size="sm" :disabled="watchSaved" @click="addWatch">
-                <Star class="size-4" :class="{ 'fill-primary text-primary': watchSaved }" />
-                {{ watchSaved ? t('instrument.watching') : t('instrument.addToWatchlist') }}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ watchSaved ? t('instrument.watching') : t('instrument.addToWatchlist') }}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-
         <!-- ═══ Centered hero ═══ -->
         <div class="mb-8 text-center">
           <div class="flex items-center justify-center gap-2">
             <h1 class="font-display text-3xl font-bold tracking-tight text-foreground">{{ splitInstrumentId(instrumentId).code }}</h1>
+            <button
+              class="-ml-1 flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+              :class="{ 'text-primary': watchSaved }"
+              @click="addWatch"
+            >
+              <Star class="size-5" :class="{ 'fill-primary text-primary': watchSaved }" />
+            </button>
             <Badge v-if="splitInstrumentId(instrumentId).type" variant="secondary" class="text-xs">{{ splitInstrumentId(instrumentId).type }}</Badge>
           </div>
           <p class="mt-1 text-base text-muted-foreground">{{ displayName }}</p>

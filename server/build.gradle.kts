@@ -51,6 +51,12 @@ val pnpmCommand = if (System.getProperty("os.name").lowercase().contains("win"))
     "pnpm"
 }
 val emailTemplatesProjectDir = rootProject.layout.projectDirectory.dir("email-templates").asFile
+val buildFrontend = providers.gradleProperty("buildFrontend")
+    .map { it.toBoolean() }
+    .orElse(false)
+    .get()
+val frontendDistDir = rootProject.layout.projectDirectory.dir("frontend/dist")
+val copyPackagedFrontendResources = buildFrontend || frontendDistDir.asFile.exists()
 val pnpmAvailable = try {
     providers.exec {
         commandLine(pnpmCommand, "--version")
@@ -93,6 +99,28 @@ tasks.register<Exec>("buildEmailTemplates") {
     outputs.dir(layout.projectDirectory.dir("src/main/resources/email_templates"))
 }
 
+tasks.register<Sync>("copyFrontendResources") {
+    group = "build"
+    description = "Copies the frontend build output into packaged backend resources."
+    if (buildFrontend) {
+        dependsOn(rootProject.tasks.named("buildFrontend"))
+    }
+
+    from(frontendDistDir)
+    into(layout.buildDirectory.dir("generated/resources/assets"))
+    includeEmptyDirs = false
+    enabled = copyPackagedFrontendResources
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir(layout.buildDirectory.dir("generated/resources"))
+        }
+    }
+}
+
 tasks.named("processResources") {
     dependsOn("buildEmailTemplates")
+    dependsOn("copyFrontendResources")
 }

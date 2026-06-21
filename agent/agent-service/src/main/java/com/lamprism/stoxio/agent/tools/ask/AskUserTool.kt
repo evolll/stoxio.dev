@@ -11,11 +11,10 @@ import org.springframework.stereotype.Component
  * Strong typing on purpose: [questions] contains [AskQuestion] values, so langchain4j reflects a
  * precise JSON schema and the model fills structured fields instead of hand-writing JSON.
  *
- * The method body is never executed. The call is intercepted in [com.lamprism.stoxio.agent.service]'s
- * streaming pipeline at the beforeToolExecution checkpoint, which emits the question to the client and
- * unwinds the tool-calling loop (so the model cannot continue past the question). The user's answer
- * arrives on a later turn as this call's tool result. The body exists only so the tool is registered
- * and schema-generated; it throws defensively in case it is ever reached.
+ * The method body is never executed. The durable advisor runner intercepts this tool call, persists it
+ * as an unanswered tool call, emits the question batch, and stops the run. The user's answer arrives
+ * later as this call's tool result. The body exists only so the tool is registered and schema-generated;
+ * it throws defensively in case it is ever reached.
  *
  * @author RollW
  */

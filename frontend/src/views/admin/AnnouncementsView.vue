@@ -4,7 +4,6 @@ import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
 import {adminAnnouncementApi} from '@/lib/services'
 import type {AnnouncementType, AnnouncementVisibility, AnnouncementVo} from '@/lib/types'
-import MarkdownText from '@/components/MarkdownText.vue'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
 import {Input} from '@/components/ui/input'
@@ -22,7 +21,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
-import {Checkbox} from '@/components/ui/checkbox'
 import {Loader2, Pencil, Plus, Trash2} from 'lucide-vue-next'
 
 const { t } = useI18n()

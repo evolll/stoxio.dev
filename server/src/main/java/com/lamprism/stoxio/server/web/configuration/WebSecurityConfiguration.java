@@ -81,7 +81,7 @@ public class WebSecurityConfiguration {
                 .requestMatchers("/api/{version}/user/register/**").permitAll()
                 .requestMatchers("/api/{version}/admin/**").hasAnyAuthority("role:ADMIN")
                 .requestMatchers("/api/**").hasAnyAuthority("USER", "role:USER")
-                .anyRequest().hasAnyAuthority("USER", "role:USER")
+                .anyRequest().permitAll()
         );
 
         security.sessionManagement(configurer -> configurer

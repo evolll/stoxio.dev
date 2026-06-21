@@ -6,7 +6,7 @@ import {useI18n} from 'vue-i18n'
 import {ArrowLeft, FileBarChart, Loader2, Search, Send, Square} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {useChatStore} from '@/stores/chat'
-import {advisorApi, marketApi} from '@/lib/services'
+import {marketApi} from '@/lib/services'
 import type {Instrument} from '@/lib/types'
 import {splitInstrumentId} from '@/lib/instrument'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
@@ -34,10 +34,7 @@ const showBanner = computed(() => {
   if (route.meta.public || route.meta.hideShell) {
       return false
   }
-  if (route.path.startsWith('/admin')) {
-      return false
-  }
-  return true
+  return !route.path.startsWith('/admin');
 })
 
 const showNavbar = computed(() => {
@@ -47,10 +44,7 @@ const showNavbar = computed(() => {
   if (route.meta.public || route.meta.hideShell) {
       return false
   }
-  if (route.path.startsWith('/admin')) {
-      return false
-  }
-  return true
+  return !route.path.startsWith('/admin');
 })
 
 const showBackButton = computed(() => {
@@ -63,10 +57,7 @@ const showBackButton = computed(() => {
   if (route.path.startsWith('/admin')) {
       return false
   }
-  if (route.name === 'agent') {
-      return false
-  }
-  return true
+  return route.name !== 'agent';
 })
 
 // -- Ask bar --
@@ -83,11 +74,12 @@ const showAskBar = computed(() => {
   if (route.meta.public || route.meta.hideShell) {
       return false
   }
-  if (route.path.startsWith('/admin')) {
-      return false
-  }
-  return true
+  return !route.path.startsWith('/admin');
 })
+
+const selectedTier = computed(() => chat.tiers.find((item) => item.tier === chat.tier) ?? chat.tiers[0])
+const selectedContextWindow = computed(() => selectedTier.value?.contextWindow ?? 0)
+const copyrightYear = new Date().getFullYear()
 
 // Resizes the textarea to fit its content (capped at ASK_INPUT_MAX_HEIGHT, after which it scrolls).
 // Resetting to 'auto' first lets the box shrink back when text is removed.
@@ -229,9 +221,7 @@ onMounted(() => {
   if (auth.isAuthenticated) {
     notifications.refresh()
     // Load model tiers once so the selector and context ring are always visible.
-    if (chat.tiers.length === 0) {
-      advisorApi.models().then((list) => { chat.tiers = list }).catch(() => { /* non-critical */ })
-    }
+    chat.loadTiers()
   }
 })
 
@@ -282,8 +272,8 @@ function handleKeydown(e: KeyboardEvent) {
     >
       <div class="flex items-stretch gap-2">
         <form
-          class="flex flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur-md transition-shadow"
-          :class="inputFocused ? 'shadow-xl border-primary/30 ring-1 ring-primary/20' : ''"
+          class="flex flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-background/80 px-3 py-1.5 shadow-xl backdrop-blur-xl transition-[border-color,box-shadow,background-color]"
+          :class="inputFocused ? 'border-primary/30 bg-background/90 ring-1 ring-primary/20' : ''"
           @submit.prevent="submitAsk"
         >
           <!-- Context-aware analysis preset -->
@@ -317,7 +307,7 @@ function handleKeydown(e: KeyboardEvent) {
           <!-- Context usage ring -->
           <ContextUsageBar
             :tokens="chat.contextTokens"
-            :context-window="chat.tiers.find(t => t.tier === chat.tier)?.contextWindow ?? 0"
+            :context-window="selectedContextWindow"
             :model="chat.tier"
           />
           <!-- Submit / stop -->
@@ -350,9 +340,19 @@ function handleKeydown(e: KeyboardEvent) {
           <TierSelector class="h-full" />
         </div>
       </div>
-      <p class="mt-1.5 text-center text-[10px] text-muted-foreground">
-        Stoxio provides information only, not financial advice.
-      </p>
+      <footer class="mx-auto mt-2 flex w-fit max-w-full flex-col items-center justify-center gap-1 rounded-2xl bg-background/70 px-3 py-1 text-center text-[10px] text-muted-foreground shadow-lg backdrop-blur-xl sm:flex-row sm:gap-2 sm:rounded-full">
+        <span>{{ t('app.disclaimer') }}</span>
+        <span class="hidden text-muted-foreground/50 sm:inline">/</span>
+        <span>
+          {{ t('app.footerCopyright', { year: copyrightYear }) }}
+          <a
+            href="https://www.lamprism.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:underline"
+          >Lamprism</a>. {{ t('app.footerRights') }}
+        </span>
+      </footer>
     </div>
   </Transition>
 

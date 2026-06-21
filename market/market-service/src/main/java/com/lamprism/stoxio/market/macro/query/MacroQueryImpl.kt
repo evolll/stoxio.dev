@@ -8,7 +8,7 @@ import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
 import org.springframework.stereotype.Service
 
 /**
- * Read-side macro-economic data API backed by persisted data.
+ * Read-side macroeconomic data API backed by persisted data.
  *
  * @author RollW
  */

@@ -15,7 +15,7 @@ data class ChatMessageContent(
     companion object {
 
         fun userText(text: String): ChatMessageContent =
-            ChatMessageContent(listOf(ContentBlock.text(text)))
+            ChatMessageContent(listOf(ContentBlocks.text(text)))
 
         fun assistantBlocks(blocks: List<ContentBlock>): ChatMessageContent =
             ChatMessageContent(blocks)

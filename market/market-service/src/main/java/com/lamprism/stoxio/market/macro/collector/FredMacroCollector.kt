@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /**
- * Collects US macro-economic data from FRED (St. Louis Fed).
+ * Collects US macroeconomic data from FRED (St. Louis Fed).
  *
  * Serves [MacroRegion.US] only. Each conceptual indicator maps to a FRED series id (the US-specific
  * mapping that the region-independent enum no longer carries): INTEREST_RATE is the Federal Funds

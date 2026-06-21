@@ -1,4 +1,5 @@
 import {getStoredToken} from '../api'
+import {apiUrl} from '@/lib/runtimeConfig'
 
 /**
  * A server-pushed event for the current user, discriminated by `type`. Mirrors the backend
@@ -48,7 +49,7 @@ class UserEventStream {
       this.abort = new AbortController()
       try {
         const token = getStoredToken()
-        const res = await fetch('/api/v1/events/stream', {
+        const res = await fetch(apiUrl('/events/stream'), {
           method: 'GET',
           headers: {
             Accept: 'text/event-stream',

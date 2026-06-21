@@ -2,7 +2,7 @@ package com.lamprism.stoxio.agent.schedule.service
 
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
-import com.lamprism.stoxio.agent.history.ContentBlock
+import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelTier
@@ -50,7 +50,7 @@ class HeadlessTaskAgentRunner(
         conversationHistory.appendAssistant(
             conversationId,
             userMessageId,
-            ChatMessageContent.assistantBlocks(listOf(ContentBlock.text(answer))),
+            ChatMessageContent.assistantBlocks(listOf(ContentBlocks.text(answer))),
             ChatMessageMetadata(model = tier.name),
         )
         chatMemoryStore.evict(conversationId)

@@ -34,6 +34,7 @@ const { t } = useI18n()
 
 const loading = ref(true)
 const conversations = ref<ConversationView[]>([])
+const titleHints = ref<Record<string, string>>({})
 
 // Newest by activity (the list is already sorted pinned-first then updatedAt-desc by the server);
 // used by the empty-state "continue last conversation" prompt, which wants the most recent one.
@@ -48,19 +49,75 @@ const renameInput = ref<HTMLInputElement | null>(null)
 
 // -- Delete confirmation --
 const pendingDeleteId = ref<string | null>(null)
-const pendingDeleteTitle = computed(() =>
-  conversations.value.find((c) => c.id === pendingDeleteId.value)?.title || t('chat.untitled'),
-)
+const pendingDeleteTitle = computed(() => {
+  const conversation = conversations.value.find((c) => c.id === pendingDeleteId.value)
+  return conversation ? displayTitle(conversation) : t('chat.untitled')
+})
 
-async function load() {
-  loading.value = true
+interface LoadOptions {
+  silent?: boolean
+}
+
+function displayTitle(conversation: ConversationView): string {
+  const title = conversation.title.trim()
+  return title || titleHints.value[conversation.id] || t('chat.untitled')
+}
+
+function applyTitleHint(id: string, title: string) {
+  const normalized = title.trim()
+  if (!normalized) {
+    return
+  }
+  titleHints.value = { ...titleHints.value, [id]: normalized }
+  const existing = conversations.value.find((conversation) => conversation.id === id)
+  if (existing) {
+    if (!existing.title.trim()) {
+      conversations.value = conversations.value.map((conversation) =>
+        conversation.id === id ? { ...conversation, title: normalized } : conversation,
+      )
+    }
+    return
+  }
+  const now = new Date().toISOString()
+  conversations.value = [
+    {
+      id,
+      userId: 0,
+      title: normalized,
+      createdAt: now,
+      updatedAt: now,
+      pinned: false,
+    },
+    ...conversations.value,
+  ]
+}
+
+async function load(options: LoadOptions = {}) {
+  if (!options.silent) {
+    loading.value = true
+  }
   try {
     const page = await advisorApi.conversations(0, 50)
-    conversations.value = page.content
+    let nextHints = titleHints.value
+    conversations.value = page.content.map((conversation) => {
+      if (conversation.title.trim()) {
+        if (nextHints[conversation.id]) {
+          const copy = { ...nextHints }
+          delete copy[conversation.id]
+          nextHints = copy
+        }
+        return conversation
+      }
+      const hint = nextHints[conversation.id]
+      return hint ? { ...conversation, title: hint } : conversation
+    })
+    titleHints.value = nextHints
   } catch {
     // silently ignore - sidebar is non-critical
   } finally {
-    loading.value = false
+    if (!options.silent) {
+      loading.value = false
+    }
   }
 }
 
@@ -182,21 +239,20 @@ async function confirmDelete() {
 
 onMounted(load)
 
-defineExpose({ load, lastConversation })
+defineExpose({ load, applyTitleHint, lastConversation })
 </script>
 
 <template>
   <div
     v-bind="$attrs"
-    class="flex h-full shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30 transition-[width] duration-300 ease-in-out"
-    :style="{ width: collapsed ? '2.5rem' : '16rem' }"
+    class="flex h-full w-full flex-col overflow-hidden"
   >
     <Transition name="sidebar-fade" mode="out-in">
       <!-- Collapsed: icon buttons -->
       <div
         v-if="collapsed"
         key="collapsed"
-        class="flex w-10 shrink-0 flex-col items-center gap-1 pt-3"
+        class="flex w-full shrink-0 flex-col items-center gap-1 pt-3"
       >
         <button
           class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
@@ -217,7 +273,7 @@ defineExpose({ load, lastConversation })
       </div>
 
       <!-- Expanded: full sidebar content -->
-      <div v-else key="expanded" class="flex w-64 flex-1 flex-col">
+      <div v-else key="expanded" class="flex w-full flex-1 flex-col">
       <!-- Header -->
       <div class="flex items-center justify-between border-b border-border/40 px-3 py-3">
         <div class="flex items-center gap-1.5">
@@ -282,7 +338,7 @@ defineExpose({ load, lastConversation })
                 :class="activeId === c.id ? 'font-medium text-foreground' : 'text-muted-foreground group-hover/item:text-foreground'"
                 @click="emit('select', c.id)"
               >
-                <span class="truncate">{{ c.title || t('chat.untitled') }}</span>
+                <span class="truncate">{{ displayTitle(c) }}</span>
               </button>
               <!-- Generating indicator: shown while this conversation is producing an answer (in any
                    tab or device). Stays visible on hover, alongside the actions menu. -->

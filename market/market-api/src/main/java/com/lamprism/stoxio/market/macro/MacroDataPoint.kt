@@ -4,7 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * A single macro-economic data observation.
+ * A single macroeconomic data observation.
  *
  * @param indicator the macro indicator this point belongs to
  * @param region the economic region this observation is for

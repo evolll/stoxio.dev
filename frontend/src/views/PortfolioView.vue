@@ -17,6 +17,7 @@ import type {
     WatchlistItem
 } from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
@@ -45,10 +46,10 @@ const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
 const loading = ref(true)
 const tradingDay = ref<TradingDay | null>(null)
 const boardRanking = ref<BoardRankingItem[]>([])
+const indexQuotes = ref<IndexQuote[]>([])
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
-  loadCalendar()
 }
 
 async function load() {
@@ -70,29 +71,34 @@ async function load() {
     macroPoints.value = macro ?? []
     tradingDay.value = td
     boardRanking.value = ranking ?? []
-    await loadCalendar()
 
-    const allSymbols = [
-      ...positions.value.map((p) => p.instrumentId),
-      ...watchlistItems.value.map((w) => w.instrumentId),
-    ]
-    const uniqueSymbols = [...new Set(allSymbols)]
+    // Watchlist-only symbols need quotes (positions already carry price data).
+    const watchSymbols = watchlistItems.value.map((w) => w.instrumentId)
+    const posSymbols = positions.value.map((p) => p.instrumentId)
+    const quoteSymbols = watchSymbols.filter((s) => !posSymbols.includes(s))
+    const candleSymbols = [...new Set([...posSymbols, ...watchSymbols])]
 
-    const [quotes, candlesResults] = await Promise.all([
-      Promise.all(uniqueSymbols.map((s) => marketApi.quote(s, prefs.displayCurrency).catch(() => null))),
-      Promise.all(uniqueSymbols.map((s) => marketApi.candles(s, 30).catch(() => []))),
+    const [quotes, candlesResults, ixQuotes] = await Promise.all([
+      quoteSymbols.length
+        ? Promise.all(quoteSymbols.map((s) => marketApi.quote(s, prefs.displayCurrency).catch(() => null)))
+        : Promise.resolve<[]>([]),
+      Promise.all(candleSymbols.map((s) => marketApi.candles(s, 30).catch(() => []))),
+      loadIndexQuotes(),
     ])
 
     const qMap = new Map<string, Quote>()
-    const cMap = new Map<string, Candle[]>()
     quotes.forEach((q, i) => {
       if (q) {
-          qMap.set(uniqueSymbols[i], q)
+          qMap.set(quoteSymbols[i], q)
       }
-      cMap.set(uniqueSymbols[i], candlesResults[i] ?? [])
+    })
+    const cMap = new Map<string, Candle[]>()
+    candleSymbols.forEach((s, i) => {
+      cMap.set(s, candlesResults[i] ?? [])
     })
     watchlistQuotes.value = qMap
     positionCandles.value = cMap
+    indexQuotes.value = ixQuotes
   } catch {
     // Non-fatal
   } finally {
@@ -102,6 +108,23 @@ async function load() {
 
 async function loadCalendar(start?: string, end?: string) {
   calendarEntries.value = await portfolioApi.calendar(calendarPeriod.value, start, end).catch(() => [])
+}
+
+const INDICES = [
+  { id: 'INDEX.CN.000001', labelKey: '上证' },
+  { id: 'INDEX.CN.399001', labelKey: '深证' },
+  { id: 'INDEX.CN.399006', labelKey: '创业板' },
+  { id: 'INDEX.US.DJIA', labelKey: '道琼斯' },
+  { id: 'INDEX.US.NDX', labelKey: '纳斯达克' },
+  { id: 'INDEX.US.SPX', labelKey: '标普500' },
+  { id: 'INDEX.HK.HSI', labelKey: '恒生' },
+]
+
+async function loadIndexQuotes(): Promise<IndexQuote[]> {
+  const quotes = await Promise.all(
+    INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
+  )
+  return INDICES.map((idx, i) => ({ id: idx.id, label: idx.labelKey, quote: quotes[i] }))
 }
 
 function openSymbol(instrumentId: string) {
@@ -206,7 +229,7 @@ onMounted(load)
 
         <!-- Market indices -->
         <div class="mb-8">
-          <IndexBoard />
+          <IndexBoard :quotes="indexQuotes" />
         </div>
 
         <!-- Macro indicators -->

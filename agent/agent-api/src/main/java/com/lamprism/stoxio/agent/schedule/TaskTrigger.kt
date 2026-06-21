@@ -4,10 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 
 /**
- * The firing rule of a [ScheduledAgentTask], stored as one JSON object on the task row. Follows the
- * flat-shape convention used elsewhere (see ContentBlock): a [type] discriminator plus the nullable
- * fields the variant uses, rather than Jackson polymorphic subtyping, so the JSON stays stable and
- * trivially hand-editable.
+ * The firing rule of a [ScheduledAgentTask], stored as one JSON object on the task row. It uses a
+ * compact [type] discriminator plus the fields needed by that variant.
  *
  * Which fields are meaningful depends on [type]:
  * - [TaskTriggerType.ONCE]: [fireAt].

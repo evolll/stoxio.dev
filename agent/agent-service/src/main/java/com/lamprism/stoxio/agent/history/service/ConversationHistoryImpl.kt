@@ -6,9 +6,10 @@ import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.agent.history.ContentBlock
-import com.lamprism.stoxio.agent.history.ContentBlockType
+import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.history.ConversationSummary
+import com.lamprism.stoxio.agent.history.ToolCallContentBlock
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageRepository
 import com.lamprism.stoxio.agent.history.persistence.ConversationEntity
@@ -93,14 +94,14 @@ class ConversationHistoryImpl(
     ): Boolean {
         val row = activeAssistant(conversationId) ?: return false
         val blocks = row.content.blocks.toMutableList()
-        val last = blocks.lastOrNull() ?: return false
-        if (last.type != ContentBlockType.TOOL_CALL || last.toolName != toolName) {
+        val last = blocks.lastOrNull() as? ToolCallContentBlock ?: return false
+        if (last.toolName != toolName) {
             return false
         }
         if (!askIdMatches(last, askId)) {
             return false
         }
-        blocks.add(ContentBlock.toolResult(toolName, toolResult))
+        blocks.add(ContentBlocks.toolResult(last.toolCallId, toolName, toolResult))
         row.content = ChatMessageContent.assistantBlocks(blocks)
         chatMessageRepository.save(row)
         updateConversation(conversationId) { it.updatedAt = Instant.now() }
@@ -113,11 +114,10 @@ class ConversationHistoryImpl(
         blocks: List<ContentBlock>,
         metadata: ChatMessageMetadata?,
     ): Boolean {
-        if (blocks.isEmpty()) {
-            return true
-        }
         val row = activeAssistant(conversationId) ?: return false
-        row.content = ChatMessageContent.assistantBlocks(row.content.blocks + blocks)
+        if (blocks.isNotEmpty()) {
+            row.content = ChatMessageContent.assistantBlocks(row.content.blocks + blocks)
+        }
         row.metadata = metadata ?: row.metadata
         chatMessageRepository.save(row)
         updateConversation(conversationId) { it.updatedAt = Instant.now() }
@@ -258,12 +258,11 @@ class ConversationHistoryImpl(
             .lastOrNull()
             ?.takeIf { it.role == ChatMessageRole.ASSISTANT }
 
-    private fun askIdMatches(block: ContentBlock, askId: String?): Boolean {
+    private fun askIdMatches(block: ToolCallContentBlock, askId: String?): Boolean {
         if (askId.isNullOrBlank()) {
             return true
         }
-        val args = block.toolArgs ?: return false
-        return runCatching { objectMapper.readTree(args).path("askId").asString("") == askId }
+        return runCatching { objectMapper.readTree(block.toolArgs).path("askId").asString("") == askId }
             .getOrDefault(false)
     }
 

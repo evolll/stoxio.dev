@@ -5,7 +5,6 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.TransactionType
 import com.lamprism.stoxio.portfolio.persistence.DailyPnlEntity
-import com.lamprism.stoxio.portfolio.persistence.DailyPnlRepository
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordEntity
 import com.lamprism.stoxio.portfolio.persistence.TransactionRecordRepository
 import java.math.BigDecimal
@@ -13,7 +12,6 @@ import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Asynchronously rebuilds the portfolio_daily_pnl table per instrument from the transaction history.
@@ -29,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Component
 class DailyPnlBackfiller(
-    private val dailyPnlRepository: DailyPnlRepository,
+    private val dailyPnlSeriesWriter: DailyPnlSeriesWriter,
     private val transactionRepository: TransactionRecordRepository,
     private val marketQuery: MarketQuery,
 ) {
@@ -58,8 +56,7 @@ class DailyPnlBackfiller(
      *
      * @param txs all transactions for [userId] and [instrumentId], oldest first
      */
-    @Transactional
-    fun backfillInstrument(userId: Long, instrumentId: InstrumentId, txs: List<TransactionRecordEntity>) {
+    private fun backfillInstrument(userId: Long, instrumentId: InstrumentId, txs: List<TransactionRecordEntity>) {
         if (txs.isEmpty()) {
             return
         }
@@ -85,8 +82,7 @@ class DailyPnlBackfiller(
         val candles = marketQuery.dailyCandles(instrumentId, dayCount)
         val candleMap = candles.associateBy { it.date }
         val tradingDates = candles.map { it.date }.sorted()
-
-        dailyPnlRepository.deleteByUserAndInstrumentFrom(userId, instrumentId, firstTxDate)
+        val rows = ArrayList<DailyPnlEntity>()
 
         var runningQuantity = BigDecimal.ZERO
         var date = firstTxDate
@@ -112,12 +108,13 @@ class DailyPnlBackfiller(
                 entity.profitLoss = profitLoss
                 entity.closeValue = closeValue
                 entity.currency = todayCandle.close.currency
-                dailyPnlRepository.save(entity)
+                rows.add(entity)
             }
 
             date = date.plusDays(1)
         }
 
+        dailyPnlSeriesWriter.replaceFrom(userId, instrumentId, firstTxDate, rows)
         log.info("Backfilled daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstTxDate, today)
     }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Compact index board showing major A-share, US, and HK indices.
 // Fetches quotes in parallel and renders a grid of clickable items.
+// When `quotes` prop is provided, uses it instead of self-fetching.
 import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
@@ -10,8 +11,21 @@ import type {Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 
+export interface IndexQuote {
+  id: string
+  label: string
+  quote: Quote | null
+}
+
 const { t } = useI18n()
 const prefs = usePrefsStore()
+
+const props = withDefaults(
+  defineProps<{
+    quotes?: IndexQuote[]
+  }>(),
+  { quotes: undefined },
+)
 
 const INDICES = [
   { id: 'INDEX.CN.000001', label: '上证' },
@@ -23,30 +37,40 @@ const INDICES = [
   { id: 'INDEX.HK.HSI', label: '恒生' },
 ]
 
-interface IndexItem {
-  id: string
-  label: string
-  quote: Quote | null
-}
-
-const items = ref<IndexItem[]>([])
+const items = ref<IndexQuote[]>([])
 const loading = ref(true)
 
 async function load() {
+  if (props.quotes) {
+    items.value = props.quotes
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     const quotes = await Promise.all(
       INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
     )
-    items.value = INDICES.map((idx, i) => ({ ...idx, quote: quotes[i] }))
+    items.value = INDICES.map((idx, i) => ({ id: idx.id, label: idx.label, quote: quotes[i] }))
   } finally {
     loading.value = false
   }
 }
 
 onMounted(load)
-// Indices keep their native currency on display, but re-fetch on currency change for consistency.
-watch(() => prefs.displayCurrency, load)
+
+watch(() => props.quotes, (q) => {
+  if (q) {
+    items.value = q
+    loading.value = false
+  }
+}, { immediate: true })
+
+watch(() => prefs.displayCurrency, () => {
+  if (!props.quotes) {
+    load()
+  }
+})
 </script>
 
 <template>

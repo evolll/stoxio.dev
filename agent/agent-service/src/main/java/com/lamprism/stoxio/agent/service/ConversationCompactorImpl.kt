@@ -2,7 +2,7 @@ package com.lamprism.stoxio.agent.service
 
 import com.lamprism.stoxio.agent.config.DynamicChatModel
 import com.lamprism.stoxio.agent.history.ChatMessageRole
-import com.lamprism.stoxio.agent.history.ContentBlockType
+import com.lamprism.stoxio.agent.history.TextContentBlock
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageRepository
 import com.lamprism.stoxio.agent.history.persistence.ConversationSummaryEntity
@@ -233,8 +233,9 @@ open class ConversationCompactorImpl(
         rows.joinToString("\n\n") { row ->
             val speaker = if (row.role == ChatMessageRole.USER) "User" else "Assistant"
             val text = row.content.blocks
-                .filter { it.type == ContentBlockType.TEXT && !it.text.isNullOrBlank() }
-                .joinToString("") { it.text.orEmpty() }
+                .filterIsInstance<TextContentBlock>()
+                .filter { it.text.isNotBlank() }
+                .joinToString("") { it.text }
             "$speaker:\n$text"
         }
 

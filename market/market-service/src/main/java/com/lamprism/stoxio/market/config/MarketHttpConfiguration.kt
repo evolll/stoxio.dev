@@ -27,7 +27,7 @@ import org.springframework.web.client.RestClient
  */
 @Configuration
 class MarketHttpConfiguration(
-    private val configProvider: ConfigProvider,
+    private val configProvider: ConfigProvider
 ) {
 
     private val log = LoggerFactory.getLogger(MarketHttpConfiguration::class.java)
@@ -54,6 +54,7 @@ class MarketHttpConfiguration(
         val httpClient = HttpClients.custom()
             .setConnectionManager(connManager)
             .setDefaultCookieStore(eastMoneyCookieStore)
+            .setRoutePlanner(ConfiguredProxyRoutePlanner(configProvider))
             .setDefaultRequestConfig(
                 RequestConfig.custom()
                     .setConnectionRequestTimeout(Timeout.ofSeconds(10))

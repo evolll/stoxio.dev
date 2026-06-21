@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.schedule
 
 import com.lamprism.stoxio.market.Candle
-import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
@@ -52,7 +52,7 @@ class MarketCollectScheduler(
      * the whole run would stay open for its entire duration. Each repository save commits on its own
      * (Spring Data default), so the network work stays outside any transaction.
      */
-    @Scheduled(cron = "\${market.collect.cron:0 0 9 * * ?}")
+    @Scheduled(cron = "0 0 9 * * ?")
     fun collect() {
         val instruments = instrumentRepository.findWatched()
             .map { it.code }

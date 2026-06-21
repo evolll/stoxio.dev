@@ -11,6 +11,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -19,9 +20,9 @@ import tools.jackson.databind.ObjectMapper
  * Collects global news from the GDELT DOC 2.0 search API.
  *
  * GDELT is keyless and broad: a free-text query covers per-symbol news (the company name) and macro
- * topics. The feed gives only a headline, URL and source domain — there is no body — so the headline
- * is stored as both title and content; a follow-up article fetch is intentionally skipped to respect
- * GDELT's tight rate limit (the client already paces at one request per 5 seconds).
+ * topics. Search results are scoped to English and Chinese via `sourcelang` filter. The feed gives
+ * only a headline, URL and source domain — the full article body is fetched from the linked page
+ * on demand.
  *
  * Parsing is defensive: an article without a title or URL is skipped, and an unreadable body yields
  * an empty list. The collector stands down when the overseas master switch is off.
@@ -64,7 +65,9 @@ class GdeltNewsCollector(
         if (!articles.isArray) {
             return emptyList()
         }
-        return articles.mapNotNull { node -> parseArticle(node, category, symbol) }.take(safeLimit)
+        return articles.mapNotNull { node -> parseArticle(node, category, symbol) }
+            .take(safeLimit)
+            .map { enrichContent(it) }
     }
 
     private fun parseArticle(node: JsonNode, category: NewsCategory, symbol: String?): MarketNews? {
@@ -80,8 +83,9 @@ class GdeltNewsCollector(
             symbol = symbol,
             title = title,
             summary = summarize(title),
-            // GDELT returns no body, so the headline stands in as content; the URL links to the full
-            // article and the source domain identifies the publisher.
+            // GDELT returns no body in its search response; the headline stands in as initial
+            // content and is overwritten with the full article body by enrichContent when the
+            // linked page fetch succeeds.
             content = title,
             source = if (domain.isEmpty()) SOURCE_NAME else "$SOURCE_NAME/$domain",
             url = url,
@@ -118,11 +122,23 @@ class GdeltNewsCollector(
         else -> "financial markets"
     }
 
+    private fun enrichContent(news: MarketNews): MarketNews {
+        val url = news.url ?: return news
+        val fullContent = runCatching { client.fetchArticleContent(url) }
+            .onFailure { e -> logger.debug("GDELT article fetch failed for {}: {}", url, e.message) }
+            .getOrNull()
+        if (fullContent.isNullOrEmpty()) {
+            return news
+        }
+        return news.copy(content = fullContent)
+    }
+
     private fun isEnabled(): Boolean {
         return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
     companion object {
+        private val logger = LoggerFactory.getLogger(GdeltNewsCollector::class.java)
         private const val SOURCE_NAME = "gdelt"
         private const val MAX_ITEMS = 75
         private const val SUMMARY_MAX_CHARS = 120

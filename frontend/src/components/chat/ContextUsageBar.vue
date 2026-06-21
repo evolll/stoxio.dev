@@ -43,11 +43,13 @@ function compact(n: number): string {
 }
 
 const tooltipLabel = computed(() => {
+  if (props.contextWindow <= 0) {
+    return t('chat.noContextUsage', { total: '--' })
+  }
   if (props.tokens == null) {
     return t('chat.noContextUsage', { total: compact(props.contextWindow) })
   }
   return t('chat.contextUsage', { used: props.tokens, total: props.contextWindow })
-    + (props.model ? ` · ${props.model}` : '')
 })
 </script>
 
@@ -60,6 +62,7 @@ const tooltipLabel = computed(() => {
         :size="18"
         :stroke-width="2"
         :class="indicatorColor"
+        :aria-label="tooltipLabel"
       />
     </TooltipTrigger>
     <TooltipContent>

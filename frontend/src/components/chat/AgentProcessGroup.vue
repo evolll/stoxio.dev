@@ -48,9 +48,11 @@ const toolCount = computed(
   () => props.steps.filter((s) => s.type === 'tool').length,
 )
 
-const summary = computed(() =>
-  props.running ? t('chat.usingTools') : t('chat.processSummary', { n: toolCount.value }),
-)
+const summary = computed(() => {
+  if (props.running) return t('chat.usingTools')
+  const n = toolCount.value
+  return n > 0 ? t('chat.processSummary', { n }) : t('chat.processSummaryNone')
+})
 </script>
 
 <template>

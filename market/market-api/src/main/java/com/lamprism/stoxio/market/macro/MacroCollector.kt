@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.macro
 
 /**
- * Service provider interface for fetching macro-economic data from one upstream source.
+ * Service provider interface for fetching macroeconomic data from one upstream source.
  *
  * Mirrors the news and market-data collector seams: each implementation talks to one concrete
  * upstream for one region (EastMoney for China, FRED for the United States) and advertises which

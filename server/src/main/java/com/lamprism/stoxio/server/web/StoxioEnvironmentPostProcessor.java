@@ -21,6 +21,9 @@ import com.lamprism.stoxio.config.ConfigReader;
 import com.lamprism.stoxio.config.layered.CombinedConfigProvider;
 import com.lamprism.stoxio.config.source.EnvironmentConfigReader;
 import com.lamprism.stoxio.config.source.TomlConfigReader;
+import com.lamprism.stoxio.server.logging.FileCommonStructuredLogFormatter;
+import com.lamprism.stoxio.server.logging.JsonStructuredLogFormatter;
+import com.lamprism.stoxio.server.logging.LoggingConfigKeys;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +42,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Spring {@link org.springframework.boot.EnvironmentPostProcessor} that loads TOML configuration
@@ -76,36 +81,50 @@ public class StoxioEnvironmentPostProcessor implements EnvironmentPostProcessor,
     private void setPropertiesNeedsInStartup(Map<String, Object> properties, ConfigProvider localProvider) {
         properties.put("server.port", localProvider.get("server.port"));
         properties.put(LOCAL_CONFIG_LOADER, localProvider);
-        setupLoggingProperties(properties, localProvider);
+        try {
+            setupLoggingProperties(properties, localProvider);
+        } catch (RuntimeException e) {
+            throw new ServerInitializeException(new ServerInitializeException.Detail(
+                    "Failed to setup logging configs, due to: " + e.getMessage(),
+                    "Check the logging configs in your local config file."
+            ), e);
+        }
     }
 
     private void setupLoggingProperties(Map<String, Object> properties, ConfigProvider localProvider) {
-        // Logging level
-        String loggingLevel = localProvider.get("logging.level");
-        if (StringUtils.isNotBlank(loggingLevel)) {
-            // Format: "root=INFO,com.lamprism=DEBUG"
-            String[] entries = loggingLevel.split(",");
-            for (String entry : entries) {
-                String[] parts = entry.split("=", 2);
-                if (parts.length == 2) {
-                    properties.put("logging.level." + parts[0].trim(), parts[1].trim());
-                }
-            }
+        Set<String> loggingLevel = localProvider.get(LoggingConfigKeys.LOGGING_LEVEL);
+        Map<String, String> loggingLevels = LoggingConfigKeys.parseLoggingLevel(loggingLevel);
+        for (Map.Entry<String, String> entry : loggingLevels.entrySet()) {
+            properties.put("logging.level." + entry.getKey(), entry.getValue());
         }
 
-        // Logging file path
-        String loggingFilePath = localProvider.get("logging.file.path");
-        if (StringUtils.isNotBlank(loggingFilePath) && !"console".equalsIgnoreCase(loggingFilePath)) {
-            properties.put("logging.file.path", loggingFilePath);
-            properties.put("logging.file.name", "${logging.file.path}/stoxio.log");
-            properties.put("logging.logback.rollingpolicy.max-file-size",
-                    localProvider.get("logging.file.max-size"));
-            properties.put("logging.logback.rollingpolicy.max-history",
-                    localProvider.get("logging.file.max-history"));
-            properties.put("logging.logback.rollingpolicy.total-size-cap",
-                    localProvider.get("logging.file.total-size-cap"));
-            properties.put("logging.logback.rollingpolicy.file-name-pattern",
-                    "${logging.file.path}/stoxio-%d{yyyy-MM-dd}.%i.log");
+        String loggingFilePath = localProvider.get(LoggingConfigKeys.LOGGING_FILE_PATH);
+        if (Objects.equals(loggingFilePath, LoggingConfigKeys.LOGGING_PATH_CONSOLE)) {
+            logger.info("Set logging to console, no file logging.");
+            return;
+        }
+
+        properties.put("logging.file.path", loggingFilePath);
+        properties.put("logging.file.name", "${logging.file.path}/stoxio.log");
+        properties.put("logging.logback.rollingpolicy.max-file-size",
+                localProvider.get(LoggingConfigKeys.LOGGING_FILE_MAX_SIZE));
+        properties.put("logging.logback.rollingpolicy.max-history",
+                localProvider.get(LoggingConfigKeys.LOGGING_FILE_MAX_HISTORY));
+        properties.put("logging.logback.rollingpolicy.total-size-cap",
+                localProvider.get(LoggingConfigKeys.LOGGING_FILE_TOTAL_SIZE_CAP));
+        properties.put("logging.logback.rollingpolicy.file-name-pattern",
+                "${logging.file.path}/stoxio-%d{yyyy-MM-dd}.%i.log");
+
+        String format = localProvider.get(LoggingConfigKeys.LOGGING_FILE_FORMAT);
+        if (StringUtils.equalsIgnoreCase(format, LoggingConfigKeys.LOGGING_FORMAT_JSON)) {
+            properties.put("logging.structured.format.file", JsonStructuredLogFormatter.class.getCanonicalName());
+        } else if (StringUtils.equalsIgnoreCase(format, LoggingConfigKeys.LOGGING_FORMAT_TEXT)) {
+            properties.put("logging.structured.format.file", FileCommonStructuredLogFormatter.class.getCanonicalName());
+        } else {
+            throw new ServerInitializeException(new ServerInitializeException.Detail(
+                    "Invalid logging file format: " + format,
+                    "Check the logging file format in your local config file."
+            ));
         }
     }
 
@@ -153,7 +172,11 @@ public class StoxioEnvironmentPostProcessor implements EnvironmentPostProcessor,
             return new FileInputStream(defaultFile);
         }
 
-        // 4. Try classpath
+        File currentPathFile = new File("stoxio.toml");
+        if (currentPathFile.isFile()) {
+            return new FileInputStream(currentPathFile);
+        }
+
         InputStream classpathStream = getClass().getResourceAsStream("/stoxio.toml");
         if (classpathStream != null) {
             return classpathStream;

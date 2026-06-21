@@ -19,3 +19,12 @@ repositories {
     gradlePluginPortal()
     mavenCentral()
 }
+
+gradlePlugin {
+    plugins {
+        create("containerPlugin") {
+            id = "com.lamprism.stoxio.gradle.container"
+            implementationClass = "com.lamprism.stoxio.gradle.container.ContainerPlugin"
+        }
+    }
+}

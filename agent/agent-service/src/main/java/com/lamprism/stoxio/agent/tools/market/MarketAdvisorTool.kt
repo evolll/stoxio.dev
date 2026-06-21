@@ -21,7 +21,11 @@ class MarketAdvisorTool(
     @Tool("Resolve a free text query (name or code) to candidate instruments. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
     fun resolveInstrument(
         @P(name = "query", description = "Free text query: stock name, ticker code, or keyword") query: String,
-        @P(name = "offset", description = "Number of leading matches to skip for paging, 0 for the first page") offset: Int,
+        @P(
+            name = "offset",
+            description = "Number of leading matches to skip for paging, 0 for the first page",
+            defaultValue = "0",
+        ) offset: Int,
     ): ToolCallResult<List<InstrumentMatch>> {
         if (query.isBlank()) {
             return ToolCallResult.fail("query is required and must not be blank.")

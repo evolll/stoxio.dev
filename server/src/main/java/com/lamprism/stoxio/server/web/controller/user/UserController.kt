@@ -57,7 +57,8 @@ class UserController(
         @Valid @RequestBody request: UpdateEmailRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<UserView> {
-        val updated = userProfileService.updateEmail(user.userId, request.email)
-        return HttpResponse.success(UserView.from(updated))
+        // val updated = userProfileService.updateEmail(user.userId, request.email)
+        // return HttpResponse.success(UserView.from(updated))
+        throw UnsupportedOperationException("Cannot update email for now.")
     }
 }
