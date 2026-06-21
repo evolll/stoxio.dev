@@ -28,9 +28,26 @@ function loadUser(): StoredUser | null {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(getStoredToken())
   const user = ref<StoredUser | null>(loadUser())
+  const ready = ref(false)
 
   const isAuthenticated = computed(() => !!token.value)
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
+
+  // Verify the stored token on app startup so shell chrome (AskBar / navbar)
+  // never flashes on public pages while an expired token is still in localStorage.
+  async function init() {
+    if (token.value) {
+      try {
+        await userApi.me()
+      } catch {
+        token.value = null
+        user.value = null
+        setStoredToken(null)
+        localStorage.removeItem(USER_KEY)
+      }
+    }
+    ready.value = true
+  }
 
   // Persist identity from the login response, capturing the role for the
   // router guard and admin nav so they survive a page refresh.
@@ -74,5 +91,5 @@ export const useAuthStore = defineStore('auth', () => {
     import('@/stores/notifications').then((m) => m.useNotificationsStore().reset())
   }
 
-  return { token, user, isAuthenticated, isAdmin, login, register, refreshUser, logout }
+  return { token, user, ready, isAuthenticated, isAdmin, init, login, register, refreshUser, logout }
 })

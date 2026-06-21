@@ -28,6 +28,9 @@ const notifications = useNotificationsStore()
 
 // Show announcement banners once authenticated, outside the admin shell (which has its own layout).
 const showBanner = computed(() => {
+  if (!auth.ready) {
+      return false
+  }
   if (!auth.isAuthenticated) {
       return false
   }
@@ -38,6 +41,9 @@ const showBanner = computed(() => {
 })
 
 const showNavbar = computed(() => {
+  if (!auth.ready) {
+      return false
+  }
   if (!auth.isAuthenticated) {
       return false
   }
@@ -48,6 +54,9 @@ const showNavbar = computed(() => {
 })
 
 const showBackButton = computed(() => {
+  if (!auth.ready) {
+      return false
+  }
   if (!auth.isAuthenticated) {
       return false
   }
@@ -68,6 +77,9 @@ const askInputEl = ref<HTMLTextAreaElement | null>(null)
 const ASK_INPUT_MAX_HEIGHT = 140
 
 const showAskBar = computed(() => {
+  if (!auth.ready) {
+      return false
+  }
   if (!auth.isAuthenticated) {
       return false
   }
@@ -215,12 +227,12 @@ useInfiniteScroll({
 // Listen for global search trigger events from any page.
 function handleOpenSearch() { openSearch() }
 
-onMounted(() => {
+onMounted(async () => {
+  await auth.init()
   window.addEventListener('stoxio:open-search', handleOpenSearch)
   window.addEventListener('keydown', handleKeydown)
   if (auth.isAuthenticated) {
     notifications.refresh()
-    // Load model tiers once so the selector and context ring are always visible.
     chat.loadTiers()
   }
 })

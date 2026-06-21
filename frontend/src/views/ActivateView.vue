@@ -4,7 +4,7 @@
 import {onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
-import {Check, Loader2, TrendingUp, X} from 'lucide-vue-next'
+import {Check, Loader2, X} from 'lucide-vue-next'
 import {Button} from '@/components/ui/button'
 import {Card, CardContent, CardDescription, CardHeader, CardTitle,} from '@/components/ui/card'
 import {authApi} from '@/lib/services'
@@ -38,9 +38,7 @@ function goToLogin() {
   <div class="flex min-h-screen items-center justify-center bg-background px-4">
     <div class="w-full max-w-sm">
       <div class="mb-8 flex flex-col items-center gap-2">
-        <div class="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-          <TrendingUp class="size-7" />
-        </div>
+        <img src="/logo-icon.svg" alt="Stoxio" class="size-12" />
         <h1 class="text-2xl font-semibold tracking-tight">{{ t('app.name') }}</h1>
       </div>
 

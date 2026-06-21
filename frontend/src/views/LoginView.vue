@@ -3,7 +3,7 @@
 import {computed, nextTick, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRoute, useRouter} from 'vue-router'
-import {AlertCircle, Check, Loader2, MailCheck, TrendingUp, X} from 'lucide-vue-next'
+import {AlertCircle, Check, Loader2, MailCheck, X} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -161,9 +161,7 @@ function backToLogin() {
   <div class="flex min-h-screen items-center justify-center bg-background px-4">
     <div class="w-full max-w-sm">
       <div class="mb-8 flex flex-col items-center gap-2">
-        <div class="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-          <TrendingUp class="size-7" />
-        </div>
+        <img src="/logo-icon.svg" alt="Stoxio" class="size-12" />
         <h1 class="text-2xl font-semibold tracking-tight">{{ t('app.name') }}</h1>
         <p class="text-sm text-muted-foreground">{{ t('app.tagline') }}</p>
       </div>
