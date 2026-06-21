@@ -14,7 +14,6 @@ import {
     Search,
     Settings,
     Sun,
-    TrendingUp,
     UserCog,
 } from 'lucide-vue-next'
 import {usePrefsStore} from '@/stores/prefs'
@@ -89,9 +88,7 @@ function logout() {
   <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm">
     <!-- Logo -->
     <RouterLink :to="{ name: 'agent' }" class="flex items-center gap-2">
-      <div class="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <TrendingUp class="size-4" />
-      </div>
+      <img src="/logo-icon.svg" alt="Stoxio" class="size-7" />
       <span class="font-display text-base font-semibold tracking-tight">Stoxio</span>
     </RouterLink>
 

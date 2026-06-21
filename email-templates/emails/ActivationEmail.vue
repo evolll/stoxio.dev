@@ -162,7 +162,68 @@ const footerText = {
         <Section :style="header">
           <Row>
             <Column style="width: 36px;">
-              <span :style="brandMark">S</span>
+              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" style="display:block" aria-label="Stoxio">
+                <defs>
+                  <linearGradient id="eb" x1="0" y1="0" x2="28" y2="21">
+                    <stop offset="0%" stop-color="#E8453C"/>
+                    <stop offset="100%" stop-color="#FF6B5A"/>
+                  </linearGradient>
+                </defs>
+                <rect x="5"  y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="7"  y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="9"  y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="11" y="7" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="13" y="7" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="15" y="7" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="17" y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="19" y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="21" y="7" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="5"  y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="7"  y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="9"  y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="11" y="9" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="13" y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="15" y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="17" y="9" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="5"  y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="7"  y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="9"  y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="11" y="11" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="13" y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="15" y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="17" y="11" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="7"  y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="9"  y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="11" y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="13" y="13" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="15" y="13" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="17" y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="19" y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="21" y="13" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="9"  y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="11" y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="13" y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="15" y="15" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="17" y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="19" y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="21" y="15" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="9"  y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="11" y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="13" y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="15" y="17" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="17" y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="19" y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="21" y="17" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="5"  y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+                <rect x="7"  y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="9"  y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="11" y="19" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="13" y="19" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="15" y="19" width="2" height="2" rx="0.3" fill="url(#eb)"/>
+                <rect x="17" y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".70"/>
+                <rect x="19" y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".45"/>
+                <rect x="21" y="19" width="2" height="2" rx="0.3" fill="url(#eb)" opacity=".20"/>
+              </svg>
             </Column>
             <Column>
               <Text :style="brandName">__SITE_NAME__</Text>

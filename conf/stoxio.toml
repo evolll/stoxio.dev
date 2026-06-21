@@ -11,7 +11,15 @@
 # =============================================================================
 
 [logging]
-level = 'com.lamprism=debug'
+level = ['com.lamprism.stoxio:debug']
+
+[logging.file]
+# Set path to '[console]' to disable file logging.
+path = 'logs'
+format = 'text'
+max-size = 10485760
+max-history = 7
+total-size-cap = 1073741824
 
 # -----------------------------------------------------------------------------
 # Database
@@ -37,53 +45,6 @@ expire-seconds = 3600
 # or database config in production. Do NOT commit real secrets to this file.
 secret = "change-me-in-production"
 
-# -----------------------------------------------------------------------------
-# AI Agent
-# -----------------------------------------------------------------------------
 [agent]
-# Active LLM provider: "openai" or "deepseek" (OpenAI-compatible).
-provider = "openai"
 
-# Base URL of the OpenAI-compatible endpoint.
-base-url = "https://api.deepseek.com/v1"
-
-# API key for the active provider. Override via env var STOXIO_AGENT_API_KEY
-# or database config in production. Do NOT commit real secrets to this file.
-api-key = ""
-
-# Chat model name for the active provider.
-model-name = "deepseek-v4-flash"
-
-# -----------------------------------------------------------------------------
-# Market Data Collection
-# -----------------------------------------------------------------------------
 [market]
-# Cron expression for the scheduled market data collection run.
-# Default: 0 0 9 * * ? (daily at 09:00)
-# All registered instruments are collected automatically without explicit symbol configuration.
-collect-cron = "0 0 9 * * ?"
-
-
-# -----------------------------------------------------------------------------
-# Macro Data Collection
-# -----------------------------------------------------------------------------
-[market.macro]
-# Cron expression for the scheduled macro data collection run.
-# Default: 0 0 6 * * ? (daily at 06:00)
-collect-cron = "0 0 6 * * ?"
-
-# Macro indicators the scheduled collector refreshes on each run.
-# Available: GDP, CPI, PPI, PMI, M2, LPR
-enabled-indicators = ["GDP", "CPI", "PPI", "PMI", "M2", "LPR"]
-
-# -----------------------------------------------------------------------------
-# News Collection
-# -----------------------------------------------------------------------------
-[market.news]
-# Cron expression for the scheduled news collection run.
-# Default: 0 */30 * * * ? (every 30 minutes)
-collect-cron = "0 */30 * * * ?"
-
-# News categories the scheduled collector refreshes on each run.
-# Available: STOCK, MARKET, ANNOUNCEMENT, RESEARCH, INTERNATIONAL, DOMESTIC, POLICY
-categories = ["STOCK", "MARKET", "ANNOUNCEMENT", "RESEARCH", "INTERNATIONAL", "DOMESTIC", "POLICY"]
