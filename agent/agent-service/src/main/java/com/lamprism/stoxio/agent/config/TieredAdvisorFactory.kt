@@ -7,6 +7,7 @@ import com.lamprism.stoxio.agent.service.StreamingInvestmentAdvisor
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import dev.langchain4j.memory.chat.ChatMemoryProvider
+import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.service.AiServices
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -25,10 +26,14 @@ class TieredAdvisorFactory(
 ) {
 
     @Bean
+    fun streamingChatModels(): Map<AiModelTier, StreamingChatModel> =
+        AiModelTier.entries.associateWith { tier -> DynamicStreamingChatModel(provider, tier) }
+
+    @Bean
     fun streamingAdvisors(tools: List<AdvisorTool>): Map<AiModelTier, StreamingInvestmentAdvisor> =
-        AiModelTier.entries.associateWith { tier ->
+        streamingChatModels().mapValues { (_, model) ->
             AiServices.builder(StreamingInvestmentAdvisor::class.java)
-                .streamingChatModel(DynamicStreamingChatModel(provider, tier))
+                .streamingChatModel(model)
                 .chatMemoryProvider(chatMemoryProvider)
                 .systemMessageProvider(systemPromptProvider)
                 .tools(tools)

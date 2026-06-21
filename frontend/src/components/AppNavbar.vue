@@ -86,7 +86,7 @@ function logout() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm">
+  <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm">
     <!-- Logo -->
     <RouterLink :to="{ name: 'agent' }" class="flex items-center gap-2">
       <div class="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">

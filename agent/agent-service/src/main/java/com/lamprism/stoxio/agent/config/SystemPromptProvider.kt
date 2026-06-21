@@ -29,7 +29,7 @@ class SystemPromptProvider(
 ) : Function<Any, String> {
 
     override fun apply(memoryId: Any): String {
-        val template = configProvider.get(AgentConfigKeys.SYSTEM_PROMPT, AdvisorSystemPrompt.TEXT)
+        val template = configProvider[AgentConfigKeys.SYSTEM_PROMPT, AdvisorSystemPrompt.TEXT]
         val userId = resolveUserId(memoryId.toString())
 
         val username = userId

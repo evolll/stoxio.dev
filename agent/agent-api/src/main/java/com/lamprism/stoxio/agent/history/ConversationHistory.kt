@@ -31,6 +31,21 @@ interface ConversationHistory {
         status: ChatMessageStatus = ChatMessageStatus.ACTIVE,
     ): ChatMessage
 
+    /** Appends a tool result to the active assistant message that is waiting for it. */
+    fun appendToolResult(
+        conversationId: String,
+        toolName: String,
+        askId: String?,
+        toolResult: String,
+    ): Boolean
+
+    /** Appends additional blocks to the active assistant message. */
+    fun appendAssistantBlocks(
+        conversationId: String,
+        blocks: List<ContentBlock>,
+        metadata: ChatMessageMetadata? = null,
+    ): Boolean
+
     fun listConversations(userId: Long): List<ConversationSummary>
 
     fun listConversations(userId: Long, pageRequest: PageRequest): Page<ConversationSummary>

@@ -13,7 +13,7 @@ import {computed, nextTick, onActivated, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {advisorApi} from '@/lib/services'
-import type {AskEvent, ToolEvent} from '@/lib/services/advisor.service'
+import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from '@/lib/services/advisor.service'
 import {useChatStore} from '@/stores/chat'
 import type {ChatMessageView, ConversationView, TokenUsage} from '@/lib/types'
 import ConversationList from '@/components/chat/ConversationList.vue'
@@ -50,15 +50,13 @@ interface ToolMessage {
 }
 
 // The advisor paused the turn to ask the user a structured question (askUser tool). Carries the
-// question payload; `answer` is set once the user has responded (and on history reload), which the
+// question payload; `answers` is set once the user has responded (and on history reload), which the
 // AskForm renders read-only. Unlike a ToolMessage it is never folded into the process group.
 interface AskMessage {
   type: 'ask'
   askId: string
-  question: string
-  inputType: 'single' | 'multi'
-  options: { label: string; description?: string }[]
-  answer?: string
+  questions: AskQuestion[]
+  answers?: AskAnswer[]
 }
 
 // A response is the ordered stream of assistant output for one turn version.
@@ -246,7 +244,7 @@ function detachStream() {
 function mapHistoryToTurns(history: ChatMessageView[]): Turn[] {
   // Group the edit versions of each turn by parent (sibling user messages), oldest first. The root
   // group (parentId === null) uses a sentinel key.
-  const ROOT_KEY = ' root'
+  const ROOT_KEY = '__root__'
   const groupKey = (m: ChatMessageView) => m.parentId ?? ROOT_KEY
   const groups = new Map<string, ChatMessageView[]>()
   for (const m of history) {
@@ -299,16 +297,6 @@ function mapHistoryToTurns(history: ChatMessageView[]): Turn[] {
     const assistant = activeAssistantOf(current)
     current = assistant ? nextActiveUser(assistant) : undefined
   }
-  // Mark answered questions: when a turn's response ends with an askUser widget and another turn
-  // follows, that next turn IS the user's answer (its text is the selected labels). Fill it so the
-  // AskForm renders read-only with the choice highlighted, instead of re-prompting.
-  for (let t = 0; t < result.length - 1; t++) {
-    const response = activeVersion(result[t]).response
-    const lastMsg = response[response.length - 1]
-    if (lastMsg && lastMsg.type === 'ask' && lastMsg.answer == null) {
-      lastMsg.answer = activeVersion(result[t + 1]).userText
-    }
-  }
   return result
 }
 
@@ -335,9 +323,9 @@ function mapAssistantBlocks(m: ChatMessageView): ResponseMessage[] {
         const next = blocks[i + 1]
         const preview = next?.type === 'tool_result' ? next.toolResult : undefined
         // askUser is the pause-for-input tool: render it as the ask widget, not a folded tool chip.
-        // Its args carry the question payload we stored (askId/question/inputType/options).
+        // Its args carry the question payload we stored (askId/questions).
         if (block.toolName === 'askUser') {
-          const ask = parseAskMessage(block.toolArgs)
+          const ask = parseAskMessage(block.toolArgs, next?.type === 'tool_result' ? next.toolResult : undefined)
           if (ask) {
             result.push(ask)
             if (next?.type === 'tool_result') {
@@ -371,31 +359,59 @@ function mapAssistantBlocks(m: ChatMessageView): ResponseMessage[] {
   return result
 }
 
-// Parses an askUser tool_call's stored args into an AskMessage; null if the JSON is malformed (caller
-// then falls back to rendering it as an ordinary tool). Options are filtered to well-formed entries.
-function parseAskMessage(args: string | undefined): AskMessage | null {
+// Parses an askUser tool_call's stored args into an AskMessage; null if the JSON is malformed.
+function parseAskMessage(args: string | undefined, result: string | undefined): AskMessage | null {
   if (!args) {
     return null
   }
   try {
     const parsed = JSON.parse(args)
-    if (!parsed || typeof parsed.question !== 'string') {
+    if (!parsed || !Array.isArray(parsed.questions)) {
       return null
     }
-    const options = Array.isArray(parsed.options)
-      ? parsed.options
-          .filter((o: unknown) => o && typeof (o as { label?: unknown }).label === 'string')
-          .map((o: { label: string; description?: string }) => ({ label: o.label, description: o.description }))
-      : []
     return {
       type: 'ask',
       askId: typeof parsed.askId === 'string' ? parsed.askId : '',
-      question: parsed.question,
-      inputType: parsed.inputType === 'MULTI' || parsed.inputType === 'multi' ? 'multi' : 'single',
-      options,
+      questions: parseQuestions(parsed.questions),
+      answers: parseAnswers(result),
     }
   } catch {
     return null
+  }
+}
+
+function parseQuestions(rawQuestions: unknown[]): AskQuestion[] {
+  return rawQuestions
+    .filter((question) => question && typeof (question as { question?: unknown }).question === 'string')
+    .map((question, index) => {
+      const q = question as AskQuestion
+      return {
+        id: typeof q.id === 'string' && q.id.length > 0 ? q.id : `question-${index + 1}`,
+        question: q.question,
+        inputType: q.inputType ?? 'SINGLE',
+        options: Array.isArray(q.options) ? q.options : [],
+        allowCustom: q.allowCustom === true,
+        placeholder: q.placeholder,
+      }
+    })
+}
+
+function parseAnswers(result: string | undefined): AskAnswer[] | undefined {
+  if (!result) {
+    return undefined
+  }
+  try {
+    const parsed = JSON.parse(result)
+    const answers = Array.isArray(parsed?.answers) ? parsed.answers : []
+    return answers
+      .filter((answer: unknown) => answer && typeof (answer as { questionId?: unknown }).questionId === 'string')
+      .map((answer: AskAnswer) => ({
+        questionId: answer.questionId,
+        selectedLabels: Array.isArray(answer.selectedLabels) ? answer.selectedLabels : [],
+        text: answer.text,
+      }))
+  } catch {
+    return undefined
   }
 }
 
@@ -615,9 +631,7 @@ function streamCallbacks() {
       response.push({
         type: 'ask',
         askId: event.askId,
-        question: event.question,
-        inputType: event.inputType === 'MULTI' || event.inputType === 'multi' ? 'multi' : 'single',
-        options: event.options,
+        questions: event.questions,
       })
       scrollToBottom()
     },
@@ -668,24 +682,22 @@ async function runGeneration(q: string, context: string | undefined, scrollFirst
   await advisorApi.chatStream(q, chat.conversationId, streamCallbacks(), abortController.signal, context, parentMessageId, chat.tier)
 }
 
-// Answers an askUser question and streams the resumed turn. The selected labels become a new user
-// turn (so the choice is visible in the transcript), the asked widget is marked answered so it stops
-// prompting, then the continuation streams through the same callbacks as a normal send.
-async function submitAnswer(ask: AskMessage, labels: string[]) {
+// Answers an askUser question batch and streams the resumed assistant turn. The answers become the
+// askUser tool result, so no extra user turn is inserted into the transcript.
+async function submitAnswer(ask: AskMessage, answers: AskAnswer[]) {
   const conversationId = chat.conversationId
-  if (!conversationId || chat.sending || labels.length === 0) {
+  if (!conversationId || chat.sending || answers.length === 0) {
     return
   }
-  ask.answer = labels.join(', ')
-  turns.value.push({ versions: [{ userText: ask.answer, response: [] }], active: 0 })
+  ask.answers = answers
   stopping = false
   userScrolledUp.value = false
   await scrollToBottom(true)
   chat.sending = true
   abortController = new AbortController()
   chat.registerStopHandler(stopGeneration)
-  await advisorApi.answer(conversationId, labels, ask.askId, streamCallbacks(), abortController.signal)
-  // Reload so the freshly answered turn and its continuation pick up their server ids.
+  await advisorApi.answer(conversationId, answers, ask.askId, streamCallbacks(), abortController.signal)
+  // Reload so the answered tool_result and continuation are reconciled from the server.
   await reloadTree()
 }
 
@@ -722,10 +734,12 @@ async function attachResumeStream(id: string) {
     await scrollToBottom(true)
     return
   }
-  // The last turn is the in-flight question; its answer (if any) replays fresh, so clear it.
+  // Let the server decide whether a live stream still exists. An askUser answer is persisted as a
+  // tool_result before the continuation finishes, so the last response may be non-empty while the
+  // resumed generation is still active.
   const lastTurn = turns.value[turns.value.length - 1]
-  if (!lastTurn || activeVersion(lastTurn).response.length > 0) {
-    // No turn to resume into, or the last turn already has a stored answer (generation finished).
+  if (!lastTurn) {
+    // No turn to resume into.
     chat.clearActiveStream()
     await scrollToBottom(true)
     return
@@ -965,10 +979,8 @@ onActivated(() => {
                     <AskForm
                       v-else-if="seg.kind === 'ask'"
                       :ask-id="seg.ask.askId"
-                      :question="seg.ask.question"
-                      :input-type="seg.ask.inputType"
-                      :options="seg.ask.options"
-                      :answer="seg.ask.answer"
+                      :questions="seg.ask.questions"
+                      :answers="seg.ask.answers"
                       :pending="chat.sending"
                       @submit="submitAnswer(seg.ask, $event)"
                     />

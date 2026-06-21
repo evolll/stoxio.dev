@@ -206,8 +206,9 @@ class GenerationSession(
         is ChatStreamEvent.Thinking -> event.text.length.toLong()
         is ChatStreamEvent.Tool ->
             (event.name.length + (event.args?.length ?: 0) + (event.resultPreview?.length ?: 0)).toLong()
-        is ChatStreamEvent.Ask ->
-            (event.question.length + event.options.sumOf { it.label.length + (it.description?.length ?: 0) }).toLong()
+        is ChatStreamEvent.Ask -> event.questions.sumOf { question ->
+            question.question.length + question.options.sumOf { it.label.length + (it.description?.length ?: 0) }
+        }.toLong()
         else -> 16L
     }
 

@@ -12,12 +12,15 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import AnnouncementDetailDialog from '@/components/notification/AnnouncementDetailDialog.vue'
 
 const { t } = useI18n()
 const router = useRouter()
 const notifications = useNotificationsStore()
 
 const open = ref(false)
+const detailItem = ref<FeedItem | null>(null)
+const detailOpen = ref(false)
 // Poll the unread count so the badge stays current without a full feed reload.
 const POLL_MS = 60_000
 let pollTimer: ReturnType<typeof setInterval> | undefined
@@ -44,6 +47,11 @@ async function onOpenChange(value: boolean) {
 
 function onItemClick(item: FeedItem) {
   notifications.markRead(item)
+  if (item.content) {
+    detailItem.value = item
+    detailOpen.value = true
+    return
+  }
   if (item.link) {
     open.value = false
     router.push(item.link)
@@ -121,4 +129,11 @@ onUnmounted(() => {
       </div>
     </DropdownMenuContent>
   </DropdownMenu>
+
+  <AnnouncementDetailDialog
+    v-model:open="detailOpen"
+    :type="detailItem?.type ?? 'INFO'"
+    :title="detailItem?.title ?? ''"
+    :content="detailItem?.content ?? ''"
+  />
 </template>

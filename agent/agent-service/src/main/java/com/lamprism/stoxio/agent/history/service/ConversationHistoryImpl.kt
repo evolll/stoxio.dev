@@ -5,6 +5,8 @@ import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
+import com.lamprism.stoxio.agent.history.ContentBlock
+import com.lamprism.stoxio.agent.history.ContentBlockType
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.history.ConversationSummary
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
@@ -17,6 +19,7 @@ import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 
 /**
@@ -36,6 +39,7 @@ class ConversationHistoryImpl(
     private val chatMessageRepository: ChatMessageRepository,
     private val identifierGenerator: IdentifierGenerator,
     private val compactor: ConversationCompactor,
+    private val objectMapper: ObjectMapper,
 ) : ConversationHistory {
 
     @Transactional
@@ -78,6 +82,46 @@ class ConversationHistoryImpl(
         // the list. chat_message rows have no updated_at; the conversation row carries last-activity.
         updateConversation(conversationId) { it.updatedAt = Instant.now() }
         return saved.toMessage()
+    }
+
+    @Transactional
+    override fun appendToolResult(
+        conversationId: String,
+        toolName: String,
+        askId: String?,
+        toolResult: String,
+    ): Boolean {
+        val row = activeAssistant(conversationId) ?: return false
+        val blocks = row.content.blocks.toMutableList()
+        val last = blocks.lastOrNull() ?: return false
+        if (last.type != ContentBlockType.TOOL_CALL || last.toolName != toolName) {
+            return false
+        }
+        if (!askIdMatches(last, askId)) {
+            return false
+        }
+        blocks.add(ContentBlock.toolResult(toolName, toolResult))
+        row.content = ChatMessageContent.assistantBlocks(blocks)
+        chatMessageRepository.save(row)
+        updateConversation(conversationId) { it.updatedAt = Instant.now() }
+        return true
+    }
+
+    @Transactional
+    override fun appendAssistantBlocks(
+        conversationId: String,
+        blocks: List<ContentBlock>,
+        metadata: ChatMessageMetadata?,
+    ): Boolean {
+        if (blocks.isEmpty()) {
+            return true
+        }
+        val row = activeAssistant(conversationId) ?: return false
+        row.content = ChatMessageContent.assistantBlocks(row.content.blocks + blocks)
+        row.metadata = metadata ?: row.metadata
+        chatMessageRepository.save(row)
+        updateConversation(conversationId) { it.updatedAt = Instant.now() }
+        return true
     }
 
     @Transactional
@@ -207,6 +251,20 @@ class ConversationHistoryImpl(
             current = current.activeChildId?.let { byId[it] }
         }
         return path
+    }
+
+    private fun activeAssistant(conversationId: String): ChatMessageEntity? =
+        activePath(conversationId)
+            .lastOrNull()
+            ?.takeIf { it.role == ChatMessageRole.ASSISTANT }
+
+    private fun askIdMatches(block: ContentBlock, askId: String?): Boolean {
+        if (askId.isNullOrBlank()) {
+            return true
+        }
+        val args = block.toolArgs ?: return false
+        return runCatching { objectMapper.readTree(args).path("askId").asString("") == askId }
+            .getOrDefault(false)
     }
 
     /**

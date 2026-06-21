@@ -258,6 +258,8 @@ export default {
     noTimeline: 'No timeline data.',
     noSteps: 'No step data.',
     askConfirm: 'Confirm',
+    askNext: 'Next question',
+    customAnswerPlaceholder: 'Type your answer...',
     history: 'History',
     newChat: 'New chat',
     noHistory: 'No conversations yet.',

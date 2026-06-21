@@ -1,0 +1,122 @@
+package com.lamprism.stoxio.agent.tools.market
+
+import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
+import com.lamprism.stoxio.agent.tools.ToolArguments
+import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.Region
+import dev.langchain4j.agent.tool.P
+import dev.langchain4j.agent.tool.Tool
+import kotlin.math.round
+import org.springframework.stereotype.Component
+
+/**
+ * @author RollW
+ */
+@Component
+class MarketAdvisorTool(
+    private val marketQuery: MarketQuery,
+) : HeadlessAdvisorTool {
+
+    @Tool("Resolve a free text query (name or code) to candidate instruments. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
+    fun resolveInstrument(
+        @P(name = "query", description = "Free text query: stock name, ticker code, or keyword") query: String,
+        @P(name = "offset", description = "Number of leading matches to skip for paging, 0 for the first page") offset: Int,
+    ): ToolCallResult<List<InstrumentMatch>> {
+        if (query.isBlank()) {
+            return ToolCallResult.fail("query is required and must not be blank.")
+        }
+        val safeOffset = offset.coerceAtLeast(0)
+        val matches = marketQuery.searchInstruments(query.trim(), safeOffset, RESOLVE_LIMIT).map {
+            InstrumentMatch(
+                id = it.id,
+                type = it.type.name,
+                name = it.name,
+            )
+        }
+        return ToolCallResult.ok(matches)
+    }
+
+    @Tool("Latest price snapshot for one instrument. Returns instrument id, name, last price and day change percent.")
+    fun quote(
+        @P(
+            name = "instrumentId",
+            description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
+        ) instrumentId: String,
+    ): ToolCallResult<QuoteBrief> {
+        val resolution = ToolArguments.requireInstrument(instrumentId)
+        val instrument = resolution.instrumentId
+            ?: return ToolCallResult.fail(resolution.error.orEmpty())
+        val quote = if (instrument.region == Region.CN) {
+            marketQuery.latestQuote(instrument)
+        } else {
+            marketQuery.fetchQuoteOnDemand(instrument)
+        }
+        val brief = quote?.let {
+            val name = marketQuery.instrumentName(instrument) ?: instrument.code
+            QuoteBrief(it.instrumentId, name, it.last.toCompactString(), round2(it.changePercent))
+        } ?: QuoteBrief(instrument.code, instrument.code, "N/A", 0.0)
+        return ToolCallResult.ok(brief)
+    }
+
+    @Tool("Up to n recent daily closing prices for one instrument, oldest first. n is capped at 30.")
+    fun dailyCloses(
+        @P(
+            name = "instrumentId",
+            description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
+        ) instrumentId: String,
+        @P(name = "n", description = "Number of recent trading days to return, max 30") n: Int,
+    ): ToolCallResult<List<DailyClose>> {
+        val resolution = ToolArguments.requireInstrument(instrumentId)
+        val instrument = resolution.instrumentId
+            ?: return ToolCallResult.fail(resolution.error.orEmpty())
+        val limit = ToolArguments.coerceLimit(n, 30)
+        val candles = if (instrument.region == Region.CN) {
+            marketQuery.dailyCandles(instrument, limit)
+        } else {
+            marketQuery.fetchDailyCandlesOnDemand(instrument, limit)
+        }
+        return ToolCallResult.ok(candles.map { DailyClose(it.date.toString(), it.close.toCompactString()) })
+    }
+
+    @Tool("Daily gain/loss calendar for the last n trading days of one instrument, oldest first. n is capped at 120. Returns date and change percent per day.")
+    fun gainLossCalendar(
+        @P(
+            name = "instrumentId",
+            description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
+        ) instrumentId: String,
+        @P(name = "n", description = "Number of recent trading days, max 120") n: Int,
+    ): ToolCallResult<List<CalendarDay>> {
+        val resolution = ToolArguments.requireInstrument(instrumentId)
+        val instrument = resolution.instrumentId
+            ?: return ToolCallResult.fail(resolution.error.orEmpty())
+        val limit = ToolArguments.coerceLimit(n, 120)
+        val calendar = marketQuery.dailyChanges(instrument, limit)
+            .map { CalendarDay(it.date.toString(), round2(it.changePercent)) }
+        return ToolCallResult.ok(calendar)
+    }
+
+    @Tool("Closing price for an instrument on a specific date (yyyy-MM-dd). Returns the close, or an error when the date is malformed or no data exists.")
+    fun priceOnDate(
+        @P(
+            name = "instrumentId",
+            description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
+        ) instrumentId: String,
+        @P(name = "date", description = "Date in yyyy-MM-dd format") date: String,
+    ): ToolCallResult<String> {
+        val resolution = ToolArguments.requireInstrument(instrumentId)
+        val instrument = resolution.instrumentId
+            ?: return ToolCallResult.fail(resolution.error.orEmpty())
+        val localDate = ToolArguments.requireDate(date)
+            ?: return ToolCallResult.fail("Invalid date '$date'. Expected format ${ToolArguments.dateFormat()}.")
+        val price = marketQuery.closePriceOnDate(instrument, localDate)
+            ?: return ToolCallResult.fail("No price for ${instrument.code} on $date.")
+        return ToolCallResult.ok(price.toPlainString())
+    }
+
+    private fun round2(value: Double): Double = round(value * 100.0) / 100.0
+
+    companion object {
+        private const val RESOLVE_LIMIT = 5
+    }
+}

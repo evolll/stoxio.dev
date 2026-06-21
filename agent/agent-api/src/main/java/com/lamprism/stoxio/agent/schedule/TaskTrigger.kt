@@ -11,7 +11,7 @@ import java.time.Instant
  *
  * Which fields are meaningful depends on [type]:
  * - [TaskTriggerType.ONCE]: [fireAt].
- * - [TaskTriggerType.CRON]: [cron] (a Spring cron expression, evaluated in [zone]).
+ * - [TaskTriggerType.CRON]: [cron] (evaluated in [zone]).
  * - [TaskTriggerType.INTERVAL]: [intervalSeconds].
  * - [TaskTriggerType.EVENT]: [eventType] plus the predicate fields ([instrumentId], [comparator],
  *   [threshold]) checked against the matching event.

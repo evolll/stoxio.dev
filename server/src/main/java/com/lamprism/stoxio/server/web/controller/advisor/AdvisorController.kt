@@ -78,10 +78,9 @@ class AdvisorController(
         )
 
     /**
-     * Answers a question the advisor asked via the askUser tool and resumes the paused conversation.
-     * The selected option labels become the next user turn, which lands right after the asking turn on
-     * the active path, so the model continues from the question with the user's choice in hand. Streams
-     * the continuation as SSE, the same protocol as [chat]. Ownership is enforced as not-found.
+     * Answers a question batch the advisor asked via the askUser tool and resumes the paused
+     * conversation. The answers are appended as the askUser tool result, not as a user message.
+     * Streams the continuation as SSE, the same protocol as [chat]. Ownership is enforced as not-found.
      */
     @PostMapping("/advisor/conversations/{id}/answer", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun answer(
@@ -92,16 +91,68 @@ class AdvisorController(
         if (!conversationHistory.isOwner(id, user.userId)) {
             return ResponseEntity.notFound().build()
         }
-        val answerText = request.selectedLabels.joinToString(", ")
         return ResponseEntity.ok(
-            streamInto(
+            streamAnswerInto(
                 user = user,
-                question = answerText,
                 conversationId = id,
-                context = null,
-                parentMessageId = null,
+                request = request,
             ),
         )
+    }
+
+    private fun streamAnswerInto(
+        user: PrivilegedUser,
+        conversationId: String,
+        request: AnswerRequest,
+    ): SseEmitter {
+        val emitter = SseEmitter(STREAM_TIMEOUT_MS)
+        var session: GenerationSession? = null
+        emitter.onCompletion { session?.detach(emitter) }
+        emitter.onTimeout { session?.detach(emitter) }
+        emitter.onError { session?.detach(emitter) }
+
+        advisoryService.answerAskStreaming(
+            userId = user.userId,
+            conversationId = conversationId,
+            askId = request.askId,
+            answers = request.answers,
+            cancellation = { session?.isCancelled() ?: false },
+            onConversationReady = { id ->
+                val newSession = generationRegistry.startOrReject(id, user.userId, emitter)
+                session = newSession
+                newSession.append(ChatStreamEvent.Conversation(id))
+                generatingStatusPublisher.publishFor(user.userId)
+            },
+            onToken = { chunk ->
+                session?.append(ChatStreamEvent.Token(chunk))
+            },
+            onThinking = { text ->
+                session?.append(ChatStreamEvent.Thinking(text))
+            },
+            onToolStart = { name, args ->
+                session?.append(ChatStreamEvent.Tool("start", name, args = args))
+            },
+            onToolEnd = { name, resultPreview ->
+                session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
+            },
+            onComplete = { id, metadata ->
+                session?.append(ChatStreamEvent.Done(id, metadata))
+                generatingStatusPublisher.publishFor(user.userId)
+            },
+            onAsk = { ask ->
+                session?.append(ChatStreamEvent.Ask(ask.askId, ask.questions))
+            },
+            onError = onError@{ error ->
+                if (StoxioSystemExceptionHandler.isClientAbort(error)) {
+                    logger.debug("Client disconnected during generation")
+                    return@onError
+                }
+                logger.warn("Streaming advise failed: {}", error.message, error)
+                session?.append(ChatStreamEvent.Error(error.message ?: "Unknown error"))
+                generatingStatusPublisher.publishFor(user.userId)
+            },
+        )
+        return emitter
     }
 
     /**
@@ -161,7 +212,7 @@ class AdvisorController(
             },
             onAsk = { ask ->
                 session?.append(
-                    ChatStreamEvent.Ask(ask.askId, ask.question, ask.inputType, ask.options),
+                    ChatStreamEvent.Ask(ask.askId, ask.questions),
                 )
             },
             onError = onError@{ error ->

@@ -1,19 +1,19 @@
 package com.lamprism.stoxio.server.web.controller.advisor.model
 
+import com.lamprism.stoxio.agent.tools.ask.AskAnswer
 import jakarta.validation.constraints.NotEmpty
 
 /**
- * Answer to a question the advisor asked via the askUser tool. Posted to the answer endpoint to
- * resume the paused conversation.
+ * Answers to a question batch the advisor asked via the askUser tool. Posted to the answer endpoint
+ * to resume the paused conversation.
  *
  * @param askId the id of the question being answered, from the ask stream event
- * @param selectedLabels the option labels the user picked (one for a single-choice question, several
- *        for a multi-choice one)
+ * @param answers the answers for every question in the askUser batch
  *
  * @author RollW
  */
 data class AnswerRequest(
     @field:NotEmpty
-    val selectedLabels: List<String>,
+    val answers: List<AskAnswer>,
     val askId: String? = null,
 )

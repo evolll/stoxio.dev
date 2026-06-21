@@ -254,10 +254,10 @@ function handleKeydown(e: KeyboardEvent) {
 <template>
   <TooltipProvider :delay-duration="300">
   <div class="flex h-screen flex-col">
-    <AppNavbar v-if="showNavbar" />
-    <div v-if="showBanner" class="sticky top-14 z-25">
+    <div v-if="showBanner" class="sticky top-0 z-30">
       <GlobalBanner />
     </div>
+    <AppNavbar v-if="showNavbar" />
     <div class="min-h-0 flex-1">
       <!-- Keep the chat view alive across navigation so an in-progress streamed answer keeps
            rendering when the user visits another page and comes back. Only the chat view is cached;

@@ -14,13 +14,28 @@ export interface AskOption {
   description?: string
 }
 
+export type AskInputType = 'SINGLE' | 'MULTI' | 'TEXT' | 'single' | 'multi' | 'text'
+
+export interface AskQuestion {
+  id: string
+  question: string
+  inputType: AskInputType
+  options?: AskOption[]
+  allowCustom?: boolean
+  placeholder?: string
+}
+
+export interface AskAnswer {
+  questionId: string
+  selectedLabels: string[]
+  text?: string
+}
+
 // The askUser tool paused the turn to ask the user a structured question. The client renders a form
 // and posts the selection back via `answer` to resume the conversation.
 export interface AskEvent {
   askId: string
-  question: string
-  inputType: string
-  options: AskOption[]
+  questions: AskQuestion[]
 }
 
 export interface StreamCallbacks {
@@ -86,9 +101,7 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
         case 'ask':
           callbacks.onAsk?.({
             askId: event.askId,
-            question: event.question,
-            inputType: event.inputType,
-            options: Array.isArray(event.options) ? event.options : [],
+            questions: Array.isArray(event.questions) ? event.questions : [],
           })
           break
         case 'error':
@@ -154,9 +167,9 @@ export const advisorApi = {
     await readSseStream(res, callbacks)
   },
 
-  // Answers a question the advisor asked via askUser and streams the resumed turn. Same SSE protocol
-  // as chatStream: the selected labels become the next user turn, and the model continues from there.
-  answer: async (conversationId: string, selectedLabels: string[], askId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+  // Answers a question batch the advisor asked via askUser and streams the resumed turn. Same SSE
+  // protocol as chatStream: answers become the askUser tool result, not a separate user message.
+  answer: async (conversationId: string, answers: AskAnswer[], askId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal) => {
     const token = getStoredToken()
     const res = await fetch(`/api/v1/advisor/conversations/${conversationId}/answer`, {
       method: 'POST',
@@ -164,7 +177,7 @@ export const advisorApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ selectedLabels, askId: askId || undefined }),
+      body: JSON.stringify({ answers, askId: askId || undefined }),
       signal,
     })
     if (!res.ok) {

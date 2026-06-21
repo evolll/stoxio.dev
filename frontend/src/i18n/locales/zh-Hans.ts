@@ -258,6 +258,8 @@ export default {
     noTimeline: '暂无时间线数据。',
     noSteps: '暂无步骤数据。',
     askConfirm: '确认',
+    askNext: '下一题',
+    customAnswerPlaceholder: '请输入你的回答……',
     history: '历史对话',
     newChat: '新对话',
     noHistory: '暂无对话记录。',

@@ -7,7 +7,7 @@ import com.lamprism.stoxio.common.StoxioException
  *
  * An instrument is identified by three orthogonal parts: its [type] (asset class), its [region]
  * (market), and its market [code] (the upstream ticker, for example "00700", "600519", "AAPL" or
- * "USD-CNY"). They render to a single external core id through [canonical], for example
+ * "USDCNY"). They render to a single external core id through [canonical], for example
  * "STOCK.HK.00700".
  *
  * The identifier is deterministic: it can be derived from and parsed back to its three parts without

@@ -6,7 +6,7 @@ package com.lamprism.stoxio.market
  * can span markets without inflating the type enum.
  *
  * [GLOBAL] covers instruments that have no national market: foreign exchange, crypto, and
- * international (cross-market) futures. It is the region segment for those ids (CURRENCY.GLOBAL.USD-CNY)
+ * international (cross-market) futures. It is the region segment for those ids (CURRENCY.GLOBAL.USDCNY)
  * and maps to a continuous trading session in the calendar layer.
  *
  * @author RollW

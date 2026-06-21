@@ -3,8 +3,6 @@ import {computed, ref} from 'vue'
 import {notificationApi} from '@/lib/services'
 import type {AnnouncementVo, UserAnnouncementVo, UserNotificationVo} from '@/lib/types'
 
-const DISMISSED_KEY = 'stoxio_dismissed_banners'
-
 /**
  * A unified feed item. The bell merges two backend sources: broadcast announcements and per-user
  * notifications. Each keeps its own id space and read endpoint, so the source is tracked to route
@@ -28,9 +26,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
   const notificationUnread = ref(0)
   const loading = ref(false)
 
-  // Banners the user closed this session are hidden until reload; persisted so a refresh does not
-  // resurface a dismissed banner.
-  const dismissed = ref<Set<string>>(loadDismissed())
+  const dismissed = ref<Set<string>>(new Set())
 
   const unreadCount = computed(() => announcementUnread.value + notificationUnread.value)
 
@@ -42,22 +38,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
     ),
   )
 
-  function loadDismissed(): Set<string> {
-    try {
-      const raw = localStorage.getItem(DISMISSED_KEY)
-      return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
-    } catch {
-      return new Set()
-    }
-  }
-
-  function persistDismissed() {
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed.value]))
-  }
-
   function dismissBanner(id: string) {
     dismissed.value.add(id)
-    persistDismissed()
   }
 
   /**

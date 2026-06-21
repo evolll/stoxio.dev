@@ -545,26 +545,26 @@
   margin-bottom: 0.4em;
 }
 
-/* GFM callouts (alerts): a tinted, left-bordered box keyed by type. The colour token drives both the
-   left border and a faint background wash; the title row carries the same colour. Five severities map
-   onto the app's semantic palette (chart greens/blues, primary, destructive). See markdown.ts. */
 .md-prose blockquote.md-callout {
-  border-left-width: 4px;
-  border-left-style: solid;
-  border-left-color: var(--callout-color);
-  background: color-mix(in srgb, var(--callout-color) 8%, transparent);
-  border-radius: var(--radius-md);
+  border-left: 3px solid var(--callout-color);
+  background: color-mix(in oklch, var(--callout-color) 6%, var(--background));
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 0.6em 0.9em;
   color: var(--foreground);
 }
 .md-prose blockquote.md-callout .md-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
   font-weight: 600;
   color: var(--callout-color);
-  margin-bottom: 0.35em;
+  margin-bottom: 0.3em;
   font-size: 0.95em;
 }
-.md-prose blockquote.md-callout p {
-  color: var(--foreground);
+.md-prose blockquote.md-callout .md-callout-title svg {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
 }
 .md-prose blockquote.md-callout > :last-child {
   margin-bottom: 0;
