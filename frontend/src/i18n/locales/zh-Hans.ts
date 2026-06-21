@@ -41,7 +41,7 @@ export default {
     createAccount: '创建账户',
     usernamePlaceholder: '用户名',
     passwordPlaceholder: '密码',
-    emailPlaceholder: 'you',
+    emailPlaceholder: '邮箱',
     loginFailed: '登录失败',
     registerFailed: '注册失败',
     loggingIn: '登录中……',
@@ -226,7 +226,7 @@ export default {
     passwordUpdated: '密码已更新',
   },
   marquee: {
-    portfolioValue: '总市值',
+    portfolioValue: '总资产',
     paused: '已暂停',
   },
   news: {

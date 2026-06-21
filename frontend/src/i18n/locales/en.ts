@@ -41,7 +41,7 @@ export default {
     createAccount: 'Create account',
     usernamePlaceholder: 'username',
     passwordPlaceholder: 'password',
-    emailPlaceholder: 'you',
+    emailPlaceholder: 'Email',
     loginFailed: 'Login failed',
     registerFailed: 'Registration failed',
     loggingIn: 'Signing in...',
@@ -226,7 +226,7 @@ export default {
     passwordUpdated: 'Password updated',
   },
   marquee: {
-    portfolioValue: 'Portfolio',
+    portfolioValue: 'Portfolio Value',
     paused: 'Paused',
   },
   news: {

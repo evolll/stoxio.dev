@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // App shell: global Ask bar + global Search overlay.
-import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {RouterView, RouterLink, useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {ArrowLeft, FileBarChart, Loader2, Search, Send, Square} from 'lucide-vue-next'
@@ -227,15 +227,21 @@ useInfiniteScroll({
 // Listen for global search trigger events from any page.
 function handleOpenSearch() { openSearch() }
 
-onMounted(async () => {
-  await auth.init()
+onMounted(() => {
+  auth.init()
   window.addEventListener('stoxio:open-search', handleOpenSearch)
   window.addEventListener('keydown', handleKeydown)
-  if (auth.isAuthenticated) {
-    notifications.refresh()
-    chat.loadTiers()
-  }
 })
+
+watch(
+  () => auth.ready && auth.isAuthenticated,
+  (ready) => {
+    if (ready) {
+      notifications.refresh()
+      chat.loadTiers()
+    }
+  },
+)
 
 onUnmounted(() => {
   window.removeEventListener('stoxio:open-search', handleOpenSearch)
