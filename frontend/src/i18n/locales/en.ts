@@ -251,6 +251,7 @@ export default {
     unavailable: 'The advisor is unavailable right now.',
     disclaimer: 'For reference only and not investment advice; investing carries risk, decide with care.',
     contextUsage: 'Context used: {used} / {total} tokens',
+    noContextUsage: 'Context window: {total} tokens',
     viewFullPortfolio: 'View full portfolio',
     viewFullDetails: 'View full details',
     compare: 'Comparison',
@@ -322,6 +323,9 @@ export default {
     title: 'Notifications',
     markAllRead: 'Mark all read',
     empty: 'No notifications',
+    banner: {
+      noContent: 'No additional details.',
+    },
   },
   model: {
     tierFree: 'Fast',
@@ -447,6 +451,14 @@ export default {
       fieldTitle: 'Title',
       fieldContent: 'Content',
       fieldEnabled: 'Enabled (shown to users)',
+      fieldVisibility: 'Visibility',
+      fieldShowBanner: 'Show as banner',
+      visibility: {
+        NONE: 'None',
+        FEED: 'Feed',
+        BANNER: 'Banner',
+        ALL: 'All',
+      },
       type: {
         INFO: 'Info',
         WARNING: 'Warning',

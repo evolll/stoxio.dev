@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.notification.model
 
 import com.lamprism.stoxio.push.notification.AnnouncementType
+import com.lamprism.stoxio.push.notification.AnnouncementVisibility
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
@@ -18,9 +19,8 @@ data class AnnouncementRequest(
     @field:NotBlank
     @field:Size(max = 256)
     val title: String = "",
-    @field:NotBlank
     val content: String = "",
-    val enabled: Boolean = true,
+    val visibility: AnnouncementVisibility = AnnouncementVisibility.ALL,
     val publishedAt: Instant? = null,
     val expiresAt: Instant? = null,
 )

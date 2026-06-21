@@ -260,7 +260,7 @@ onMounted(load)
           <div
             v-for="item in group.items"
             :key="item.key"
-            class="rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+            class="rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
           >
             <div class="flex items-center gap-2">
               <code class="text-sm font-medium">{{ item.key }}</code>

@@ -221,7 +221,7 @@ public class StoxioSystemExceptionHandler {
      * (broken pipe, connection reset). These are not server faults: the socket is
      * already gone, so we must not try to write a response and should not log as ERROR.
      */
-    private boolean isClientAbort(Throwable e) {
+    public static boolean isClientAbort(Throwable e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             String className = cause.getClass().getName();
             if (className.endsWith("ClientAbortException")) {

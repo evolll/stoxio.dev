@@ -11,6 +11,7 @@ import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
+import com.lamprism.stoxio.server.web.controller.StoxioSystemExceptionHandler
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.AnswerRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
@@ -163,7 +164,11 @@ class AdvisorController(
                     ChatStreamEvent.Ask(ask.askId, ask.question, ask.inputType, ask.options),
                 )
             },
-            onError = { error ->
+            onError = onError@{ error ->
+                if (StoxioSystemExceptionHandler.isClientAbort(error)) {
+                    logger.debug("Client disconnected during generation")
+                    return@onError
+                }
                 logger.warn("Streaming advise failed: {}", error.message, error)
                 session?.append(ChatStreamEvent.Error(error.message ?: "Unknown error"))
                 generatingStatusPublisher.publishFor(user.userId)

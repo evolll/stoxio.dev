@@ -3,7 +3,8 @@ import {onMounted, reactive, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
 import {adminAnnouncementApi} from '@/lib/services'
-import type {AnnouncementType, AnnouncementVo} from '@/lib/types'
+import type {AnnouncementType, AnnouncementVisibility, AnnouncementVo} from '@/lib/types'
+import MarkdownText from '@/components/MarkdownText.vue'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
 import {Input} from '@/components/ui/input'
@@ -14,11 +15,20 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
+import {Checkbox} from '@/components/ui/checkbox'
 import {Loader2, Pencil, Plus, Trash2} from 'lucide-vue-next'
 
 const { t } = useI18n()
 
 const TYPE_OPTIONS: AnnouncementType[] = ['INFO', 'WARNING', 'MAINTENANCE']
+const VISIBILITY_OPTIONS: AnnouncementVisibility[] = ['NONE', 'FEED', 'BANNER', 'ALL']
 
 const items = ref<AnnouncementVo[]>([])
 const loading = ref(false)
@@ -26,19 +36,18 @@ const error = ref('')
 
 const dialogOpen = ref(false)
 const saving = ref(false)
-// The announcement being edited; null id means "create".
 const form = reactive<{
   id: string | null
   type: AnnouncementType
   title: string
   content: string
-  enabled: boolean
+  visibility: AnnouncementVisibility
 }>({
   id: null,
   type: 'INFO',
   title: '',
   content: '',
-  enabled: true,
+  visibility: 'ALL',
 })
 
 async function load() {
@@ -58,7 +67,7 @@ function openCreate() {
   form.type = 'INFO'
   form.title = ''
   form.content = ''
-  form.enabled = true
+  form.visibility = 'ALL'
   dialogOpen.value = true
 }
 
@@ -67,12 +76,12 @@ function openEdit(item: AnnouncementVo) {
   form.type = item.type
   form.title = item.title
   form.content = item.content
-  form.enabled = item.enabled
+  form.visibility = item.visibility
   dialogOpen.value = true
 }
 
 async function save() {
-  if (!form.title.trim() || !form.content.trim()) {
+  if (!form.title.trim()) {
     return
   }
   saving.value = true
@@ -81,7 +90,7 @@ async function save() {
       type: form.type,
       title: form.title,
       content: form.content,
-      enabled: form.enabled,
+      visibility: form.visibility,
     }
     if (form.id) {
       await adminAnnouncementApi.update(form.id, body)
@@ -98,9 +107,12 @@ async function save() {
   }
 }
 
-async function toggleEnabled(item: AnnouncementVo) {
+async function changeVisibility(item: AnnouncementVo, visibility: AnnouncementVisibility) {
+  if (visibility === item.visibility) {
+    return
+  }
   try {
-    const updated = await adminAnnouncementApi.setEnabled(item.id, !item.enabled)
+    const updated = await adminAnnouncementApi.setVisibility(item.id, visibility)
     Object.assign(item, updated)
     toast.success(t('admin.announcement.saved'))
   } catch (e) {
@@ -157,7 +169,7 @@ onMounted(load)
       <div
         v-for="item in items"
         :key="item.id"
-        class="flex items-start gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        class="flex items-start gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
       >
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
@@ -165,18 +177,25 @@ onMounted(load)
             <Badge :variant="typeVariant(item.type)" class="text-[10px]">
               {{ t(`admin.announcement.type.${item.type}`) }}
             </Badge>
-            <Badge v-if="!item.enabled" variant="outline" class="text-[10px]">
-              {{ t('admin.announcement.disabled') }}
-            </Badge>
           </div>
-          <p class="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{{ item.content }}</p>
+          <p v-if="item.content" class="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{{ item.content }}</p>
           <p class="mt-1 text-xs text-muted-foreground/70">{{ formatDate(item.publishedAt) }}</p>
         </div>
 
-        <div class="flex shrink-0 items-center gap-1">
-          <Button size="sm" variant="outline" @click="toggleEnabled(item)">
-            {{ item.enabled ? t('admin.announcement.disable') : t('admin.announcement.enable') }}
-          </Button>
+        <div class="flex shrink-0 items-center gap-1" @click.stop>
+          <Select
+            :model-value="item.visibility"
+            @update:model-value="changeVisibility(item, $event as AnnouncementVisibility)"
+          >
+            <SelectTrigger class="h-7 w-auto min-w-0 gap-1 px-2 text-[10px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="opt in VISIBILITY_OPTIONS" :key="opt" :value="opt">
+                {{ t(`admin.announcement.visibility.${opt}`) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
           <Button variant="ghost" size="icon-sm" :aria-label="t('admin.announcement.edit')" @click="openEdit(item)">
             <Pencil class="size-3.5" />
           </Button>
@@ -203,14 +222,16 @@ onMounted(load)
         <div class="space-y-3">
           <div>
             <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldType') }}</label>
-            <select
-              v-model="form.type"
-              class="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-            >
-              <option v-for="opt in TYPE_OPTIONS" :key="opt" :value="opt">
-                {{ t(`admin.announcement.type.${opt}`) }}
-              </option>
-            </select>
+            <Select v-model="form.type">
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="opt in TYPE_OPTIONS" :key="opt" :value="opt">
+                  {{ t(`admin.announcement.type.${opt}`) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldTitle') }}</label>
@@ -225,15 +246,24 @@ onMounted(load)
               :placeholder="t('admin.announcement.fieldContent')"
             />
           </div>
-          <label class="flex items-center gap-2 text-sm">
-            <input v-model="form.enabled" type="checkbox" class="size-4 rounded border-border" />
-            {{ t('admin.announcement.fieldEnabled') }}
-          </label>
+          <div>
+            <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldVisibility') }}</label>
+            <Select v-model="form.visibility">
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="opt in VISIBILITY_OPTIONS" :key="opt" :value="opt">
+                  {{ t(`admin.announcement.visibility.${opt}`) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" @click="dialogOpen = false">{{ t('common.cancel') }}</Button>
-          <Button :disabled="saving || !form.title.trim() || !form.content.trim()" @click="save">
+          <Button :disabled="saving || !form.title.trim()" @click="save">
             <Loader2 v-if="saving" class="size-3.5 animate-spin" />
             <span :class="saving ? 'ml-1' : ''">{{ t('common.save') }}</span>
           </Button>

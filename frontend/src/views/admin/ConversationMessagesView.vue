@@ -60,7 +60,7 @@ onMounted(load)
       <div
         v-for="msg in messages"
         :key="msg.id"
-        class="rounded-lg border border-border/60 px-4 py-3"
+        class="rounded-lg px-4 py-3 border-b border-border/20 last:border-b-0"
       >
         <div class="flex items-center gap-2 mb-1">
           <Badge :variant="roleVariant(msg.role)" class="text-[10px]">{{ msg.role }}</Badge>

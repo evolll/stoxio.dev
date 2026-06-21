@@ -17,8 +17,8 @@ export const adminAnnouncementApi = {
   create: (body: AnnouncementRequest) => apiPost<AnnouncementVo>('/admin/announcements', body),
   update: (id: string, body: AnnouncementRequest) =>
     apiPut<AnnouncementVo>(`/admin/announcements/${id}`, body),
-  setEnabled: (id: string, enabled: boolean) =>
-    apiPut<AnnouncementVo>(`/admin/announcements/${id}/enabled`, { enabled }),
+  setVisibility: (id: string, visibility: string) =>
+    apiPut<AnnouncementVo>(`/admin/announcements/${id}/visibility`, { visibility }),
   remove: (id: string) => apiDelete<void>(`/admin/announcements/${id}`),
 }
 

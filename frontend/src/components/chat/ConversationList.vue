@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   activeId?: string
   collapsed?: boolean
@@ -185,34 +187,37 @@ defineExpose({ load, lastConversation })
 
 <template>
   <div
+    v-bind="$attrs"
     class="flex h-full shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30 transition-[width] duration-300 ease-in-out"
     :style="{ width: collapsed ? '2.5rem' : '16rem' }"
   >
-    <!-- Collapsed: icon buttons -->
-    <div
-      v-show="collapsed"
-      class="flex w-10 shrink-0 flex-col items-center gap-1 pt-3"
-    >
-      <button
-        class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
-        :title="t('chat.showHistory')"
-        @click="emit('toggle')"
+    <Transition name="sidebar-fade" mode="out-in">
+      <!-- Collapsed: icon buttons -->
+      <div
+        v-if="collapsed"
+        key="collapsed"
+        class="flex w-10 shrink-0 flex-col items-center gap-1 pt-3"
       >
-        <PanelLeftOpen class="size-4" />
-      </button>
-      <button
-        class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
-        :title="t('chat.newChat')"
-        @click="emit('newChat')"
-      >
-        <MessageSquarePlus class="size-4" />
-      </button>
-      <!-- Collapsed-state hint that a generation is in progress somewhere. -->
-      <Loader2 v-if="generatingIds?.size" class="mt-1 size-4 animate-spin text-primary" />
-    </div>
+        <button
+          class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
+          :title="t('chat.showHistory')"
+          @click="emit('toggle')"
+        >
+          <PanelLeftOpen class="size-4" />
+        </button>
+        <button
+          class="hover-surface flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
+          :title="t('chat.newChat')"
+          @click="emit('newChat')"
+        >
+          <MessageSquarePlus class="size-4" />
+        </button>
+        <!-- Collapsed-state hint that a generation is in progress somewhere. -->
+        <Loader2 v-if="generatingIds?.size" class="mt-1 size-4 animate-spin text-primary" />
+      </div>
 
-    <!-- Expanded: full sidebar content -->
-    <div v-show="!collapsed" class="flex w-64 flex-1 flex-col">
+      <!-- Expanded: full sidebar content -->
+      <div v-else key="expanded" class="flex w-64 flex-1 flex-col">
       <!-- Header -->
       <div class="flex items-center justify-between border-b border-border/40 px-3 py-3">
         <div class="flex items-center gap-1.5">
@@ -316,6 +321,7 @@ defineExpose({ load, lastConversation })
         </div>
       </div>
     </div>
+    </Transition>
   </div>
 
   <!-- Delete confirmation -->

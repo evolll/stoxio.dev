@@ -134,7 +134,7 @@ onMounted(load)
     <p v-if="error" class="mb-4 text-destructive">{{ error }}</p>
 
     <!-- Generate form -->
-    <div class="mb-6 rounded-lg border border-border/60 p-4">
+    <div class="mb-6 rounded-lg border border-border/30 p-4">
       <div class="mb-3 flex items-center gap-2 text-base font-medium">
         <Ticket class="size-4" />{{ t('admin.invitation.generate') }}
       </div>
@@ -170,7 +170,7 @@ onMounted(load)
       <div
         v-for="code in codes"
         :key="code.id"
-        class="flex items-center gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        class="flex items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
       >
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
@@ -218,7 +218,7 @@ onMounted(load)
           <div
             v-for="usage in usages"
             :key="usage.id"
-            class="rounded-lg border border-border/60 px-3 py-2"
+            class="rounded-lg px-3 py-2 border-b border-border/20 last:border-b-0"
           >
             <div class="flex items-center justify-between">
               <span class="font-medium">{{ usage.username ?? `#${usage.userId}` }}</span>

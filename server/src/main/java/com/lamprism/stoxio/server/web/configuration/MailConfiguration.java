@@ -33,7 +33,7 @@ import java.util.Properties;
 
 /**
  * Bridges the self-built layered config ({@link MailConfigKeys}) onto Spring's {@link MailProperties}
- * and {@link JavaMailSenderImpl}, replacing Boot's property-driven auto-configuration so SMTP
+ * and {@link JavaMailSenderImpl}, replacing Boot's property-driven autoconfiguration so SMTP
  * settings can come from the database/TOML/env layers and be updated at runtime.
  *
  * @author RollW

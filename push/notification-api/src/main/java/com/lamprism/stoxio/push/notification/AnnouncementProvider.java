@@ -37,7 +37,8 @@ public interface AnnouncementProvider {
      */
     @NonNull
     Announcement create(@NonNull AnnouncementType type, @NonNull String title,
-                        @NonNull String content, boolean enabled,
+                        @NonNull String content,
+                        @NonNull AnnouncementVisibility visibility,
                         @Nullable Instant publishedAt, @Nullable Instant expiresAt);
 
     /**
@@ -45,11 +46,12 @@ public interface AnnouncementProvider {
      */
     @NonNull
     Announcement update(@NonNull String resourceId, @NonNull AnnouncementType type,
-                        @NonNull String title, @NonNull String content, boolean enabled,
+                        @NonNull String title, @NonNull String content,
+                        @NonNull AnnouncementVisibility visibility,
                         @Nullable Instant publishedAt, @Nullable Instant expiresAt);
 
     @NonNull
-    Announcement setEnabled(@NonNull String resourceId, boolean enabled);
+    Announcement setVisibility(@NonNull String resourceId, @NonNull AnnouncementVisibility visibility);
 
     void delete(@NonNull String resourceId);
 
@@ -63,8 +65,8 @@ public interface AnnouncementProvider {
     List<Announcement> list();
 
     /**
-     * The announcements currently active (enabled and within their publish window), newest first.
-     * These are the global banners shown to users.
+     * The announcements currently active (visible as banner and within their publish window),
+     * newest first. These are the global banners shown to users.
      */
     @NonNull
     List<Announcement> listActive();

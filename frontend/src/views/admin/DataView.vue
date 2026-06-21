@@ -108,7 +108,7 @@ onMounted(load)
 
     <!-- Instruments tab -->
     <div v-if="activeTab === 'instruments' && !loading" class="space-y-2">
-      <div v-for="item in instruments" :key="item.code" class="flex items-center gap-3 rounded-lg border border-border/60 px-4 py-2.5">
+      <div v-for="item in instruments" :key="item.code" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <code class="text-sm font-medium">{{ item.code }}</code>
         <span class="text-sm">{{ item.name }}</span>
         <Badge variant="secondary" class="text-[10px]">{{ item.type }}</Badge>
@@ -119,7 +119,7 @@ onMounted(load)
 
     <!-- Quotes tab -->
     <div v-if="activeTab === 'quotes' && !loading" class="space-y-2">
-      <div v-for="item in quotes" :key="`${item.code}-${item.tradeDate}`" class="flex items-center gap-3 rounded-lg border border-border/60 px-4 py-2.5">
+      <div v-for="item in quotes" :key="`${item.code}-${item.tradeDate}`" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <code class="text-sm font-medium">{{ item.code }}</code>
         <span class="text-sm tabular-nums">{{ item.last }}</span>
         <span class="text-xs tabular-nums" :class="item.changePercent >= 0 ? 'text-green-600' : 'text-red-600'">{{ item.changePercent >= 0 ? '+' : '' }}{{ item.changePercent }}%</span>
@@ -129,7 +129,7 @@ onMounted(load)
 
     <!-- News tab -->
     <div v-if="activeTab === 'news' && !loading" class="space-y-2">
-      <div v-for="item in news" :key="item.title" class="rounded-lg border border-border/60 px-4 py-2.5">
+      <div v-for="item in news" :key="item.title" class="rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <div class="flex items-center gap-2">
           <span class="text-sm font-medium truncate">{{ item.title }}</span>
           <Badge variant="secondary" class="shrink-0 text-[10px]">{{ item.category }}</Badge>
@@ -140,7 +140,7 @@ onMounted(load)
 
     <!-- Macro tab -->
     <div v-if="activeTab === 'macro' && !loading" class="space-y-2">
-      <div v-for="item in macroData" :key="`${item.indicator}-${item.dataDate}`" class="flex items-center gap-3 rounded-lg border border-border/60 px-4 py-2.5">
+      <div v-for="item in macroData" :key="`${item.indicator}-${item.dataDate}`" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <code class="text-sm font-medium">{{ item.indicator }}</code>
         <span class="text-sm tabular-nums">{{ item.value }}</span>
         <Badge variant="outline" class="text-[10px]">{{ item.region }}</Badge>

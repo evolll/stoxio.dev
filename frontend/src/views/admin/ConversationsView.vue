@@ -67,7 +67,7 @@ onMounted(load)
       <div
         v-for="item in items"
         :key="item.id"
-        class="flex cursor-pointer items-center gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        class="flex cursor-pointer items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
         @click="viewMessages(item.id)"
       >
         <div class="min-w-0 flex-1">

@@ -17,6 +17,7 @@
 package com.lamprism.stoxio.push.notification.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.push.notification.AnnouncementVisibility
 import java.time.Instant
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
@@ -50,7 +51,9 @@ class AnnouncementRepository(
         return findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.isTrue(root.get(AnnouncementEntity_.enabled)),
+                    root.get(AnnouncementEntity_.visibility).`in`(
+                        listOf(AnnouncementVisibility.BANNER, AnnouncementVisibility.ALL),
+                    ),
                     cb.lessThanOrEqualTo(root.get(AnnouncementEntity_.publishedAt), now),
                     cb.or(
                         cb.isNull(root.get(AnnouncementEntity_.expiresAt)),

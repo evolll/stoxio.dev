@@ -36,7 +36,7 @@ onMounted(load)
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
     <div v-else class="space-y-2">
-      <div v-for="tx in items" :key="`${tx.instrumentId}-${tx.txDate}`" class="flex items-center gap-4 rounded-lg border border-border/60 px-4 py-3">
+      <div v-for="tx in items" :key="`${tx.instrumentId}-${tx.txDate}`" class="flex items-center gap-4 rounded-lg px-4 py-3 border-b border-border/20 last:border-b-0">
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="font-mono text-sm font-medium">{{ tx.instrumentId }}</span>

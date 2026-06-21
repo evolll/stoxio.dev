@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.web.controller.notification.model
 
 import com.lamprism.stoxio.push.notification.Announcement
 import com.lamprism.stoxio.push.notification.AnnouncementType
+import com.lamprism.stoxio.push.notification.AnnouncementVisibility
 import java.time.Instant
 
 /**
@@ -15,7 +16,7 @@ data class AnnouncementView(
     val type: AnnouncementType,
     val title: String,
     val content: String,
-    val enabled: Boolean,
+    val visibility: AnnouncementVisibility,
     val publishedAt: Instant,
     val expiresAt: Instant?,
     val createdAt: Instant,
@@ -28,7 +29,7 @@ data class AnnouncementView(
             type = announcement.type,
             title = announcement.title,
             content = announcement.content,
-            enabled = announcement.enabled,
+            visibility = announcement.visibility,
             publishedAt = announcement.publishedAt,
             expiresAt = announcement.expiresAt,
             createdAt = announcement.createdAt,

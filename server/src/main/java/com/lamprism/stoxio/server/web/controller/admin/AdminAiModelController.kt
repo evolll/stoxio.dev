@@ -27,13 +27,13 @@ class AdminAiModelController(
     private val identifierGenerator: IdentifierGenerator,
 ) {
 
-    @GetMapping("/admin/models")
+    @GetMapping("/models")
     fun list(): HttpResponse<List<AiModelView>> {
         val models = repository.findAllSorted()
         return HttpResponse.success(models.map { AiModelView.from(it) })
     }
 
-    @GetMapping("/admin/models/{tier}")
+    @GetMapping("/models/{tier}")
     fun get(
         @PathVariable tier: AiModelTier,
     ): HttpResponse<AiModelView> {
@@ -42,7 +42,7 @@ class AdminAiModelController(
         return HttpResponse.success(AiModelView.from(entity))
     }
 
-    @PutMapping("/admin/models/{tier}")
+    @PutMapping("/models/{tier}")
     fun update(
         @PathVariable tier: AiModelTier,
         @RequestBody request: AiModelRequest,

@@ -113,6 +113,7 @@ public class OnUserRegistrationEventListener implements ApplicationListener<OnUs
             return;
         }
         if (MailConfigKeys.isDisabled(mailProperties.getHost())) {
+            // TODO: enable user directly
             logger.debug("Mail is disabled, skip sending activation mail to '{}'.", user.getUsername());
             return;
         }

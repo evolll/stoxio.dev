@@ -21,6 +21,7 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.push.notification.Announcement
 import com.lamprism.stoxio.push.notification.AnnouncementProvider
 import com.lamprism.stoxio.push.notification.AnnouncementType
+import com.lamprism.stoxio.push.notification.AnnouncementVisibility
 import com.lamprism.stoxio.push.notification.UserAnnouncement
 import com.lamprism.stoxio.push.notification.persistence.AnnouncementEntity
 import com.lamprism.stoxio.push.notification.persistence.AnnouncementReadEntity
@@ -47,7 +48,7 @@ class AnnouncementProviderImpl(
         type: AnnouncementType,
         title: String,
         content: String,
-        enabled: Boolean,
+        visibility: AnnouncementVisibility,
         publishedAt: Instant?,
         expiresAt: Instant?,
     ): Announcement {
@@ -56,7 +57,7 @@ class AnnouncementProviderImpl(
             this.type = type
             this.title = title
             this.content = content
-            this.enabled = enabled
+            this.visibility = visibility
             this.publishedAt = publishedAt ?: Instant.now()
             this.expiresAt = expiresAt
         }
@@ -69,7 +70,7 @@ class AnnouncementProviderImpl(
         type: AnnouncementType,
         title: String,
         content: String,
-        enabled: Boolean,
+        visibility: AnnouncementVisibility,
         publishedAt: Instant?,
         expiresAt: Instant?,
     ): Announcement {
@@ -77,16 +78,16 @@ class AnnouncementProviderImpl(
         entity.type = type
         entity.title = title
         entity.content = content
-        entity.enabled = enabled
+        entity.visibility = visibility
         entity.publishedAt = publishedAt ?: entity.publishedAt
         entity.expiresAt = expiresAt
         return announcementRepository.save(entity)
     }
 
     @Transactional
-    override fun setEnabled(resourceId: String, enabled: Boolean): Announcement {
+    override fun setVisibility(resourceId: String, visibility: AnnouncementVisibility): Announcement {
         val entity = require(resourceId)
-        entity.enabled = enabled
+        entity.visibility = visibility
         return announcementRepository.save(entity)
     }
 

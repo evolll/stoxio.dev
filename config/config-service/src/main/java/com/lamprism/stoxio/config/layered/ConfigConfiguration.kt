@@ -5,11 +5,14 @@ import com.lamprism.stoxio.config.ConfigReader
 import com.lamprism.stoxio.config.ConfigSpecificationProvider
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
 import com.lamprism.stoxio.config.database.DatabaseConfigProvider
+import com.lamprism.stoxio.config.event.EventProxyConfigProvider
 import com.lamprism.stoxio.config.source.EnvironmentConfigReader
 import com.lamprism.stoxio.config.source.TomlConfigReader
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
@@ -21,7 +24,7 @@ import org.springframework.context.annotation.Primary
  * @author RollW
  */
 @Configuration
-class ConfigBootstrap {
+class ConfigConfiguration {
     @Bean
     fun configSpecificationProvider(
         suppliers: List<ConfigSpecificationSupplier>,
@@ -30,32 +33,23 @@ class ConfigBootstrap {
     @Bean
     @Primary
     fun configProvider(
+        @Qualifier("localConfigProvider") localConfigReader: ConfigProvider,
         databaseConfigProvider: DatabaseConfigProvider,
+        configSpecificationProvider: ConfigSpecificationProvider,
+        applicationEventPublisher: ApplicationEventPublisher,
     ): ConfigProvider {
         val readers = buildList {
-            loadTomlReader()?.let { add(it) }
+            add(localConfigReader)
             add(EnvironmentConfigReader())
             add(databaseConfigProvider)
         }
-        return CombinedConfigProvider(readers = readers, writers = listOf(databaseConfigProvider))
-    }
-
-    private fun loadTomlReader(): ConfigReader? {
-        val stream = resolveTomlStream() ?: return null
-        return runCatching { TomlConfigReader(stream) }.getOrNull()
-    }
-
-    private fun resolveTomlStream(): InputStream? {
-        System.getenv(CONFIG_FILE_ENV)?.let { path ->
-            File(path).takeIf { it.isFile }?.let { return FileInputStream(it) }
-        }
-        File(DEFAULT_CONFIG_FILE).takeIf { it.isFile }?.let { return FileInputStream(it) }
-        File("stoxio.toml").takeIf { it.isFile }?.let { return FileInputStream(it) }
-        return ConfigBootstrap::class.java.getResourceAsStream("/stoxio.toml")
-    }
-
-    companion object {
-        private const val CONFIG_FILE_ENV = "STOXIO_CONFIG_FILE"
-        private const val DEFAULT_CONFIG_FILE = "conf/stoxio.toml"
+        return EventProxyConfigProvider(
+            CombinedConfigProvider(
+                readers = readers,
+                writers = listOf(databaseConfigProvider)
+            ),
+            configSpecificationProvider,
+            applicationEventPublisher
+        )
     }
 }

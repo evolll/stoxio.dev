@@ -21,8 +21,7 @@ import java.time.Instant
 
 /**
  * A system announcement broadcast to all users. The active window is bounded by [publishedAt] and an
- * optional [expiresAt]; an announcement is shown as a global banner only while [enabled] and within
- * that window.
+ * optional [expiresAt]; where it is surfaced is controlled by [visibility].
  *
  * @author RollW
  */
@@ -39,7 +38,7 @@ interface Announcement : TimeAttributed {
 
     val content: String
 
-    val enabled: Boolean
+    val visibility: AnnouncementVisibility
 
     /**
      * The instant the announcement starts being active.

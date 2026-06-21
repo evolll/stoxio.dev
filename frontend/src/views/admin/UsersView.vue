@@ -6,6 +6,13 @@ import {toast} from 'vue-sonner'
 import {adminApi} from '@/lib/services'
 import type {UserRole, UserStatus, UserVo} from '@/lib/types'
 import {Badge} from '@/components/ui/badge'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import {Loader2} from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -91,7 +98,7 @@ onMounted(load)
       <div
         v-for="u in users"
         :key="u.userId"
-        class="flex cursor-pointer items-center gap-4 rounded-lg border border-border/60 px-4 py-3 transition-colors hover:border-border"
+        class="flex cursor-pointer items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
         @click="router.push({ name: 'admin-user-detail', params: { userId: u.userId } })"
       >
         <!-- User info -->
@@ -109,22 +116,30 @@ onMounted(load)
 
         <!-- Actions -->
         <div class="flex shrink-0 items-center gap-2" @click.stop>
-          <select
-            class="h-8 rounded-md border border-border bg-background px-2 text-sm"
-            :value="u.role"
-            @change="changeRole(u, ($event.target as HTMLSelectElement).value as UserRole)"
+          <Select
+            :model-value="u.role"
+            @update:model-value="changeRole(u, $event as UserRole)"
           >
-            <option value="USER">USER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
+            <SelectTrigger class="h-8 w-auto min-w-0 gap-1 px-2 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="USER">USER</SelectItem>
+              <SelectItem value="ADMIN">ADMIN</SelectItem>
+            </SelectContent>
+          </Select>
 
-          <select
-            class="h-8 rounded-md border border-border bg-background px-2 text-sm"
-            :value="u.status"
-            @change="changeStatus(u, ($event.target as HTMLSelectElement).value as UserStatus)"
+          <Select
+            :model-value="u.status"
+            @update:model-value="changeStatus(u, $event as UserStatus)"
           >
-            <option v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ statusText(s) }}</option>
-          </select>
+            <SelectTrigger class="h-8 w-auto min-w-0 gap-1 px-2 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ statusText(s) }}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

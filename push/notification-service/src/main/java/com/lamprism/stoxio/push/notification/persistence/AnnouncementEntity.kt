@@ -19,6 +19,7 @@ package com.lamprism.stoxio.push.notification.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.push.notification.Announcement
 import com.lamprism.stoxio.push.notification.AnnouncementType
+import com.lamprism.stoxio.push.notification.AnnouncementVisibility
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -36,7 +37,7 @@ import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * A system announcement row. Broadcast to all users; the active window is bounded by [publishedAt]
- * and an optional [expiresAt], and gated by [enabled].
+ * and an optional [expiresAt]; where it is surfaced is controlled by [visibility].
  *
  * Dual identity: [id] is the internal auto-increment primary key, [resourceId] is the stable
  * generated id exposed to clients (this row is shown directly to users, so its external handle must
@@ -52,6 +53,7 @@ import tech.rollw.common.web.system.SystemResourceKind
     ],
     indexes = [
         Index(name = "idx_announcement_published_at", columnList = "published_at"),
+        Index(name = "idx_announcement_visibility", columnList = "visibility"),
     ],
 )
 class AnnouncementEntity : DataEntity<Long>, Announcement {
@@ -73,8 +75,9 @@ class AnnouncementEntity : DataEntity<Long>, Announcement {
     @Column(name = "content", columnDefinition = "text", nullable = false)
     override var content: String = ""
 
-    @Column(name = "enabled", nullable = false)
-    override var enabled: Boolean = true
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility", nullable = false, length = 20)
+    override var visibility: AnnouncementVisibility = AnnouncementVisibility.ALL
 
     @Column(name = "published_at", nullable = false)
     override var publishedAt: Instant = Instant.EPOCH

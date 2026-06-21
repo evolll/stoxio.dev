@@ -47,7 +47,7 @@ onMounted(load)
       <div
         v-for="c in statItems"
         :key="c.key"
-        class="flex items-center justify-between rounded-lg border border-border/60 px-4 py-4 transition-colors hover:border-border"
+        class="flex items-center justify-between rounded-lg border border-border/30 px-4 py-4 transition-colors hover:border-border/50"
       >
         <div>
           <div class="text-sm text-muted-foreground">{{ t(c.labelKey) }}</div>

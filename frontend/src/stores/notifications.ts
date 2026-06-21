@@ -35,7 +35,11 @@ export const useNotificationsStore = defineStore('notifications', () => {
   const unreadCount = computed(() => announcementUnread.value + notificationUnread.value)
 
   const visibleBanners = computed(() =>
-    banners.value.filter((b) => !dismissed.value.has(b.id)),
+    banners.value.filter(
+      (b) => !dismissed.value.has(b.id)
+        && b.visibility !== 'NONE'
+        && b.visibility !== 'FEED',
+    ),
   )
 
   function loadDismissed(): Set<string> {

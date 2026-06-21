@@ -6,6 +6,7 @@ logs/
 # excludes the .idea folder in the project root
 .idea/
 .pnpm-store/
+.claude/temp
 
 ### IntelliJ
 # Covers JetBrains IDEs: IntelliJ, RubyMine, PhpStorm, AppCode, PyCharm, CLion, Android Studio, WebStorm and Rider

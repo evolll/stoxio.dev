@@ -251,6 +251,7 @@ export default {
     unavailable: '顾问暂时不可用。',
     disclaimer: '本回答仅供参考，不构成投资建议，投资有风险，决策需谨慎。',
     contextUsage: '上下文已用 {used} / {total} tokens',
+    noContextUsage: '上下文窗口：{total} tokens',
     viewFullPortfolio: '查看完整组合',
     viewFullDetails: '查看详情',
     compare: '走势对比',
@@ -322,6 +323,9 @@ export default {
     title: '通知',
     markAllRead: '全部标为已读',
     empty: '暂无通知',
+    banner: {
+      noContent: '暂无详细内容。',
+    },
   },
   model: {
     tierFree: '快速',
@@ -447,6 +451,14 @@ export default {
       fieldTitle: '标题',
       fieldContent: '内容',
       fieldEnabled: '启用（对用户展示）',
+      fieldVisibility: '显示范围',
+      fieldShowBanner: '显示为横幅',
+      visibility: {
+        NONE: '不显示',
+        FEED: '仅通知',
+        BANNER: '仅横幅',
+        ALL: '全部',
+      },
       type: {
         INFO: '信息',
         WARNING: '警告',

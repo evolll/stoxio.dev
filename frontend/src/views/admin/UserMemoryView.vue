@@ -36,7 +36,7 @@ onMounted(load)
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
     <div v-else class="space-y-2">
-      <div v-for="item in items" :key="item.name" class="rounded-lg border border-border/60 px-4 py-3">
+      <div v-for="item in items" :key="item.name" class="rounded-lg px-4 py-3 border-b border-border/20 last:border-b-0">
         <div class="flex items-center gap-2">
           <code class="text-sm font-medium">{{ item.name }}</code>
           <Badge variant="outline" class="text-[10px]">{{ item.type }}</Badge>

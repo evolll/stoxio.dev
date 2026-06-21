@@ -6,7 +6,7 @@ import {useI18n} from 'vue-i18n'
 import {ArrowLeft, FileBarChart, Loader2, Search, Send, Square} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {useChatStore} from '@/stores/chat'
-import {marketApi} from '@/lib/services'
+import {advisorApi, marketApi} from '@/lib/services'
 import type {Instrument} from '@/lib/types'
 import {splitInstrumentId} from '@/lib/instrument'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
@@ -228,6 +228,10 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   if (auth.isAuthenticated) {
     notifications.refresh()
+    // Load model tiers once so the selector and context ring are always visible.
+    if (chat.tiers.length === 0) {
+      advisorApi.models().then((list) => { chat.tiers = list }).catch(() => { /* non-critical */ })
+    }
   }
 })
 
@@ -251,15 +255,19 @@ function handleKeydown(e: KeyboardEvent) {
   <TooltipProvider :delay-duration="300">
   <div class="flex h-screen flex-col">
     <AppNavbar v-if="showNavbar" />
-    <GlobalBanner v-if="showBanner" />
+    <div v-if="showBanner" class="sticky top-14 z-25">
+      <GlobalBanner />
+    </div>
     <div class="min-h-0 flex-1">
       <!-- Keep the chat view alive across navigation so an in-progress streamed answer keeps
            rendering when the user visits another page and comes back. Only the chat view is cached;
            other pages mount fresh so their data stays current. -->
       <RouterView v-slot="{ Component }">
-        <KeepAlive :include="['AgentChatView']">
-          <component :is="Component" />
-        </KeepAlive>
+        <Transition name="page-fade" mode="out-in">
+          <KeepAlive :include="['AgentChatView']">
+            <component :is="Component" />
+          </KeepAlive>
+        </Transition>
       </RouterView>
     </div>
   </div>
@@ -272,72 +280,77 @@ function handleKeydown(e: KeyboardEvent) {
       class="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 transition-all duration-300"
       :class="inputFocused ? 'w-full max-w-2xl' : 'w-full max-w-lg'"
     >
-      <form
-        class="flex items-center gap-2 rounded-xl border border-border/60 bg-background/95 px-4 py-2.5 shadow-lg backdrop-blur-md transition-shadow"
-        :class="inputFocused ? 'shadow-xl border-primary/30 ring-1 ring-primary/20' : ''"
-        @submit.prevent="submitAsk"
-      >
-        <!-- Context-aware analysis preset: analyzes the current instrument on its detail page,
-             otherwise asks for a full portfolio report. -->
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="hover-surface flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors disabled:opacity-40"
-              :aria-label="analysisLabel"
-              :disabled="chat.sending"
-              @click="askAnalysis"
-            >
-              <FileBarChart class="size-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ analysisLabel }}</TooltipContent>
-        </Tooltip>
-        <!-- Multi-line input: grows with content, Enter sends, Shift+Enter inserts a newline. -->
-        <textarea
-          ref="askInputEl"
-          v-model="askInput"
-          rows="1"
-          class="max-h-[140px] flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
-          :placeholder="t('common.askPlaceholder')"
-          :disabled="chat.sending"
-          @focus="inputFocused = true"
-          @blur="inputFocused = false"
-          @input="resizeAskInput"
-          @keydown.enter.exact.prevent="submitAsk"
-        />
-        <!-- While generating, the submit button becomes a stop button. -->
-        <Tooltip v-if="chat.sending">
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition-colors hover:bg-muted/70"
-              :aria-label="t('chat.stop')"
-              @click="chat.stop()"
-            >
-              <Square class="size-3" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('chat.stop') }}</TooltipContent>
-        </Tooltip>
-        <button
-          v-else
-          type="submit"
-          class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-40"
-          :disabled="!askInput.trim()"
+      <div class="flex items-stretch gap-2">
+        <form
+          class="flex flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur-md transition-shadow"
+          :class="inputFocused ? 'shadow-xl border-primary/30 ring-1 ring-primary/20' : ''"
+          @submit.prevent="submitAsk"
         >
-          <Send class="size-3.5" />
-        </button>
-      </form>
-      <div v-if="route.name === 'agent'" class="mt-1.5 flex items-center justify-center gap-2">
-        <TierSelector />
-        <ContextUsageBar
-          :tokens="chat.contextTokens"
-          :context-window="chat.tiers.find(t => t.tier === chat.tier)?.contextWindow ?? 0"
-          :model="chat.tier"
-        />
+          <!-- Context-aware analysis preset -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                class="hover-surface flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors disabled:opacity-40"
+                :aria-label="analysisLabel"
+                :disabled="chat.sending"
+                @click="askAnalysis"
+              >
+                <FileBarChart class="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ analysisLabel }}</TooltipContent>
+          </Tooltip>
+          <!-- Multi-line input -->
+          <textarea
+            ref="askInputEl"
+            v-model="askInput"
+            rows="1"
+            class="max-h-[140px] flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+            :placeholder="t('common.askPlaceholder')"
+            :disabled="chat.sending"
+            @focus="inputFocused = true"
+            @blur="inputFocused = false"
+            @input="resizeAskInput"
+            @keydown.enter.exact.prevent="submitAsk"
+          />
+          <!-- Context usage ring -->
+          <ContextUsageBar
+            :tokens="chat.contextTokens"
+            :context-window="chat.tiers.find(t => t.tier === chat.tier)?.contextWindow ?? 0"
+            :model="chat.tier"
+          />
+          <!-- Submit / stop -->
+          <Tooltip v-if="chat.sending">
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition-colors hover:bg-muted/70"
+                :aria-label="t('chat.stop')"
+                @click="chat.stop()"
+              >
+                <Square class="size-3" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('chat.stop') }}</TooltipContent>
+          </Tooltip>
+          <button
+            v-else
+            type="submit"
+            class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-40"
+            :disabled="!askInput.trim()"
+          >
+            <Send class="size-3.5" />
+          </button>
+        </form>
+        <div
+          v-if="chat.tiers.length > 1"
+          class="flex shrink-0"
+        >
+          <TierSelector class="h-full" />
+        </div>
       </div>
-      <p v-if="route.name === 'agent'" class="mt-1.5 text-center text-[10px] text-muted-foreground">
+      <p class="mt-1.5 text-center text-[10px] text-muted-foreground">
         Stoxio provides information only, not financial advice.
       </p>
     </div>
@@ -411,10 +424,45 @@ function handleKeydown(e: KeyboardEvent) {
 </template>
 
 <style>
+/* Material standard easing: natural deceleration */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.page-fade-enter-from,
+.page-fade-leave-to {
+  opacity: 0;
+}
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to {
+  opacity: 0;
+}
+.sidebar-slide-enter-active,
+.sidebar-slide-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-slide-enter-from,
+.sidebar-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+.content-fade-enter-active,
+.content-fade-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.content-fade-enter-from,
+.content-fade-leave-to {
+  opacity: 0;
+}
 .ask-bar-enter-active,
 .ask-bar-leave-active {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.2s ease;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .ask-bar-enter-from,
 .ask-bar-leave-to {
@@ -423,8 +471,8 @@ function handleKeydown(e: KeyboardEvent) {
 }
 .slide-down-enter-active,
 .slide-down-leave-active {
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .slide-down-enter-from,
 .slide-down-leave-to {
@@ -433,7 +481,7 @@ function handleKeydown(e: KeyboardEvent) {
 }
 .overlay-enter-active,
 .overlay-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .overlay-enter-from,
 .overlay-leave-to {
@@ -441,8 +489,8 @@ function handleKeydown(e: KeyboardEvent) {
 }
 .back-btn-enter-active,
 .back-btn-leave-active {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.2s ease;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .back-btn-enter-from,
 .back-btn-leave-to {

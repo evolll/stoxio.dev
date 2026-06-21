@@ -112,22 +112,25 @@ onMounted(load)
 
       <!-- Center column: create form, or the selected task's detail, or an empty hint. -->
       <div class="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-6 md:px-12 lg:px-16">
-        <TaskCreateForm v-if="creating" @submit="create" @cancel="creating = false" />
-        <TaskDetail
-          v-else-if="activeTask"
-          :task="activeTask"
-          @delete="remove"
-          @open-thread="openThread"
-        />
-        <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-          <p class="text-sm text-muted-foreground">{{ t('schedule.selectHint') }}</p>
-          <button
-            class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            @click="newTask"
-          >
-            {{ t('schedule.newTask') }}
-          </button>
-        </div>
+        <Transition name="content-fade" mode="out-in">
+          <TaskCreateForm v-if="creating" key="create" @submit="create" @cancel="creating = false" />
+          <TaskDetail
+            v-else-if="activeTask"
+            key="detail"
+            :task="activeTask"
+            @delete="remove"
+            @open-thread="openThread"
+          />
+          <div v-else key="empty" class="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+            <p class="text-sm text-muted-foreground">{{ t('schedule.selectHint') }}</p>
+            <button
+              class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              @click="newTask"
+            >
+              {{ t('schedule.newTask') }}
+            </button>
+          </div>
+        </Transition>
       </div>
     </div>
   </div>

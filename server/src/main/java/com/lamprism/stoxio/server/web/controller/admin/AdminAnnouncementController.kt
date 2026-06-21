@@ -19,7 +19,7 @@ package com.lamprism.stoxio.server.web.controller.admin
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.push.notification.AnnouncementProvider
 import com.lamprism.stoxio.server.web.controller.AdminApi
-import com.lamprism.stoxio.server.web.controller.admin.model.EnabledRequest
+import com.lamprism.stoxio.server.web.controller.admin.model.VisibilityRequest
 import com.lamprism.stoxio.server.web.controller.notification.model.AnnouncementRequest
 import com.lamprism.stoxio.server.web.controller.notification.model.AnnouncementView
 import jakarta.validation.Valid
@@ -48,7 +48,8 @@ class AdminAnnouncementController(
     ): HttpResponse<AnnouncementView> {
         val announcement = announcementProvider.create(
             request.type, request.title, request.content,
-            request.enabled, request.publishedAt, request.expiresAt,
+            request.visibility,
+            request.publishedAt, request.expiresAt,
         )
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
@@ -74,17 +75,18 @@ class AdminAnnouncementController(
     ): HttpResponse<AnnouncementView> {
         val announcement = announcementProvider.update(
             id, request.type, request.title, request.content,
-            request.enabled, request.publishedAt, request.expiresAt,
+            request.visibility,
+            request.publishedAt, request.expiresAt,
         )
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
 
-    @PutMapping("/announcements/{id}/enabled")
-    fun setEnabled(
+    @PutMapping("/announcements/{id}/visibility")
+    fun setVisibility(
         @PathVariable id: String,
-        @RequestBody request: EnabledRequest,
+        @RequestBody request: VisibilityRequest,
     ): HttpResponse<AnnouncementView> {
-        val announcement = announcementProvider.setEnabled(id, request.enabled)
+        val announcement = announcementProvider.setVisibility(id, request.visibility)
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
 

@@ -1178,8 +1178,9 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: enabled
-                  type: boolean
+                  name: visibility
+                  type: varchar(20)
+                  defaultValue: 'ALL'
                   constraints:
                     nullable: false
               - column:
@@ -1204,6 +1205,12 @@ databaseChangeLog:
             tableName: announcement
             columnNames: resource_id
             constraintName: uk_announcement_resource_id
+        - createIndex:
+            indexName: idx_announcement_visibility
+            tableName: announcement
+            columns:
+              - column:
+                  name: visibility
         - createIndex:
             indexName: idx_announcement_published_at
             tableName: announcement

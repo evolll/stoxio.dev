@@ -71,7 +71,7 @@ onMounted(load)
         <div
           v-for="item in statusItems"
           :key="item.key"
-          class="rounded-lg border border-border/60 px-4 py-4 transition-colors hover:border-border"
+          class="rounded-lg border border-border/30 px-4 py-4 transition-colors hover:border-border/50"
         >
           <div class="text-sm text-muted-foreground">{{ t(item.labelKey) }}</div>
           <div class="mt-1 text-base font-medium tabular-nums">

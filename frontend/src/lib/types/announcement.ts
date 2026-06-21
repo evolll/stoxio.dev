@@ -1,11 +1,12 @@
 export type AnnouncementType = 'INFO' | 'WARNING' | 'MAINTENANCE'
+export type AnnouncementVisibility = 'NONE' | 'FEED' | 'BANNER' | 'ALL'
 
 export interface AnnouncementVo {
   id: string
   type: AnnouncementType
   title: string
   content: string
-  enabled: boolean
+  visibility: AnnouncementVisibility
   publishedAt: string
   expiresAt: string | null
   createdAt: string
@@ -24,8 +25,8 @@ export interface UnreadCountVo {
 export interface AnnouncementRequest {
   type: AnnouncementType
   title: string
-  content: string
-  enabled: boolean
+  content?: string
+  visibility?: AnnouncementVisibility
   publishedAt?: string | null
   expiresAt?: string | null
 }

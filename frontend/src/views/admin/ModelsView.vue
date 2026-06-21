@@ -4,8 +4,16 @@ import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
 import {adminApi} from '@/lib/services'
 import type {AdminAiModelVo, AdminAiModelRequest} from '@/lib/types'
+import {Badge} from '@/components/ui/badge'
+import {Checkbox} from '@/components/ui/checkbox'
 import {Input} from '@/components/ui/input'
-import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {Loader2, Save} from 'lucide-vue-next'
 
 const {t} = useI18n()
@@ -54,6 +62,19 @@ function cancelEdit() {
   editForm.value = {}
 }
 
+async function toggleEnabled(model: AdminAiModelVo) {
+  try {
+    const updated = await adminApi.updateModel(model.tier, { enabled: !model.enabled } as AdminAiModelRequest)
+    const idx = models.value.findIndex((m) => m.tier === model.tier)
+    if (idx >= 0) {
+      models.value[idx] = updated
+    }
+    toast.success(t('admin.saved'))
+  } catch {
+    toast.error(t('admin.saveFailed'))
+  }
+}
+
 async function save() {
   const tier = editing.value
   if (!tier) {
@@ -80,29 +101,30 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl p-6">
-    <h1 class="text-lg font-semibold text-foreground">{{ t('admin.models') }}</h1>
-    <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.modelsHint') }}</p>
-
-    <div v-if="loading" class="mt-6 flex justify-center py-12">
+  <div>
+    <div v-if="loading" class="flex items-center justify-center py-16">
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
 
-    <div v-else class="mt-5 space-y-4">
-      <div v-for="model in models" :key="model.tier" class="rounded-lg border border-border/60 p-4">
+    <div v-else class="space-y-3">
+      <div v-for="model in models" :key="model.tier" class="rounded-lg border border-border/40 p-4">
         <div class="flex items-center justify-between">
-          <div>
+          <div class="flex items-center gap-2">
             <span class="text-sm font-medium">{{ tierLabels[model.tier] ?? model.tier }}</span>
-            <span
-              class="ml-2 rounded px-1.5 py-0.5 text-[10px] font-medium"
-              :class="model.enabled ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'"
+            <button
+              type="button"
+              class="cursor-pointer transition-opacity hover:opacity-80"
+              :title="model.enabled ? t('admin.announcement.disable') : t('admin.announcement.enable')"
+              @click.stop="toggleEnabled(model)"
             >
-              {{ model.enabled ? t('schedule.on') : t('schedule.off') }}
-            </span>
+              <Badge :variant="model.enabled ? 'secondary' : 'outline'" class="text-[10px]">
+                {{ model.enabled ? t('schedule.on') : t('schedule.off') }}
+              </Badge>
+            </button>
           </div>
           <button
             v-if="editing !== model.tier"
-            class="rounded-lg border border-border/60 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent"
+            class="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             @click="startEdit(model)"
           >
             {{ t('admin.edit') }}
@@ -132,9 +154,14 @@ onMounted(load)
             </div>
             <div>
               <label class="text-[10px] text-muted-foreground">Provider</label>
-              <NativeSelect v-model="editForm.provider!" class="mt-0.5">
-                <NativeSelectOption value="openai">OpenAI-compatible</NativeSelectOption>
-              </NativeSelect>
+              <Select v-model="editForm.provider!">
+                <SelectTrigger class="mt-0.5 h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="openai">OpenAI-compatible</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <label class="text-[10px] text-muted-foreground">Model name</label>
@@ -153,6 +180,10 @@ onMounted(load)
               <Input v-model.number="editForm.contextWindow!" type="number" class="mt-0.5 h-8 text-xs" />
             </div>
           </div>
+          <label class="flex items-center gap-2 text-sm">
+            <Checkbox v-model="editForm.enabled!" />
+            {{ t('admin.announcement.fieldEnabled') }}
+          </label>
           <div class="flex items-center gap-2">
             <button class="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90" @click="save">
               <Save class="size-3" />{{ t('admin.save') }}

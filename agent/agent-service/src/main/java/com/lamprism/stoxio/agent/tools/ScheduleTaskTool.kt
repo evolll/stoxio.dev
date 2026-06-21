@@ -29,6 +29,7 @@ class ScheduleTaskTool(
     private val conversationRepository: ConversationRepository,
 ) : AdvisorTool {
 
+    // TODO: merge schedule tools
     @Tool(
         "Schedule a plain reminder for the user that fires at a cron time and pushes a fixed message " +
             "(no analysis is run). Use for 'remind me ...' requests. The cron is a 6-field Spring cron " +
@@ -37,7 +38,7 @@ class ScheduleTaskTool(
     fun scheduleReminder(
         @MemoryId conversationId: String,
         @P("Short task title shown in the user's task list") title: String,
-        @P("Spring cron expression, 6 fields, e.g. '0 30 9 * * MON-FRI' for 9:30 on weekdays") cron: String,
+        @P("Cron expression, 6 fields, e.g. '0 30 9 * * MON-FRI' for 9:30 on weekdays") cron: String,
         @P("The reminder message body to push when it fires") message: String,
     ): ToolCallResult<ScheduledTaskBrief> {
         val userId = resolveUser(conversationId)
@@ -60,9 +61,9 @@ class ScheduleTaskTool(
     )
     fun scheduleAgentTask(
         @MemoryId conversationId: String,
-        @P("Short task title shown in the user's task list") title: String,
-        @P("Spring cron expression, 6 fields, e.g. '0 0 9 * * MON-FRI'") cron: String,
-        @P("The instruction the agent should carry out on each run") instruction: String,
+        @P("Short task title shown in the user's task list", name = "title") title: String,
+        @P("Cron expression, 6 fields, e.g. '0 0 9 * * MON-FRI'", name = "cron") cron: String,
+        @P("The instruction the agent should carry out on each run", name = "instruction") instruction: String,
     ): ToolCallResult<ScheduledTaskBrief> {
         val userId = resolveUser(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
@@ -85,10 +86,10 @@ class ScheduleTaskTool(
     fun schedulePriceAlert(
         @MemoryId conversationId: String,
         @P("Short task title shown in the user's task list") title: String,
-        @P("Canonical instrument id, e.g. 'STOCK.CN.600519'") instrumentId: String,
-        @P("Direction: 'above' fires when price >= threshold, 'below' when price <= threshold") direction: String,
-        @P("The price threshold, in the instrument's native currency units") threshold: Double,
-        @P("The message body to push when the alert fires") message: String,
+        @P("Canonical instrument id, e.g. 'STOCK.CN.600519'", name = "instrumentId") instrumentId: String,
+        @P("Direction: 'above' fires when price >= threshold, 'below' when price <= threshold", name = "direction") direction: String,
+        @P("The price threshold, in the instrument's native currency units", name = "threshold") threshold: Double,
+        @P("The message body to push when the alert fires", name = "message") message: String,
     ): ToolCallResult<ScheduledTaskBrief> {
         val userId = resolveUser(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")

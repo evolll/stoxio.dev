@@ -818,59 +818,62 @@ onActivated(() => {
     <!-- Main: three-column (history | chat | portfolio) -->
     <div class="flex min-h-0 flex-1">
       <!-- Left: mode switch (Chat | Tasks) + conversation history (hidden on mobile) -->
-      <div v-if="showHistory" class="hidden flex-col md:flex">
-        <div class="px-2 pt-3">
-          <SidebarModeSwitch />
+      <Transition name="sidebar-slide" mode="out-in">
+        <div v-if="showHistory" key="expanded" class="hidden flex-col md:flex">
+          <div class="px-2 pt-3">
+            <SidebarModeSwitch />
+          </div>
+          <ConversationList
+            ref="historyRef"
+            class="flex-1"
+            :collapsed="!showHistory"
+            :active-id="chat.conversationId"
+            :generating-ids="chat.generatingIds"
+            @select="selectConversation"
+            @new-chat="newChat"
+            @toggle="showHistory = !showHistory"
+            @deleted="onConversationDeleted"
+          />
         </div>
-        <ConversationList
-          ref="historyRef"
-          class="flex-1"
-          :collapsed="!showHistory"
-          :active-id="chat.conversationId"
-          :generating-ids="chat.generatingIds"
-          @select="selectConversation"
-          @new-chat="newChat"
-          @toggle="showHistory = !showHistory"
-          @deleted="onConversationDeleted"
-        />
-      </div>
-      <ConversationList
-        v-else
-        ref="historyRef"
-        class="hidden md:flex"
-        :collapsed="!showHistory"
-        :active-id="chat.conversationId"
-        :generating-ids="chat.generatingIds"
-        @select="selectConversation"
-        @new-chat="newChat"
-        @toggle="showHistory = !showHistory"
-        @deleted="onConversationDeleted"
-      />
+        <div v-else key="collapsed" class="hidden md:flex">
+          <ConversationList
+            ref="historyRef"
+            :collapsed="!showHistory"
+            :active-id="chat.conversationId"
+            :generating-ids="chat.generatingIds"
+            @select="selectConversation"
+            @new-chat="newChat"
+            @toggle="showHistory = !showHistory"
+            @deleted="onConversationDeleted"
+          />
+        </div>
+      </Transition>
 
       <!-- Center: Agent conversation -->
       <div ref="scrollEl" class="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-4 md:px-12 lg:px-16" @scroll="onScroll">
         <div class="flex w-full flex-1 flex-col">
-          <EmptyState v-if="!hasMessages" @select="input = $event; send()">
-            <!-- Continue last conversation prompt -->
-            <button
-              v-if="lastConversation"
-              class="mx-auto mt-6 mb-24 flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30"
-              @click="continueLast()"
-            >
-              <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                <MessageSquare class="size-4 text-primary" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-base font-medium text-foreground">
-                  {{ lastConversation.title || t('chat.untitled') }}
-                </p>
-                <p class="mt-0.5 text-xs text-muted-foreground">{{ t('chat.continueConversation') }}</p>
-              </div>
-              <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          </EmptyState>
+          <Transition name="content-fade" mode="out-in">
+            <EmptyState v-if="!hasMessages" key="empty" @select="input = $event; send()">
+              <!-- Continue last conversation prompt -->
+              <button
+                v-if="lastConversation"
+                class="mx-auto mt-6 mb-24 flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30"
+                @click="continueLast()"
+              >
+                <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                  <MessageSquare class="size-4 text-primary" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-base font-medium text-foreground">
+                    {{ lastConversation.title || t('chat.untitled') }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">{{ t('chat.continueConversation') }}</p>
+                </div>
+                <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            </EmptyState>
 
-          <div v-else class="space-y-4">
+            <div v-else key="messages" class="space-y-4">
             <template v-for="(turn, ti) in turns" :key="ti">
               <!-- User message: bubble, edit control, and version switcher -->
               <div class="group relative">
@@ -989,6 +992,7 @@ onActivated(() => {
             <!-- Spacer to keep last message above the floating input bar -->
             <div class="h-24" />
           </div>
+          </Transition>
         </div>
       </div>
 

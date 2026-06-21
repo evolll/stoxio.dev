@@ -65,7 +65,18 @@ const entries = computed<RelatedEntry[]>(() => {
 })
 
 function navigateTo(key: string) {
-  router.push({ name: `admin-user-${key}`, params: { userId: userId.value } })
+  // Keys that don't follow the admin-user-{key} pattern
+  const customRoutes: Record<string, { name: string; query?: Record<string, unknown> }> = {
+    conversations: { name: 'admin-conversations', query: { userId: userId.value } },
+    messages: { name: 'admin-conversations', query: { userId: userId.value } },
+    invitationUsages: { name: 'admin-invitation-codes', query: { userId: userId.value } },
+  }
+  const target = customRoutes[key]
+  if (target) {
+    router.push({ name: target.name, query: target.query })
+  } else {
+    router.push({ name: `admin-user-${key}`, params: { userId: userId.value } })
+  }
 }
 
 function formatTokens(n: number): string {
@@ -91,7 +102,7 @@ onMounted(load)
 
     <template v-if="detail">
       <!-- User profile header -->
-      <section class="rounded-lg border border-border/60 p-5">
+      <section class="rounded-lg border border-border/30 p-5">
         <div class="flex items-start gap-4">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold text-muted-foreground">
             {{ detail.user.username.charAt(0).toUpperCase() }}
@@ -141,7 +152,7 @@ onMounted(load)
           v-for="entry in entries"
           :key="entry.key"
           type="button"
-          class="row-hover flex w-full items-center justify-between rounded-lg border border-border/60 px-4 py-2.5 text-left"
+          class="row-hover flex w-full items-center justify-between rounded-lg px-4 py-2.5 text-left transition-colors hover:bg-accent/50"
           @click="navigateTo(entry.key)"
         >
           <span class="text-sm font-medium">{{ t(`admin.userDetail.entry.${entry.key}`) }}</span>
