@@ -38,10 +38,14 @@ class TaskSchedulerService(
 
     private var armed: ScheduledFuture<*>? = null
 
-    /** The instant the current [armed] future is set to fire, used to avoid needless re-arming. */
+    /**
+     * The instant the current [armed] future is set to fire, used to avoid needless re-arming.
+     */
     private var armedAt: Instant? = null
 
-    /** Re-arm from the table once the application is ready (initial arm + restart recovery). */
+    /**
+     * Re-arm from the table once the application is ready (initial arm + restart recovery).
+     */
     @EventListener(ApplicationReadyEvent::class)
     fun onReady() {
         rearm()

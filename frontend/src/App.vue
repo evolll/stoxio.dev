@@ -149,6 +149,14 @@ function askAnalysis() {
   }
 }
 
+function goBack() {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  router.push({ name: 'agent' })
+}
+
 // -- Search overlay --
 const searchOpen = ref(false)
 const searchQuery = ref('')
@@ -382,7 +390,7 @@ function handleKeydown(e: KeyboardEvent) {
       class="fixed bottom-6 left-6 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl"
       :aria-label="t('instrument.back')"
       :title="t('instrument.back')"
-      @click="router.back()"
+      @click="goBack"
     >
       <ArrowLeft class="size-5" />
     </button>

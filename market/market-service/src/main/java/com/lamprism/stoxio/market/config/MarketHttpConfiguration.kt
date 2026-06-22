@@ -54,6 +54,7 @@ class MarketHttpConfiguration(
         val httpClient = HttpClients.custom()
             .setConnectionManager(connManager)
             .setDefaultCookieStore(eastMoneyCookieStore)
+            .setDefaultCredentialsProvider(ConfiguredProxyCredentialsProvider(configProvider))
             .setRoutePlanner(ConfiguredProxyRoutePlanner(configProvider))
             .setDefaultRequestConfig(
                 RequestConfig.custom()

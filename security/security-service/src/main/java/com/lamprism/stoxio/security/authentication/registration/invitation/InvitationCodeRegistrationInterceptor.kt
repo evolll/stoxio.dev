@@ -37,13 +37,12 @@ import org.springframework.stereotype.Service
 @Order(RegistrationOrder.INVITATION_CODE)
 class InvitationCodeRegistrationInterceptor(
     private val configReader: ConfigReader,
-    private val registrationConfigKeys: RegistrationConfigKeys,
     private val invitationCodeProvider: InvitationCodeProvider
 ) : RegistrationInterceptor {
 
     override fun preRegistration(registration: Registration): Registration {
         val code = registration.invitationCode
-        val required = configReader.get(registrationConfigKeys.invitationRequired, false)
+        val required = configReader[RegistrationConfigKeys.INVITATION_REQUIRED, false]
         if (code.isNullOrBlank()) {
             if (required) {
                 throw RegistrationException("An invitation code is required to register.")

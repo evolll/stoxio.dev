@@ -54,10 +54,10 @@ public class MailPushUser implements PushUser {
     }
 
     public String toSenderName() {
-        if (Strings.isNullOrEmpty(name)) {
+        if (Strings.isNullOrEmpty(name) || name.trim().isEmpty()) {
             return email;
         }
 
-        return name + "<" + email + ">";
+        return name.trim() + " <" + email + ">";
     }
 }

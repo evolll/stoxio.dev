@@ -38,7 +38,6 @@ class FinnHubMarketCollector(
     private val parser: FinnHubQuoteParser,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -77,12 +76,12 @@ class FinnHubMarketCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
             !apiKey().isNullOrBlank()
     }
 
     private fun apiKey(): String? {
-        return configProvider[configKeys.finnhubApiKey, MarketSourceConfigKeys.DEFAULT_BLANK]
+        return configProvider[MarketSourceConfigKeys.FINNHUB_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
     }
 

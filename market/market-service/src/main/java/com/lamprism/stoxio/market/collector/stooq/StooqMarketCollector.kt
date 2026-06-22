@@ -32,7 +32,6 @@ class StooqMarketCollector(
     private val client: StooqClient,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -109,7 +108,7 @@ class StooqMarketCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
     companion object {

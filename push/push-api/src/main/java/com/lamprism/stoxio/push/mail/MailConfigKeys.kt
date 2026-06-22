@@ -29,64 +29,65 @@ import org.springframework.stereotype.Component
  * @author RollW
  */
 @Component
-class MailConfigKeys : ConfigSpecificationSupplier {
+object MailConfigKeys : ConfigSpecificationSupplier {
 
-    val smtpHost: AttributedConfigSpecification<String, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofString(SMTP_HOST))
+    override val specifications: List<AttributedConfigSpecification<*, *>>
+        get() = SPECIFICATIONS
+
+    const val PREFIX = "mail."
+
+    /**
+     * Sentinel value that disables the mail channel when used as host or username.
+     */
+    const val DISABLED = "disable"
+
+    @JvmField
+    val SMTP_HOST: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("mail.smtp.host"))
             .defaultValue(DISABLED)
             .description("SMTP server host, for example 'smtp.example.com'. Leave as 'disable' to turn mail off.")
             .build()
 
-    val smtpPort: AttributedConfigSpecification<Int, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofInt(SMTP_PORT))
+    @JvmField
+    val SMTP_PORT: AttributedConfigSpecification<Int, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofInt("mail.smtp.port"))
             .defaultValue(25)
             .description("SMTP server port, an integer between 0 and 65535. Defaults to 25.")
             .build()
 
-    val smtpSslEnable: AttributedConfigSpecification<Boolean, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofBoolean(SMTP_SSL_ENABLE))
+    @JvmField
+    val SMTP_SSL_ENABLE: AttributedConfigSpecification<Boolean, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofBoolean("mail.smtp.ssl.enable"))
             .defaultValue(false)
             .description("Whether to establish an SSL connection with the SMTP server.")
             .build()
 
-    val username: AttributedConfigSpecification<String, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofString(USERNAME))
+    @JvmField
+    val USERNAME: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("mail.username"))
             .defaultValue(DISABLED)
             .description("Login user of the SMTP server. Leave as 'disable' to turn mail off.")
             .build()
 
-    val password: AttributedConfigSpecification<String, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofString(PASSWORD))
+    @JvmField
+    val PASSWORD: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("mail.password"))
             .description("Login password of the SMTP server.")
             .secret()
             .build()
 
-    val senderName: AttributedConfigSpecification<String, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofString(SENDER_NAME))
+    @JvmField
+    val SENDER_NAME: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("mail.nickname"))
             .defaultValue("Stoxio")
             .description("Display name placed on the From header of outgoing mail.")
             .build()
 
-    override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(smtpHost, smtpPort, smtpSslEnable, username, password, senderName)
+    private val SPECIFICATIONS: List<AttributedConfigSpecification<*, *>> =
+        listOf(SMTP_HOST, SMTP_PORT, SMTP_SSL_ENABLE, USERNAME, PASSWORD, SENDER_NAME)
 
-    companion object {
-        const val PREFIX = "mail."
-        const val SMTP_HOST = "mail.smtp.host"
-        const val SMTP_PORT = "mail.smtp.port"
-        const val SMTP_SSL_ENABLE = "mail.smtp.ssl.enable"
-        const val USERNAME = "mail.username"
-        const val PASSWORD = "mail.password"
-        const val SENDER_NAME = "mail.nickname"
-
-        /**
-         * Sentinel value that disables the mail channel when used as host or username.
-         */
-        const val DISABLED = "disable"
-
-        @JvmStatic
-        fun isDisabled(value: String?): Boolean {
-            return value == null || value == DISABLED
-        }
+    @JvmStatic
+    fun isDisabled(value: String?): Boolean {
+        return value == null || value == DISABLED
     }
 }

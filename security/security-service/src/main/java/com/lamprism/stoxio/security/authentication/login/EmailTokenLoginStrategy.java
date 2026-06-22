@@ -26,6 +26,7 @@ import com.lamprism.stoxio.push.SimplePushMessageBody;
 import com.lamprism.stoxio.push.mail.MailConfigKeys;
 import com.lamprism.stoxio.push.mail.MailPushUser;
 import com.lamprism.stoxio.user.AttributedUserDetails;
+import com.lamprism.stoxio.web.ExternalEndpointProvider;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,13 +62,16 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
     private final Cache cache;
     private final MailProperties mailProperties;
     private final PushMessageStrategyProvider pushMessageStrategyProvider;
+    private final ExternalEndpointProvider externalEndpointProvider;
 
     public EmailTokenLoginStrategy(CacheManager cacheManager,
-                                   MailProperties mailProperties,
-                                   PushMessageStrategyProvider pushMessageStrategyProvider) {
+                                    MailProperties mailProperties,
+                                    PushMessageStrategyProvider pushMessageStrategyProvider,
+                                    ExternalEndpointProvider externalEndpointProvider) {
         this.cache = cacheManager.getCache(CACHE);
         this.mailProperties = mailProperties;
         this.pushMessageStrategyProvider = pushMessageStrategyProvider;
+        this.externalEndpointProvider = externalEndpointProvider;
     }
 
     private static final String FULL_SEQUENCE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890";
@@ -123,7 +127,10 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
             PushMessageStrategy pushMessageStrategy =
                     pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL);
             pushMessageStrategy.push(
-                    new MailPushUser(mailProperties.getUsername(), null),
+                    new MailPushUser(
+                            mailProperties.getUsername(),
+                            mailProperties.getProperties().get(MailConfigKeys.SENDER_NAME.getKey().getName())
+                    ),
                     user,
                     new SimplePushMessageBody(subject, text, MessageMimeType.HTML)
             );
@@ -146,8 +153,24 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
                 "SITE_NAME", SITE_NAME,
                 "USERNAME", user.getUsername(),
                 "CODE", token,
+                "LOGO_URL", logoUrl(),
                 "CONTACT", mailProperties.getUsername()
         );
+    }
+
+    private String logoUrl() {
+        return stripTrailingSlash(externalEndpointProvider.getExternalWebEndpoint()) + "/logo.png";
+    }
+
+    private String stripTrailingSlash(String value) {
+        if (value == null) {
+            return "";
+        }
+        String stripped = value.trim();
+        while (stripped.endsWith("/")) {
+            stripped = stripped.substring(0, stripped.length() - 1);
+        }
+        return stripped;
     }
 
     private String getMailText(String token, AttributedUserDetails user, Locale locale) throws IOException {

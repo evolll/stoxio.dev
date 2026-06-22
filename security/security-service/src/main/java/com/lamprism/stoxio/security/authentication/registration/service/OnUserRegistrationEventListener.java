@@ -126,7 +126,10 @@ public class OnUserRegistrationEventListener implements ApplicationListener<OnUs
         PushMessageStrategy emailStrategy =
                 pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL);
         emailStrategy.push(
-                new MailPushUser(mailProperties.getUsername(), null),
+                new MailPushUser(
+                        mailProperties.getUsername(),
+                        mailProperties.getProperties().get(MailConfigKeys.SENDER_NAME.getKey().getName())
+                ),
                 user,
                 messageBody
         );
@@ -139,6 +142,7 @@ public class OnUserRegistrationEventListener implements ApplicationListener<OnUs
                     "SITE_NAME", SITE_NAME,
                     "USERNAME", user.getUsername(),
                     "ACTIVATION_URL", confirmUrl,
+                    "LOGO_URL", logoUrl(),
                     "CONTACT", mailProperties.getUsername()
             );
             String content = MailTemplateRenderer.render(template, tokens);
@@ -191,5 +195,20 @@ public class OnUserRegistrationEventListener implements ApplicationListener<OnUs
             logger.warn("Failed to read mail template '{}', falling back.", path, e);
             return null;
         }
+    }
+
+    private String logoUrl() {
+        return stripTrailingSlash(externalEndpointProvider.getExternalWebEndpoint()) + "/logo.png";
+    }
+
+    private String stripTrailingSlash(String value) {
+        if (value == null) {
+            return "";
+        }
+        String stripped = value.trim();
+        while (stripped.endsWith("/")) {
+            stripped = stripped.substring(0, stripped.length() - 1);
+        }
+        return stripped;
     }
 }

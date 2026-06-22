@@ -34,7 +34,6 @@ class SecEdgarNewsCollector(
     private val resolver: SecTickerCikResolver,
     private val identifierGenerator: IdentifierGenerator,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : NewsCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -111,12 +110,12 @@ class SecEdgarNewsCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
             !userAgent().isNullOrBlank()
     }
 
     private fun userAgent(): String? {
-        return configProvider[configKeys.secUserAgent, MarketSourceConfigKeys.DEFAULT_BLANK]
+        return configProvider[MarketSourceConfigKeys.SEC_USER_AGENT, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
     }
 

@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -32,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Locale;
 
 /**
  * Serves the packaged Vue frontend and its runtime configuration.
@@ -69,6 +71,9 @@ public class FrontendResourceController {
 
         Resource resource = normalizedPath.isEmpty() ? index : new ClassPathResource(ASSETS_PATH + normalizedPath);
         if (!resource.exists() || !resource.isReadable()) {
+            if (hasFileExtension(normalizedPath)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
             writeIndex(response);
             return;
         }
@@ -95,6 +100,12 @@ public class FrontendResourceController {
         return !path.contains("..") && !path.contains("\\");
     }
 
+    private boolean hasFileExtension(String path) {
+        int lastSlash = path.lastIndexOf('/');
+        int lastDot = path.lastIndexOf('.');
+        return lastDot > lastSlash && lastDot < path.length() - 1;
+    }
+
     private void writeConfig(HttpServletResponse response) throws IOException {
         String config = "window.config={" +
                 "apiBaseUrl:" + quote(buildApiBaseUrl()) +
@@ -103,7 +114,7 @@ public class FrontendResourceController {
 
         response.setContentType("application/javascript");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setHeader("Cache-Control", CacheControl.noStore().getHeaderValue());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
         response.getOutputStream().write(config.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -154,19 +165,48 @@ public class FrontendResourceController {
 
         response.setContentType(MediaType.TEXT_HTML_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setHeader("Cache-Control", CacheControl.noCache().getHeaderValue());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noCache().getHeaderValue());
         index.getInputStream().transferTo(response.getOutputStream());
     }
 
     private void writeResource(HttpServletResponse response, Resource resource, String path) throws IOException {
         setContentType(response, path);
-        response.setHeader("Cache-Control", CacheControl.maxAge(Duration.ofDays(30)).cachePublic().getHeaderValue());
-        response.setHeader("Vary", "Accept-Encoding");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.maxAge(Duration.ofDays(30)).cachePublic().getHeaderValue());
+        response.setHeader(HttpHeaders.VARY, "Accept-Encoding");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setContentLengthLong(resource.contentLength());
         resource.getInputStream().transferTo(response.getOutputStream());
     }
 
     private void setContentType(HttpServletResponse response, String path) {
-        MediaTypeFactory.getMediaType(path)
-                .ifPresent(mediaType -> response.setContentType(mediaType.toString()));
+        MediaType mediaType = MediaTypeFactory.getMediaType(path)
+                .orElseGet(() -> fallbackMediaType(path));
+        response.setContentType(mediaType.toString());
+    }
+
+    private MediaType fallbackMediaType(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".svg")) {
+            return MediaType.valueOf("image/svg+xml");
+        }
+        if (lower.endsWith(".png")) {
+            return MediaType.IMAGE_PNG;
+        }
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) {
+            return MediaType.valueOf("application/javascript");
+        }
+        if (lower.endsWith(".css")) {
+            return MediaType.valueOf("text/css");
+        }
+        if (lower.endsWith(".json") || lower.endsWith(".webmanifest")) {
+            return MediaType.APPLICATION_JSON;
+        }
+        if (lower.endsWith(".ico")) {
+            return MediaType.valueOf("image/x-icon");
+        }
+        if (lower.endsWith(".woff2")) {
+            return MediaType.valueOf("font/woff2");
+        }
+        return MediaType.APPLICATION_OCTET_STREAM;
     }
 }

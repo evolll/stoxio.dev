@@ -4,8 +4,8 @@
 //   2. inject the @font-face web fonts (DM Sans / JetBrains Mono) into <head> so the app's fonts are
 //      used where the client supports web fonts.
 // Runtime values stay as readable named tokens (__SITE_NAME__, __USERNAME__, __ACTIVATION_URL__,
-// __CODE__, __CONTACT__) that the backend fills in with a plain string replace. No MessageFormat and
-// no brace escaping, so the CSS braces in the output stay intact and valid.
+// __CODE__, __CONTACT__, __LOGO_URL__) that the backend fills in with a plain string replace.
+// No MessageFormat and no brace escaping, so the CSS braces in the output stay intact and valid.
 // Body output: email-<name>_<tag>.html_template, plus email-<name>.html_template (English default).
 // Subject output: email-<name>.subject_<tag>, plus email-<name>.subject (English default).
 // Output dir: server/src/main/resources/email_templates.

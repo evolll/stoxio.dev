@@ -27,7 +27,6 @@ class GoogleNewsCollector(
     private val client: GoogleNewsClient,
     private val parser: GoogleNewsParser,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : NewsCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -83,7 +82,7 @@ class GoogleNewsCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
     companion object {

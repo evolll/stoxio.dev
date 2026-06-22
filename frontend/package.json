@@ -6,7 +6,8 @@
   "packageManager": "pnpm@11.8.0",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "pnpm run generate:logo && vue-tsc -b && vite build",
+    "generate:logo": "node scripts/generate-email-logo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "vue-sonner": "^2.0.9"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.12.3",
     "@vitejs/plugin-vue": "^6.0.6",

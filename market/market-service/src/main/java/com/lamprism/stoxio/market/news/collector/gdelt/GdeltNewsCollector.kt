@@ -35,7 +35,6 @@ class GdeltNewsCollector(
     private val objectMapper: ObjectMapper,
     private val identifierGenerator: IdentifierGenerator,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : NewsCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -134,7 +133,7 @@ class GdeltNewsCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
     companion object {

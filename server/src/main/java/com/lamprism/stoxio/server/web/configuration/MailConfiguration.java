@@ -43,11 +43,9 @@ public class MailConfiguration {
     private static final Logger logger = LoggerFactory.getLogger(MailConfiguration.class);
 
     private final ConfigReader configReader;
-    private final MailConfigKeys mailConfigKeys;
 
-    public MailConfiguration(ConfigReader configReader, MailConfigKeys mailConfigKeys) {
+    public MailConfiguration(ConfigReader configReader) {
         this.configReader = configReader;
-        this.mailConfigKeys = mailConfigKeys;
     }
 
     @Bean
@@ -55,7 +53,7 @@ public class MailConfiguration {
     public MailProperties mailProperties() {
         MailProperties properties = new MailProperties();
         properties.setDefaultEncoding(StandardCharsets.UTF_8);
-        setProperties(properties, configReader, mailConfigKeys);
+        setProperties(properties, configReader);
         return properties;
     }
 
@@ -67,23 +65,29 @@ public class MailConfiguration {
         return javaMailSender;
     }
 
-    public static void setProperties(MailProperties properties, ConfigReader configReader,
-                                     MailConfigKeys keys) {
+    public static void setProperties(MailProperties properties, ConfigReader configReader) {
         Map<String, String> conf = properties.getProperties();
         conf.put("mail.smtp.auth", "true");
         conf.put("mail.smtp.starttls.enable", "false");
         conf.put("mail.smtp.starttls.required", "false");
-        Boolean sslEnable = configReader.get(keys.getSmtpSslEnable());
+        Boolean sslEnable = configReader.get(MailConfigKeys.SMTP_SSL_ENABLE);
         conf.put("mail.smtp.ssl.enable", String.valueOf(sslEnable));
 
-        String host = configReader.get(keys.getSmtpHost());
-        Integer port = configReader.get(keys.getSmtpPort());
-        String username = configReader.get(keys.getUsername());
-        String password = configReader.get(keys.getPassword());
+        String host = configReader.get(MailConfigKeys.SMTP_HOST);
+        Integer port = configReader.get(MailConfigKeys.SMTP_PORT);
+        String username = configReader.get(MailConfigKeys.USERNAME);
+        String password = configReader.get(MailConfigKeys.PASSWORD);
         properties.setHost(host);
         properties.setPort(port);
-        properties.setUsername(chooseSender(username, configReader, keys));
+        properties.setUsername(username);
         properties.setPassword(password);
+        String senderName = configReader.get(MailConfigKeys.SENDER_NAME);
+        String senderNameKey = MailConfigKeys.SENDER_NAME.getKey().getName();
+        if (Strings.isNullOrEmpty(senderName)) {
+            conf.remove(senderNameKey);
+        } else {
+            conf.put(senderNameKey, senderName.trim());
+        }
     }
 
     protected static void applyProperties(MailProperties properties, JavaMailSenderImpl sender) {
@@ -109,12 +113,4 @@ public class MailConfiguration {
         return properties;
     }
 
-    private static String chooseSender(String username, ConfigReader configReader,
-                                       MailConfigKeys keys) {
-        String sender = configReader.get(keys.getSenderName());
-        if (Strings.isNullOrEmpty(sender)) {
-            return username;
-        }
-        return sender + " <" + username + ">";
-    }
 }

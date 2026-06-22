@@ -9,6 +9,8 @@ package com.lamprism.stoxio.server.web.controller.advisor
  */
 interface GeneratingStatusPublisher {
 
-    /** Pushes [userId]'s current generating set to all of their event subscriptions. */
+    /**
+     * Pushes [userId]'s current generating set to all of their event subscriptions.
+     */
     fun publishFor(userId: Long)
 }

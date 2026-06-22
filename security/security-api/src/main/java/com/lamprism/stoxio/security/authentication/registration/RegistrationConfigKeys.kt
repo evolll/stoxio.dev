@@ -29,33 +29,34 @@ import org.springframework.stereotype.Component
  * @author RollW
  */
 @Component
-class RegistrationConfigKeys : ConfigSpecificationSupplier {
+object RegistrationConfigKeys : ConfigSpecificationSupplier {
 
-    val registrationEnabled: AttributedConfigSpecification<Boolean, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofBoolean(REGISTRATION_ENABLED))
+    override val specifications: List<AttributedConfigSpecification<*, *>>
+        get() = SPECIFICATIONS
+
+    const val PREFIX = "registration."
+
+    @JvmField
+    val REGISTRATION_ENABLED: AttributedConfigSpecification<Boolean, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofBoolean("registration.enabled"))
             .defaultValue(true)
             .description("Whether the registration channel is open. When false, all registration is rejected.")
             .build()
 
-    val invitationRequired: AttributedConfigSpecification<Boolean, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofBoolean(INVITATION_REQUIRED))
+    @JvmField
+    val INVITATION_REQUIRED: AttributedConfigSpecification<Boolean, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofBoolean("registration.invitation.required"))
             .defaultValue(false)
             .description("Whether a valid invitation code is required to register.")
             .build()
 
-    val emailVerificationRequired: AttributedConfigSpecification<Boolean, String> =
-        ConfigSpecificationBuilder(ConfigKey.ofBoolean(EMAIL_VERIFICATION_REQUIRED))
+    @JvmField
+    val EMAIL_VERIFICATION_REQUIRED: AttributedConfigSpecification<Boolean, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofBoolean("registration.email-verification.required"))
             .defaultValue(true)
             .description("Whether a new account stays disabled until the user confirms via the activation email.")
             .build()
 
-    override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(registrationEnabled, invitationRequired, emailVerificationRequired)
-
-    companion object {
-        const val PREFIX = "registration."
-        const val REGISTRATION_ENABLED = "registration.enabled"
-        const val INVITATION_REQUIRED = "registration.invitation.required"
-        const val EMAIL_VERIFICATION_REQUIRED = "registration.email-verification.required"
-    }
+    private val SPECIFICATIONS: List<AttributedConfigSpecification<*, *>> =
+        listOf(REGISTRATION_ENABLED, INVITATION_REQUIRED, EMAIL_VERIFICATION_REQUIRED)
 }

@@ -32,7 +32,6 @@ class FredMacroCollector(
     private val client: FredClient,
     private val objectMapper: ObjectMapper,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : MacroCollector {
 
     override val sourceName: String get() = "fred"
@@ -71,12 +70,12 @@ class FredMacroCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
             !apiKey().isNullOrBlank()
     }
 
     private fun apiKey(): String? {
-        return configProvider[configKeys.fredApiKey, MarketSourceConfigKeys.DEFAULT_BLANK]
+        return configProvider[MarketSourceConfigKeys.FRED_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
     }
 

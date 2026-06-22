@@ -34,7 +34,6 @@ class FinnHubNewsCollector(
     private val objectMapper: ObjectMapper,
     private val identifierGenerator: IdentifierGenerator,
     private val configProvider: ConfigProvider,
-    private val configKeys: MarketSourceConfigKeys,
 ) : NewsCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -114,12 +113,12 @@ class FinnHubNewsCollector(
     }
 
     private fun isEnabled(): Boolean {
-        return configProvider[configKeys.overseasEnabled, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
+        return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
             !apiKey().isNullOrBlank()
     }
 
     private fun apiKey(): String? {
-        return configProvider[configKeys.finnhubApiKey, MarketSourceConfigKeys.DEFAULT_BLANK]
+        return configProvider[MarketSourceConfigKeys.FINNHUB_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
     }
 

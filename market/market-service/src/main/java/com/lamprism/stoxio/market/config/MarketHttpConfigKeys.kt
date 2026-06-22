@@ -16,15 +16,17 @@ object MarketHttpConfigKeys : ConfigSpecificationSupplier {
 
     /**
      * Proxy endpoints used by the shared market data RestClient. Blank means direct connection.
-     * Multiple entries are selected round-robin per request.
+     * Multiple entries are selected round-robin per request. Credentials may be embedded per proxy.
      */
     @JvmField
     val PROXIES: AttributedConfigSpecification<Set<String>, String> =
         ConfigSpecificationBuilder(ConfigKey.ofStringSet("market.http.proxies"))
             .description(
                 "Proxy endpoints for market data HTTP requests. " +
-                    "Use host:port or scheme://host:port. Multiple entries form a round-robin proxy pool."
+                    "Use host:port, scheme://host:port, or scheme://username:password@host:port. " +
+                    "Multiple entries form a round-robin proxy pool."
             )
+            .secret()
             .build()
 
     override val specifications: List<AttributedConfigSpecification<*, *>>

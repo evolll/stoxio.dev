@@ -2,7 +2,7 @@
 // Login verification code email. Rendered to a static MessageFormat HTML template at build time by
 // scripts/build-emails.ts, once per locale. All human-readable copy comes from the `c` prop so the
 // same layout renders in every language; dynamic runtime values use brace-free sentinels
-// (__SITE_NAME__ etc.) that the build script rewrites to {0}..{3}. The @font-face web fonts
+// (__SITE_NAME__ etc.) that the backend replaces at send time. The @font-face web fonts
 // (DM Sans / JetBrains Mono, matching the app) are injected into <head> by the build script.
 import {Body, Column, Container, Head, Heading, Hr, Html, Row, Section, Text,} from '@vue-email/components'
 
@@ -149,7 +149,8 @@ const footerText = {
         <Section :style="header">
           <Row>
             <Column style="width: 36px;">
-              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" style="display:block" aria-label="Stoxio">
+              <img :src="'__LOGO_URL__'" width="28" height="28" alt="Stoxio" style="display:block;border:0;outline:none;text-decoration:none;" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" style="display:none" aria-hidden="true">
                 <defs>
                   <linearGradient id="eb" x1="0" y1="0" x2="28" y2="21">
                     <stop offset="0%" stop-color="#E8453C"/>

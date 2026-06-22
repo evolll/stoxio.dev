@@ -40,20 +40,17 @@ public class MailSettingListener implements ApplicationListener<ConfigValueChang
     private final MailProperties properties;
     private final JavaMailSenderImpl sender;
     private final ConfigReader configReader;
-    private final MailConfigKeys mailConfigKeys;
 
     public MailSettingListener(MailProperties properties,
                                JavaMailSenderImpl sender,
-                               ConfigReader configReader,
-                               MailConfigKeys mailConfigKeys) {
+                               ConfigReader configReader) {
         this.properties = properties;
         this.sender = sender;
         this.configReader = configReader;
-        this.mailConfigKeys = mailConfigKeys;
     }
 
     private void reload() {
-        setProperties(properties, configReader, mailConfigKeys);
+        setProperties(properties, configReader);
         applyProperties(properties, sender);
     }
 

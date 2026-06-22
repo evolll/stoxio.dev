@@ -26,7 +26,7 @@ import org.springframework.core.annotation.Order
 
 /**
  * Registers the [DisabledRegistrationInterceptor] as a config-driven bean so the registration
- * channel switch ([RegistrationConfigKeys.registrationEnabled]) actually takes effect. Its initial
+ * channel switch ([RegistrationConfigKeys.REGISTRATION_ENABLED]) actually takes effect. Its initial
  * state is read from config here; [RegistrationSettingListener] keeps it current at runtime.
  *
  * @author RollW
@@ -37,11 +37,10 @@ class RegistrationInterceptorConfiguration {
     @Bean
     @Order(RegistrationOrder.DISABLED_CHANNEL)
     fun disabledRegistrationInterceptor(
-        configReader: ConfigReader,
-        registrationConfigKeys: RegistrationConfigKeys
+        configReader: ConfigReader
     ): DisabledRegistrationInterceptor {
         return DisabledRegistrationInterceptor().apply {
-            enabled = configReader.get(registrationConfigKeys.registrationEnabled, true)
+            enabled = configReader.get(RegistrationConfigKeys.REGISTRATION_ENABLED, true)
         }
     }
 }

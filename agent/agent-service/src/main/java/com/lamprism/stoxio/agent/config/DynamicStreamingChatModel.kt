@@ -11,7 +11,8 @@ import java.time.Duration
 /**
  * A [StreamingChatModel] that resolves from the model catalog, pinned to one [tier]. The delegate
  * is cached keyed by (baseUrl, apiKey, modelName) and rebuilt only when the catalog row for this
- * tier changes, so admin edits take effect on the next turn.
+ * tier changes, so admin edits take effect on the next turn. Missing connection details are rejected
+ * locally instead of sending placeholder credentials to the provider.
  *
  * Immutable: [tier] is baked at construction time. No ThreadLocal, no mutable shared state — the
  * caller (the advisor factory) creates one per request.
@@ -57,17 +58,17 @@ class DynamicStreamingChatModel(
 
     private fun currentKey(): ModelKey {
         val conn = provider.resolve(tier)
-        if (conn != null) {
-            return ModelKey(
-                baseUrl = conn.baseUrl,
-                apiKey = conn.apiKey.ifEmpty { PLACEHOLDER_KEY },
-                modelName = conn.modelName,
-            )
+            ?: throw IllegalStateException("No enabled AI model configured for tier $tier.")
+        if (conn.baseUrl.isBlank()) {
+            throw IllegalStateException("AI model for tier $tier has no base URL configured.")
+        }
+        if (conn.apiKey.isBlank()) {
+            throw IllegalStateException("AI model '${conn.modelName}' for tier $tier has no API key configured.")
         }
         return ModelKey(
-            baseUrl = DEFAULT_BASE_URL,
-            apiKey = PLACEHOLDER_KEY,
-            modelName = DEFAULT_MODEL_NAME,
+            baseUrl = conn.baseUrl.trim(),
+            apiKey = conn.apiKey.trim(),
+            modelName = conn.modelName.trim(),
         )
     }
 
@@ -80,10 +81,4 @@ class DynamicStreamingChatModel(
             .returnThinking(true)
             .sendThinking(true)
             .build()
-
-    companion object {
-        private const val PLACEHOLDER_KEY = "not-configured"
-        private const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
-        private const val DEFAULT_MODEL_NAME = "gpt-4o-mini"
-    }
 }

@@ -13,10 +13,8 @@ import dev.langchain4j.model.openai.OpenAiChatModel
 /**
  * A [ChatModel] whose provider, endpoint, key and model name are resolved from the model catalog on
  * each call. Reads the first enabled entry (lowest tier) and caches the delegate until the entry
- * changes, so admin edits take effect on the next turn without a restart.
- *
- * L2 (per-user tier selection) will replace "first enabled" with the caller's chosen tier; for now
- * uses FREE.
+ * changes, so admin edits take effect on the next turn without a restart. Missing connection details
+ * are rejected locally instead of sending placeholder credentials to the provider.
  *
  * @author RollW
  */
@@ -64,17 +62,17 @@ class DynamicChatModel(
 
     private fun currentKey(): ModelKey {
         val conn = provider.resolve(tier)
-        if (conn != null) {
-            return ModelKey(
-                baseUrl = conn.baseUrl,
-                apiKey = conn.apiKey.ifEmpty { PLACEHOLDER_KEY },
-                modelName = conn.modelName,
-            )
+            ?: throw IllegalStateException("No enabled AI model configured for tier $tier.")
+        if (conn.baseUrl.isBlank()) {
+            throw IllegalStateException("AI model for tier $tier has no base URL configured.")
+        }
+        if (conn.apiKey.isBlank()) {
+            throw IllegalStateException("AI model '${conn.modelName}' for tier $tier has no API key configured.")
         }
         return ModelKey(
-            baseUrl = DEFAULT_BASE_URL,
-            apiKey = PLACEHOLDER_KEY,
-            modelName = DEFAULT_MODEL_NAME,
+            baseUrl = conn.baseUrl.trim(),
+            apiKey = conn.apiKey.trim(),
+            modelName = conn.modelName.trim(),
         )
     }
 
@@ -86,10 +84,4 @@ class DynamicChatModel(
             .returnThinking(true)
             .sendThinking(true)
             .build()
-
-    companion object {
-        private const val PLACEHOLDER_KEY = "not-configured"
-        private const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
-        private const val DEFAULT_MODEL_NAME = "gpt-4o-mini"
-    }
 }

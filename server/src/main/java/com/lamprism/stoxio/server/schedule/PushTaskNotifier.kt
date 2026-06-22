@@ -96,7 +96,7 @@ class PushTaskNotifier(
         val target = userProvider.getUser(notification.userId)
         val strategy = pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL)
         strategy.push(
-            MailPushUser(mailProperties.username, null),
+            MailPushUser(mailProperties.username, mailProperties.properties[MailConfigKeys.SENDER_NAME.key.name]),
             target,
             SimplePushMessageBody(notification.title, notification.body, MessageMimeType.PLAIN_TEXT),
         )

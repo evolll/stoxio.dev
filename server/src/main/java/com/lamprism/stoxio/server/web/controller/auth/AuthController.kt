@@ -42,7 +42,6 @@ class AuthController(
     private val tokenSubjectSignKeyProvider: TokenSubjectSignKeyProvider,
     private val userProvider: UserProvider,
     private val configReader: ConfigReader,
-    private val registrationConfigKeys: RegistrationConfigKeys,
 ) {
 
     /**
@@ -118,10 +117,10 @@ class AuthController(
     @GetMapping("/user/register/policy")
     fun policy(): HttpResponse<RegisterPolicyView> {
         val view = RegisterPolicyView(
-            registrationEnabled = configReader.get(registrationConfigKeys.registrationEnabled, true),
-            invitationRequired = configReader.get(registrationConfigKeys.invitationRequired, false),
+            registrationEnabled = configReader.get(RegistrationConfigKeys.REGISTRATION_ENABLED, true),
+            invitationRequired = configReader.get(RegistrationConfigKeys.INVITATION_REQUIRED, false),
             emailVerificationRequired = configReader.get(
-                registrationConfigKeys.emailVerificationRequired, true
+                RegistrationConfigKeys.EMAIL_VERIFICATION_REQUIRED, true
             ),
         )
         return HttpResponse.success(view)

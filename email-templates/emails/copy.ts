@@ -1,7 +1,7 @@
-// Per-locale email copy. Each entry is rendered into its own MessageFormat template
+// Per-locale email copy. Each entry is rendered into its own static HTML template
 // (email-<name>_<tag>.html_template). The 'en' copy is also written as the default (no suffix) file
-// the backend falls back to. Runtime values stay as sentinels: __SITE_NAME__ {0}, __USERNAME__ {1},
-// __ACTIVATION_URL__/__CODE__ {2}, __CONTACT__ {3}.
+// the backend falls back to. Runtime values stay as named sentinels such as __SITE_NAME__,
+// __USERNAME__, __ACTIVATION_URL__, __CODE__, __CONTACT__, and __LOGO_URL__.
 
 export interface ActivationCopy {
   heading: string

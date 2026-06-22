@@ -34,14 +34,13 @@ import org.springframework.stereotype.Component
 @Component
 class RegistrationSettingListener(
     private val disabledRegistrationInterceptor: DisabledRegistrationInterceptor,
-    private val configReader: ConfigReader,
-    private val registrationConfigKeys: RegistrationConfigKeys
+    private val configReader: ConfigReader
 ) : ApplicationListener<ConfigValueChangedEvent<*, *>> {
 
     override fun onApplicationEvent(event: ConfigValueChangedEvent<*, *>) {
-        if (event.specification.key.name == RegistrationConfigKeys.REGISTRATION_ENABLED) {
+        if (event.specification.key.name == RegistrationConfigKeys.REGISTRATION_ENABLED.key.name) {
             disabledRegistrationInterceptor.enabled =
-                configReader.get(registrationConfigKeys.registrationEnabled, true)
+                configReader.get(RegistrationConfigKeys.REGISTRATION_ENABLED, true)
         }
     }
 }
