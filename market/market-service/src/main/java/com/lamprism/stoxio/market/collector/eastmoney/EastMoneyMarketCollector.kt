@@ -13,6 +13,7 @@ import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
+import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -52,16 +53,17 @@ class EastMoneyMarketCollector(
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val secid = secidResolver.resolve(id)
-        val body = runCatching {
+        val response = runCatching {
             client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            recordFailure()
+            recordFailure(channelIdOf(cause))
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val result = parser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region))
+        val result = parser.parseQuote(id.code, response.body, InstrumentCurrency.of(id.type, id.region))
         if (result.quote.last.amount.signum() == 0) {
+            recordFailure(response.channelId)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
         return result
@@ -79,15 +81,15 @@ class EastMoneyMarketCollector(
         // A secid can collide only if two ids resolve identically; canonical ids are unique, so the
         // last writer would just shadow — acceptable, and in practice secids are 1:1 with ids here.
         val secidToId = ids.associateBy { secidResolver.resolve(it) }
-        val body = runCatching {
+        val response = runCatching {
             client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS)
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            recordFailure()
+            recordFailure(channelIdOf(cause))
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val bySecid = parser.parseBatchQuotes(body) { secid ->
+        val bySecid = parser.parseBatchQuotes(response.body) { secid ->
             val resolved = secidToId[secid]
             if (resolved != null) {
                 InstrumentCurrency.of(resolved.type, resolved.region)
@@ -112,7 +114,7 @@ class EastMoneyMarketCollector(
         val secid = secidResolver.resolve(id)
         val beg = startDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.BEG_EARLIEST
         val end = endDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.END_LATEST
-        val body = runCatching {
+        val response = runCatching {
             client.getCandles(
                 secid,
                 EastMoneyConstants.CANDLE_FIELDS_META,
@@ -125,15 +127,22 @@ class EastMoneyMarketCollector(
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            recordFailure()
+            recordFailure(channelIdOf(cause))
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseCandles(body, InstrumentCurrency.of(id.type, id.region))
+        return parser.parseCandles(response.body, InstrumentCurrency.of(id.type, id.region))
     }
 
-    private fun recordFailure() {
+    private fun recordFailure(channelId: String) {
         healthMonitor.recordFailure(SOURCE_NAME)
-        unblocker.requestUnblock(SOURCE_NAME)
+        unblocker.requestUnblock(SOURCE_NAME, channelId)
+    }
+
+    private fun channelIdOf(cause: Throwable): String {
+        if (cause is EastMoneyHttpException) {
+            return cause.channelId
+        }
+        return MarketHttpChannelSpec.DIRECT_ID
     }
 
     companion object {

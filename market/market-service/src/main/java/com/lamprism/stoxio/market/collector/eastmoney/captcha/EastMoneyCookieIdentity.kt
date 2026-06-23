@@ -1,8 +1,12 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
+import com.lamprism.stoxio.market.config.MarketHttpChannelInitializer
+import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
+import com.lamprism.stoxio.market.config.MarketHttpCookieStoreProvider
 import jakarta.annotation.PostConstruct
 import java.security.SecureRandom
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.apache.hc.client5.http.cookie.BasicCookieStore
@@ -12,8 +16,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
- * Holds this process's EastMoney visitor identity and writes it into the shared [BasicCookieStore]
- * so every EastMoney request carries the same browser-like cookies.
+ * Holds EastMoney visitor identities and writes them into channel-specific [BasicCookieStore]
+ * instances so every outbound channel carries its own browser-like cookies.
  *
  * EastMoney's push2 quote gate rejects requests that lack the visitor cookies a browser would carry
  * (`qgqp_b_id`, the `st_*` fingerprints, and the post-captcha `wsc_checkuser_ok` flag). A browser sets
@@ -22,27 +26,26 @@ import org.springframework.stereotype.Component
  * directly. The same `qgqp_b_id` is reused as the captcha `browserid`, so the identity that clears the
  * IP block (via the captcha flow) is the identity push2 is later recognised under.
  *
- * Identity is process-scoped and not persisted: `qgqp_b_id` is a client-generated random fingerprint
- * the server does not validate against history, so a fresh one per process is sufficient. If the IP is
- * still blocked after a restart, the captcha unblock path re-clears it.
+ * Identity is channel-scoped and not persisted: `qgqp_b_id` is a client-generated random fingerprint
+ * the server does not validate against history, so a fresh one per process and channel is sufficient.
+ * If the IP is still blocked after a restart, the captcha unblock path re-clears it.
  *
  * @author RollW
  */
 @Component
 class EastMoneyCookieIdentity(
-    private val cookieStore: BasicCookieStore,
-) {
+    private val cookieStoreProvider: MarketHttpCookieStoreProvider,
+) : MarketHttpChannelInitializer {
 
     private val random = SecureRandom()
-    private val initialized = AtomicBoolean(false)
-    private val browserId = AtomicReference<String>("")
+    private val identities = ConcurrentHashMap<String, ChannelIdentity>()
 
     /**
-     * Seeds the visitor fingerprint cookies at startup so the first push2 request already carries them.
+     * Seeds the direct visitor fingerprint at startup so direct-mode requests are ready immediately.
      */
     @PostConstruct
     fun seedOnStartup() {
-        ensureInitialized()
+        ensureInitialized(MarketHttpChannelSpec.DIRECT_ID)
     }
 
     /**
@@ -50,25 +53,27 @@ class EastMoneyCookieIdentity(
      * threads: the first caller wins the CAS and seeds; the rest return immediately.
      */
     fun ensureInitialized() {
-        if (!initialized.compareAndSet(false, true)) {
-            return
-        }
-        val qgqp = randomHex(QGQP_HEX_BYTES)
-        browserId.set(qgqp)
-        putCookie(COOKIE_QGQP_B_ID, qgqp)
-        putCookie(COOKIE_ST_PVI, randomDigits(ST_PVI_DIGITS))
-        putCookie(COOKIE_ST_SI, randomDigits(ST_SI_DIGITS))
-        putCookie(COOKIE_ST_NVI, randomAlphanumeric(ST_NVI_LENGTH))
-        logger.info("Seeded EastMoney visitor identity (qgqp_b_id={})", qgqp)
+        ensureInitialized(MarketHttpChannelSpec.DIRECT_ID)
+    }
+
+    override fun initialize(channelId: String) {
+        ensureInitialized(channelId)
+    }
+
+    /**
+     * Generates and stores the visitor fingerprint cookies for [channelId] exactly once.
+     */
+    fun ensureInitialized(channelId: String) {
+        identity(channelId).ensureInitialized(channelId)
     }
 
     /**
      * The captcha `browserid`, equal to the stored `qgqp_b_id`. Initializes the identity on first use
      * so a captcha attempt triggered before startup seeding still gets a consistent value.
      */
-    fun browserId(): String {
-        ensureInitialized()
-        return browserId.get()
+    fun browserId(channelId: String): String {
+        ensureInitialized(channelId)
+        return identity(channelId).browserId.get()
     }
 
     /**
@@ -76,28 +81,21 @@ class EastMoneyCookieIdentity(
      * widget sets on success. The bare HTTP client cannot run that JavaScript, so it is written here
      * after the `/api/valid` step clears the IP.
      */
-    fun markCheckUserOk() {
-        putCookie(COOKIE_WSC_CHECKUSER_OK, "1")
-        logger.info("Marked EastMoney captcha cleared (wsc_checkuser_ok=1)")
+    fun markCheckUserOk(channelId: String) {
+        identity(channelId).putCookie(channelId, COOKIE_WSC_CHECKUSER_OK, "1")
+        logger.info("Marked EastMoney captcha cleared for channel {} (wsc_checkuser_ok=1)", channelId)
     }
 
     /**
-     * Adds a cookie scoped to the whole `eastmoney.com` family. The [Cookie.DOMAIN_ATTR] attribute is
-     * mandatory, not redundant with [BasicClientCookie.setDomain]: Apache HttpClient's domain matcher
-     * only performs subdomain matching when that attribute is present, and otherwise requires an exact
-     * host match. Without it a cookie set for `eastmoney.com` would never be sent to `push2.eastmoney.com`.
+     * Returns the cookie store bound to [channelId]. The caller owns the channel's HTTP client, while
+     * this component owns the visitor identity stored in that client's cookie jar.
      */
-    private fun putCookie(name: String, value: String) {
-        val cookie = BasicClientCookie(name, value)
-        cookie.domain = COOKIE_DOMAIN
-        cookie.setAttribute(Cookie.DOMAIN_ATTR, COOKIE_DOMAIN)
-        cookie.path = "/"
-        cookie.setAttribute(Cookie.PATH_ATTR, "/")
-        // A null expiry keeps the cookie session-scoped; setting creationDate avoids it being treated
-        // as already expired (which addCookie would drop rather than store). Called explicitly because
-        // the Instant overload is ambiguous with the Date-typed property accessor in Kotlin.
-        cookie.setCreationDate(Instant.now())
-        cookieStore.addCookie(cookie)
+    fun cookieStore(channelId: String): BasicCookieStore {
+        return cookieStoreProvider.cookieStore(channelId)
+    }
+
+    private fun identity(channelId: String): ChannelIdentity {
+        return identities.computeIfAbsent(channelId) { ChannelIdentity() }
     }
 
     private fun randomHex(bytes: Int): String {
@@ -127,6 +125,44 @@ class EastMoneyCookieIdentity(
             builder.append(ALPHANUMERIC[random.nextInt(ALPHANUMERIC.length)])
         }
         return builder.toString()
+    }
+
+    private inner class ChannelIdentity {
+        val initialized = AtomicBoolean(false)
+        val browserId = AtomicReference<String>("")
+
+        fun ensureInitialized(channelId: String) {
+            if (!initialized.compareAndSet(false, true)) {
+                return
+            }
+            val qgqp = randomHex(QGQP_HEX_BYTES)
+            browserId.set(qgqp)
+            putCookie(channelId, COOKIE_QGQP_B_ID, qgqp)
+            putCookie(channelId, COOKIE_ST_PVI, randomDigits(ST_PVI_DIGITS))
+            putCookie(channelId, COOKIE_ST_SI, randomDigits(ST_SI_DIGITS))
+            putCookie(channelId, COOKIE_ST_NVI, randomAlphanumeric(ST_NVI_LENGTH))
+            logger.info("Seeded EastMoney visitor identity for channel {} (qgqp_b_id={})", channelId, qgqp)
+        }
+
+        /**
+         * Adds a cookie scoped to the whole `eastmoney.com` family. The [Cookie.DOMAIN_ATTR] attribute
+         * is mandatory, not redundant with [BasicClientCookie.setDomain]: Apache HttpClient's domain
+         * matcher only performs subdomain matching when that attribute is present, and otherwise
+         * requires an exact host match. Without it a cookie set for `eastmoney.com` would never be sent
+         * to `push2.eastmoney.com`.
+         */
+        fun putCookie(channelId: String, name: String, value: String) {
+            val cookie = BasicClientCookie(name, value)
+            cookie.domain = COOKIE_DOMAIN
+            cookie.setAttribute(Cookie.DOMAIN_ATTR, COOKIE_DOMAIN)
+            cookie.path = "/"
+            cookie.setAttribute(Cookie.PATH_ATTR, "/")
+            // A null expiry keeps the cookie session-scoped; setting creationDate avoids it being
+            // treated as already expired. Called explicitly because the Instant overload is ambiguous
+            // with the Date-typed property accessor in Kotlin.
+            cookie.setCreationDate(Instant.now())
+            cookieStore(channelId).addCookie(cookie)
+        }
     }
 
     companion object {

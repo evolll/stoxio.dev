@@ -1,12 +1,26 @@
 databaseChangeLog:
   - changeSet:
+      id: baseline-postgresql-case-insensitive-collation
+      author: stoxio
+      dbms: postgresql
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - sql:
+            sql: |
+              CREATE COLLATION IF NOT EXISTS case_insensitive (
+                provider = icu,
+                locale = 'und-u-ks-level2',
+                deterministic = false
+              );
+      rollback:
+        - sql:
+            sql: DROP COLLATION IF EXISTS case_insensitive;
+
+  - changeSet:
       id: baseline
       author: stoxio
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
-        # ============================================================
-        # User (Long PK, auto-increment)
-        # ============================================================
         - createTable:
             tableName: user
             columns:
@@ -19,42 +33,42 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: username
-                  type: varchar(120)
+                  type: CIVARCHAR(120)
                   constraints:
                     nullable: false
               - column:
                   name: password
-                  type: varchar(120)
+                  type: CSVARCHAR(120)
                   constraints:
                     nullable: false
               - column:
                   name: role
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
               - column:
                   name: registered_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: email
-                  type: varchar(255)
+                  type: CIVARCHAR(255)
                   constraints:
                     nullable: false
               - column:
                   name: phone
-                  type: varchar(255)
+                  type: CSVARCHAR(255)
                   constraints:
                     nullable: false
               - column:
                   name: status
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -62,15 +76,12 @@ databaseChangeLog:
             columnNames: username
             constraintName: index__username
 
-        # ============================================================
-        # SystemConfig (String PK, natural key)
-        # ============================================================
         - createTable:
             tableName: system_config
             columns:
               - column:
                   name: key
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -79,18 +90,15 @@ databaseChangeLog:
                   type: text
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
 
-        # ============================================================
-        # Register Verification Token (Long PK, auto-increment)
-        # ============================================================
         - createTable:
             tableName: register_verification_token
             columns:
@@ -103,13 +111,15 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: token
-                  type: varchar(256)
+                  type: CSVARCHAR(256)
+                  constraints:
+                    nullable: false
               - column:
                   name: user_id
                   type: bigint
               - column:
                   name: expires_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: used
                   type: boolean
@@ -118,9 +128,6 @@ databaseChangeLog:
             columnNames: token
             constraintName: index__token
 
-        # ============================================================
-        # User Preference (KV store, composite PK: user_id + pref_key)
-        # ============================================================
         - createTable:
             tableName: user_preference
             columns:
@@ -138,22 +145,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: pref_key
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: pref_value
-                  type: varchar(512)
+                  type: CSVARCHAR(512)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -182,7 +189,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: code
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
                     unique: true
@@ -193,12 +200,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_type
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
                   name: region
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
@@ -209,12 +216,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -241,7 +248,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: code
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -256,27 +263,27 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: change_percent
-                  type: double precision
+                  type: numeric(12,6)
                   constraints:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: true
               - column:
                   name: ts
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -307,7 +314,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: code
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -337,7 +344,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
               - column:
                   name: volume
                   type: bigint
@@ -345,12 +352,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -367,13 +374,13 @@ databaseChangeLog:
             columns:
               - column:
                   name: resource_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
               - column:
                   name: category
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
@@ -393,29 +400,34 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: source
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: url
-                  type: varchar(1024)
+                  type: CSVARCHAR(1024)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: url_hash
+                  type: CSVARCHAR(64)
                   constraints:
                     nullable: false
                     unique: true
-                    uniqueConstraintName: uk_market_news_url
+                    uniqueConstraintName: uk_market_news_url_hash
               - column:
                   name: published_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -448,22 +460,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: news_resource_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: symbol
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -492,12 +504,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: indicator
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: region
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
@@ -512,22 +524,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: period
-                  type: varchar(64)
+                  type: CSVARCHAR(64)
                   constraints:
                     nullable: true
               - column:
                   name: unit
-                  type: varchar(32)
+                  type: CSVARCHAR(32)
                   constraints:
                     nullable: true
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -551,7 +563,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -562,7 +574,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
@@ -577,7 +589,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
@@ -587,12 +599,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -610,7 +622,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -621,12 +633,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: tx_type
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
@@ -641,7 +653,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
@@ -656,7 +668,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -694,7 +706,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -714,17 +726,17 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -748,7 +760,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -759,22 +771,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: added_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -790,7 +802,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -806,7 +818,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: active_root_message_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
               - column:
                   name: pinned
                   type: boolean
@@ -821,12 +833,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
 
@@ -838,18 +850,18 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
               - column:
                   name: conversation_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: role
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
@@ -862,10 +874,10 @@ databaseChangeLog:
                   type: text
               - column:
                   name: parent_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
               - column:
                   name: active_child_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
               - column:
                   name: included_in_window
                   type: boolean
@@ -874,13 +886,13 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: status
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   defaultValue: ACTIVE
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -916,13 +928,13 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
               - column:
                   name: conversation_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -932,12 +944,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: anchor_message_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: covered_path_hash
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -947,21 +959,21 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: model
-                  type: varchar(64)
+                  type: CSVARCHAR(64)
               - column:
                   name: status
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   defaultValue: ACTIVE
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -981,7 +993,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -992,7 +1004,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: name
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1007,17 +1019,17 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: type
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1040,7 +1052,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -1061,7 +1073,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: trigger_type
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
@@ -1071,7 +1083,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: event_key
-                  type: varchar(128)
+                  type: CIVARCHAR(128)
               - column:
                   name: action
                   type: text
@@ -1084,18 +1096,18 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: conversation_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
               - column:
                   name: status
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
                   name: next_fire_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: last_fired_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: run_count
                   type: int
@@ -1106,15 +1118,15 @@ databaseChangeLog:
                   type: int
               - column:
                   name: expires_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - createIndex:
@@ -1159,12 +1171,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: resource_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: type
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
               - column:
@@ -1179,26 +1191,26 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: visibility
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   defaultValue: 'ALL'
                   constraints:
                     nullable: false
               - column:
                   name: published_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: expires_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1238,17 +1250,17 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: read_until
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1271,7 +1283,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: resource_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1281,7 +1293,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: type
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
               - column:
@@ -1296,16 +1308,16 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: link
-                  type: varchar(128)
+                  type: CSVARCHAR(128)
               - column:
                   name: conversation_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
               - column:
                   name: read_at
-                  type: timestamp
+                  type: timestamp(6)
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1344,12 +1356,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: resource_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: slug
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1359,27 +1371,27 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: provider
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: base_url
-                  type: varchar(512)
+                  type: CSVARCHAR(512)
                   constraints:
                     nullable: false
               - column:
                   name: api_key
-                  type: varchar(512)
+                  type: CSVARCHAR(512)
                   constraints:
                     nullable: false
               - column:
                   name: model_name
-                  type: varchar(128)
+                  type: CSVARCHAR(128)
                   constraints:
                     nullable: false
               - column:
                   name: tier
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
@@ -1394,12 +1406,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1424,14 +1436,14 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     primaryKey: true
                     primaryKeyName: pk_board
                     nullable: false
               - column:
                   name: type
-                  type: varchar(16)
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
@@ -1446,12 +1458,12 @@ databaseChangeLog:
                     nullable: true
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
 
@@ -1471,22 +1483,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: board_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1515,7 +1527,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: board_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1530,22 +1542,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: change_percent
-                  type: double precision
+                  type: numeric(12,6)
                   constraints:
                     nullable: false
               - column:
                   name: currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1581,7 +1593,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: fund_instrument_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1591,17 +1603,17 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: disclosure_level
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
                   name: stock_instrument_id
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
                   name: weight_percent
-                  type: double precision
+                  type: numeric(12,6)
                   constraints:
                     nullable: false
               - column:
@@ -1616,12 +1628,12 @@ databaseChangeLog:
                     nullable: true
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1655,7 +1667,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: code
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1671,7 +1683,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: expires_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
@@ -1689,12 +1701,12 @@ databaseChangeLog:
                   type: text
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
               - column:
                   name: updated_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:
@@ -1723,7 +1735,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: code
-                  type: varchar(64)
+                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1733,7 +1745,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: created_at
-                  type: timestamp
+                  type: timestamp(6)
                   constraints:
                     nullable: false
         - addUniqueConstraint:

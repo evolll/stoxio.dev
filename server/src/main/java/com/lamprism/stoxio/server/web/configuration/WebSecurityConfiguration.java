@@ -23,6 +23,7 @@ import com.lamprism.stoxio.security.authorization.PrivilegedUserProvider;
 import com.lamprism.stoxio.security.authorization.hierarchy.AuthorizationScopeHierarchy;
 import com.lamprism.stoxio.security.token.AuthorizationTokenManager;
 import com.lamprism.stoxio.security.token.TokenSubjectSignKeyProvider;
+import com.lamprism.stoxio.server.web.configuration.compenent.WebDelegateSecurityHandler;
 import com.lamprism.stoxio.server.web.configuration.filter.ApiContextInitializeFilter;
 import com.lamprism.stoxio.server.web.configuration.filter.CorsConfigFilter;
 import com.lamprism.stoxio.server.web.configuration.filter.TokenAuthenticationFilter;
@@ -38,9 +39,13 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.core.GrantedAuthorityDefaults;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.firewall.ExceptionResolveRequestRejectedHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -68,7 +73,9 @@ public class WebSecurityConfiguration {
     public SecurityFilterChain securityFilterChain(HttpSecurity security,
                                                    CorsConfigFilter corsConfigFilter,
                                                    TokenAuthenticationFilter tokenAuthenticationFilter,
-                                                   ApiContextInitializeFilter apiContextInitializeFilter) throws Exception {
+                                                   ApiContextInitializeFilter apiContextInitializeFilter,
+                                                   AuthenticationEntryPoint authenticationEntryPoint,
+                                                   AccessDeniedHandler accessDeniedHandler) throws Exception {
         security.csrf(AbstractHttpConfigurer::disable);
         security.cors(configurer -> configurer
                 .configurationSource(corsConfigurationSource())
@@ -83,7 +90,10 @@ public class WebSecurityConfiguration {
                 .requestMatchers("/api/**").hasAnyAuthority("USER", "role:USER")
                 .anyRequest().permitAll()
         );
-
+        security.exceptionHandling(configurer -> configurer
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler)
+        );
         security.sessionManagement(configurer -> configurer
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         );
@@ -132,6 +142,18 @@ public class WebSecurityConfiguration {
     public TokenAuthenticationFilter tokenAuthenticationFilter(
             AuthenticationManager authenticationManager) {
         return new TokenAuthenticationFilter(authenticationManager);
+    }
+
+    @Bean
+    public WebDelegateSecurityHandler webDelegateSecurityHandler(
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+        return new WebDelegateSecurityHandler(resolver);
+    }
+
+    @Bean
+    public RequestRejectedHandler requestRejectedHandler(
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+        return new ExceptionResolveRequestRejectedHandler(resolver);
     }
 
     @Bean

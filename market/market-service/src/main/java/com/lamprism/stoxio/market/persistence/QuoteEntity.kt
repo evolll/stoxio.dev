@@ -54,7 +54,7 @@ class QuoteEntity : DataEntity<Long> {
     @Column(name = "last", nullable = false, precision = 20, scale = 6)
     var last: BigDecimal = BigDecimal.ZERO
 
-    @Column(name = "change_percent", nullable = false)
+    @Column(name = "change_percent", nullable = false, precision = 12, scale = 6)
     var changePercent: Double = 0.0
 
     @Column(name = "currency", nullable = true, length = 8)

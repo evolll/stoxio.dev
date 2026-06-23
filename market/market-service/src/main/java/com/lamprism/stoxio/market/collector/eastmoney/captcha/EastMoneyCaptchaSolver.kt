@@ -50,8 +50,8 @@ class EastMoneyCaptchaSolver(
     /**
      * Returns true if this IP currently needs to pass the captcha (checkuser reports `block:true`).
      */
-    fun isBlocked(): Boolean {
-        val body = runCatching { client.checkUser() }.getOrNull()
+    fun isBlocked(channelId: String): Boolean {
+        val body = runCatching { client.checkUser(channelId) }.getOrNull()
         if (body == null) {
             logger.debug("checkuser request failed; treating as not blocked")
             return false
@@ -77,11 +77,11 @@ class EastMoneyCaptchaSolver(
      * @param maxAttempts maximum number of fresh-context attempts (kept small on purpose)
      * @return true on the first Validate the server accepts
      */
-    fun solve(maxAttempts: Int = DEFAULT_MAX_ATTEMPTS): Boolean {
-        logger.info("Captcha solve started (maxAttempts={})", maxAttempts)
+    fun solve(channelId: String, maxAttempts: Int = DEFAULT_MAX_ATTEMPTS): Boolean {
+        logger.info("Captcha solve started for channel {} (maxAttempts={})", channelId, maxAttempts)
         for (attempt in 1..maxAttempts) {
             logger.info("Captcha attempt {}/{}", attempt, maxAttempts)
-            val result = runCatching { attemptOnce() }
+            val result = runCatching { attemptOnce(channelId) }
                 .onFailure { error -> logger.warn("Captcha attempt {} threw", attempt, error) }
                 .getOrDefault(AttemptResult.FAILED)
             if (result == AttemptResult.PASSED) {
@@ -101,8 +101,8 @@ class EastMoneyCaptchaSolver(
         return false
     }
 
-    private fun attemptOnce(): AttemptResult {
-        val contextId = fetchContextId()
+    private fun attemptOnce(channelId: String): AttemptResult {
+        val contextId = fetchContextId(channelId)
         if (contextId == null) {
             logger.warn("Captcha step failed: could not obtain a context id")
             return AttemptResult.FAILED
@@ -110,9 +110,9 @@ class EastMoneyCaptchaSolver(
         logger.debug("Captcha context id obtained: {}", contextId)
 
         // The first get advances past the init challenge; the second returns the slide images.
-        val init = requestChallenge(contextId)
+        val init = requestChallenge(channelId, contextId)
         logger.debug("Captcha first get returned type={}", init?.type)
-        val slide = requestChallenge(contextId)
+        val slide = requestChallenge(channelId, contextId)
         if (slide == null || slide.type != TYPE_SLIDE) {
             logger.warn("Captcha step failed: second get did not return a slide challenge (type={})", slide?.type)
             return AttemptResult.FAILED
@@ -126,9 +126,9 @@ class EastMoneyCaptchaSolver(
             slide.slice,
         )
 
-        val full = downloadImage(slide.server + slide.fullbg)
-        val gap = downloadImage(slide.server + slide.bg)
-        val slice = downloadImage(slide.server + slide.slice)
+        val full = downloadImage(channelId, slide.server + slide.fullbg)
+        val gap = downloadImage(channelId, slide.server + slide.bg)
+        val slice = downloadImage(channelId, slide.server + slide.slice)
         if (full == null || gap == null || slice == null) {
             logger.warn(
                 "Captcha step failed: image download (fullbg={}, bg={}, slice={})",
@@ -153,20 +153,20 @@ class EastMoneyCaptchaSolver(
         val trajectory = trajectoryBuilder.build(distance)
         logger.debug("Captcha trajectory: elapsed={}ms points={}", trajectory.elapsedMillis, trajectory.track.count { it == ':' } + 1)
 
-        val result = submitValidate(contextId, distance, trajectory)
+        val result = submitValidate(channelId, contextId, distance, trajectory)
         logger.info("Captcha Validate submitted with u={}: {}", distance, result)
         return result
     }
 
-    private fun fetchContextId(): String? {
-        val body = runCatching { client.getContextId(cookieIdentity.browserId()) }.getOrNull() ?: return null
+    private fun fetchContextId(channelId: String): String? {
+        val body = runCatching { client.getContextId(channelId, cookieIdentity.browserId(channelId)) }.getOrNull() ?: return null
         val json = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         return json.path("contextid").asString("").ifEmpty { null }
     }
 
-    private fun requestChallenge(contextId: String): SlideChallenge? {
+    private fun requestChallenge(channelId: String, contextId: String): SlideChallenge? {
         val request = XxteaCipher.encryptToBase64(buildGetPlaintext(contextId), CaptchaConstants.KEY)
-        val body = client.get(contextId, request, nextNonce())
+        val body = client.get(channelId, contextId, request, nextNonce())
         val json = parseJsonp(body) ?: return null
         if (json.path("ReturnCode").asString("") != CaptchaConstants.RETURN_CODE_OK) {
             return null
@@ -187,10 +187,10 @@ class EastMoneyCaptchaSolver(
         )
     }
 
-    private fun submitValidate(contextId: String, distance: Int, trajectory: TrajectoryBuilder.Trajectory): AttemptResult {
+    private fun submitValidate(channelId: String, contextId: String, distance: Int, trajectory: TrajectoryBuilder.Trajectory): AttemptResult {
         val plaintext = buildValidatePlaintext(contextId, distance, trajectory)
         val request = XxteaCipher.encryptToBase64(plaintext, CaptchaConstants.KEY)
-        val body = client.validate(contextId, request, nextNonce())
+        val body = client.validate(channelId, contextId, request, nextNonce())
         val json = parseJsonp(body)
         if (json == null) {
             logger.warn("Captcha Validate: unparseable response: {}", body.take(200))
@@ -213,7 +213,7 @@ class EastMoneyCaptchaSolver(
             logger.warn("Captcha Validate RC:0 but no validate token in Data={}; cannot finalize unblock", json.path("Data"))
             return AttemptResult.FAILED
         }
-        return finalizeUnblock(contextId, token)
+        return finalizeUnblock(channelId, contextId, token)
     }
 
     /**
@@ -242,8 +242,8 @@ class EastMoneyCaptchaSolver(
      * Its response is plain JSON (not JSONP); the IP is cleared only on `ReturnCode:0` with
      * `Data.ValidtyCode:1`.
      */
-    private fun finalizeUnblock(contextId: String, token: String): AttemptResult {
-        val body = runCatching { client.postValid(contextId, token) }
+    private fun finalizeUnblock(channelId: String, contextId: String, token: String): AttemptResult {
+        val body = runCatching { client.postValid(channelId, contextId, token) }
             .onFailure { error -> logger.warn("Captcha /api/valid request threw", error) }
             .getOrDefault("")
         val json = runCatching { objectMapper.readTree(body) }.getOrNull()
@@ -258,16 +258,16 @@ class EastMoneyCaptchaSolver(
         return if (returnCode == CaptchaConstants.RETURN_CODE_OK && validtyCode == CaptchaConstants.VALIDTY_CODE_OK) {
             // The browser's widget sets wsc_checkuser_ok on success; the bare client must do it here so
             // subsequent push2 requests carry the cleared-identity flag.
-            cookieIdentity.markCheckUserOk()
+            cookieIdentity.markCheckUserOk(channelId)
             AttemptResult.PASSED
         } else {
             AttemptResult.FAILED
         }
     }
 
-    private fun downloadImage(url: String) =
+    private fun downloadImage(channelId: String, url: String) =
         runCatching {
-            client.downloadImage(url)?.let { bytes -> ImageIO.read(bytes.inputStream()) }
+            client.downloadImage(channelId, url)?.let { bytes -> ImageIO.read(bytes.inputStream()) }
         }.getOrNull()
 
     private fun buildGetPlaintext(contextId: String): String =

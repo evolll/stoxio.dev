@@ -52,7 +52,7 @@ class EastMoneyForexCollector(
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val secid = resolveSecid(id)
         val body = runCatching {
-            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
+            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS).body
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
@@ -73,7 +73,7 @@ class EastMoneyForexCollector(
         }
         val secidToId = ids.associateBy { resolveSecid(it) }
         val body = runCatching {
-            client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS)
+            client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS).body
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
@@ -109,7 +109,7 @@ class EastMoneyForexCollector(
                 EastMoneyConstants.FQT_FORWARD,
                 beg,
                 end,
-            )
+            ).body
         }.onSuccess {
             healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->

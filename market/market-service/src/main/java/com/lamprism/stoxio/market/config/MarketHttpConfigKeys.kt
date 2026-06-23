@@ -16,19 +16,29 @@ object MarketHttpConfigKeys : ConfigSpecificationSupplier {
 
     /**
      * Proxy endpoints used by the shared market data RestClient. Blank means direct connection.
-     * Multiple entries are selected round-robin per request. Credentials may be embedded per proxy.
+     * Multiple entries are selected round-robin per request. Credentials may be embedded per HTTP proxy.
      */
     @JvmField
     val PROXIES: AttributedConfigSpecification<Set<String>, String> =
         ConfigSpecificationBuilder(ConfigKey.ofStringSet("market.http.proxies"))
             .description(
                 "Proxy endpoints for market data HTTP requests. " +
-                    "Use host:port, scheme://host:port, or scheme://username:password@host:port. " +
-                    "Multiple entries form a round-robin proxy pool."
+                    "Use direct, host:port, http://host:port, https://host:port, " +
+                    "socks5://host:port, or http://username:password@host:port. " +
+                    "Multiple entries form a round-robin channel pool."
             )
             .secret()
             .build()
 
+    @JvmField
+    val PROXY_FALLBACK_TO_DIRECT: AttributedConfigSpecification<Boolean, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofBoolean("market.http.proxy-fallback-to-direct"))
+            .defaultValue(DEFAULT_PROXY_FALLBACK_TO_DIRECT)
+            .description("Retry market HTTP requests directly when the selected proxy channel fails")
+            .build()
+
     override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(PROXIES)
+        get() = listOf(PROXIES, PROXY_FALLBACK_TO_DIRECT)
+
+    const val DEFAULT_PROXY_FALLBACK_TO_DIRECT = false
 }

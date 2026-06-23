@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanInstantiationException;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -28,6 +29,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -75,8 +77,6 @@ public class StoxioSystemExceptionHandler {
         this.messageSource = messageSource;
     }
 
-    // -- Spring MVC exceptions --
-
     @ExceptionHandler(NoHandlerFoundException.class)
     public ResponseEntity<HttpResponse<Void>> handleNoHandlerFoundException(
             NoHandlerFoundException e, HttpServletRequest request) {
@@ -109,7 +109,11 @@ public class StoxioSystemExceptionHandler {
         return buildResponse(CommonErrorCode.ERROR_INTERNAL, e.getMessage());
     }
 
-    // -- Validation exceptions --
+    @ExceptionHandler(ErrorResponseException.class)
+    public ResponseEntity<HttpResponse<Void>> handleErrorResponseException(ErrorResponseException e) {
+        ErrorCode errorCode = errorCodeForStatus(e.getStatusCode());
+        return buildResponse(e.getStatusCode(), errorCode, resolveErrorResponseMessage(e));
+    }
 
     @ExceptionHandler({BindException.class, ConstraintViolationException.class, ValidationException.class})
     public ResponseEntity<HttpResponse<Void>> handleParamException(Exception e) {
@@ -137,8 +141,6 @@ public class StoxioSystemExceptionHandler {
         return buildResponse(WebCommonErrorCode.ERROR_PARAM_FAILED, e.getMessage());
     }
 
-    // -- Security exceptions --
-
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<HttpResponse<Void>> handleAccessDeniedException() {
         return buildResponse(StoxioErrorCode.ERROR_BAD_CREDENTIALS, null);
@@ -158,8 +160,6 @@ public class StoxioSystemExceptionHandler {
         return buildResponse(StoxioErrorCode.ERROR_TOKEN_INVALID, null);
     }
 
-    // -- Business exceptions --
-
     @ExceptionHandler(CommonRuntimeException.class)
     public ResponseEntity<HttpResponse<Void>> handleCommonRuntimeException(
             CommonRuntimeException e, HttpServletRequest request) {
@@ -170,8 +170,6 @@ public class StoxioSystemExceptionHandler {
         String message = tryGetMessage(e, request);
         return buildResponse(errorCode, message);
     }
-
-    // -- Infrastructure exceptions --
 
     @ExceptionHandler(NullPointerException.class)
     public ResponseEntity<HttpResponse<Void>> handleNullPointerException(NullPointerException e) {
@@ -195,8 +193,6 @@ public class StoxioSystemExceptionHandler {
         return buildResponse(CommonErrorCode.ERROR_INTERNAL, e.getMessage());
     }
 
-    // -- Catch-all --
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<HttpResponse<Void>> handleException(Exception e) throws Throwable {
         if (e instanceof ServletException se && se.getRootCause() != null) {
@@ -213,8 +209,6 @@ public class StoxioSystemExceptionHandler {
         ErrorCode errorCode = errorCodeFinder.fromThrowable(e);
         return buildResponse(errorCode, e.getMessage());
     }
-
-    // -- Helpers --
 
     /**
      * Detects whether a throwable was caused by the client closing the connection
@@ -245,21 +239,49 @@ public class StoxioSystemExceptionHandler {
     }
 
     private ResponseEntity<HttpResponse<Void>> buildResponse(ErrorCode errorCode, String message) {
+        HttpStatus status = HttpStatus.resolve(errorCode.getStatus());
+        if (status == null) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        return buildResponse(status, errorCode, message);
+    }
+
+    private ResponseEntity<HttpResponse<Void>> buildResponse(HttpStatusCode status,
+                                                             ErrorCode errorCode,
+                                                             String message) {
         // When the response content type is text/event-stream (SSE endpoint),
-        // we cannot write a JSON HttpResponse — no converter exists for that combo.
+        // we cannot write a JSON HttpResponse because no converter exists for that combo.
         // Write the error as an SSE comment directly, matching the controller's error protocol.
         if (isSseResponse()) {
             writeSseError(errorCode, message);
             return null;
         }
 
-        HttpStatus status = HttpStatus.resolve(errorCode.getStatus());
-        if (status == null) {
-            status = HttpStatus.INTERNAL_SERVER_ERROR;
-        }
         String resolvedMessage = message != null ? message : errorCode.getName();
         HttpResponse<Void> body = HttpResponse.of(errorCode, resolvedMessage);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status.value()).body(body);
+    }
+
+    private ErrorCode errorCodeForStatus(HttpStatusCode status) {
+        int value = status.value();
+        if (value == HttpStatus.NOT_FOUND.value()) {
+            return CommonErrorCode.ERROR_NOT_FOUND;
+        }
+        if (value == HttpStatus.METHOD_NOT_ALLOWED.value()) {
+            return WebCommonErrorCode.ERROR_METHOD_NOT_ALLOWED;
+        }
+        if (value >= HttpStatus.BAD_REQUEST.value() && value < HttpStatus.INTERNAL_SERVER_ERROR.value()) {
+            return WebCommonErrorCode.ERROR_HTTP_REQUEST;
+        }
+        return CommonErrorCode.ERROR_INTERNAL;
+    }
+
+    private String resolveErrorResponseMessage(ErrorResponseException e) {
+        String detail = e.getBody().getDetail();
+        if (detail != null && !detail.isBlank()) {
+            return detail;
+        }
+        return e.getMessage();
     }
 
     /**
@@ -340,7 +362,7 @@ public class StoxioSystemExceptionHandler {
 
     private final Deque<ErrorRecord> errorRecords = new ArrayDeque<>();
 
-    private record ErrorRecord(ErrorCode errorCode, String message, long timestamp) {}
+    public record ErrorRecord(ErrorCode errorCode, String message, long timestamp) {}
 
     private void recordError(ErrorCode errorCode, Throwable throwable) {
         synchronized (errorRecords) {

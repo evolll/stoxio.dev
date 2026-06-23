@@ -1,0 +1,125 @@
+package com.lamprism.stoxio.market.config
+
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.net.URI
+import kotlin.math.max
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.client.ClientHttpRequest
+import org.springframework.http.client.ClientHttpRequestFactory
+import org.springframework.http.client.ClientHttpResponse
+
+/**
+ * Selects an outbound channel per request and retries through the direct channel when configured.
+ *
+ * @author RollW
+ */
+internal class MarketHttpRequestFactory(
+    private val registry: MarketHttpChannelRegistry,
+) : ClientHttpRequestFactory {
+
+    override fun createRequest(uri: URI, httpMethod: HttpMethod): ClientHttpRequest {
+        return Request(uri, httpMethod, registry)
+    }
+
+    private class Request(
+        private val uri: URI,
+        private val method: HttpMethod,
+        private val registry: MarketHttpChannelRegistry,
+    ) : ClientHttpRequest {
+
+        private val headers = HttpHeaders()
+        private val body = ByteArrayOutputStream()
+        private val attributes = linkedMapOf<String, Any>()
+
+        override fun getMethod(): HttpMethod {
+            return method
+        }
+
+        override fun getURI(): URI {
+            return uri
+        }
+
+        override fun getHeaders(): HttpHeaders {
+            return headers
+        }
+
+        override fun getBody(): OutputStream {
+            return body
+        }
+
+        override fun getAttributes(): MutableMap<String, Any> {
+            return attributes
+        }
+
+        override fun execute(): ClientHttpResponse {
+            val bytes = body.toByteArray()
+            val channel = selectedChannel()
+            return try {
+                execute(channel, bytes)
+            } catch (e: IOException) {
+                if (!registry.fallbackToDirect() || channel.isDirect) {
+                    throw e
+                }
+                logger.warn("Market HTTP proxy channel '{}' failed for {}; retrying direct", channel.id, uri, e)
+                execute(registry.direct(), bytes)
+            }
+        }
+
+        private fun execute(channel: MarketHttpChannel, bytes: ByteArray): ClientHttpResponse {
+            val startedAt = System.nanoTime()
+            channel.beginRequest()
+            attributes[CHANNEL_ATTRIBUTE] = channel
+            val request = channel.requestFactory.createRequest(uri, method)
+            request.headers.putAll(headers)
+            request.body.write(bytes)
+            try {
+                val response = request.execute()
+                if (shouldRetryDirect(channel, response)) {
+                    response.close()
+                    channel.recordFailure(elapsedMillis(startedAt))
+                    logger.warn("Market HTTP proxy channel '{}' returned proxy authentication failure for {}; retrying direct", channel.id, uri)
+                    return execute(registry.direct(), bytes)
+                }
+                channel.recordSuccess(elapsedMillis(startedAt))
+                return response
+            } catch (e: IOException) {
+                channel.recordFailure(elapsedMillis(startedAt))
+                throw e
+            }
+        }
+
+        private fun selectedChannel(): MarketHttpChannel {
+            val value = attributes[CHANNEL_ATTRIBUTE]
+            if (value is MarketHttpChannel) {
+                return value
+            }
+            if (value is String) {
+                return registry.select(value)
+            }
+            return registry.select()
+        }
+
+        private fun shouldRetryDirect(channel: MarketHttpChannel, response: ClientHttpResponse): Boolean {
+            if (!registry.fallbackToDirect() || channel.isDirect) {
+                return false
+            }
+            return response.statusCode.value() == PROXY_AUTHENTICATION_REQUIRED
+        }
+
+        private fun elapsedMillis(startedAt: Long): Long {
+            return max(1L, (System.nanoTime() - startedAt) / NANOS_PER_MILLI)
+        }
+    }
+
+    companion object {
+        const val CHANNEL_ATTRIBUTE = "com.lamprism.stoxio.market.http.channel"
+
+        private const val PROXY_AUTHENTICATION_REQUIRED = 407
+        private const val NANOS_PER_MILLI = 1_000_000L
+        private val logger = LoggerFactory.getLogger(MarketHttpRequestFactory::class.java)
+    }
+}

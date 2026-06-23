@@ -23,6 +23,7 @@ class MarketNewsRepository(
      * association lives in the market_news_symbol join table, so the link rows are resolved first and
      * the matching article rows are then loaded and ordered by publish time.
      */
+    // TODO: fix here
     fun recentForSymbol(symbol: String, newsResourceIds: Collection<String>, limit: Int): List<MarketNewsEntity> {
         if (newsResourceIds.isEmpty()) {
             return emptyList()
@@ -49,7 +50,7 @@ class MarketNewsRepository(
      */
     fun findByUrl(url: String): MarketNewsEntity? =
         findAll(
-            { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.url), url) },
+            { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.urlHash), MarketNewsEntity.hashUrl(url)) },
             PageRequest.of(0, 1),
         ).content.firstOrNull()
 
@@ -84,8 +85,6 @@ class MarketNewsRepository(
      */
     fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<MarketNewsEntity> =
         findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)))
-
-    fun countAll(): Long = count()
 
     /**
      * Returns the publish time of the newest stored item, or null when none is stored. Backs the

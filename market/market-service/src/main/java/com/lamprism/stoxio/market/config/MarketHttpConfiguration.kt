@@ -1,12 +1,6 @@
 package com.lamprism.stoxio.market.config
 
-import com.lamprism.stoxio.config.ConfigProvider
 import java.io.InputStream
-import org.apache.hc.client5.http.config.RequestConfig
-import org.apache.hc.client5.http.cookie.BasicCookieStore
-import org.apache.hc.client5.http.impl.classic.HttpClients
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
-import org.apache.hc.core5.util.Timeout
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -14,7 +8,6 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.InvalidMediaTypeException
 import org.springframework.http.MediaType
 import org.springframework.http.client.ClientHttpResponse
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.http.converter.ByteArrayHttpMessageConverter
 import org.springframework.http.converter.StringHttpMessageConverter
 import org.springframework.web.client.RestClient
@@ -26,49 +19,14 @@ import org.springframework.web.client.RestClient
  * @author RollW
  */
 @Configuration
-class MarketHttpConfiguration(
-    private val configProvider: ConfigProvider
-) {
+class MarketHttpConfiguration {
 
     private val log = LoggerFactory.getLogger(MarketHttpConfiguration::class.java)
 
-    /**
-     * Shared cookie store backing the EastMoney visitor identity. EastMoney's push2 quote gate rejects
-     * requests without browser visitor cookies, and those cookies are never sent via `Set-Cookie` (a
-     * browser sets them from page JavaScript), so they are seeded into this store programmatically (see
-     * `EastMoneyCookieIdentity`). The store is shared with the captcha client so the unblock flow and
-     * the quote requests use the same identity. Cookies are domain-scoped to `eastmoney.com`, so other
-     * upstreams (Sina, Tencent, Yahoo, etc.) are unaffected.
-     */
     @Bean
-    fun eastMoneyCookieStore(): BasicCookieStore {
-        return BasicCookieStore()
-    }
-
-    @Bean
-    fun restClient(eastMoneyCookieStore: BasicCookieStore): RestClient {
-        val connManager = PoolingHttpClientConnectionManager()
-        connManager.defaultMaxPerRoute = 10
-        connManager.maxTotal = 50
-
-        val httpClient = HttpClients.custom()
-            .setConnectionManager(connManager)
-            .setDefaultCookieStore(eastMoneyCookieStore)
-            .setDefaultCredentialsProvider(ConfiguredProxyCredentialsProvider(configProvider))
-            .setRoutePlanner(ConfiguredProxyRoutePlanner(configProvider))
-            .setDefaultRequestConfig(
-                RequestConfig.custom()
-                    .setConnectionRequestTimeout(Timeout.ofSeconds(10))
-                    .setResponseTimeout(Timeout.ofSeconds(30))
-                    .setRedirectsEnabled(true)
-                    .build(),
-            )
-            .build()
-
-        val requestFactory = HttpComponentsClientHttpRequestFactory(httpClient)
-
+    fun restClient(channelRegistry: MarketHttpChannelRegistry): RestClient {
         return RestClient.builder()
-            .requestFactory(requestFactory)
+            .requestFactory(MarketHttpRequestFactory(channelRegistry))
             .requestInterceptor { request, body, execution ->
                 sanitizeContentType(execution.execute(request, body))
             }

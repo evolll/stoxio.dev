@@ -1,0 +1,2 @@
+com.lamprism.stoxio.server.system.database.liquibase.CaseInsensitiveVarcharType
+com.lamprism.stoxio.server.system.database.liquibase.CaseSensitiveVarcharType

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "packageManager": "pnpm@10.18.3",
+  "packageManager": "pnpm@11.8.0",
   "description": "Build-time renderer for transactional email templates (vue-email -> MessageFormat HTML), decoupled from the frontend app bundle.",
   "scripts": {
     "build": "vite-node scripts/build-emails.ts"

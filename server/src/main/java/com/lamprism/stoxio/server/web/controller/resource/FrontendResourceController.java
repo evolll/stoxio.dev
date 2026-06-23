@@ -64,16 +64,18 @@ public class FrontendResourceController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
+        if (normalizedPath.isEmpty()) {
+            writeIndex(response);
+            return;
+        }
+
         if (CONFIG_JS.equals(normalizedPath)) {
             writeConfig(response);
             return;
         }
 
-        Resource resource = normalizedPath.isEmpty() ? index : new ClassPathResource(ASSETS_PATH + normalizedPath);
+        Resource resource = new ClassPathResource(ASSETS_PATH + normalizedPath);
         if (!resource.exists() || !resource.isReadable()) {
-            if (hasFileExtension(normalizedPath)) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            }
             writeIndex(response);
             return;
         }
@@ -98,12 +100,6 @@ public class FrontendResourceController {
 
     private boolean isSafePath(String path) {
         return !path.contains("..") && !path.contains("\\");
-    }
-
-    private boolean hasFileExtension(String path) {
-        int lastSlash = path.lastIndexOf('/');
-        int lastDot = path.lastIndexOf('.');
-        return lastDot > lastSlash && lastDot < path.length() - 1;
     }
 
     private void writeConfig(HttpServletResponse response) throws IOException {

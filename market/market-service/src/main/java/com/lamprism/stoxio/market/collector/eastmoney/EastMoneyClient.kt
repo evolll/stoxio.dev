@@ -1,6 +1,10 @@
 package com.lamprism.stoxio.market.collector.eastmoney
 
 import com.lamprism.stoxio.market.collector.RateLimiter
+import com.lamprism.stoxio.market.config.MarketHttpChannel
+import com.lamprism.stoxio.market.config.MarketHttpChannelRegistry
+import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
+import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -12,26 +16,35 @@ import org.springframework.web.client.RestClient
 @Service
 class EastMoneyClient(
     private val restClient: RestClient,
+    private val channelRegistry: MarketHttpChannelRegistry,
 ) {
 
     // Per-host throttle for push2/push2his. EastMoney blocks an IP on request-rate triggers, so the
     // cadence is paced with jitter rather than at a fixed interval (which is easy to fingerprint).
     private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getQuote(secid: String, fields: String): String =
+    fun getQuote(secid: String, fields: String): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            restClient.get()
-                .uri(QUOTE_URL) { builder ->
-                    builder
-                        .queryParam("secid", secid)
-                        .queryParam("fields", fields)
-                        .queryParam("ut", UT_TOKEN)
-                        .queryParam("fltt", "2")
-                        .queryParam("invt", "2")
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
+            val channel = channelRegistry.select()
+            runCatching {
+                restClient.get()
+                    .uri(QUOTE_URL) { builder ->
+                        builder
+                            .queryParam("secid", secid)
+                            .queryParam("fields", fields)
+                            .queryParam("ut", UT_TOKEN)
+                            .queryParam("fltt", "2")
+                            .queryParam("invt", "2")
+                            .build()
+                    }
+                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .exchange { request, response ->
+                        EastMoneyHttpResponse(
+                            response.bodyTo(String::class.java) ?: "",
+                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                        )
+                    }
+            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
         }
 
     /**
@@ -43,20 +56,28 @@ class EastMoneyClient(
      * @param fields the comma-joined field codes
      * @return the raw JSON body
      */
-    fun getBatchQuotes(secids: List<String>, fields: String): String =
+    fun getBatchQuotes(secids: List<String>, fields: String): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            restClient.get()
-                .uri(ULIST_URL) { builder ->
-                    builder
-                        .queryParam("secids", secids.joinToString(","))
-                        .queryParam("fields", fields)
-                        .queryParam("ut", UT_TOKEN)
-                        .queryParam("fltt", "2")
-                        .queryParam("invt", "2")
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
+            val channel = channelRegistry.select()
+            runCatching {
+                restClient.get()
+                    .uri(ULIST_URL) { builder ->
+                        builder
+                            .queryParam("secids", secids.joinToString(","))
+                            .queryParam("fields", fields)
+                            .queryParam("ut", UT_TOKEN)
+                            .queryParam("fltt", "2")
+                            .queryParam("invt", "2")
+                            .build()
+                    }
+                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .exchange { request, response ->
+                        EastMoneyHttpResponse(
+                            response.bodyTo(String::class.java) ?: "",
+                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                        )
+                    }
+            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
         }
 
     fun getCandles(
@@ -67,24 +88,42 @@ class EastMoneyClient(
         fqt: String,
         beg: String,
         end: String,
-    ): String =
+    ): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            restClient.get()
-                .uri(KLINE_URL) { builder ->
-                    builder
-                        .queryParam("secid", secid)
-                        .queryParam("fields1", fields1)
-                        .queryParam("fields2", fields2)
-                        .queryParam("klt", klt)
-                        .queryParam("fqt", fqt)
-                        .queryParam("beg", beg)
-                        .queryParam("end", end)
-                        .queryParam("ut", UT_TOKEN)
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
+            val channel = channelRegistry.select()
+            runCatching {
+                restClient.get()
+                    .uri(KLINE_URL) { builder ->
+                        builder
+                            .queryParam("secid", secid)
+                            .queryParam("fields1", fields1)
+                            .queryParam("fields2", fields2)
+                            .queryParam("klt", klt)
+                            .queryParam("fqt", fqt)
+                            .queryParam("beg", beg)
+                            .queryParam("end", end)
+                            .queryParam("ut", UT_TOKEN)
+                            .build()
+                    }
+                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .exchange { request, response ->
+                        EastMoneyHttpResponse(
+                            response.bodyTo(String::class.java) ?: "",
+                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                        )
+                    }
+            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
         }
+
+    private fun responseChannelId(value: Any?): String {
+        if (value is MarketHttpChannel) {
+            return value.id
+        }
+        if (value is String) {
+            return value
+        }
+        return MarketHttpChannelSpec.DIRECT_ID
+    }
 
     companion object {
         private const val QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"

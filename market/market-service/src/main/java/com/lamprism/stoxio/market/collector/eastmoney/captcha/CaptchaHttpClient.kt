@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.collector.eastmoney.captcha
 
+import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -32,9 +33,10 @@ class CaptchaHttpClient(
     /**
      * Calls `checkuser` and returns its raw JSONP body, e.g. `wsc_checkuser({"block":true})`.
      */
-    fun checkUser(): String =
+    fun checkUser(channelId: String): String =
         restClient.get()
             .uri(URI.create("${CaptchaConstants.CHECK_USER_URL}?callback=wsc_checkuser"))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .retrieve()
             .body<String>() ?: ""
 
@@ -43,12 +45,13 @@ class CaptchaHttpClient(
      * context (and the eventual IP clearance) to the visitor identity; the same id must later ride on
      * the push2 cookies. Returns the raw JSON.
      */
-    fun getContextId(browserId: String): String {
+    fun getContextId(channelId: String, browserId: String): String {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("browserid", browserId)
         }
         return restClient.post()
             .uri(URI.create(CaptchaConstants.CONTEXT_ID_URL))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
             .body(form)
@@ -64,9 +67,10 @@ class CaptchaHttpClient(
      * @param nonce a cache-busting value for the `_` query param
      * @return the raw JSONP body
      */
-    fun get(contextId: String, request: String, nonce: Long): String =
+    fun get(channelId: String, contextId: String, request: String, nonce: Long): String =
         restClient.get()
             .uri(challengeUri(CaptchaConstants.CAPTCHA_GET_URL, contextId, request, nonce))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()
             .body<String>() ?: ""
@@ -79,9 +83,10 @@ class CaptchaHttpClient(
      * @param nonce a cache-busting value for the `_` query param
      * @return the raw JSONP body
      */
-    fun validate(contextId: String, request: String, nonce: Long): String =
+    fun validate(channelId: String, contextId: String, request: String, nonce: Long): String =
         restClient.get()
             .uri(challengeUri(CaptchaConstants.CAPTCHA_VALIDATE_URL, contextId, request, nonce))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()
             .body<String>() ?: ""
@@ -95,13 +100,14 @@ class CaptchaHttpClient(
      * @param validateResult the `Data.Result.validate` token from the Titan Validate response
      * @return the raw JSON body, e.g. `{"ReturnCode":"0","Data":{"ValidtyCode":"1"}}`
      */
-    fun postValid(contextId: String, validateResult: String): String {
+    fun postValid(channelId: String, contextId: String, validateResult: String): String {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("contextid", contextId)
             add("validateresult", validateResult)
         }
         return restClient.post()
             .uri(URI.create(CaptchaConstants.VALID_URL))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
             .body(form)
@@ -115,9 +121,10 @@ class CaptchaHttpClient(
      * @param url the absolute image URL
      * @return the image bytes, or null if the body was empty
      */
-    fun downloadImage(url: String): ByteArray? =
+    fun downloadImage(channelId: String, url: String): ByteArray? =
         restClient.get()
             .uri(URI.create(url))
+            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .accept(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()
@@ -132,4 +139,3 @@ class CaptchaHttpClient(
         return URI.create("$base?callback=cb&ctxid=$contextId&request=$encodedRequest&_=$nonce")
     }
 }
-
