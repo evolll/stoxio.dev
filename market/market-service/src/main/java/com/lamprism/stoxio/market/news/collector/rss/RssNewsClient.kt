@@ -109,6 +109,6 @@ class RssNewsClient(
 
         private const val NOISE_SELECTOR =
             "script, style, nav, header, footer, aside, form, figure, " +
-                ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
+                    ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
     }
 }

@@ -32,13 +32,16 @@ class ScheduleTaskTool(
 
     @Tool(
         "Create one scheduled task for the user. Use task.trigger to say when it fires and " +
-            "task.action to say what it does. Examples: CronScheduleTrigger + StaticNotifyScheduleAction for a recurring " +
-            "reminder, CronScheduleTrigger + AgentRunScheduleAction for a daily brief, and " +
-            "PriceAlertScheduleTrigger + StaticNotifyScheduleAction for a price alert.",
+                "task.action to say what it does. Examples: CronScheduleTrigger + StaticNotifyScheduleAction for a recurring " +
+                "reminder, CronScheduleTrigger + AgentRunScheduleAction for a daily brief, and " +
+                "PriceAlertScheduleTrigger + StaticNotifyScheduleAction for a price alert.",
     )
     fun scheduleTask(
         @ToolMemoryId conversationId: String,
-        @P(name = "task", description = "The task to create: title plus trigger and action objects.") task: ScheduleTaskRequest,
+        @P(
+            name = "task",
+            description = "The task to create: title plus trigger and action objects."
+        ) task: ScheduleTaskRequest,
     ): ToolCallResult<ScheduledTaskBrief> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
@@ -58,7 +61,8 @@ class ScheduleTaskTool(
             userId = userId,
             title = safeTitle,
             trigger = normalizeTrigger(task.trigger) ?: return ToolCallResult.fail("Invalid trigger."),
-            action = normalizeAction(safeTitle, task.trigger, task.action) ?: return ToolCallResult.fail("Invalid action."),
+            action = normalizeAction(safeTitle, task.trigger, task.action)
+                ?: return ToolCallResult.fail("Invalid action."),
         )
         val created = scheduledTaskService.create(command)
         return ToolCallResult.ok(brief(created))

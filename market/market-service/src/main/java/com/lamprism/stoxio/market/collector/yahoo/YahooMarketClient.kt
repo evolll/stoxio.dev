@@ -31,9 +31,9 @@ class YahooMarketClient(
     fun getChart(yahooSymbol: String, interval: String, range: String): String? {
         val uri = URI(
             "$CHART_URL${encode(yahooSymbol)}" +
-                "?interval=${encode(interval)}" +
-                "&range=${encode(range)}" +
-                "&includePrePost=false",
+                    "?interval=${encode(interval)}" +
+                    "&range=${encode(range)}" +
+                    "&includePrePost=false",
         )
         return runCatching {
             restClient.get()

@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.agent.memory
 
 /**
- * Tuning constants for token-based summary compaction. Compaction is driven by tokens (the last
- * turn's measured input token count, compared against the configured context window), not message
- * count. The message-count cap here is only a runaway backstop.
+ * Tuning constants for token-based summary compaction. Compaction is driven by measured context
+ * occupancy, compared against the configured context window, not message count. The message-count cap
+ * here is only a runaway backstop.
  *
  * @author RollW
  */
@@ -17,7 +17,7 @@ object CompactionTuning {
      */
     const val MAX_WINDOW_MESSAGES = 400
 
-    /** Last-turn input tokens above this fraction of the context window trigger async compaction. */
+    /** Context occupancy above this fraction of the context window triggers async compaction. */
     const val SOFT_TRIGGER_RATIO = 0.75
 
     /** Above this fraction, the next turn compacts synchronously before sending (blocking). */

@@ -2,6 +2,8 @@ package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.agent.history.AgentAdminQuery
 import com.lamprism.stoxio.agent.history.ChatMessage
+import com.lamprism.stoxio.agent.history.ChatMessageContent
+import com.lamprism.stoxio.agent.history.ContentBlockType
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
@@ -53,11 +55,14 @@ class AdminConversationController(
         id = message.id,
         conversationId = message.conversationId,
         role = message.role,
-        content = message.content,
+        content = visibleContent(message.content),
         createdAt = message.createdAt,
         parentId = message.parentId,
         activeChildId = message.activeChildId,
         onActivePath = message.onActivePath,
         usage = message.metadata,
     )
+
+    private fun visibleContent(content: ChatMessageContent): ChatMessageContent =
+        ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })
 }

@@ -79,7 +79,7 @@ interface MarketDataCollector {
     fun fetchDailyCandles(id: InstrumentId, limit: Int): List<Candle> {
         val end = LocalDate.now()
         val calendarSpan = limit.toLong() * CALENDAR_DAYS_PER_TRADING_WEEK / TRADING_DAYS_PER_WEEK +
-            CALENDAR_DAYS_BUFFER
+                CALENDAR_DAYS_BUFFER
         val start = end.minusDays(calendarSpan)
         val candles = fetchCandles(id, CandlePeriod.DAILY, start, end)
         if (candles.size <= limit) {

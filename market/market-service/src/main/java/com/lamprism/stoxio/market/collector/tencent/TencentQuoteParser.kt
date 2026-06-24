@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.collector.tencent
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.collector.tencent.TencentQuoteParser.Companion.TIMESTAMP_PATTERN
 import java.time.Instant
 import org.springframework.stereotype.Component

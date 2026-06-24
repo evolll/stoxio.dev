@@ -3,12 +3,12 @@ package com.lamprism.stoxio.market.collector.fund
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.CollectedQuote
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -73,7 +73,7 @@ class EastMoneyFundCollector(
         }
         return candles.filter { candle ->
             (startDate == null || !candle.date.isBefore(startDate)) &&
-                (endDate == null || !candle.date.isAfter(endDate))
+                    (endDate == null || !candle.date.isAfter(endDate))
         }
     }
 }

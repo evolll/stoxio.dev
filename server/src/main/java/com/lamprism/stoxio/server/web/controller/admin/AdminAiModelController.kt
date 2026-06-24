@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
-import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.model.persistence.AiModelEntity
 import com.lamprism.stoxio.agent.model.persistence.AiModelRepository

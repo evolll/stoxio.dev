@@ -12,13 +12,13 @@ import com.lamprism.stoxio.agent.model.AiModelTier
 interface ConversationCompactor {
 
     /**
-     * Compacts [conversationId] asynchronously if its last turn's input tokens are over the soft
+     * Compacts [conversationId] asynchronously if its measured context tokens are over the soft
      * threshold. Best effort: a failure leaves the conversation uncompacted and is retried next turn.
      */
     fun maybeCompactAsync(conversationId: String, tier: AiModelTier)
 
     /**
-     * If the last turn's input tokens are over the hard threshold, compacts synchronously on the
+     * If the measured context tokens are over the hard threshold, compacts synchronously on the
      * calling thread before the next turn is sent, and returns true. Returns false (without blocking)
      * when under the threshold, when data is insufficient, or when an async compaction is already
      * running for this conversation.

@@ -15,7 +15,7 @@ import {useRouter} from 'vue-router'
 import {advisorApi} from '@/lib/services'
 import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from '@/lib/services/advisor.service'
 import {useChatStore} from '@/stores/chat'
-import type {ChatMessageView, ConversationView, TokenUsage} from '@/lib/types'
+import type {ChatMessageView, ContextUsage, ConversationView} from '@/lib/types'
 import ConversationList from '@/components/chat/ConversationList.vue'
 import SidebarModeSwitch from '@/components/chat/SidebarModeSwitch.vue'
 import EmptyState from '@/components/chat/EmptyState.vue'
@@ -110,6 +110,7 @@ let activeTitleHint: string | null = null
 
 const TITLE_HINT_MAX_LENGTH = 36
 const TITLE_REFRESH_DELAYS = [800, 1800, 3500, 6500, 10000, 15000]
+const CONTEXT_USAGE_REFRESH_DELAYS = [1200, 3000, 7000]
 
 const hasMessages = computed(() => turns.value.length > 0)
 
@@ -217,7 +218,8 @@ async function selectConversation(id: string) {
     const history: ChatMessageView[] = await advisorApi.messages(id)
     turns.value = mapHistoryToTurns(history)
     chat.conversationId = id
-    chat.setContextTokens(latestUsageTokens(history))
+    chat.setContextTokens(null)
+    await refreshContextUsage(id)
     userScrolledUp.value = false
     await scrollToBottom(true)
     // If this conversation is still generating (here, another tab, or left running), reconnect to its
@@ -228,11 +230,29 @@ async function selectConversation(id: string) {
   }
 }
 
-// The latest turn's input tokens for [history]: the most recent on-path assistant message's usage.
-// Used to seed the context-usage display when opening or reloading a conversation.
-function latestUsageTokens(history: ChatMessageView[]): number | null {
-  const assistant = [...history].reverse().find((m) => m.role === 'assistant' && m.onActivePath && m.usage?.inputTokens != null)
-  return assistant?.usage?.inputTokens ?? null
+async function refreshContextUsage(conversationId = chat.conversationId) {
+  if (!conversationId) {
+    chat.setContextTokens(null)
+    return
+  }
+  try {
+    const usage = await advisorApi.contextUsage(conversationId, chat.tier)
+    if (chat.conversationId === conversationId) {
+      chat.setContextTokens(usage.tokens ?? null)
+    }
+  } catch {
+    // keep the last known value
+  }
+}
+
+function scheduleContextUsageRefresh(conversationId: string) {
+  for (const delay of CONTEXT_USAGE_REFRESH_DELAYS) {
+    window.setTimeout(() => {
+      if (chat.conversationId === conversationId) {
+        refreshContextUsage(conversationId)
+      }
+    }, delay)
+  }
 }
 
 // Detaches this tab from the live stream WITHOUT cancelling the backend generation: aborts the local
@@ -554,6 +574,7 @@ async function switchVersion(turnIndex: number, delta: number) {
     try {
       const tree = await advisorApi.switchBranch(conversationId, targetId)
       turns.value = mapHistoryToTurns(tree)
+      await refreshContextUsage(conversationId)
       return
     } catch {
       // fall through to a local switch if the server call fails
@@ -571,7 +592,7 @@ async function reloadTree() {
   try {
     const history = await advisorApi.messages(id)
     turns.value = mapHistoryToTurns(history)
-    chat.setContextTokens(latestUsageTokens(history))
+    await refreshContextUsage(id)
   } catch {
     // keep the optimistic local state on load failure
   }
@@ -668,9 +689,8 @@ function streamCallbacks() {
       }
       historyRef.value?.load({ silent: true })
     },
-    onUsage(usage: TokenUsage) {
-      // The just-completed turn's input tokens are the conversation's current context usage.
-      chat.setContextTokens(usage.inputTokens)
+    onContextUsage(usage: ContextUsage) {
+      chat.setContextTokens(usage.tokens ?? null)
     },
     onAsk(event: AskEvent) {
       const response = streamingResponse()
@@ -709,6 +729,9 @@ function streamCallbacks() {
       abortController = null
       chat.clearStopHandler()
       chat.clearActiveStream()
+      if (chat.conversationId) {
+        scheduleContextUsageRefresh(chat.conversationId)
+      }
     },
   }
 }
@@ -763,7 +786,8 @@ async function resumeActiveStreamIfAny() {
     const history: ChatMessageView[] = await advisorApi.messages(id)
     turns.value = mapHistoryToTurns(history)
     chat.conversationId = id
-    chat.setContextTokens(latestUsageTokens(history))
+    chat.setContextTokens(null)
+    await refreshContextUsage(id)
   } catch {
     // Owned-elsewhere or gone: drop the marker so we don't keep retrying a dead id.
     chat.clearActiveStream()
@@ -844,6 +868,10 @@ watch(() => chat.pendingQuestion, (q) => {
         send(pending.question, pending.context ?? undefined)
     }
   }
+})
+
+watch(() => chat.tier, () => {
+  refreshContextUsage()
 })
 
 // Consumes a question queued by the global Ask bar, if any. Returns true if one was sent.

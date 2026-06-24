@@ -14,9 +14,15 @@ interface ConversationHistory {
      * Appends a user message as a child of [parentMessageId], or (when null) at the end of the
      * conversation's current active path (a normal next turn). A non-null parent that already has user
      * children creates a new sibling edit version (a branch): the new row becomes the active child of
-     * its parent and the window is recomputed so only the new active path feeds the model.
+     * its parent and the window is recomputed so only the new active path feeds the model. The optional
+     * [modelContext] is stored as model-only content and filtered from user-facing transcript views.
      */
-    fun appendUser(conversationId: String, text: String, parentMessageId: String? = null): ChatMessage
+    fun appendUser(
+        conversationId: String,
+        text: String,
+        parentMessageId: String? = null,
+        modelContext: String? = null,
+    ): ChatMessage
 
     /**
      * Appends the assistant answer as the child of [parentUserMessageId], links that user message's

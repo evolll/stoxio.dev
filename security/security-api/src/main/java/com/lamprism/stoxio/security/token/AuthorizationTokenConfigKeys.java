@@ -128,7 +128,6 @@ public class AuthorizationTokenConfigKeys implements ConfigSpecificationSupplier
                     .description("The cryptographic algorithm for token signing. " +
                             "Commonly used: HmacSHA256, HmacSHA384, HmacSHA512 for secret keys.")
                     .supportedSources(ConfigSource.VALUES)
-                    
                     .required()
                     .build();
 

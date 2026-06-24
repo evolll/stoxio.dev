@@ -22,6 +22,7 @@ class AdvisoryService(
     private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val compactor: ConversationCompactor,
+    private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
     private val postTurnHooks: List<PostTurnHook>,
     private val objectMapper: ObjectMapper,
 ) {
@@ -55,7 +56,12 @@ class AdvisoryService(
         // branches off that parent and appendUser drops the old sibling subtree out of the window
         // BEFORE generation, so the model never sees the edited-away version. A null parent extends the
         // active path (a normal next turn). Keep the user row's id so an aborted turn can be rolled back.
-        val userMessageId = conversationHistory.appendUser(conversation, question, parentMessageId).id
+        val userMessageId = conversationHistory.appendUser(
+            conversationId = conversation,
+            text = question,
+            parentMessageId = parentMessageId,
+            modelContext = runtimeModelContextRenderer.render(context),
+        ).id
         // The memory window was just recomputed by appendUser; drop the cached langchain window so the
         // model rebuilds from the current active path (excludes any edited-away branch).
         chatMemoryStore.evict(conversation)
@@ -64,7 +70,6 @@ class AdvisoryService(
         // cannot run (an async compaction is mid-flight, or data is insufficient) the turn proceeds and
         // the message-count backstop guards against a truly unbounded window.
         runCatching { compactor.compactNowIfOverHardLimit(conversation, tier) }
-        val input = buildInput(question, context)
         val cancellationProbe = cancellation
         val tokenCallback = onToken
         val thinkingCallback = onThinking
@@ -76,7 +81,6 @@ class AdvisoryService(
         advisorRuntime.run(
             conversationId = conversation,
             parentUserMessageId = userMessageId,
-            userMessageOverride = input,
             tier = tier,
             callbacks = object : AdvisorRunCallbacks {
                 override fun cancellation(): Boolean = cancellationProbe()
@@ -198,10 +202,4 @@ class AdvisoryService(
         conversationId
             ?: conversationHistory.startConversation(userId, "").id
 
-    private fun buildInput(question: String, context: String?): String {
-        if (context.isNullOrBlank()) {
-            return question
-        }
-        return "Context the user is viewing: ${context.trim()}\n\nQuestion: $question"
-    }
 }

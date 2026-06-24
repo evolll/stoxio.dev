@@ -34,7 +34,7 @@ class GoogleNewsClient(
     fun searchFeed(query: String): Document? {
         val uri = URI(
             "$SEARCH_URL?q=${encode(query)}" +
-                "&hl=$LANG&gl=$COUNTRY&ceid=$COUNTRY:${LANG.substringBefore('-')}",
+                    "&hl=$LANG&gl=$COUNTRY&ceid=$COUNTRY:${LANG.substringBefore('-')}",
         )
         val xml = runCatching {
             restClient.get()
@@ -97,6 +97,6 @@ class GoogleNewsClient(
 
         private const val NOISE_SELECTOR =
             "script, style, nav, header, footer, aside, form, figure, " +
-                ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
+                    ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
     }
 }

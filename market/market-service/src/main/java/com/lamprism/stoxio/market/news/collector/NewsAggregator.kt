@@ -32,7 +32,14 @@ class NewsAggregator(
     override fun collectCategory(category: NewsCategory, limit: Int): List<MarketNews> {
         val collected = newsCollectorRegistry.collectorsFor(category).flatMap { collector ->
             runCatching { collector.fetchCategoryNews(category, limit) }
-                .onFailure { e -> logger.warn("News source {} failed for {}: {}", collector.sourceName, category, e.message) }
+                .onFailure { e ->
+                    logger.warn(
+                        "News source {} failed for {}: {}",
+                        collector.sourceName,
+                        category,
+                        e.message
+                    )
+                }
                 .getOrDefault(emptyList())
         }
         return store(mergeAndSort(collected).take(limit))
@@ -45,7 +52,14 @@ class NewsAggregator(
     override fun collectStock(symbol: String, limit: Int): List<MarketNews> {
         val collected = newsCollectorRegistry.collectorsFor(NewsCategory.STOCK).flatMap { collector ->
             runCatching { collector.fetchStockNews(symbol, limit) }
-                .onFailure { e -> logger.warn("News source {} failed for symbol {}: {}", collector.sourceName, symbol, e.message) }
+                .onFailure { e ->
+                    logger.warn(
+                        "News source {} failed for symbol {}: {}",
+                        collector.sourceName,
+                        symbol,
+                        e.message
+                    )
+                }
                 .getOrDefault(emptyList())
         }
         return store(mergeAndSort(collected).take(limit))

@@ -39,7 +39,7 @@ class GdeltClient(
     fun searchArticles(query: String): String? {
         val uri = URI(
             "$DOC_URL?query=${encode("$query $LANGUAGE_FILTER")}" +
-                "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
+                    "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
         )
         return rateLimiter.throttled {
             runCatching {
@@ -111,6 +111,6 @@ class GdeltClient(
 
         private const val NOISE_SELECTOR =
             "script, style, nav, header, footer, aside, form, figure, " +
-                ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
+                    ".ad, .advertisement, .newsletter, .related, .share, .social, .subscribe"
     }
 }

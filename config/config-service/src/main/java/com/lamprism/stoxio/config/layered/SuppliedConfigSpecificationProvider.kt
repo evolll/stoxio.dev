@@ -19,6 +19,7 @@ class SuppliedConfigSpecificationProvider(
             }
         }
     }
+
     override fun getSpecification(key: String): AttributedConfigSpecification<*, *>? = byKey[key]
     override val specifications: List<AttributedConfigSpecification<*, *>>
         get() = byKey.values.toList()

@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.calendar
 
-import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import java.time.Instant
 import java.time.LocalDate

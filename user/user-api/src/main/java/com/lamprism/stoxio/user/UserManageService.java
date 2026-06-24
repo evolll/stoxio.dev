@@ -36,7 +36,7 @@ public interface UserManageService {
      * Reassigns the authorization role of the account identified by {@code userId}.
      *
      * @param userId the target user id
-     * @param role the new role
+     * @param role   the new role
      * @return the updated user
      */
     AttributedUser setUserRole(long userId, Role role);

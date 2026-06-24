@@ -9,6 +9,7 @@ import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunResult
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
 import com.lamprism.stoxio.agent.service.InvestmentAdvisor
+import com.lamprism.stoxio.agent.service.RuntimeModelContextRenderer
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
@@ -32,6 +33,7 @@ class HeadlessTaskAgentRunner(
     @param:Qualifier("headlessAdvisors") private val advisors: Map<AiModelTier, InvestmentAdvisor>,
     private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
+    private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
 ) : TaskAgentRunner {
 
     private val logger = LoggerFactory.getLogger(HeadlessTaskAgentRunner::class.java)
@@ -42,7 +44,11 @@ class HeadlessTaskAgentRunner(
         instruction: String,
         tier: AiModelTier,
     ): TaskAgentRunResult {
-        val userMessageId = conversationHistory.appendUser(conversationId, instruction).id
+        val userMessageId = conversationHistory.appendUser(
+            conversationId = conversationId,
+            text = instruction,
+            modelContext = runtimeModelContextRenderer.render(),
+        ).id
         chatMemoryStore.evict(conversationId)
 
         val answer = advisors[tier]!!.advise(conversationId, instruction)

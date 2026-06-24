@@ -60,10 +60,10 @@ object SinaSymbolFormat {
 
     private fun isShanghai(code: String): Boolean {
         return code.startsWith("6") ||
-            code.startsWith("9") ||
-            code.startsWith("5") ||
-            code.startsWith("000") ||
-            code.startsWith("880")
+                code.startsWith("9") ||
+                code.startsWith("5") ||
+                code.startsWith("000") ||
+                code.startsWith("880")
     }
 
     private val INTERNATIONAL_INDEX_MAP = mapOf(

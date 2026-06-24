@@ -115,7 +115,13 @@ class DailyPnlBackfiller(
         }
 
         dailyPnlSeriesWriter.replaceFrom(userId, instrumentId, firstTxDate, rows)
-        log.info("Backfilled daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstTxDate, today)
+        log.info(
+            "Backfilled daily P/L for user {} instrument {} from {} to {}",
+            userId,
+            instrumentId,
+            firstTxDate,
+            today
+        )
     }
 
     /**

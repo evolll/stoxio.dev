@@ -29,7 +29,7 @@ import tech.rollw.common.web.page.Page
 @NoRepositoryBean
 abstract class CommonRepository<T : DataEntity<ID>, ID>(
     protected val commonDao: CommonDao<T, ID>
-): CommonDao<T, ID> by commonDao {
+) : CommonDao<T, ID> by commonDao {
     fun findAll(
         pageable: Pageable,
         spec: Specification<T>

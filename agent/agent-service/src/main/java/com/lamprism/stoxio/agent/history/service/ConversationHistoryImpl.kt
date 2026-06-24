@@ -18,10 +18,10 @@ import com.lamprism.stoxio.agent.service.ConversationCompactor
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
-import java.time.Instant
 
 /**
  * Tree-structured conversation history. A conversation is a tree of messages linked child-to-parent by
@@ -54,7 +54,12 @@ class ConversationHistoryImpl(
     }
 
     @Transactional
-    override fun appendUser(conversationId: String, text: String, parentMessageId: String?): ChatMessage {
+    override fun appendUser(
+        conversationId: String,
+        text: String,
+        parentMessageId: String?,
+        modelContext: String?,
+    ): ChatMessage {
         val all = chatMessageRepository.findAllByConversation(conversationId)
         // A null parent means "extend the active path": hang the new turn off the current active leaf.
         // An explicit parent (an edit) branches off that message, creating a sibling version. Edit
@@ -67,7 +72,7 @@ class ConversationHistoryImpl(
             id = id,
             conversationId = conversationId,
             role = ChatMessageRole.USER,
-            content = ChatMessageContent.userText(text),
+            content = ChatMessageContent.userText(text, modelContext),
             parentId = parentId,
         )
         val saved = chatMessageRepository.save(entity)

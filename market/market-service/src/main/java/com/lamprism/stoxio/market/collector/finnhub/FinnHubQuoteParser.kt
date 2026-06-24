@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.collector.finnhub
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.Quote
 import java.time.Instant
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper

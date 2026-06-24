@@ -42,6 +42,7 @@ sealed interface ChatStreamEvent {
     data class Done(
         val conversationId: String,
         val usage: ChatMessageMetadata? = null,
+        val contextUsage: ContextUsageView? = null,
     ) : ChatStreamEvent
 
     /**

@@ -84,12 +84,24 @@ class EastMoneyUnblocker(
             }
             logger.info("EastMoney [{}:{}] confirmed blocked; running captcha solve", sourceName, channelId)
             val passed = runCatching { solver.solve(channelId) }
-                .onFailure { error -> logger.warn("EastMoney captcha unblock errored for [{}:{}]", sourceName, channelId, error) }
+                .onFailure { error ->
+                    logger.warn(
+                        "EastMoney captcha unblock errored for [{}:{}]",
+                        sourceName,
+                        channelId,
+                        error
+                    )
+                }
                 .getOrDefault(false)
             val elapsed = System.currentTimeMillis() - startedAt
             if (passed) {
                 healthMonitor.recordSuccess(sourceName)
-                logger.info("EastMoney [{}:{}] captcha PASSED in {}ms; source health restored", sourceName, channelId, elapsed)
+                logger.info(
+                    "EastMoney [{}:{}] captcha PASSED in {}ms; source health restored",
+                    sourceName,
+                    channelId,
+                    elapsed
+                )
             } else {
                 logger.info(
                     "EastMoney [{}:{}] captcha not passed this round ({}ms); leaving fallback in place",

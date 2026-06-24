@@ -198,8 +198,7 @@ class FileFilterTable(
                     "${it.type} ${it.identifier} ${it.mode} ${
                         if (it.expiration == FilterEntry.INF) {
                             "inf"
-                        }
-                        else it.expiration
+                        } else it.expiration
                     } ${it.reason}"
                 )
             }

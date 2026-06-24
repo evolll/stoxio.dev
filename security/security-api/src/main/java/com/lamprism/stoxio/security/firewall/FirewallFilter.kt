@@ -28,7 +28,7 @@ import tech.rollw.common.web.system.ContextThreadAware
  * @author RollW
  */
 class FirewallFilter(
-   private val firewallRegistry: FirewallRegistry,
+    private val firewallRegistry: FirewallRegistry,
 ) : OncePerRequestFilter(), ApiContextAware {
 
     override fun getFilterName() = "FirewallFilter"

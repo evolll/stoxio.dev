@@ -65,7 +65,8 @@ class AskUserPauseHandler(
             options = parseOptions(node.path("options"))
             allowCustom = node.path("allowCustom").asBoolean(false)
             val placeholderNode = node.path("placeholder")
-            placeholder = if (placeholderNode.isMissingNode || placeholderNode.isNull) null else placeholderNode.asString()
+            placeholder =
+                if (placeholderNode.isMissingNode || placeholderNode.isNull) null else placeholderNode.asString()
         }
     }
 
@@ -81,7 +82,8 @@ class AskUserPauseHandler(
                 val description = option.path("description")
                 AskOption().apply {
                     this.label = label
-                    this.description = if (description.isMissingNode || description.isNull) null else description.asString()
+                    this.description =
+                        if (description.isMissingNode || description.isNull) null else description.asString()
                 }
             }
         }

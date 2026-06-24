@@ -228,6 +228,7 @@ class HoldingProviderImpl(
 
     companion object {
         private const val DEFAULT_CURRENCY = "CNY"
+
         // Fractional units are allowed because a fixed money amount rarely buys a whole number of
         // shares; four places matches the holding table's quantity precision.
         private const val QUANTITY_SCALE = 4

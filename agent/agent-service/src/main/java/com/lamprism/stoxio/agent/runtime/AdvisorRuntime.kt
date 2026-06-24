@@ -77,49 +77,49 @@ class AdvisorRuntime(
         val partialText = StringBuilder()
         val partialThinkingBuffer = StringBuilder()
         val handler = object : StreamingChatResponseHandler {
-                override fun onPartialResponse(partialResponse: String) {
-                    if (callbacks.cancellation()) {
-                        return
-                    }
-                    partialText.append(partialResponse)
-                    state.answerText.append(partialResponse)
-                    callbacks.onToken(partialResponse)
+            override fun onPartialResponse(partialResponse: String) {
+                if (callbacks.cancellation()) {
+                    return
                 }
-
-                override fun onPartialThinking(partialThinking: PartialThinking) {
-                    if (callbacks.cancellation()) {
-                        return
-                    }
-                    val text = partialThinking.text()
-                    partialThinkingBuffer.append(text)
-                    callbacks.onThinking(text)
-                }
-
-                override fun onCompleteResponse(completeResponse: ChatResponse) {
-                    val partialBlocks = partialBlocks(partialThinkingBuffer.toString(), partialText.toString())
-                    state.currentResponseBlocksPersisted = false
-                    runCatching {
-                        handleCompleteResponse(
-                            conversationId = conversationId,
-                            model = model,
-                            state = state,
-                            callbacks = callbacks,
-                            completeResponse = completeResponse,
-                            partialBlocks = partialBlocks,
-                        )
-                    }.onFailure { error -> handleCompletionFailure(conversationId, state, partialBlocks, error, callbacks) }
-                }
-
-                override fun onError(error: Throwable) {
-                    handleError(
-                        conversationId,
-                        state,
-                        partialBlocks(partialThinkingBuffer.toString(), partialText.toString()),
-                        error,
-                        callbacks,
-                    )
-                }
+                partialText.append(partialResponse)
+                state.answerText.append(partialResponse)
+                callbacks.onToken(partialResponse)
             }
+
+            override fun onPartialThinking(partialThinking: PartialThinking) {
+                if (callbacks.cancellation()) {
+                    return
+                }
+                val text = partialThinking.text()
+                partialThinkingBuffer.append(text)
+                callbacks.onThinking(text)
+            }
+
+            override fun onCompleteResponse(completeResponse: ChatResponse) {
+                val partialBlocks = partialBlocks(partialThinkingBuffer.toString(), partialText.toString())
+                state.currentResponseBlocksPersisted = false
+                runCatching {
+                    handleCompleteResponse(
+                        conversationId = conversationId,
+                        model = model,
+                        state = state,
+                        callbacks = callbacks,
+                        completeResponse = completeResponse,
+                        partialBlocks = partialBlocks,
+                    )
+                }.onFailure { error -> handleCompletionFailure(conversationId, state, partialBlocks, error, callbacks) }
+            }
+
+            override fun onError(error: Throwable) {
+                handleError(
+                    conversationId,
+                    state,
+                    partialBlocks(partialThinkingBuffer.toString(), partialText.toString()),
+                    error,
+                    callbacks,
+                )
+            }
+        }
         runCatching { model.chat(request, handler) }
             .onFailure { error ->
                 handleError(
@@ -188,7 +188,15 @@ class AdvisorRuntime(
             pauseForTool(conversationId, state, aiMessage, pauseResult.getOrThrow(), callbacks)
             return true
         }
-        continueAfterPauseError(conversationId, model, state, callbacks, aiMessage, request, pauseResult.errorOrFallback())
+        continueAfterPauseError(
+            conversationId,
+            model,
+            state,
+            callbacks,
+            aiMessage,
+            request,
+            pauseResult.errorOrFallback()
+        )
         return true
     }
 
@@ -442,7 +450,8 @@ class AdvisorRuntime(
         }
         val requests = if (pauseRequest == null) aiMessage.toolExecutionRequests() else listOf(pauseRequest)
         for (request in requests) {
-            val arguments = if (request == pauseRequest && pauseArguments != null) pauseArguments else request.arguments()
+            val arguments =
+                if (request == pauseRequest && pauseArguments != null) pauseArguments else request.arguments()
             blocks.add(ContentBlocks.toolCall(request.id(), request.name(), arguments))
         }
         return blocks

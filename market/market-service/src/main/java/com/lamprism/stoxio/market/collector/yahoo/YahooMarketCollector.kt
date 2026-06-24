@@ -4,12 +4,12 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
@@ -57,7 +57,7 @@ class YahooMarketCollector(
      */
     private fun supported(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.CRYPTO ||
-            (type == InstrumentType.STOCK && region == Region.US)
+                (type == InstrumentType.STOCK && region == Region.US)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
@@ -95,7 +95,7 @@ class YahooMarketCollector(
         }
         return candles.filter { candle ->
             (startDate == null || !candle.date.isBefore(startDate)) &&
-                (endDate == null || !candle.date.isAfter(endDate))
+                    (endDate == null || !candle.date.isAfter(endDate))
         }
     }
 

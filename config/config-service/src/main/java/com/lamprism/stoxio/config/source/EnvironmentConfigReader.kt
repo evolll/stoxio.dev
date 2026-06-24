@@ -45,6 +45,7 @@ class EnvironmentConfigReader(
     override fun list(specifications: List<ConfigSpecification<*, *>>): List<ConfigValue<*, *>> {
         return specifications.map { getValue(it) }
     }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T, V> convert(raw: String, spec: ConfigSpecification<T, V>): T? = when (spec.key.type) {
         ConfigType.STRING -> raw as T
@@ -56,5 +57,6 @@ class EnvironmentConfigReader(
         ConfigType.STRING_SET -> raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet() as T?
         else -> null
     }
+
     private fun String.toEnvKey(): String = replace('.', '_').replace('-', '_').uppercase()
 }

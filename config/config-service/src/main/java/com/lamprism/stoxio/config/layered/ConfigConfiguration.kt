@@ -1,16 +1,11 @@
 package com.lamprism.stoxio.config.layered
 
 import com.lamprism.stoxio.config.ConfigProvider
-import com.lamprism.stoxio.config.ConfigReader
 import com.lamprism.stoxio.config.ConfigSpecificationProvider
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
 import com.lamprism.stoxio.config.database.DatabaseConfigProvider
 import com.lamprism.stoxio.config.event.EventProxyConfigProvider
 import com.lamprism.stoxio.config.source.EnvironmentConfigReader
-import com.lamprism.stoxio.config.source.TomlConfigReader
-import java.io.File
-import java.io.FileInputStream
-import java.io.InputStream
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Bean

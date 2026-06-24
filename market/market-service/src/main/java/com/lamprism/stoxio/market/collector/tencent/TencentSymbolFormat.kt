@@ -42,10 +42,10 @@ object TencentSymbolFormat {
     private fun isShanghai(code: String): Boolean {
         val c = code.take(3)
         return code.startsWith("6") ||
-            code.startsWith("9") ||
-            code.startsWith("5") ||
-            c == "000" ||
-            c == "880"
+                code.startsWith("9") ||
+                code.startsWith("5") ||
+                c == "000" ||
+                c == "880"
     }
 
     private val INTERNATIONAL_INDEX_MAP = mapOf(

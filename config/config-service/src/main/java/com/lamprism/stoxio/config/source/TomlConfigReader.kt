@@ -29,6 +29,7 @@ class TomlConfigReader(inputStream: InputStream) : ConfigReader {
             return TOML_MAPPER.readValue(it, Map::class.java) as? Map<String, Any> ?: emptyMap()
         }
     }
+
     private fun readRaw(key: String): Any? {
         if (key.isEmpty()) {
             return null
@@ -41,25 +42,32 @@ class TomlConfigReader(inputStream: InputStream) : ConfigReader {
         }
         return null
     }
+
     override fun get(key: String): String? {
         val raw = readRaw(key) ?: return null
         return raw.toString()
     }
+
     override fun get(key: String, defaultValue: String?): String? {
         return get(key) ?: defaultValue
     }
+
     override fun <T, V> get(specification: ConfigSpecification<T, V>): T? {
         val raw = readRaw(specification.key.name) ?: return null
         return convert(raw, specification)
     }
+
     override fun <T, V> get(specification: ConfigSpecification<T, V>, defaultValue: T): T {
         return get(specification) ?: defaultValue
     }
+
     override fun <T, V> getValue(specification: ConfigSpecification<T, V>): ConfigValue<T, V> =
         SnapshotConfigValue(get(specification), ConfigSource.LOCAL, specification)
+
     override fun list(specifications: List<ConfigSpecification<*, *>>): List<ConfigValue<*, *>> {
         return specifications.map { getValue(it) }
     }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T, V> convert(value: Any, spec: ConfigSpecification<T, V>): T? = when (spec.key.type) {
         ConfigType.STRING -> (value as? String ?: value.toString()) as T
@@ -71,6 +79,7 @@ class TomlConfigReader(inputStream: InputStream) : ConfigReader {
         ConfigType.STRING_SET -> ((value as? Collection<*>)?.map { it.toString() }?.toSet()) as T?
         else -> null
     }
+
     companion object {
         private val TOML_MAPPER = TomlMapper()
     }

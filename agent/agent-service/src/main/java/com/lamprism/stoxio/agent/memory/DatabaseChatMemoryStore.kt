@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlockType
+import com.lamprism.stoxio.agent.history.ModelContextContentBlock
 import com.lamprism.stoxio.agent.history.TextContentBlock
 import com.lamprism.stoxio.agent.history.ThinkingContentBlock
 import com.lamprism.stoxio.agent.history.ToolCallContentBlock
@@ -53,6 +54,8 @@ class DatabaseChatMemoryStore(
         cache.invalidate(memoryId.toString())
     }
 
+    fun getProjectedMessages(conversationId: String): List<ChatMessage> = buildWindow(conversationId)
+
     /**
      * Builds the model's context for a conversation: the active-path window rows expanded to
      * langchain messages. When an active compaction summary covers a prefix of that window, and the
@@ -92,7 +95,7 @@ class DatabaseChatMemoryStore(
 
     /**
      * Rebuilds langchain4j messages from DB rows. Each row's content has ordered blocks:
-     * - user row: one text block becomes a UserMessage
+     * - user row: visible text plus model-only context blocks become a UserMessage
      * - assistant row: blocks become a sequence of AiMessage/ToolExecutionResultMessage
      */
     private fun expandAll(entities: List<ChatMessageEntity>): List<ChatMessage> {
@@ -100,17 +103,49 @@ class DatabaseChatMemoryStore(
         for (entity in entities) {
             when (entity.role) {
                 ChatMessageRole.USER -> {
-                    val text = entity.content.blocks
-                        .filterIsInstance<TextContentBlock>()
-                        .firstOrNull()?.text.orEmpty()
-                    messages.add(UserMessage.from(text))
+                    messages.add(UserMessage.from(renderUserMessage(entity.content.blocks)))
                 }
+
                 ChatMessageRole.ASSISTANT -> {
                     expandAssistantBlocks(entity.content.blocks, messages)
                 }
             }
         }
         return messages
+    }
+
+    private fun renderUserMessage(blocks: List<ContentBlock>): String {
+        val userText = mutableListOf<String>()
+        val modelContext = mutableListOf<String>()
+        for (block in blocks) {
+            when (block.type) {
+                ContentBlockType.TEXT -> userText.add((block as TextContentBlock).text)
+                ContentBlockType.MODEL_CONTEXT -> modelContext.add((block as ModelContextContentBlock).text)
+                else -> Unit
+            }
+        }
+        val visibleText = userText.filter { it.isNotBlank() }.joinToString("\n\n")
+        if (modelContext.isEmpty()) {
+            return visibleText
+        }
+        return buildString {
+            append("<stoxio_user_message>\n")
+            append(escapeUserText(visibleText))
+            append("\n</stoxio_user_message>")
+            append("\n\n")
+            append(modelContext.filter { it.isNotBlank() }.joinToString("\n\n"))
+        }
+    }
+
+    private fun escapeUserText(text: String): String = buildString(text.length) {
+        for (char in text) {
+            when (char) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                else -> append(char)
+            }
+        }
     }
 
     /**
@@ -164,10 +199,12 @@ class DatabaseChatMemoryStore(
                     flushToolCalls()
                     pendingThinking.append((block as ThinkingContentBlock).text)
                 }
+
                 ContentBlockType.TEXT -> {
                     flushToolCalls()
                     pendingText.append((block as TextContentBlock).text)
                 }
+
                 ContentBlockType.TOOL_CALL -> {
                     val toolCall = block as ToolCallContentBlock
                     val callId = toolCall.toolCallId ?: "${toolCall.toolName}_${out.size}_${pendingRequests.size}"
@@ -179,6 +216,7 @@ class DatabaseChatMemoryStore(
                         .build()
                     pendingRequests.add(request)
                 }
+
                 ContentBlockType.TOOL_RESULT -> {
                     flushToolCalls()
                     val toolResult = block as ToolResultContentBlock
@@ -194,6 +232,8 @@ class DatabaseChatMemoryStore(
                         )
                     }
                 }
+
+                ContentBlockType.MODEL_CONTEXT -> Unit
             }
         }
         flushToolCalls()

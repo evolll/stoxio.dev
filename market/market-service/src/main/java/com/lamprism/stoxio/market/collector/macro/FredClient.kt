@@ -29,8 +29,8 @@ class FredClient(
     fun getObservations(seriesId: String, apiKey: String): String? {
         val uri = URI(
             "$OBSERVATIONS_URL?series_id=${encode(seriesId)}" +
-                "&api_key=${encode(apiKey)}" +
-                "&file_type=json&sort_order=desc&limit=$LIMIT",
+                    "&api_key=${encode(apiKey)}" +
+                    "&file_type=json&sort_order=desc&limit=$LIMIT",
         )
         return rateLimiter.throttled {
             runCatching {

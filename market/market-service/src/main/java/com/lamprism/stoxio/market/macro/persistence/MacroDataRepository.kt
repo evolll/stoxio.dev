@@ -79,7 +79,13 @@ class MacroDataRepository(
      * Returns the total number of stored macro data rows.
      */
     fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<MacroDataEntity> =
-        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)))
+        findAll(
+            PageRequest.of(
+                pageRequest.pageNumber,
+                pageRequest.pageSize,
+                Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)
+            )
+        )
 
     fun countAll(): Long = count()
 

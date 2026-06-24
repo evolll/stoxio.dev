@@ -60,8 +60,8 @@ class ExchangeResolver(
         if (preferIndex) {
             val indexMatch = candidates.firstOrNull {
                 it.path("Classify").asString("") == "UniversalIndex" ||
-                    it.path("SecurityType").asString("") == "11" ||
-                    it.path("QuoteID").asString("").startsWith("100.")
+                        it.path("SecurityType").asString("") == "11" ||
+                        it.path("QuoteID").asString("").startsWith("100.")
             }
             if (indexMatch != null) {
                 val quoteId = indexMatch.path("QuoteID").asString("")

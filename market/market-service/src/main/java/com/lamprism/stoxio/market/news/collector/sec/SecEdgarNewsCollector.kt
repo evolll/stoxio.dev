@@ -111,7 +111,7 @@ class SecEdgarNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
-            !userAgent().isNullOrBlank()
+                !userAgent().isNullOrBlank()
     }
 
     private fun userAgent(): String? {

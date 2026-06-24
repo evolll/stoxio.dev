@@ -23,11 +23,13 @@ class AdminCollectionController(
     @GetMapping("/collection/status")
     fun status(): HttpResponse<CollectionStatusView> {
         val status = adminService.collectionStatus()
-        return HttpResponse.success(CollectionStatusView(
-            lastQuoteTime = status.lastQuoteTime,
-            lastNewsTime = status.lastNewsTime,
-            lastMacroTime = status.lastMacroTime,
-        ))
+        return HttpResponse.success(
+            CollectionStatusView(
+                lastQuoteTime = status.lastQuoteTime,
+                lastNewsTime = status.lastNewsTime,
+                lastMacroTime = status.lastMacroTime,
+            )
+        )
     }
 
     /**

@@ -38,7 +38,12 @@ class EastMoneyMacroParser(
             .filter { it.value != BigDecimal.ZERO }
     }
 
-    private fun parseNode(node: JsonNode, indicator: MacroIndicator, valueColumn: String, unit: String): MacroDataPoint? {
+    private fun parseNode(
+        node: JsonNode,
+        indicator: MacroIndicator,
+        valueColumn: String,
+        unit: String
+    ): MacroDataPoint? {
         val date = parseDate(node) ?: return null
         val value = parseValue(node, valueColumn) ?: return null
         val period = node.path("TIME").asString("").ifEmpty { null }

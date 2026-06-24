@@ -362,7 +362,8 @@ public class StoxioSystemExceptionHandler {
 
     private final Deque<ErrorRecord> errorRecords = new ArrayDeque<>();
 
-    public record ErrorRecord(ErrorCode errorCode, String message, long timestamp) {}
+    public record ErrorRecord(ErrorCode errorCode, String message, long timestamp) {
+    }
 
     private void recordError(ErrorCode errorCode, Throwable throwable) {
         synchronized (errorRecords) {

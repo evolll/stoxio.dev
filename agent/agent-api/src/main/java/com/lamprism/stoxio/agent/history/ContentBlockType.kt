@@ -6,10 +6,9 @@ import com.fasterxml.jackson.annotation.JsonValue
 /**
  * The kind of a [ContentBlock].
  *
- * Serialized as the lowercase form of its name ("text", "thinking", "tool_call", "tool_result") so
- * the JSON stored in the chat content column and the JSON returned to the frontend keep the literal
- * values the existing data and the frontend already expect. Jackson's default would emit the
- * uppercase enum name, which would break both stored rows and the TypeScript discriminated union.
+ * Serialized as the lowercase form of its name so stored chat content keeps the literal values the
+ * existing data expects. User-facing views filter model-only block types before returning content to
+ * the frontend.
  *
  * @author RollW
  */
@@ -21,6 +20,7 @@ enum class ContentBlockType(
     THINKING("thinking"),
     TOOL_CALL("tool_call"),
     TOOL_RESULT("tool_result"),
+    MODEL_CONTEXT("model_context"),
     ;
 
     companion object {

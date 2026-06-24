@@ -4,6 +4,8 @@ import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.eastmoney.EastMoneyInstrumentDiscovery.Companion.isUnsupportedClassify
+import com.lamprism.stoxio.market.collector.eastmoney.EastMoneyInstrumentDiscovery.Companion.usTypeBy
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundCatalog
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -159,7 +161,7 @@ class EastMoneyInstrumentDiscovery(
          */
         private fun isUnsupportedClassify(classify: String): Boolean =
             classify.equals("BK", ignoreCase = true) ||
-                classify.equals("LSE", ignoreCase = true)
+                    classify.equals("LSE", ignoreCase = true)
 
         /**
          * Falls back to the market number when `Classify` gave no answer. Returns null for an

@@ -31,6 +31,7 @@ class TaskScheduleCalculator {
         TaskTriggerType.INTERVAL -> trigger.intervalSeconds
             ?.takeIf { it > 0 }
             ?.let { from.plusSeconds(it) }
+
         TaskTriggerType.CRON -> nextCron(trigger, from)
         TaskTriggerType.EVENT -> null
     }

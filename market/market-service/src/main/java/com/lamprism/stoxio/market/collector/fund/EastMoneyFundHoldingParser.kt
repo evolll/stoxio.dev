@@ -77,6 +77,7 @@ class EastMoneyFundHoldingParser {
         val headers = box.select("table thead th").mapIndexed { index, th -> th.text().trim() to index }
         fun indexOf(vararg keys: String): Int? =
             headers.firstOrNull { (text, _) -> keys.any { text.contains(it) } }?.second
+
         val code = indexOf("股票代码") ?: return null
         val name = indexOf("股票名称") ?: return null
         val weight = indexOf("占净值比例") ?: return null
@@ -172,6 +173,7 @@ class EastMoneyFundHoldingParser {
     companion object {
         private const val CONTENT_MARKER = "content:\""
         private val DATE_PATTERN = Regex("""\d{4}-\d{2}-\d{2}""")
+
         // The market number precedes the code in the quote link path: "/unify/r/<mktNum>.<code>".
         private val MARKET_NUMBER_PATTERN = Regex("""/r/(\d+)\.""")
         private val HK_MARKET_NUMBERS = setOf("116", "128")

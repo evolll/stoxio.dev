@@ -84,7 +84,13 @@ class MarketNewsRepository(
      * overview can report it without reaching into persistence internals.
      */
     fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<MarketNewsEntity> =
-        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)))
+        findAll(
+            PageRequest.of(
+                pageRequest.pageNumber,
+                pageRequest.pageSize,
+                Sort.by(Sort.Direction.DESC, MarketNewsEntity_.PUBLISHED_AT)
+            )
+        )
 
     /**
      * Returns the publish time of the newest stored item, or null when none is stored. Backs the

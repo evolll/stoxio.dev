@@ -95,7 +95,11 @@ internal class HttpProxyEndpoint private constructor(
             val credentials = parseCredentials(uri.userInfo)
             if (proxyScheme == ProxyScheme.SOCKS || proxyScheme == ProxyScheme.SOCKS4 || proxyScheme == ProxyScheme.SOCKS5) {
                 if (credentials != null) {
-                    logger.warn("Ignoring SOCKS proxy credentials for {}:{}; use an HTTP proxy URI when credentials are required", hostName, uri.port)
+                    logger.warn(
+                        "Ignoring SOCKS proxy credentials for {}:{}; use an HTTP proxy URI when credentials are required",
+                        hostName,
+                        uri.port
+                    )
                     return null
                 }
             }

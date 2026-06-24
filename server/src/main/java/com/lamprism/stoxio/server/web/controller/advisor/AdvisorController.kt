@@ -1,10 +1,13 @@
 package com.lamprism.stoxio.server.web.controller.advisor
 
 import com.lamprism.stoxio.agent.history.ChatMessage
+import com.lamprism.stoxio.agent.history.ChatMessageContent
+import com.lamprism.stoxio.agent.history.ContentBlockType
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.AdvisoryService
+import com.lamprism.stoxio.agent.service.ConversationContextUsageProvider
 import com.lamprism.stoxio.common.StoxioErrorCode
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
@@ -12,11 +15,12 @@ import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.StoxioSystemExceptionHandler
-import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.AnswerRequest
+import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
+import com.lamprism.stoxio.server.web.controller.advisor.model.ContextUsageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.GeneratingStatusView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
@@ -26,8 +30,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -51,6 +55,7 @@ class AdvisorController(
     private val generationRegistry: ActiveGenerationRegistry,
     private val generatingStatusPublisher: GeneratingStatusPublisher,
     private val aiModelProvider: AiModelProvider,
+    private val contextUsageProvider: ConversationContextUsageProvider,
 ) {
 
     /**
@@ -136,7 +141,7 @@ class AdvisorController(
                 session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
             },
             onComplete = { id, metadata ->
-                session?.append(ChatStreamEvent.Done(id, metadata))
+                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, AiModelTier.FREE)))
                 generatingStatusPublisher.publishFor(user.userId)
             },
             onAsk = { ask ->
@@ -177,13 +182,14 @@ class AdvisorController(
         emitter.onTimeout { session?.detach(emitter) }
         emitter.onError { session?.detach(emitter) }
 
+        val effectiveTier = tier ?: AiModelTier.FREE
         advisoryService.adviseStreaming(
             userId = user.userId,
             question = question,
             conversationId = conversationId,
             context = context,
             parentMessageId = parentMessageId,
-            tier = tier ?: AiModelTier.FREE,
+            tier = effectiveTier,
             cancellation = { session?.isCancelled() ?: false },
             onConversationReady = { id ->
                 // Rejects with 409 if a generation for this conversation is already running.
@@ -207,7 +213,7 @@ class AdvisorController(
             },
             onComplete = { id, metadata ->
                 // append() marks the session terminal and completes the attached emitter.
-                session?.append(ChatStreamEvent.Done(id, metadata))
+                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, effectiveTier)))
                 generatingStatusPublisher.publishFor(user.userId)
             },
             onAsk = { ask ->
@@ -309,9 +315,24 @@ class AdvisorController(
         HttpResponse.success(GeneratingStatusView(generationRegistry.runningConversationIds(user.userId)))
 
     /**
-     * Returns the active tier and context window, so the client can render the context-usage display
-     * (usage percentage = a turn's input tokens / context window). The tier is the user-facing label;
-     * the actual backing model is an admin detail.
+     * Returns the current estimated context occupancy after applying any active compaction summary.
+     */
+    @GetMapping("/advisor/conversations/{id}/context-usage")
+    fun contextUsage(
+        @PathVariable id: String,
+        @RequestParam(required = false) tier: String?,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<ContextUsageView> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        return HttpResponse.success(contextUsageView(id, parseTier(tier)))
+    }
+
+    /**
+     * Returns the active tier and context window, so the client can render the context usage display
+     * (usage percentage = context tokens / context window). The tier is the user-facing label; the
+     * actual backing model is an admin detail.
      */
     @GetMapping("/advisor/models")
     fun models(): HttpResponse<List<ModelTierView>> {
@@ -403,7 +424,7 @@ class AdvisorController(
                 id = it.id,
                 conversationId = it.conversationId,
                 role = it.role,
-                content = it.content,
+                content = visibleContent(it.content),
                 createdAt = it.createdAt,
                 parentId = it.parentId,
                 activeChildId = it.activeChildId,
@@ -411,6 +432,16 @@ class AdvisorController(
                 usage = it.metadata,
             )
         }
+
+    private fun visibleContent(content: ChatMessageContent): ChatMessageContent =
+        ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })
+
+    private fun contextUsageView(conversationId: String, tier: AiModelTier): ContextUsageView =
+        ContextUsageView(contextUsageProvider.estimate(conversationId, tier))
+
+    private fun parseTier(tier: String?): AiModelTier =
+        tier?.let { runCatching { AiModelTier.valueOf(it) }.getOrDefault(AiModelTier.FREE) }
+            ?: AiModelTier.FREE
 
     companion object {
         private val logger = LoggerFactory.getLogger(AdvisorController::class.java)

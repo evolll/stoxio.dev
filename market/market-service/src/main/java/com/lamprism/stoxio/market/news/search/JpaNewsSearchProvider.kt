@@ -70,10 +70,10 @@ class JpaNewsSearchProvider(
             return Specification { _, _, cb -> cb.disjunction() }
         }
         val hasFilter = filter.category != null ||
-            filter.source != null ||
-            filter.fromTime != null ||
-            filter.toTime != null ||
-            symbolIds != null
+                filter.source != null ||
+                filter.fromTime != null ||
+                filter.toTime != null ||
+                symbolIds != null
         if (!hasFilter) {
             return null
         }

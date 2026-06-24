@@ -71,7 +71,7 @@ class FredMacroCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
-            !apiKey().isNullOrBlank()
+                !apiKey().isNullOrBlank()
     }
 
     private fun apiKey(): String? {

@@ -73,7 +73,11 @@ class PortfolioAnalyzerImpl(
                 // Today P/L: derived from the day's change percent applied to market value
                 val changePercent = quote.changePercent
                 val todayFactor = BigDecimal.valueOf(changePercent)
-                    .divide(BigDecimal.valueOf(100.0).add(BigDecimal.valueOf(changePercent)), CALC_SCALE, RoundingMode.HALF_UP)
+                    .divide(
+                        BigDecimal.valueOf(100.0).add(BigDecimal.valueOf(changePercent)),
+                        CALC_SCALE,
+                        RoundingMode.HALF_UP
+                    )
                 val nativeTodayPl = nativeMarketValue.multiply(todayFactor)
 
                 val convertedValue = convert(nativeMarketValue, nativeCurrency, target)
@@ -138,7 +142,12 @@ class PortfolioAnalyzerImpl(
         )
     }
 
-    override fun calendar(userId: Long, displayCurrency: String, start: LocalDate, end: LocalDate): List<PortfolioCalendarEntry> {
+    override fun calendar(
+        userId: Long,
+        displayCurrency: String,
+        start: LocalDate,
+        end: LocalDate
+    ): List<PortfolioCalendarEntry> {
         val target = displayCurrency.uppercase()
         val stored = dailyPnlRepository.findByUserAndDateRange(userId, start, end)
 

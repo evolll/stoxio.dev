@@ -35,12 +35,14 @@ class AdminDataController(
         @RequestParam(defaultValue = "25") size: Int,
     ): HttpResponse<Page<DataInstrumentView>> {
         val springPage = instrumentRepository.findAllPaged(PageRequest.of(page, size))
-        return HttpResponse.success(Page(
-            content = springPage.content.map { DataInstrumentView.from(it) },
-            page = springPage.number,
-            size = springPage.size,
-            total = springPage.totalElements,
-        ))
+        return HttpResponse.success(
+            Page(
+                content = springPage.content.map { DataInstrumentView.from(it) },
+                page = springPage.number,
+                size = springPage.size,
+                total = springPage.totalElements,
+            )
+        )
     }
 
     @GetMapping("/data/quotes")
@@ -49,12 +51,14 @@ class AdminDataController(
         @RequestParam(defaultValue = "25") size: Int,
     ): HttpResponse<Page<DataQuoteView>> {
         val springPage = quoteRepository.findAllPaged(PageRequest.of(page, size))
-        return HttpResponse.success(Page(
-            content = springPage.content.map { DataQuoteView.from(it) },
-            page = springPage.number,
-            size = springPage.size,
-            total = springPage.totalElements,
-        ))
+        return HttpResponse.success(
+            Page(
+                content = springPage.content.map { DataQuoteView.from(it) },
+                page = springPage.number,
+                size = springPage.size,
+                total = springPage.totalElements,
+            )
+        )
     }
 
     @GetMapping("/data/news")
@@ -63,12 +67,14 @@ class AdminDataController(
         @RequestParam(defaultValue = "25") size: Int,
     ): HttpResponse<Page<DataNewsView>> {
         val springPage = marketNewsRepository.findAllPaged(PageRequest.of(page, size))
-        return HttpResponse.success(Page(
-            content = springPage.content.map { DataNewsView.from(it) },
-            page = springPage.number,
-            size = springPage.size,
-            total = springPage.totalElements,
-        ))
+        return HttpResponse.success(
+            Page(
+                content = springPage.content.map { DataNewsView.from(it) },
+                page = springPage.number,
+                size = springPage.size,
+                total = springPage.totalElements,
+            )
+        )
     }
 
     @GetMapping("/data/macro")
@@ -77,11 +83,13 @@ class AdminDataController(
         @RequestParam(defaultValue = "25") size: Int,
     ): HttpResponse<Page<DataMacroView>> {
         val springPage = macroDataRepository.findAllPaged(PageRequest.of(page, size))
-        return HttpResponse.success(Page(
-            content = springPage.content.map { DataMacroView.from(it) },
-            page = springPage.number,
-            size = springPage.size,
-            total = springPage.totalElements,
-        ))
+        return HttpResponse.success(
+            Page(
+                content = springPage.content.map { DataMacroView.from(it) },
+                page = springPage.number,
+                size = springPage.size,
+                total = springPage.totalElements,
+            )
+        )
     }
 }

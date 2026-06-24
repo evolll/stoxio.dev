@@ -42,8 +42,8 @@ class ConversationTitleGeneratorImpl(
     companion object {
         private const val TITLE_INSTRUCTION =
             "Generate a concise title (at most 8 words) summarizing the user's intent in this " +
-                "conversation. Reply in the same language the user used. Output only the title text, " +
-                "with no surrounding quotes, punctuation wrappers, or explanation."
+                    "conversation. Reply in the same language the user used. Output only the title text, " +
+                    "with no surrounding quotes, punctuation wrappers, or explanation."
 
         // Surrounding quote characters a model may wrap a title in: ASCII quotes plus common
         // full-width / CJK quotes, written as code points to keep this source ASCII-only

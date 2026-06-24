@@ -32,35 +32,35 @@ public final class CommonOptions {
     public static final CommandSpecification.Option HELP = SimpleCommandOption.builder()
             .setNames("--help", "-h")
             .setDescription("Display detailed help information for this command, including usage examples and option descriptions")
-            
+
             .setLabel(HelpRenderer.NO_PARAM)
             .build();
 
     public static final CommandSpecification.Option CONFIG = SimpleCommandOption.builder()
             .setNames("--config", "-c")
             .setDescription("Path to custom configuration file (absolute or relative to current directory)")
-            
+
             .setType(String.class)
             .build();
 
     public static final CommandSpecification.Option VERSION = SimpleCommandOption.builder()
             .setNames("--version", "-v")
             .setDescription("Display application version, build information, and exit")
-            
+
             .setLabel(HelpRenderer.NO_PARAM)
             .build();
 
     public static final CommandSpecification.Option VERBOSE = SimpleCommandOption.builder()
             .setNames("--verbose")
             .setDescription("Enable verbose output with detailed progress information and debug messages")
-            
+
             .setType(Boolean.class)
             .build();
 
     public static final CommandSpecification.Option QUIET = SimpleCommandOption.builder()
             .setNames("--quiet", "-q")
             .setDescription("Suppress non-essential output, showing only errors and final results")
-            
+
             .setType(Boolean.class)
             .build();
 }

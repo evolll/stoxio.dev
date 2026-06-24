@@ -114,7 +114,7 @@ class FinnHubNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED] &&
-            !apiKey().isNullOrBlank()
+                !apiKey().isNullOrBlank()
     }
 
     private fun apiKey(): String? {
@@ -126,6 +126,7 @@ class FinnHubNewsCollector(
         private const val SOURCE_NAME = "finnhub"
         private const val MAX_ITEMS = 100
         private const val SUMMARY_MAX_CHARS = 120
+
         // The free tier serves company news up to one year back.
         private const val COMPANY_NEWS_WINDOW_DAYS = 30L
         private const val FINNHUB_CATEGORY_GENERAL = "general"

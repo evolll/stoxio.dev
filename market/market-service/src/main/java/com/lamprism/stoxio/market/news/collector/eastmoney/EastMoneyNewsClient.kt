@@ -50,10 +50,12 @@ class EastMoneyNewsClient(
         )
         val paramJson = objectMapper.writeValueAsString(innerParam)
         // Build URI manually to avoid Spring template expansion of {} in JSON
-        val uri = java.net.URI(SEARCH_URL +
-            "?cb=" + CALLBACK +
-            "&param=" + java.net.URLEncoder.encode(paramJson, Charsets.UTF_8) +
-            "&_=" + System.currentTimeMillis())
+        val uri = java.net.URI(
+            SEARCH_URL +
+                    "?cb=" + CALLBACK +
+                    "&param=" + java.net.URLEncoder.encode(paramJson, Charsets.UTF_8) +
+                    "&_=" + System.currentTimeMillis()
+        )
         val raw = restClient.get()
             .uri(uri)
             .retrieve()
@@ -146,7 +148,7 @@ class EastMoneyNewsClient(
          */
         private const val NOISE_SELECTOR =
             "script, style, .b-medias, .em_media, .res-edit, insert, " +
-                ".relate, .related, .recommend, .share, .b-share, .copyright, .disclaimer, " +
-                ".editor, .responsibility, .author, .source, .statement, .ad, .advertisement"
+                    ".relate, .related, .recommend, .share, .b-share, .copyright, .disclaimer, " +
+                    ".editor, .responsibility, .author, .source, .statement, .ad, .advertisement"
     }
 }

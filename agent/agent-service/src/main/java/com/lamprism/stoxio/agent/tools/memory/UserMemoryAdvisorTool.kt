@@ -31,14 +31,23 @@ class UserMemoryAdvisorTool(
 
     @Tool(
         "Save or update a durable memory entry for the current user. The name is a stable slug " +
-            "(lowercase, kebab-case) like 'risk-tolerance'. The description is a one-line summary " +
-            "shown in the prompt's memory index. The content is the full text, recalled on demand.",
+                "(lowercase, kebab-case) like 'risk-tolerance'. The description is a one-line summary " +
+                "shown in the prompt's memory index. The content is the full text, recalled on demand.",
     )
     fun saveMemory(
         @ToolMemoryId conversationId: String,
-        @P(name = "name", description = "Slug key, e.g. 'risk-tolerance', 'favorite-sectors'. Lowercase, kebab-case.") name: String,
-        @P(name = "description", description = "One-line summary for the memory index, e.g. 'risk tolerance: aggressive'") description: String,
-        @P(name = "content", description = "Full memory text, stored as-is; retrieved via recallMemory") content: String,
+        @P(
+            name = "name",
+            description = "Slug key, e.g. 'risk-tolerance', 'favorite-sectors'. Lowercase, kebab-case."
+        ) name: String,
+        @P(
+            name = "description",
+            description = "One-line summary for the memory index, e.g. 'risk tolerance: aggressive'"
+        ) description: String,
+        @P(
+            name = "content",
+            description = "Full memory text, stored as-is; retrieved via recallMemory"
+        ) content: String,
         @P(name = "type", description = "Kind of memory: PREFERENCE, FACT, WATCHLIST, or TRADE_STYLE") type: String,
     ): MemoryAck {
         val userId = conversationUserResolver.resolveUserId(conversationId)
@@ -58,8 +67,8 @@ class UserMemoryAdvisorTool(
 
     @Tool(
         "Fetch the full content of a memory entry by its name (the slug shown in the index). " +
-            "Only call this when the entry's description line suggests it is relevant to the current " +
-            "question — do not eagerly fetch every entry.",
+                "Only call this when the entry's description line suggests it is relevant to the current " +
+                "question — do not eagerly fetch every entry.",
     )
     fun recallMemory(
         @ToolMemoryId conversationId: String,

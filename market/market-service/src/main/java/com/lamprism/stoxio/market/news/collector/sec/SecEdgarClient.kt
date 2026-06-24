@@ -61,6 +61,7 @@ class SecEdgarClient(
     companion object {
         private const val TICKER_TABLE_URL = "https://www.sec.gov/files/company_tickers.json"
         private const val BROWSE_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
+
         // SEC caps at 10 req/s per IP; pace at 120ms (~8/s) with jitter to stay comfortably under.
         private const val MIN_REQUEST_INTERVAL_MS = 120L
         private const val REQUEST_JITTER_MS = 40L

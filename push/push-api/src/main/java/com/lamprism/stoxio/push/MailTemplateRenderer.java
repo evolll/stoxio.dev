@@ -16,8 +16,7 @@
 
 package com.lamprism.stoxio.push;
 
-import space.lingu.NonNull;
-import space.lingu.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Map;
 

@@ -141,6 +141,7 @@ class GdeltNewsCollector(
         private const val SOURCE_NAME = "gdelt"
         private const val MAX_ITEMS = 75
         private const val SUMMARY_MAX_CHARS = 120
+
         // GDELT seendate is basic ISO without separators, e.g. 20260614T120000Z (UTC).
         private val SEEN_DATE_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ENGLISH)

@@ -62,6 +62,11 @@ export interface TokenUsage {
   totalTokens?: number
 }
 
+export interface ContextUsage {
+  tokens?: number | null
+  estimated: boolean
+}
+
 export interface ChatMessageView {
   id: string
   conversationId: string
@@ -74,11 +79,11 @@ export interface ChatMessageView {
   parentId: string | null
   activeChildId: string | null
   onActivePath: boolean
-  // Token usage of the turn (assistant rows only; null for user rows), for the context-usage display.
+  // Token usage of the turn (assistant rows only; null for user rows), for billing and accounting.
   usage?: TokenUsage | null
 }
 
-// Active model name and its context window in tokens, for the context-usage display.
+// Active model name and its context window in tokens, for the context usage display.
 export interface ModelInfo {
   modelName: string
   contextWindow: number

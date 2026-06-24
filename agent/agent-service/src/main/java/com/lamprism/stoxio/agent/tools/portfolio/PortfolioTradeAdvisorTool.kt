@@ -35,7 +35,10 @@ class PortfolioTradeAdvisorTool(
             name = "amount",
             description = "Signed money amount in the instrument's native currency. Positive = buy, negative = sell.",
         ) amount: Double,
-        @P(name = "tradeTime", description = "Trade time in yyyy-MM-dd format, optionally with time HH:mm:ss") tradeTime: String,
+        @P(
+            name = "tradeTime",
+            description = "Trade time in yyyy-MM-dd format, optionally with time HH:mm:ss"
+        ) tradeTime: String,
     ): ToolCallResult<TradeResult> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")

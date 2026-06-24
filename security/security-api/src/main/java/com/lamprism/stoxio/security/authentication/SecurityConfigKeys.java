@@ -21,7 +21,7 @@ import com.lamprism.stoxio.config.ConfigKey;
 import com.lamprism.stoxio.config.ConfigSource;
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder;
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier;
-import space.lingu.NonNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Set;
@@ -43,7 +43,7 @@ public class SecurityConfigKeys implements ConfigSpecificationSupplier {
     public static final AttributedConfigSpecification<Set<String>, String> CORS_ALLOWED_ORIGINS =
             new ConfigSpecificationBuilder<>(ConfigKey.ofStringSet(PREFIX + "cors.allowed-origins"))
                     .description("Allowed CORS origins when allow-all-origins is disabled.")
-                    
+                    .defaultValue(Set.of("*"))
                     .supportedSources(ConfigSource.VALUES)
                     .build();
 

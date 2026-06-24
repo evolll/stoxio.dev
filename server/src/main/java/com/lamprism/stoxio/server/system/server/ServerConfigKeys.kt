@@ -20,6 +20,7 @@ import com.lamprism.stoxio.config.AttributedConfigSpecification
 import com.lamprism.stoxio.config.ConfigKey
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
+import com.lamprism.stoxio.server.system.server.ServerConfigKeys.HTTP_EXTERNAL_ADDRESS_INHERITED
 import org.springframework.stereotype.Component
 
 /**
@@ -56,7 +57,7 @@ object ServerConfigKeys : ConfigSpecificationSupplier {
             .defaultValue(HTTP_EXTERNAL_ADDRESS_INHERITED)
             .description(
                 "Externally reachable API base address. When set to '$HTTP_EXTERNAL_ADDRESS_INHERITED', " +
-                    "the address is inferred from the incoming request."
+                        "the address is inferred from the incoming request."
             )
             .build()
 
@@ -66,7 +67,7 @@ object ServerConfigKeys : ConfigSpecificationSupplier {
             .defaultValue(HTTP_EXTERNAL_ADDRESS_INHERITED)
             .description(
                 "Externally reachable web base address. When set to '$HTTP_EXTERNAL_ADDRESS_INHERITED', " +
-                    "the API address is reused."
+                        "the API address is reused."
             )
             .build()
 

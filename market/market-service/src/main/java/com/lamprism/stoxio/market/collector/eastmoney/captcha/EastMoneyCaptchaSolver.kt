@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper
  * Known limitation: gap detection is reliable on plain photographic backgrounds but can mis-locate
  * the notch when it blends into low-contrast regions (sky/foliage), because fullbg and bg are
  * independent JPEGs whose re-encoding noise then rivals the notch signal. Because each context id
- * allows only one slide submission, a miss is consumed; [solve] therefore retries with a fresh
+ * allows only one-slide submission, a miss is consumed; [solve] therefore retries with a fresh
  * context id, pausing a few seconds with jitter between attempts so the access pattern stays close
  * to a human reloading the widget rather than hammering the endpoint.
  *
@@ -148,10 +148,18 @@ class EastMoneyCaptchaSolver(
             logger.warn("Captcha step failed: gap detection found no slice-shaped notch")
             return AttemptResult.FAILED
         }
-        logger.info("Captcha gap detected: slider distance u={} (image {}x{})", distance, descrambledGap.width, descrambledGap.height)
+        logger.info(
+            "Captcha gap detected: slider distance u={} (image {}x{})",
+            distance,
+            descrambledGap.width,
+            descrambledGap.height
+        )
 
         val trajectory = trajectoryBuilder.build(distance)
-        logger.debug("Captcha trajectory: elapsed={}ms points={}", trajectory.elapsedMillis, trajectory.track.count { it == ':' } + 1)
+        logger.debug(
+            "Captcha trajectory: elapsed={}ms points={}",
+            trajectory.elapsedMillis,
+            trajectory.track.count { it == ':' } + 1)
 
         val result = submitValidate(channelId, contextId, distance, trajectory)
         logger.info("Captcha Validate submitted with u={}: {}", distance, result)
@@ -159,8 +167,12 @@ class EastMoneyCaptchaSolver(
     }
 
     private fun fetchContextId(channelId: String): String? {
-        val body = runCatching { client.getContextId(channelId, cookieIdentity.browserId(channelId)) }.getOrNull() ?: return null
-        val json = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
+        val body = runCatching {
+            client.getContextId(channelId, cookieIdentity.browserId(channelId))
+        }.getOrNull() ?: return null
+        val json = runCatching {
+            objectMapper.readTree(body)
+        }.getOrNull() ?: return null
         return json.path("contextid").asString("").ifEmpty { null }
     }
 
@@ -187,7 +199,12 @@ class EastMoneyCaptchaSolver(
         )
     }
 
-    private fun submitValidate(channelId: String, contextId: String, distance: Int, trajectory: TrajectoryBuilder.Trajectory): AttemptResult {
+    private fun submitValidate(
+        channelId: String,
+        contextId: String,
+        distance: Int,
+        trajectory: TrajectoryBuilder.Trajectory
+    ): AttemptResult {
         val plaintext = buildValidatePlaintext(contextId, distance, trajectory)
         val request = XxteaCipher.encryptToBase64(plaintext, CaptchaConstants.KEY)
         val body = client.validate(channelId, contextId, request, nextNonce())
@@ -210,7 +227,10 @@ class EastMoneyCaptchaSolver(
         // Titan accepted the slide; the IP is NOT cleared until the token is posted to /api/valid.
         val token = extractValidateToken(json)
         if (token.isEmpty()) {
-            logger.warn("Captcha Validate RC:0 but no validate token in Data={}; cannot finalize unblock", json.path("Data"))
+            logger.warn(
+                "Captcha Validate RC:0 but no validate token in Data={}; cannot finalize unblock",
+                json.path("Data")
+            )
             return AttemptResult.FAILED
         }
         return finalizeUnblock(channelId, contextId, token)
@@ -254,7 +274,12 @@ class EastMoneyCaptchaSolver(
         val returnCode = json.path("ReturnCode").asString("")
         val validtyCode = json.path("Data").path("ValidtyCode").asString("")
         val message = json.path("Msg").asString("")
-        logger.info("Captcha /api/valid response: ReturnCode={} ValidtyCode={} Msg={}", returnCode, validtyCode, message)
+        logger.info(
+            "Captcha /api/valid response: ReturnCode={} ValidtyCode={} Msg={}",
+            returnCode,
+            validtyCode,
+            message
+        )
         return if (returnCode == CaptchaConstants.RETURN_CODE_OK && validtyCode == CaptchaConstants.VALIDTY_CODE_OK) {
             // The browser's widget sets wsc_checkuser_ok on success; the bare client must do it here so
             // subsequent push2 requests carry the cleared-identity flag.
@@ -279,8 +304,8 @@ class EastMoneyCaptchaSolver(
         trajectory: TrajectoryBuilder.Trajectory,
     ): String =
         "appid=${CaptchaConstants.APP_ID}|ctxid=$contextId|type=${CaptchaConstants.TYPE_SLIDE}" +
-            "|u=$distance|d=${trajectory.track}|a=${CaptchaConstants.ACCOUNT}|p=" +
-            "|t=${trajectory.elapsedMillis}|r=${randomFraction()}"
+                "|u=$distance|d=${trajectory.track}|a=${CaptchaConstants.ACCOUNT}|p=" +
+                "|t=${trajectory.elapsedMillis}|r=${randomFraction()}"
 
     /**
      * Parses a JSONP body (`cb({...})` or `/**/ typeof cb ... && cb({...})`) into its JSON object.

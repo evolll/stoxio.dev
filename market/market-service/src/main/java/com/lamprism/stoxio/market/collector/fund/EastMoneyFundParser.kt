@@ -2,8 +2,8 @@ package com.lamprism.stoxio.market.collector.fund
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
-import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.Quote
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId

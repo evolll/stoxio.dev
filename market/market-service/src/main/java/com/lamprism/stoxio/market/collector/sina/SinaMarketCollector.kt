@@ -4,14 +4,14 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.Quote
-import com.lamprism.stoxio.market.CollectedQuote
-import com.lamprism.stoxio.market.InstrumentCurrency
+import com.lamprism.stoxio.market.Region
 import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -82,7 +82,7 @@ class SinaMarketCollector(
         }
         return candles.filter { candle ->
             (startDate == null || !candle.date.isBefore(startDate)) &&
-                (endDate == null || !candle.date.isAfter(endDate))
+                    (endDate == null || !candle.date.isAfter(endDate))
         }
     }
 

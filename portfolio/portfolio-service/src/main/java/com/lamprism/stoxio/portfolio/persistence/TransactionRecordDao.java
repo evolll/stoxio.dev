@@ -7,4 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface TransactionRecordDao extends CommonDao<TransactionRecordEntity, String> {}
+public interface TransactionRecordDao extends CommonDao<TransactionRecordEntity, String> {
+}

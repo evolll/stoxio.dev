@@ -5,12 +5,12 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
@@ -71,7 +71,7 @@ class StooqMarketCollector(
         }
         return candles.filter { candle ->
             (startDate == null || !candle.date.isBefore(startDate)) &&
-                (endDate == null || !candle.date.isAfter(endDate))
+                    (endDate == null || !candle.date.isAfter(endDate))
         }
     }
 
@@ -113,6 +113,7 @@ class StooqMarketCollector(
 
     companion object {
         private const val SOURCE_NAME = "stooq"
+
         // Stooq serves only US stocks here, which trade in USD.
         private const val CURRENCY = "USD"
         private const val CSV_MIN_FIELDS = 6

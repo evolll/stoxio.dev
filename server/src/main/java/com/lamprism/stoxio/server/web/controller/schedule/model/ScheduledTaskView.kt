@@ -4,8 +4,8 @@ import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskStatus
 import com.lamprism.stoxio.agent.schedule.TaskAction
 import com.lamprism.stoxio.agent.schedule.TaskTrigger
-import com.lamprism.stoxio.agent.schedule.ScheduledTaskView as DomainScheduledTaskView
 import java.time.Instant
+import com.lamprism.stoxio.agent.schedule.ScheduledTaskView as DomainScheduledTaskView
 
 /**
  * A scheduled task as returned to the client. Thin mapping over the domain

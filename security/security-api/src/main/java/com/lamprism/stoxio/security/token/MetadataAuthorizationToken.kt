@@ -28,14 +28,14 @@ import java.time.OffsetDateTime
 interface MetadataAuthorizationToken : AuthorizationToken, Privilege {
     val expirationAt: OffsetDateTime
 
-    val subject : TokenSubject
+    val subject: TokenSubject
 
     /**
      * Unique identifier for the token, typically used to reference the token in a database or cache.
      *
      * Access tokens share the same ID with the refresh token they are associated with.
      */
-    val tokenId : String
+    val tokenId: String
 
     override val scopes: List<AuthorizationScope>
 

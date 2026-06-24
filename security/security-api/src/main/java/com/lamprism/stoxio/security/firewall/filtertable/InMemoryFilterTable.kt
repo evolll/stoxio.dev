@@ -89,6 +89,7 @@ class InMemoryFilterTable : FilterTable {
             IdentifierType.IP -> {
                 getIpEntry(requestIdentifier, now)
             }
+
             IdentifierType.USER -> {
                 val userId = requestIdentifier.identifier.toLong()
                 val filterEntry = userFilterlist[UserTrait.of(userId)]

@@ -36,7 +36,11 @@ class EastMoneyCookieIdentityTest {
 
         val qgqp = store.cookies.firstOrNull { it.name == "qgqp_b_id" }
         assertNotNull(qgqp, "qgqp_b_id must be seeded")
-        assertEquals(qgqp.value, identity.browserId(MarketHttpChannelSpec.DIRECT_ID), "browserId must equal the stored qgqp_b_id")
+        assertEquals(
+            qgqp.value,
+            identity.browserId(MarketHttpChannelSpec.DIRECT_ID),
+            "browserId must equal the stored qgqp_b_id"
+        )
         assertEquals(32, qgqp.value.length, "qgqp_b_id must be a 32-char hex fingerprint")
     }
 

@@ -24,10 +24,14 @@ class ConversationRepository(
         )
 
     fun findByUser(userId: Long, pageRequest: PageRequest): Page<ConversationEntity> {
-        val spec = { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
-            activeOfUser(root, cb, userId)
-        }
-        val springPage = findAll(spec, org.springframework.data.domain.PageRequest.of(pageRequest.page, pageRequest.size).withSort(LIST_SORT))
+        val spec =
+            { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
+                activeOfUser(root, cb, userId)
+            }
+        val springPage = findAll(
+            spec,
+            org.springframework.data.domain.PageRequest.of(pageRequest.page, pageRequest.size).withSort(LIST_SORT)
+        )
         return Page(
             content = springPage.content,
             page = springPage.number,
@@ -52,9 +56,10 @@ class ConversationRepository(
      * are excluded the same way the per-user listing excludes them.
      */
     fun findAllPaged(pageRequest: PageRequest): Page<ConversationEntity> {
-        val spec = { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
-            cb.isFalse(root.get(ConversationEntity_.deleted))
-        }
+        val spec =
+            { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
+                cb.isFalse(root.get(ConversationEntity_.deleted))
+            }
         val springPage = findAll(
             spec,
             org.springframework.data.domain.PageRequest.of(pageRequest.page, pageRequest.size)

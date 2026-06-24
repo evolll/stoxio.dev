@@ -22,11 +22,11 @@ class SinaNewsClient(
     fun fetchRoll(pageSize: Int): String {
         val uri = URI(
             FEED_URL +
-                "?pageid=" + PAGE_ID +
-                "&lid=" + LID +
-                "&num=" + pageSize +
-                "&page=1" +
-                "&_=" + System.currentTimeMillis(),
+                    "?pageid=" + PAGE_ID +
+                    "&lid=" + LID +
+                    "&num=" + pageSize +
+                    "&page=1" +
+                    "&_=" + System.currentTimeMillis(),
         )
         return runCatching {
             restClient.get()
@@ -83,6 +83,6 @@ class SinaNewsClient(
 
         private const val NOISE_SELECTOR =
             "script, style, .article-editor, .article-source, .sina-sign, " +
-                ".appendQr_wrap, .app_download, .group-pic, .img_wrapper"
+                    ".appendQr_wrap, .app_download, .group-pic, .img_wrapper"
     }
 }

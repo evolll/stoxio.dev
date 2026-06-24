@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Default [ConversationCompactor]. Compaction is token-driven: when a conversation's last turn used
- * more input tokens than a fraction of the configured context window, the earlier messages are folded
- * into one summary; [DatabaseChatMemoryStore] then projects that summary over the covered prefix when
+ * Default [ConversationCompactor]. Compaction is token-driven: when a conversation's current context
+ * occupancy exceeds a fraction of the configured context window, the earlier messages are folded into
+ * one summary; [DatabaseChatMemoryStore] then projects that summary over the covered prefix when
  * building the model context, so token usage stays bounded while the full transcript is preserved.
  *
  * The summary lives in its own table and is keyed to the active path by an anchor message plus a hash
@@ -40,6 +40,7 @@ open class ConversationCompactorImpl(
     private val identifierGenerator: IdentifierGenerator,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val aiModelProvider: AiModelProvider,
+    private val contextUsageProvider: ConversationContextUsageProvider,
     @param:Qualifier("agentBackgroundExecutor") private val executor: ExecutorService,
 ) : ConversationCompactor {
 
@@ -61,7 +62,7 @@ open class ConversationCompactorImpl(
             .getOrDefault(false)
 
     /**
-     * Runs compaction if the last turn's input tokens exceed the soft (async) or hard (blocking)
+     * Runs compaction if the measured context tokens exceed the soft (async) or hard (blocking)
      * fraction of the context window. Returns true only when a summary was actually written. Returns
      * false without doing work when under threshold, when token data is insufficient, or when another
      * compaction for this conversation is already running.
@@ -72,7 +73,9 @@ open class ConversationCompactorImpl(
         }
         try {
             val window = chatMessageRepository.findWindow(conversationId)
-            val used = lastInputTokens(window) ?: return false
+            val used = contextUsageProvider.estimate(conversationId, tier)
+                ?: lastInputTokens(window)
+                ?: return false
             val contextWindow = aiModelProvider.listForTier(tier)
                 ?.contextWindow
                 ?: DEFAULT_CONTEXT_WINDOW
@@ -104,14 +107,12 @@ open class ConversationCompactorImpl(
     }
 
     /**
-     * The last turn's measured input token count: the most recent ASSISTANT row's input tokens, which
-     * the provider reports as the size of the context it actually saw. Null on the first turn, or when
-     * no assistant row carries token metadata (old data, or a provider that omits usage), in which
-     * case compaction does not trigger.
+     * Fallback for providers or environments where local token estimation is unavailable.
      */
     private fun lastInputTokens(window: List<ChatMessageEntity>): Int? =
         window.lastOrNull { it.role == ChatMessageRole.ASSISTANT }
-            ?.metadata?.inputTokens
+            ?.metadata
+            ?.inputTokens
 
     // markAllStale + save run within their own repository transactions; the two-step replace is
     // idempotent under the per-conversation inFlight guard, so a wrapping transaction is unnecessary
@@ -143,7 +144,7 @@ open class ConversationCompactorImpl(
         val window = chatMessageRepository.findWindow(conversationId)
         val anchorIndex = window.indexOfFirst { it.id == summary.anchorMessageId }
         val stillValid = anchorIndex >= 0 &&
-            pathHash(window.subList(0, anchorIndex + 1).map { it.id }) == summary.coveredPathHash
+                pathHash(window.subList(0, anchorIndex + 1).map { it.id }) == summary.coveredPathHash
         if (!stillValid) {
             summaryRepository.markAllStale(conversationId)
             chatMemoryStore.evict(conversationId)
@@ -152,9 +153,9 @@ open class ConversationCompactorImpl(
 
     /**
      * Chooses the anchor (last covered message) so the retained tail holds roughly [keepTokens] of
-     * recent context. Per-message tokens are not stored; only assistant rows carry the running input
-     * token count of their turn. So per-turn growth is estimated from the difference between adjacent
-     * assistant rows' input tokens, accumulated from the newest turn backwards until [keepTokens] is
+     * recent context. Per-message tokens are not stored; only assistant rows carry per-turn input
+     * usage. So per-turn growth is estimated from the difference between adjacent assistant rows'
+     * input tokens, accumulated from the newest turn backwards until [keepTokens] is
      * reached. The anchor is the assistant row just before that point (the tail then begins on a user
      * row). Returns null when there are too few token-bearing assistant rows to estimate, when the
      * whole window fits within [keepTokens], or when the covered prefix would exceed the message-count
@@ -162,7 +163,7 @@ open class ConversationCompactorImpl(
      */
     private fun chooseAnchorIndexByTokens(window: List<ChatMessageEntity>, keepTokens: Int): Int? {
         val assistantIndices = window.indices.filter {
-            window[it].role == ChatMessageRole.ASSISTANT && window[it].metadata?.inputTokens != null
+            window[it].role == ChatMessageRole.ASSISTANT && inputTokensAt(window, it) != null
         }
         if (assistantIndices.size < 2) {
             return null
@@ -170,7 +171,9 @@ open class ConversationCompactorImpl(
         var keptApprox = 0
         var i = assistantIndices.size - 1
         while (i > 0) {
-            val delta = (tokensAt(window, assistantIndices[i]) - tokensAt(window, assistantIndices[i - 1]))
+            val current = inputTokensAt(window, assistantIndices[i]) ?: return null
+            val previous = inputTokensAt(window, assistantIndices[i - 1]) ?: return null
+            val delta = (current - previous)
                 .coerceAtLeast(0)
             keptApprox += delta
             if (keptApprox >= keepTokens) {
@@ -190,8 +193,8 @@ open class ConversationCompactorImpl(
         return anchorIndex
     }
 
-    private fun tokensAt(window: List<ChatMessageEntity>, index: Int): Int =
-        window[index].metadata?.inputTokens ?: 0
+    private fun inputTokensAt(window: List<ChatMessageEntity>, index: Int): Int? =
+        window[index].metadata?.inputTokens
 
     /**
      * Fallback anchor when per-turn token deltas are unavailable: keep the most recent
@@ -254,9 +257,9 @@ open class ConversationCompactorImpl(
 
         private const val SUMMARY_INSTRUCTION =
             "You are a conversation summarizer. Compress the following investment-advisory conversation " +
-                "into a concise summary that preserves: the user's key goals and preferences, the " +
-                "instruments and conclusions discussed, agreements reached, and open questions. Reply " +
-                "in the same language the conversation used. Output only the summary text, with no " +
-                "heading or explanation."
+                    "into a concise summary that preserves: the user's key goals and preferences, the " +
+                    "instruments and conclusions discussed, agreements reached, and open questions. Reply " +
+                    "in the same language the conversation used. Output only the summary text, with no " +
+                    "heading or explanation."
     }
 }

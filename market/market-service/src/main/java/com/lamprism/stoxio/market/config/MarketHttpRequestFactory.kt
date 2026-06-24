@@ -81,7 +81,11 @@ internal class MarketHttpRequestFactory(
                 if (shouldRetryDirect(channel, response)) {
                     response.close()
                     channel.recordFailure(elapsedMillis(startedAt))
-                    logger.warn("Market HTTP proxy channel '{}' returned proxy authentication failure for {}; retrying direct", channel.id, uri)
+                    logger.warn(
+                        "Market HTTP proxy channel '{}' returned proxy authentication failure for {}; retrying direct",
+                        channel.id,
+                        uri
+                    )
                     return execute(registry.direct(), bytes)
                 }
                 channel.recordSuccess(elapsedMillis(startedAt))

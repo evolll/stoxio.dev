@@ -43,12 +43,16 @@ class ChatMessageContentConverter(
                 toolName = node.path("toolName").asString(""),
                 toolArgs = node.path("toolArgs").asString(""),
             )
+
             ContentBlockType.TOOL_RESULT -> ContentBlocks.toolResult(
                 toolCallId = nullableText(node.path("toolCallId")),
                 toolName = node.path("toolName").asString(""),
                 toolResult = node.path("toolResult").asString(""),
                 isError = nullableBoolean(node.path("isError")),
             )
+
+            ContentBlockType.MODEL_CONTEXT -> ContentBlocks.modelContext(node.path("text").asString(""))
+
             null -> null
         }
 

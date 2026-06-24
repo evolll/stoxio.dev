@@ -22,12 +22,14 @@ class AdminOverviewController(
     @GetMapping("/overview")
     fun overview(): HttpResponse<OverviewView> {
         val meta = adminService.overview()
-        return HttpResponse.success(OverviewView(
-            userCount = meta.userCount,
-            holdingCount = meta.holdingCount,
-            conversationCount = meta.conversationCount,
-            quoteCount = meta.quoteCount,
-            newsCount = meta.newsCount,
-        ))
+        return HttpResponse.success(
+            OverviewView(
+                userCount = meta.userCount,
+                holdingCount = meta.holdingCount,
+                conversationCount = meta.conversationCount,
+                quoteCount = meta.quoteCount,
+                newsCount = meta.newsCount,
+            )
+        )
     }
 }

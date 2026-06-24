@@ -48,7 +48,7 @@ class BoardDailyEntity : DataEntity<Long> {
     @Column(name = "close_value", nullable = false, precision = 20, scale = 6)
     var closeValue: BigDecimal = BigDecimal.ZERO
 
-    @Column(name = "change_percent", nullable = false, precision = 12, scale = 6)
+    @Column(name = "change_percent", nullable = false)
     var changePercent: Double = 0.0
 
     @Column(name = "currency", nullable = false, length = 8)

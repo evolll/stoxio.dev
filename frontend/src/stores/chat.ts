@@ -31,7 +31,7 @@ export const useChatStore = defineStore('chat', () => {
   // devices. The backend is the source of truth: it is pushed over the user event stream (see
   // bindGeneratingStatus). Drives the sidebar "generating" spinner and the resume decision.
   const generatingIds = ref<Set<string>>(new Set())
-  // Context usage of the conversation on screen: the latest turn's input tokens, and the model's
+  // Context usage of the conversation on screen: the latest estimated context tokens and the model's
   // context window (fetched once). null tokens means "nothing to show yet".
   const contextTokens = ref<number | null>(null)
   const tiers = ref<ModelTier[]>([])
@@ -111,7 +111,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  // Sets the current conversation's context usage to a turn's input tokens (null clears the display).
+  // Sets the current conversation's measured context usage (null clears the display).
   function setContextTokens(tokens: number | null | undefined) {
     contextTokens.value = tokens ?? null
   }

@@ -81,6 +81,7 @@ class ActiveGenerationRegistry(
             when (session.status) {
                 GenerationSession.Status.RUNNING ->
                     session.startedAt.plusMillis(RUNNING_MAX_MS).isBefore(now)
+
                 else ->
                     session.completedAt?.plusSeconds(TERMINAL_TTL_SECONDS)?.isBefore(now) ?: false
             }

@@ -26,14 +26,17 @@ enum class AnnouncementVisibility {
      * Not shown anywhere: the row exists but is invisible to users.
      */
     NONE,
+
     /**
      * Shown only in the notification bell and feed.
      */
     FEED,
+
     /**
      * Shown only as a global banner.
      */
     BANNER,
+
     /**
      * Shown everywhere: banner and feed.
      */

@@ -2,13 +2,13 @@ package com.lamprism.stoxio.market.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
+import java.time.Instant
+import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
-import java.time.LocalDate
 
 /**
  * Access to the quote table. Each instrument keeps at most one row per trading day, the latest
@@ -92,7 +92,13 @@ class QuoteRepository(
      * Returns the total number of stored quote rows.
      */
     fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<QuoteEntity> =
-        findAll(PageRequest.of(pageRequest.pageNumber, pageRequest.pageSize, Sort.by(Sort.Direction.DESC, QuoteEntity_.TRADE_DATE)))
+        findAll(
+            PageRequest.of(
+                pageRequest.pageNumber,
+                pageRequest.pageSize,
+                Sort.by(Sort.Direction.DESC, QuoteEntity_.TRADE_DATE)
+            )
+        )
 
     fun countAll(): Long = count()
 

@@ -101,6 +101,10 @@ class AdminConfigController(
                 else -> raw
             }
         } catch (cause: IllegalArgumentException) {
-            throw StoxioException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "Invalid value for ${spec.keyName}: $raw", cause)
+            throw StoxioException(
+                CommonErrorCode.ERROR_ILLEGAL_ARGUMENT,
+                "Invalid value for ${spec.keyName}: $raw",
+                cause
+            )
         }
 }

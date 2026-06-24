@@ -23,9 +23,9 @@ object MarketHttpConfigKeys : ConfigSpecificationSupplier {
         ConfigSpecificationBuilder(ConfigKey.ofStringSet("market.http.proxies"))
             .description(
                 "Proxy endpoints for market data HTTP requests. " +
-                    "Use direct, host:port, http://host:port, https://host:port, " +
-                    "socks5://host:port, or http://username:password@host:port. " +
-                    "Multiple entries form a round-robin channel pool."
+                        "Use direct, host:port, http://host:port, https://host:port, " +
+                        "socks5://host:port, or http://username:password@host:port. " +
+                        "Multiple entries form a round-robin channel pool."
             )
             .secret()
             .build()

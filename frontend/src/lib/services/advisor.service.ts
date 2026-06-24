@@ -1,5 +1,5 @@
 import {apiDelete, apiGet, apiPost, apiPut, getStoredToken} from '../api'
-import type {ChatMessageView, ConversationView, ModelTier, Page, TokenUsage} from '../types'
+import type {ChatMessageView, ContextUsage, ConversationView, ModelTier, Page, TokenUsage} from '../types'
 import {apiUrl} from '@/lib/runtimeConfig'
 
 export interface ToolEvent {
@@ -46,6 +46,7 @@ export interface StreamCallbacks {
   onConversationId: (id: string) => void
   // Token usage for the just-completed turn, from the terminal `done` event (may be absent).
   onUsage?: (usage: TokenUsage) => void
+  onContextUsage?: (usage: ContextUsage) => void
   // The model asked the user a question; the turn pauses here until the user answers.
   onAsk?: (event: AskEvent) => void
   onError: (error: string) => void
@@ -97,6 +98,9 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
           callbacks.onConversationId(event.conversationId)
           if (event.usage) {
             callbacks.onUsage?.(event.usage)
+          }
+          if (event.contextUsage) {
+            callbacks.onContextUsage?.(event.contextUsage)
           }
           break
         case 'ask':
@@ -232,6 +236,9 @@ export const advisorApi = {
     apiGet<Page<ConversationView>>('/advisor/conversations', { page, size }),
   messages: (id: string) =>
     apiGet<ChatMessageView[]>(`/advisor/conversations/${id}/messages`),
+
+  contextUsage: (id: string, tier?: string) =>
+    apiGet<ContextUsage>(`/advisor/conversations/${id}/context-usage`, { tier: tier || undefined }, { noCache: true }),
 
   // Updates a conversation's list-level attributes: rename (title) and/or pin (pinned). Only the
   // provided fields are applied.

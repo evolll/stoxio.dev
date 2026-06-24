@@ -27,8 +27,8 @@ class AgentConfigKeys : ConfigSpecificationSupplier {
                 .defaultValue(AdvisorSystemPrompt.TEXT)
                 .description(
                     "Advisor system prompt template, rendered per turn. Supports interpolation of " +
-                        "{{current_date}}, {{current_time}}, {{current_date_time}} (auto), plus " +
-                        "{{username}} and {{preferences}} of the asking user."
+                            "{{current_date}}, {{current_time}}, {{current_date_time}} (auto), plus " +
+                            "{{username}} and {{preferences}} of the asking user."
                 )
                 .supportedSources(ConfigSource.VALUES)
                 .build()

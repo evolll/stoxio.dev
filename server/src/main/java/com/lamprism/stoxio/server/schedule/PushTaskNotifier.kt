@@ -20,8 +20,8 @@ import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.TaskNotification
 import com.lamprism.stoxio.agent.schedule.TaskNotifier
 import com.lamprism.stoxio.push.MessageMimeType
-import com.lamprism.stoxio.push.PushType
 import com.lamprism.stoxio.push.PushMessageStrategyProvider
+import com.lamprism.stoxio.push.PushType
 import com.lamprism.stoxio.push.SimplePushMessageBody
 import com.lamprism.stoxio.push.mail.MailConfigKeys
 import com.lamprism.stoxio.push.mail.MailPushUser
@@ -63,7 +63,14 @@ class PushTaskNotifier(
         val channels = notification.channels.ifEmpty { listOf(DeliverySpec.CHANNEL_SYSTEM_MESSAGE) }
         channels.forEach { channel ->
             runCatching { deliver(channel, notification) }
-                .onFailure { logger.warn("Task notification over {} failed for user {}", channel, notification.userId, it) }
+                .onFailure {
+                    logger.warn(
+                        "Task notification over {} failed for user {}",
+                        channel,
+                        notification.userId,
+                        it
+                    )
+                }
         }
     }
 

@@ -11,6 +11,8 @@ object ContentBlocks {
 
     fun thinking(text: String): ThinkingContentBlock = ThinkingContentBlock(text = text)
 
+    fun modelContext(text: String): ModelContextContentBlock = ModelContextContentBlock(text = text)
+
     fun toolCall(toolCallId: String?, toolName: String, toolArgs: String): ToolCallContentBlock =
         ToolCallContentBlock(toolCallId = toolCallId, toolName = toolName, toolArgs = toolArgs)
 

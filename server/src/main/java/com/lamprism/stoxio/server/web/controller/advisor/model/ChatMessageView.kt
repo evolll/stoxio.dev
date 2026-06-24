@@ -9,8 +9,8 @@ import java.time.Instant
  * A chat message in the conversation tree. Carries the branch metadata the client needs to rebuild
  * the multi-version turns and the version switcher: [parentId] groups sibling edit versions (same
  * parent), [activeChildId] is the selected child, and [onActivePath] marks the rows currently shown.
- * [usage] carries the turn's token usage (assistant rows only; null for user rows) for the
- * context-usage display.
+ * [usage] carries the turn's token usage (assistant rows only; null for user rows). Its context token
+ * field drives the context usage display.
  *
  * @author RollW
  */

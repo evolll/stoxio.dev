@@ -23,12 +23,15 @@ class AskUserTool : AdvisorTool {
 
     @Tool(
         "Ask the user one or more structured questions and stop. Each question can be SINGLE, " +
-            "MULTI, or TEXT. Use ONLY when the answers would genuinely change your analysis " +
-            "(e.g. risk tolerance, time horizon, which of several instruments). Do not use it " +
-            "for things you can look up with other tools.",
+                "MULTI, or TEXT. Use ONLY when the answers would genuinely change your analysis " +
+                "(e.g. risk tolerance, time horizon, which of several instruments). Do not use it " +
+                "for things you can look up with other tools.",
     )
     fun askUser(
-        @P(name = "questions", description = "Questions to show together; keep the batch short and necessary.") questions: List<AskQuestion>,
+        @P(
+            name = "questions",
+            description = "Questions to show together; keep the batch short and necessary."
+        ) questions: List<AskQuestion>,
     ): Nothing {
         throw IllegalStateException("askUser is intercepted before execution and must never run")
     }

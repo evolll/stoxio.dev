@@ -132,8 +132,7 @@ object ConfigSpecificationUtils {
                     append(
                         if (it.allowAnyValue()) {
                             " (No value restrictions)"
-                        }
-                        else " (Allowed: ${it.valueEntries.joinToString(", ")})"
+                        } else " (Allowed: ${it.valueEntries.joinToString(", ")})"
                     )
                 }.wrap(LENGTH).lineSequence()
                     .joinToString(separator = "\n") { line ->

@@ -79,7 +79,7 @@ class FundHoldingEntity : DataEntity<Long> {
     @Column(name = "stock_instrument_id", nullable = false, length = 64)
     var stockInstrumentId: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
 
-    @Column(name = "weight_percent", nullable = false, precision = 12, scale = 6)
+    @Column(name = "weight_percent", nullable = false)
     var weightPercent: Double = 0.0
 
     @Column(name = "shares", nullable = true, precision = 20, scale = 6)

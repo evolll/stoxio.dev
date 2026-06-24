@@ -35,7 +35,7 @@ class FinnHubClient(
     fun getCompanyNews(symbol: String, from: String, to: String, apiKey: String): String? {
         return get(
             "$BASE_URL/company-news?symbol=${encode(symbol)}" +
-                "&from=${encode(from)}&to=${encode(to)}&token=${encode(apiKey)}",
+                    "&from=${encode(from)}&to=${encode(to)}&token=${encode(apiKey)}",
         )
     }
 

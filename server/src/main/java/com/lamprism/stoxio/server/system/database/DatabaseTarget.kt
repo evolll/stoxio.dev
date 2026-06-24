@@ -141,6 +141,7 @@ data class DatabaseTarget(
                         port = defaultPort
                     )
                 }
+
                 2 -> {
                     // Host:port format
                     val port = parts[1].toIntOrNull()
@@ -154,6 +155,7 @@ data class DatabaseTarget(
                         port = port
                     )
                 }
+
                 else -> {
                     throw IllegalArgumentException("Invalid network target format: $originalTarget. Expected format: 'hostname' or 'hostname:port'")
                 }

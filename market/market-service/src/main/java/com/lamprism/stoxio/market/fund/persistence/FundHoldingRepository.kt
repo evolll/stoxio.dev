@@ -2,9 +2,9 @@ package com.lamprism.stoxio.market.fund.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.DisclosureLevel
-import com.lamprism.stoxio.market.fund.persistence.FundHoldingEntity.Companion.toEntity
 import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.fund.persistence.FundHoldingEntity.Companion.toEntity
 import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort

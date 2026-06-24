@@ -21,6 +21,6 @@ import com.lamprism.stoxio.user.AttributedUser
 /**
  * @author RollW
  */
-interface RegisterProvider: RegisterTokenProvider {
+interface RegisterProvider : RegisterTokenProvider {
     fun register(registration: Registration): AttributedUser
 }

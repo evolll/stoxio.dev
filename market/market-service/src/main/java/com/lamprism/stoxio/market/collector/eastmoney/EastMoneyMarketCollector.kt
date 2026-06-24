@@ -3,14 +3,14 @@ package com.lamprism.stoxio.market.collector.eastmoney
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CollectedQuote
+import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
-import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
 import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
@@ -148,6 +148,7 @@ class EastMoneyMarketCollector(
     companion object {
         private const val SOURCE_NAME = "eastmoney"
         private val logger = LoggerFactory.getLogger(EastMoneyMarketCollector::class.java)
+
         // EastMoney serves every exchange-traded asset class across all regions through push2 (the
         // secid prefix, resolved in SecidResolver, encodes the market), so support is by type alone.
         private val SUPPORTED_TYPES = setOf(

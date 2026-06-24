@@ -65,9 +65,9 @@ public class EmailTokenLoginStrategy implements LoginStrategy {
     private final ExternalEndpointProvider externalEndpointProvider;
 
     public EmailTokenLoginStrategy(CacheManager cacheManager,
-                                    MailProperties mailProperties,
-                                    PushMessageStrategyProvider pushMessageStrategyProvider,
-                                    ExternalEndpointProvider externalEndpointProvider) {
+                                   MailProperties mailProperties,
+                                   PushMessageStrategyProvider pushMessageStrategyProvider,
+                                   ExternalEndpointProvider externalEndpointProvider) {
         this.cache = cacheManager.getCache(CACHE);
         this.mailProperties = mailProperties;
         this.pushMessageStrategyProvider = pushMessageStrategyProvider;

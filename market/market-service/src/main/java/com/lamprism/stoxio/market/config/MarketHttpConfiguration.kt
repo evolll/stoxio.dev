@@ -37,7 +37,10 @@ class MarketHttpConfiguration {
                 builder.addCustomConverter(byteArrayConverter)
             }
             .defaultHeader("User-Agent", USER_AGENT)
-            .defaultHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
+            .defaultHeader(
+                "Accept",
+                "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+            )
             .defaultHeader("Accept-Language", "zh-CN,zh;q=0.9")
             .defaultHeader("Cache-Control", "no-cache")
             .defaultHeader("Pragma", "no-cache")
@@ -101,6 +104,6 @@ class MarketHttpConfiguration {
     companion object {
         private const val USER_AGENT =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
     }
 }

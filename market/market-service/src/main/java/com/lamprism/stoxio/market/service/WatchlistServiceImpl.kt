@@ -50,7 +50,8 @@ class WatchlistServiceImpl(
             }
             return
         }
-        val instrument = Instrument(code = instrumentId.code, name = name, type = instrumentId.type, region = instrumentId.region)
+        val instrument =
+            Instrument(code = instrumentId.code, name = name, type = instrumentId.type, region = instrumentId.region)
         instrumentRepository.save(instrument.toEntity().also { it.watched = true })
     }
 
