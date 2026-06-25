@@ -12,6 +12,7 @@ import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.service.RuntimeModelContextRenderer
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.context.annotation.Lazy as SpringLazy
 import org.springframework.stereotype.Service
 
 /**
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service
 @Service
 class HeadlessTaskAgentRunner(
     @param:Qualifier("headlessAdvisors") private val advisors: Map<AiModelTier, InvestmentAdvisor>,
-    private val conversationHistory: ConversationHistory,
+    @param:SpringLazy private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
 ) : TaskAgentRunner {
@@ -64,7 +65,9 @@ class HeadlessTaskAgentRunner(
         return TaskAgentRunResult(summary = summarize(answer))
     }
 
-    /** A short, single-paragraph summary for the notification body; the full answer is in the thread. */
+    /** 
+     * A short, single-paragraph summary for the notification body; the full answer is in the thread. 
+     */
     private fun summarize(answer: String): String {
         val firstParagraph = answer.trim().substringBefore("\n\n").trim()
         val candidate = firstParagraph.ifEmpty { answer.trim() }
