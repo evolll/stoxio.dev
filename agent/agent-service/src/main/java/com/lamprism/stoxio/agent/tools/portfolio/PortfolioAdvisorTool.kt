@@ -20,7 +20,7 @@ class PortfolioAdvisorTool(
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
 
-    @Tool("List the current user's holdings with live profit and loss. Returns instrument id, name, quantity, cost price, current price, daily change percent and profit-loss percent per position.")
+    @Tool("List the current user's holdings with live profit and loss. Returns instrument id, name, quantity, cost price, current price, daily change percent and profit-loss percent per position. pricingStatus tells whether quote-derived zero values are real or placeholders.")
     fun getMyHoldings(@ToolMemoryId conversationId: String): ToolCallResult<List<HoldingBrief>> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
@@ -30,6 +30,7 @@ class PortfolioAdvisorTool(
                 name = it.name,
                 quantity = it.quantity.toDouble(),
                 costPrice = it.costPrice.toCompactString(),
+                pricingStatus = it.pricingStatus,
                 currentPrice = it.lastPrice.toCompactString(),
                 changePercent = round2(it.today.percent),
                 profitLossPercent = round2(it.total.percent),

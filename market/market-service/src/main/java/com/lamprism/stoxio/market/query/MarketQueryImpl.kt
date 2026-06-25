@@ -156,15 +156,14 @@ class MarketQueryImpl(
         // Collect + persist only when the window itself has no stored bars. Bars before `start` are
         // baseline-only and do not by themselves count as the window being present.
         if (stored.none { !it.tradeDate.isBefore(start) }) {
-            for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+            val sources = collectorRegistry.candleCollectors(id.type, id.region)
+            for (collector in sources) {
                 val fetched = runCatching {
                     collector.fetchCandles(id, CandlePeriod.DAILY, fetchStart, end)
                 }.onFailure { cause ->
-                    logger.debug(
-                        "Range candles fetch skipped for {} via {}: {}",
-                        id.canonical,
-                        collector.sourceName,
-                        cause.message
+                    logger.info(
+                        "Range candles source {} failed for {}: {}",
+                        collector.sourceName, id.canonical, cause.message
                     )
                 }.getOrDefault(emptyList())
                 if (fetched.isNotEmpty()) {
@@ -218,22 +217,26 @@ class MarketQueryImpl(
         // upstream, so a short-lived cache keyed by the full window absorbs repeated identical renders.
         val rangeKey = "${id.canonical}#${period.klt}#$start#$end"
         rangeCandleCache.getIfPresent(rangeKey)?.let { return it }
-        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.candleCollectors(id.type, id.region)
+        for (collector in sources) {
             val candles = runCatching {
                 collector.fetchCandles(id, period, start, end)
             }.onFailure { cause ->
-                logger.debug(
-                    "Candles fetch skipped for {} at {} via {}: {}",
-                    id.canonical,
-                    period,
-                    collector.sourceName,
-                    cause.message
+                logger.info(
+                    "Candles source {} skipped for {} at {}: {}",
+                    collector.sourceName, id.canonical, period, cause.message
                 )
             }.getOrDefault(emptyList())
             if (candles.isNotEmpty()) {
+                logger.info(
+                    "Candles fetched for {} at {} via {}: {} bars",
+                    id.canonical, period, collector.sourceName, candles.size
+                )
                 return candles.also { rangeCandleCache.put(rangeKey, it) }
             }
         }
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Candles unavailable for {} at {}: sources [{}] exhausted", id.canonical, period, tried)
         return emptyList()
     }
 
@@ -244,16 +247,28 @@ class MarketQueryImpl(
         if (cached != null) {
             return cached.close.also { closePriceCache.put(closeKey, it) }
         }
-        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.candleCollectors(id.type, id.region)
+        for (collector in sources) {
             val candles = runCatching {
                 collector.fetchCandles(id, CandlePeriod.DAILY, date, date)
+            }.onFailure { cause ->
+                logger.info(
+                    "Close price source {} skipped for {} on {}: {}",
+                    collector.sourceName, id.canonical, date, cause.message
+                )
             }.getOrDefault(emptyList())
             val candle = candles.firstOrNull()
             if (candle != null) {
+                logger.info(
+                    "Close price fetched for {} on {} via {}: {}",
+                    id.canonical, date, collector.sourceName, candle.close
+                )
                 persistCandle(id, candle)
                 return candle.close.amount.also { closePriceCache.put(closeKey, it) }
             }
         }
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Close price unavailable for {} on {}: sources [{}] exhausted", id.canonical, date, tried)
         return null
     }
 
@@ -267,72 +282,113 @@ class MarketQueryImpl(
         // Share the hot quote cache with latestQuote so an agent turn hammering the same symbol does
         // not re-hit the upstream every call; the canonical key matches latestQuote's.
         quoteCache.getIfPresent(id.canonical)?.let { return it }
-        for (collector in collectorRegistry.quoteCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.quoteCollectors(id.type, id.region)
+        for (collector in sources) {
             val quote = runCatching {
                 collector.fetchQuote(id).quote
+            }.onFailure { cause ->
+                logger.info(
+                    "Quote source {} skipped for {}: {}",
+                    collector.sourceName, id.canonical, cause.message
+                )
             }.getOrNull()
             if (quote != null && quote.last.amount.signum() != 0) {
+                logger.info(
+                    "Quote fetched on-demand for {} via {}: last={}",
+                    id.canonical, collector.sourceName, quote.last
+                )
                 return quote.also { quoteCache.put(id.canonical, it) }
             }
         }
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Quote unavailable for {}: all sources [{}] exhausted", id.canonical, tried)
         return null
     }
 
     override fun fetchDailyCandlesOnDemand(id: InstrumentId, limit: Int): List<Candle> {
         val cacheKey = "${id.canonical}#$limit"
         dailyCandlesCache.getIfPresent(cacheKey)?.let { return it }
-        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.candleCollectors(id.type, id.region)
+        for (collector in sources) {
             val candles = runCatching {
                 collector.fetchDailyCandles(id, limit)
+            }.onFailure { cause ->
+                logger.info(
+                    "Candles source {} skipped for {}: {}",
+                    collector.sourceName, id.canonical, cause.message
+                )
             }.getOrDefault(emptyList())
             if (candles.isNotEmpty()) {
+                logger.info(
+                    "Candles fetched on-demand for {} via {}: {} bars",
+                    id.canonical, collector.sourceName, candles.size
+                )
                 return candles.also { dailyCandlesCache.put(cacheKey, it) }
             }
         }
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Candles unavailable for {}: all sources [{}] exhausted", id.canonical, tried)
         return emptyList()
     }
 
     private fun fetchAndStoreQuote(id: InstrumentId): Quote? {
-        for (collector in collectorRegistry.quoteCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.quoteCollectors(id.type, id.region)
+        for (collector in sources) {
             val result = runCatching {
                 collector.fetchQuote(id)
             }.onFailure { cause ->
-                logger.debug("Quote fetch skipped for {} via {}: {}", id.canonical, collector.sourceName, cause.message)
+                logger.info(
+                    "Quote source {} skipped for {}: {}",
+                    collector.sourceName, id.canonical, cause.message
+                )
             }.getOrNull()
             val quote = result?.quote
             if (quote != null && quote.last.amount.signum() != 0) {
-                logger.info("Quote fetched for {} via {}: last={}", id.canonical, collector.sourceName, quote.last)
+                logger.info(
+                    "Quote fetched for {} via {}: last={}",
+                    id.canonical, collector.sourceName, quote.last
+                )
                 persistQuote(id, quote)
                 ensureInstrument(id, result.name)
                 quoteCache.put(id.canonical, quote)
                 return quote
             }
+            if (result != null) {
+                logger.info(
+                    "Quote source {} returned zero-price for {}",
+                    collector.sourceName, id.canonical
+                )
+            }
         }
-        logger.warn("Quote unavailable for {}: all sources exhausted", id.canonical)
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Quote unavailable for {}: all sources [{}] exhausted", id.canonical, tried)
         return null
     }
 
     private fun fetchAndStoreDailyCandles(id: InstrumentId, limit: Int): List<Candle> {
-        for (collector in collectorRegistry.candleCollectors(id.type, id.region)) {
+        val sources = collectorRegistry.candleCollectors(id.type, id.region)
+        for (collector in sources) {
             val candles = runCatching {
                 collector.fetchDailyCandles(id, limit)
             }.onFailure { cause ->
-                logger.debug(
-                    "Candles fetch skipped for {} via {}: {}",
-                    id.canonical,
-                    collector.sourceName,
-                    cause.message
+                logger.info(
+                    "Candles source {} skipped for {}: {}",
+                    collector.sourceName, id.canonical, cause.message
                 )
             }.getOrDefault(emptyList())
             if (candles.isNotEmpty()) {
-                logger.info("Candles fetched for {} via {}: {} bars", id.canonical, collector.sourceName, candles.size)
+                logger.info(
+                    "Candles fetched for {} via {}: {} bars",
+                    id.canonical, collector.sourceName, candles.size
+                )
                 candles.forEach { candle -> persistCandle(id, candle) }
                 ensureInstrument(id, null)
                 invalidateCandleCaches(id.canonical)
                 return candles
             }
         }
-        logger.warn("Candles unavailable for {}: all sources exhausted", id.canonical)
+        val tried = sources.joinToString(", ") { it.sourceName }
+        logger.warn("Candles unavailable for {}: all sources [{}] exhausted", id.canonical, tried)
         return emptyList()
     }
 

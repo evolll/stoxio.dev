@@ -88,7 +88,7 @@ const showTotal = computed(() =>
     <div v-else :class="compact ? 'w-9' : 'w-12'" class="shrink-0" />
 
     <!-- Position mode -->
-    <template v-if="marketValue != null">
+    <template v-if="quantity != null">
       <!-- Qty (hidden in compact) -->
       <div v-if="!compact" class="w-12 shrink-0 text-right">
         <div class="text-[10px] text-muted-foreground">{{ t('common.qty') }}</div>

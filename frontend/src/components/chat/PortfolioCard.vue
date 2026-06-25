@@ -4,6 +4,7 @@ import {useI18n} from 'vue-i18n'
 import {portfolioApi} from '@/lib/services'
 import type {PortfolioSummary, Position} from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {Card, CardContent} from '@/components/ui/card'
 
 const emit = defineEmits<{ openPortfolio: [] }>()
@@ -62,9 +63,9 @@ onMounted(async () => {
           >
             <span class="font-medium">{{ pos.instrumentId }}</span>
             <div class="flex items-center gap-2">
-              <span class="tabular-nums">{{ formatMoney(pos.marketValue) }}</span>
-              <span class="tabular-nums" :class="trendClass(pos.total?.percent)">
-                {{ formatPercent(pos.total?.percent) }}
+              <span class="tabular-nums">{{ formatMoney(pricedMoney(pos, pos.marketValue)) }}</span>
+              <span class="tabular-nums" :class="trendClass(pricedNumber(pos, pos.total.percent))">
+                {{ formatPercent(pricedNumber(pos, pos.total.percent)) }}
               </span>
             </div>
           </div>

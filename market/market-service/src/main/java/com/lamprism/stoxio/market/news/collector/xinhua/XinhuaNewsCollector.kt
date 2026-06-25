@@ -44,7 +44,7 @@ class XinhuaNewsCollector(
     private fun buildArticle(url: String, title: String, category: NewsCategory): MarketNews? {
         val content = client.fetchArticleContent(url)
         if (content.isNullOrEmpty()) {
-            logger.debug("Xinhua article content empty for {}", url)
+            logger.warn("Xinhua article content empty for {}", url)
             return null
         }
         return MarketNews(

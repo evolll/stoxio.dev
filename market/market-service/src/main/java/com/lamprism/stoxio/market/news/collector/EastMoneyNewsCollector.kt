@@ -110,12 +110,12 @@ class EastMoneyNewsCollector(
     private fun fetchFullContent(url: String, fallback: String): String? {
         val body = runCatching { client.fetchArticleContent(url) }
             .getOrElse { e ->
-                logger.warn("EastMoney article fetch failed for {}, content falls back to snippet: {}", url, e.message)
+                logger.warn("EastMoney article fetch failed for {}: {}, falls back to {}-char snippet", url, e.message, fallback.length)
                 return null
             }
         if (body.isNullOrEmpty()) {
             logger.warn(
-                "EastMoney article body unreadable for {}, content falls back to {}-char snippet",
+                "EastMoney article body unreadable for {} (no content after extraction), falls back to {}-char snippet",
                 url,
                 fallback.length,
             )

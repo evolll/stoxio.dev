@@ -7,6 +7,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 /**
  * REST client for the Yahoo Finance per-symbol headline RSS feed (feeds.finance.yahoo.com).
@@ -32,7 +33,7 @@ class YahooNewsClient(
             restClient.get()
                 .uri(uri)
                 .retrieve()
-                .body(String::class.java)
+                .body<String>()
         }.getOrNull() ?: return null
         return runCatching { Jsoup.parse(xml, FEED_URL, Parser.xmlParser()) }.getOrNull()
     }

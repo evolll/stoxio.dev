@@ -5,7 +5,7 @@
 port = 6900
 
 [logging]
-level = 'com.lamprism=debug'
+level = ['com.lamprism:debug', "org.apache.http:debug", "org.apache.http.wire:debug"]
 
 # -- Database --
 [database]
@@ -29,23 +29,18 @@ type = "secret"
 algorithm = "HmacSHA256"
 secret-key = "2NbdMtcOxNt9g7Wj0Tpy0ZpT1XsBpumAEtFJ8dqF64I="
 
-# -- Market collection --
-[market.collect]
-cron = "0 0 9 * * ?"
-
-# -- Market news --
-[market.news]
-collect-cron = "0 */30 * * * ?"
-categories = ["stock", "fund", "bond", "macro"]
-
-# -- Market macro --
-[market.macro]
-collect-cron = "0 0 6 * * ?"
-enabled-indicators = ["GDP", "CPI", "PPI", "PMI"]
-
 # -- AI Agent --
 [agent]
-provider = "deepseek"
-base-url = "https://api.deepseek.com/v1"
-api-key = "sk-"
-model-name = "deepseek-v4-flash"
+
+[market.http]
+#
+proxies = ["http://llqqzmkq:q7vlahetf2of@31.59.20.176:6754",
+    "http://llqqzmkq:q7vlahetf2of@31.56.127.193:7684",
+    "http://llqqzmkq:q7vlahetf2of@45.38.107.97:6014",
+    "http://llqqzmkq:q7vlahetf2of@38.154.203.95:5863",
+    "http://llqqzmkq:q7vlahetf2of@198.105.121.200:6462",
+    "http://llqqzmkq:q7vlahetf2of@64.137.96.74:6641",
+    "http://llqqzmkq:q7vlahetf2of@198.23.243.226:6361",
+    "http://llqqzmkq:q7vlahetf2of@38.154.185.97:6370",
+    "http://llqqzmkq:q7vlahetf2of@142.111.67.146:5611",
+    "http://llqqzmkq:q7vlahetf2of@191.96.254.138:6185"]

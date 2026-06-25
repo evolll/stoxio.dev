@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.agent.tools.portfolio
 
+import com.lamprism.stoxio.portfolio.PortfolioPositionPricingStatus
+
 /**
  * @author RollW
  */
@@ -8,6 +10,7 @@ data class HoldingBrief(
     val name: String,
     val quantity: Double,
     val costPrice: String,
+    val pricingStatus: PortfolioPositionPricingStatus,
     val currentPrice: String,
     val changePercent: Double,
     val profitLossPercent: Double,

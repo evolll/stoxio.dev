@@ -4,7 +4,6 @@ import com.lamprism.stoxio.agent.config.SystemPromptProvider
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
-import com.lamprism.stoxio.agent.runtime.AdvisorToolRegistry
 import dev.langchain4j.data.message.ChatMessage
 import dev.langchain4j.data.message.SystemMessage
 import dev.langchain4j.model.openai.OpenAiTokenCountEstimator
@@ -21,12 +20,10 @@ import org.springframework.stereotype.Component
 class ConversationContextUsageProvider(
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val systemPromptProvider: SystemPromptProvider,
-    private val toolRegistry: AdvisorToolRegistry,
     private val aiModelProvider: AiModelProvider,
 ) {
 
     private val estimators = ConcurrentHashMap<String, OpenAiTokenCountEstimator>()
-    private val toolSpecificationText = toolRegistry.specifications().joinToString("\n") { it.toString() }
 
     fun estimate(conversationId: String, tier: AiModelTier): Int? {
         val memoryMessages = chatMemoryStore.getProjectedMessages(conversationId)
@@ -35,28 +32,20 @@ class ConversationContextUsageProvider(
         }
         val messages = listOf(SystemMessage.from(systemPromptProvider.apply(conversationId))) + memoryMessages
         val modelName = aiModelProvider.resolve(tier)?.modelName ?: DEFAULT_ESTIMATOR_MODEL
-        return estimate(modelName, messages)
+        return estimate(modelName, messages) + TOOL_SPECIFICATION_TOKEN_BUFFER
     }
 
     private fun estimate(modelName: String, messages: List<ChatMessage>): Int {
         val estimator = estimator(modelName) ?: estimator(DEFAULT_ESTIMATOR_MODEL)
         if (estimator == null) {
-            return roughEstimate(messages) + roughEstimate(toolSpecificationText)
+            return roughEstimate(messages)
         }
         val messageTokens = runCatching { estimator.estimateTokenCountInMessages(messages) }
             .getOrNull()
         if (messageTokens == null) {
-            return roughEstimate(messages) + roughEstimate(toolSpecificationText)
+            return roughEstimate(messages)
         }
-        return messageTokens + estimateToolSpecificationTokens(estimator)
-    }
-
-    private fun estimateToolSpecificationTokens(estimator: OpenAiTokenCountEstimator): Int {
-        if (toolSpecificationText.isBlank()) {
-            return 0
-        }
-        return runCatching { estimator.estimateTokenCountInText(toolSpecificationText) }
-            .getOrDefault(roughEstimate(toolSpecificationText))
+        return messageTokens
     }
 
     private fun estimator(modelName: String): OpenAiTokenCountEstimator? =
@@ -76,5 +65,6 @@ class ConversationContextUsageProvider(
     companion object {
         private const val DEFAULT_ESTIMATOR_MODEL = "gpt-4o-mini"
         private const val CHARS_PER_TOKEN = 4
+        private const val TOOL_SPECIFICATION_TOKEN_BUFFER = 2_048
     }
 }

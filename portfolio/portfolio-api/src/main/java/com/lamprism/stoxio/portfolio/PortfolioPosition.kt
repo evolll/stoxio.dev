@@ -19,4 +19,5 @@ data class PortfolioPosition(
     val marketValue: Money,
     val today: ProfitLoss,
     val total: ProfitLoss,
+    val pricingStatus: PortfolioPositionPricingStatus,
 )

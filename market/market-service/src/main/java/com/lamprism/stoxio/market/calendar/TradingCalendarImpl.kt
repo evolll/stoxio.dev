@@ -3,14 +3,12 @@ package com.lamprism.stoxio.market.calendar
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.TradingCalendar
 import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import org.slf4j.LoggerFactory
-import org.springframework.context.annotation.Lazy
 import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
@@ -24,15 +22,15 @@ import tools.jackson.databind.ObjectMapper
  * inferred sessions are cached per region for a short window because the underlying bars only change
  * once a day, and resolving them hits the database or upstream.
  *
- * MarketQuery is injected lazily because it lives in the same module and the calendar is consulted
- * from the read path; the lazy proxy keeps bean wiring free of an initialization cycle.
+ * Overseas session inference is delegated to [TradingSessionSource], keeping the calendar policy
+ * separate from candle storage and collector fallback details.
  *
  * @author RollW
  */
 @Service
 class TradingCalendarImpl(
     private val objectMapper: ObjectMapper,
-    @field:Lazy private val marketQuery: MarketQuery,
+    private val tradingSessionSource: TradingSessionSource,
 ) : TradingCalendar {
 
     private val log = LoggerFactory.getLogger(TradingCalendarImpl::class.java)
@@ -77,8 +75,9 @@ class TradingCalendarImpl(
      */
     private fun loadInferredSessions(region: MarketRegion): List<LocalDate> {
         val repIndex = REPRESENTATIVE_INDEX[region] ?: return emptyList()
+        val id = InstrumentId.parse(repIndex)
         return runCatching {
-            marketQuery.dailyCandles(InstrumentId.parse(repIndex), INFERRED_LOOKBACK_BARS).map { it.date }
+            tradingSessionSource.recentSessions(id, INFERRED_LOOKBACK_BARS)
         }.getOrElse { cause ->
             log.warn("Failed to infer {} trading sessions from {}", region, repIndex, cause)
             emptyList()

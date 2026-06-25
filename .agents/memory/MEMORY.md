@@ -7,8 +7,8 @@
 | Code style & naming conventions | [code-style-conventions.md](code-style-conventions.md) |
 | Build & run setup | [build-setup.md](build-setup.md) |
 | Project structure & patterns | [project-structure.md](project-structure.md) |
-| Agent design (storage, SSE, tools) | [agent-design.md](agent-design.md) |
-| Chat directives & askUser (display widgets, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
+| Agent design (memory index, model catalog, scheduling, tools) | [agent-design.md](agent-design.md) |
+| Chat directives & askUser (inline fenced blocks, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
 | Market module capabilities | [market-module.md](market-module.md) |
 | Market HTTP client & malformed Content-Type guard | [market-http-client.md](market-http-client.md) |
 | Lampray framework patterns | [lampray-patterns.md](lampray-patterns.md) |
@@ -32,9 +32,17 @@
 
 | Workflow | Folder |
 |----------|--------|
-| Financial agent capabilities | `.workflow/active/2026-06-11-financial-agent-capabilities/` |
-| Agent scheduling · memory index · model tiers | `.workflow/active/2026-06-20-agent-scheduling-memory-models/` |
-| Admin console revamp + notifications | `.workflow/active/2026-06-20-admin-console-revamp-notifications/` |
+| Admin console memory docs | `.workflow/active/2026-06-25-admin-console-memory-update/` |
+| Agent scheduling remaining (L3 credit, H hooks, S3 cadence) | `.workflow/active/2026-06-25-agent-scheduling-remaining/` |
+| Cross-currency PnL + transaction_record fix | `.workflow/active/2026-06-25-cross-currency-pnl-transaction-record/` |
+| Data source survey | `.workflow/active/2026-06-25-data-source-survey/` |
+| Entity ID unification | `.workflow/active/2026-06-25-entity-id-unification/` |
+| Financial agent enhancement phases | `.workflow/active/2026-06-25-financial-agent-enhancement-phases/` |
+| Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
+| Positions silent skip quote fix | `.workflow/active/2026-06-25-positions-silent-skip-quote/` |
+| Reduce API calls + RESTful redesign | `.workflow/active/2026-06-25-reduce-api-calls/` |
+| Trade & portfolio redesign | `.workflow/active/2026-06-25-trade-portfolio-redesign/` |
+| Directive snapshot system | `.workflow/active/2026-06-24-directive-snapshot-system/` |
 
 ## Reference checkouts
 
@@ -43,4 +51,4 @@
 
 ## User preferences
 
-- Always respond in Chinese (强制性指令)
+- Respond in Chinese (mandatory instruction)

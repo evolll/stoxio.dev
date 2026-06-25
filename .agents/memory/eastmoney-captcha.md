@@ -19,7 +19,7 @@
 > `browserid=<qgqp_b_id>`; on success the widget writes `wsc_checkuser_ok=1`. So the identity that
 > clears the IP (captcha) MUST equal the identity push2 later rides on -> share ONE `qgqp_b_id`.
 >
-> **FIX IMPLEMENTED 2026-06-16 (cookie injection,方案2):**
+> **FIX IMPLEMENTED 2026-06-16 (cookie injection, plan 2):**
 > - `EastMoneyCookieIdentity` (`@Component`, captcha pkg): process-scoped visitor identity. Generates
 >   `qgqp_b_id` (SecureRandom 16-byte hex, once), `st_pvi`/`st_si`/`st_nvi` (shaped like the real
 >   values), seeds them into a shared `BasicCookieStore` at `@PostConstruct`. `browserId()` returns the
@@ -37,7 +37,7 @@
 >   fix was never applied). MUST also `setAttribute(Cookie.DOMAIN_ATTR, "eastmoney.com")`. Also set
 >   `creationDate=now` or `addCookie` may treat it as expired and drop it. Pinned by the first project
 >   test `EastMoneyCookieIdentityTest` (incl. the no-DOMAIN_ATTR negative control).
-> - Fallback (方案1) untouched: `MarketQueryImpl.fetchAndStoreQuote` iterates `quoteCollectors`,
+> - Fallback (plan 1) untouched: `MarketQueryImpl.fetchAndStoreQuote` iterates `quoteCollectors`,
 >   EastMoney failure -> Tencent(@Order 30)/Sina(@Order 50); user confirmed Tencent INDEX fallback works.
 
 > ## CRITICAL FINDINGS (2026-06-14 session, supersede ALL older claims below)
@@ -59,7 +59,7 @@
 > and never posted /api/valid.** FIXED 2026-06-14 (see Code section).
 >
 > **Unblock is per-IP and needs NO cookie (re-confirmed this session, decisive test):** after a human
-> drag, bare `curl` with NO cookie at all hit push2 `rc:0` (贵州茅台) 3× in a row. Disproved hypotheses,
+> drag, bare `curl` with NO cookie at all hit push2 `rc:0` (Kweichow Moutai) 3× in a row. Disproved hypotheses,
 > each by controlled experiment:
 > - ❌ TLS/JA3 fingerprint — curl_cffi with a perfect Chrome131 impersonation is STILL `closed abruptly`.
 > - ❌ missing browser context — at the same instant a HEADED real Chrome also got ERR_EMPTY_RESPONSE.
@@ -76,7 +76,7 @@
 > **Other confirmed facts:**
 > - push2 block ↔ homepage `slidervalid` popup are linked (appear/clear together).
 > - **DO NOT auto-retry/refresh aggressively** — the refresh button has its own rate limit; looping a
->   low-accuracy detector triggers a "刷新太多" lockout. Retry must be slow/capped/jittered.
+>   low-accuracy detector triggers a "too many refreshes" lockout. Retry must be slow/capped/jittered.
 > - CDP CAN drive the real homepage popup slider (trusted input), but the cheap/safe verification path
 >   is: let a human drag once, capture Titan Validate + /api/valid via `agent-browser network`/HAR.
 >

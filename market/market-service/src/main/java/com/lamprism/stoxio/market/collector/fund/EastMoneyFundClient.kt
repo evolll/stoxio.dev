@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.collector.fund
 import com.lamprism.stoxio.market.collector.RateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 /**
  * REST client for the EastMoney open-ended fund endpoints.
@@ -42,7 +43,7 @@ class EastMoneyFundClient(
             restClient.get()
                 .uri("$ESTIMATE_URL$code.js")
                 .retrieve()
-                .body(String::class.java) ?: ""
+                .body<String>() ?: ""
         }
 
     /**

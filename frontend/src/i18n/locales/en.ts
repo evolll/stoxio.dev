@@ -153,6 +153,7 @@ export default {
     shares: 'shares',
     avgCost: 'Avg',
     marketValue: 'Market value',
+    quoteUnavailable: 'Quote data is temporarily unavailable. The position is still recorded.',
     pnl: 'P/L',
     buy: 'Buy',
     sell: 'Sell',

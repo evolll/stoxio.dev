@@ -12,7 +12,6 @@ import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskReposito
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.context.annotation.Lazy as SpringLazy
 
 /**
  * Fires a single scheduled task: claims it, runs its action, then settles its next state. The one
@@ -30,7 +29,6 @@ import org.springframework.context.annotation.Lazy as SpringLazy
 class TaskExecutor(
     private val repository: ScheduledAgentTaskRepository,
     private val scheduleCalculator: TaskScheduleCalculator,
-    @param:SpringLazy
     private val conversationHistory: ConversationHistory,
     private val notifier: TaskNotifier,
     private val agentRunner: TaskAgentRunner,

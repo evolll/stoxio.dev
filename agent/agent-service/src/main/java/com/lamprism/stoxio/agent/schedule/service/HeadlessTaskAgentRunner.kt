@@ -12,7 +12,6 @@ import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.service.RuntimeModelContextRenderer
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.context.annotation.Lazy as SpringLazy
 import org.springframework.stereotype.Service
 
 /**
@@ -32,7 +31,7 @@ import org.springframework.stereotype.Service
 @Service
 class HeadlessTaskAgentRunner(
     @param:Qualifier("headlessAdvisors") private val advisors: Map<AiModelTier, InvestmentAdvisor>,
-    @param:SpringLazy private val conversationHistory: ConversationHistory,
+    private val conversationHistory: ConversationHistory,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
 ) : TaskAgentRunner {

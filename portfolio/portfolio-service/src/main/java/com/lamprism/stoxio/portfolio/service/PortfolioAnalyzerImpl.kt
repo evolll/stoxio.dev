@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.PortfolioCalendarEntry
 import com.lamprism.stoxio.portfolio.PortfolioPosition
+import com.lamprism.stoxio.portfolio.PortfolioPositionPricingStatus
 import com.lamprism.stoxio.portfolio.PortfolioSummary
 import com.lamprism.stoxio.portfolio.ProfitLoss
 import com.lamprism.stoxio.portfolio.persistence.DailyPnlRepository
@@ -44,7 +45,7 @@ class PortfolioAnalyzerImpl(
             .groupBy { it.instrumentId }
             .mapNotNull { (canonical, lots) ->
                 val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return@mapNotNull null
-                val quote = marketQuery.latestQuote(id) ?: return@mapNotNull null
+                val quote = marketQuery.latestQuote(id)
 
                 val quantity = lots.sumOf { it.quantity }
                 if (quantity.signum() == 0) {
@@ -54,9 +55,29 @@ class PortfolioAnalyzerImpl(
                     acc.add(lot.quantity.multiply(lot.costPrice))
                 }
                 val cost = weightedCostNumerator.divide(quantity, CALC_SCALE, RoundingMode.HALF_UP)
+                val nativeCurrency = quote?.last?.currency?.uppercase() ?: lots.first().currency.uppercase()
+
+                if (quote == null) {
+                    return@mapNotNull PortfolioPosition(
+                        instrumentId = id,
+                        name = marketQuery.instrumentName(id) ?: canonical,
+                        quantity = quantity,
+                        costPrice = Money.of(cost, nativeCurrency),
+                        lastPrice = Money.of(BigDecimal.ZERO, nativeCurrency),
+                        marketValue = Money.of(BigDecimal.ZERO, target),
+                        today = ProfitLoss(
+                            profitLoss = Money.of(BigDecimal.ZERO, target),
+                            percent = 0.0,
+                        ),
+                        total = ProfitLoss(
+                            profitLoss = Money.of(BigDecimal.ZERO, target),
+                            percent = 0.0,
+                        ),
+                        pricingStatus = PortfolioPositionPricingStatus.QUOTE_UNAVAILABLE,
+                    )
+                }
 
                 val lastPrice = quote.last.amount
-                val nativeCurrency = quote.last.currency.uppercase()
                 val nativeMarketValue = quantity.multiply(lastPrice)
 
                 // Total P/L: current value vs cost basis
@@ -99,6 +120,7 @@ class PortfolioAnalyzerImpl(
                         profitLoss = Money.of(convertedTotalPl, target),
                         percent = totalPercent,
                     ),
+                    pricingStatus = PortfolioPositionPricingStatus.PRICED,
                 )
             }
     }
@@ -106,9 +128,10 @@ class PortfolioAnalyzerImpl(
     override fun summary(userId: Long, displayCurrency: String): PortfolioSummary {
         val target = displayCurrency.uppercase()
         val all = positions(userId, target)
-        val totalValue = all.sumOf { it.marketValue.amount }
-        val totalPl = all.sumOf { it.total.profitLoss.amount }
-        val todayPl = all.sumOf { it.today.profitLoss.amount }
+        val priced = all.filter { it.pricingStatus == PortfolioPositionPricingStatus.PRICED }
+        val totalValue = priced.sumOf { it.marketValue.amount }
+        val totalPl = priced.sumOf { it.total.profitLoss.amount }
+        val todayPl = priced.sumOf { it.today.profitLoss.amount }
         val totalCost = totalValue.subtract(totalPl)
 
         val totalPercent = if (totalCost.compareTo(BigDecimal.ZERO) == 0) {

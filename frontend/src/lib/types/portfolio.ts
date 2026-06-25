@@ -5,6 +5,8 @@ export interface ProfitLoss {
   percent: number
 }
 
+export type PositionPricingStatus = 'PRICED' | 'QUOTE_UNAVAILABLE'
+
 export interface Position {
   instrumentId: string
   name: string
@@ -14,6 +16,7 @@ export interface Position {
   marketValue: Money
   today: ProfitLoss
   total: ProfitLoss
+  pricingStatus: PositionPricingStatus
 }
 
 export interface PortfolioSummary {

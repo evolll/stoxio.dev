@@ -1,7 +1,5 @@
 /*
- * Copyright (C) 2024-2026 Lamprism
- *
- * Global exception handler. Translates uncaught failures into the unified response envelope.
+ * Copyright (C) 2026-present Lamprism
  */
 
 package com.lamprism.stoxio.server.web.controller;

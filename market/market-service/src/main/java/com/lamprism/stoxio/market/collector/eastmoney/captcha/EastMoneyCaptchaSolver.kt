@@ -362,7 +362,7 @@ class EastMoneyCaptchaSolver(
          * submissions degrades the IP's standing (a later RC:0 may then NOT unblock) and risks a
          * "too many tries" lockout. Better to give up and let the source fall back than to hammer.
          */
-        private const val DEFAULT_MAX_ATTEMPTS = 2
+        private const val DEFAULT_MAX_ATTEMPTS = 5
 
         /**
          * Long, jittered pause between the few attempts so the access pattern resembles a person

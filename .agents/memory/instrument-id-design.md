@@ -1,6 +1,6 @@
 ---
 name: instrument-id-design
-description: Unified financial identifier design (TYPE.code) and Money type decisions
+description: Unified financial identifier design (TYPE.REGION.code), Money type decisions, and entity ID unification pattern
 metadata:
   type: project
 ---
@@ -17,11 +17,10 @@ metadata:
 - `Instrument.code` — bare market code (e.g. `600519`, `AAPL`, `00700`)
 - `Instrument.type` — `InstrumentType` enum (STOCK, INDEX, FUND, ETF, BOND, FUTURES, CURRENCY, CRYPTO)
 - `Instrument.region` — `Region` enum (CN, US, HK, GLOBAL)
-- `Instrument.currency` — computed property via `InstrumentCurrency.of(type, region)`, NOT stored as a DB column (2026-06-18)
+- `Instrument.currency` — computed property via `InstrumentCurrency.of(type, region)`, NOT stored as a DB column
 - NO `symbol` field (renamed to `code`), NO `market` field (use `type` + `region` instead)
 - `InstrumentView` returns `{ id, code, name, type, currency }` (currency is always non-null, derived)
-- `InstrumentCurrency` lives in market-api (moved from market-service/collector on 2026-06-18) so the
-  domain model can compute currency without a DB lookup
+- `InstrumentCurrency` lives in market-api (moved from market-service/collector) so the domain model can compute currency without a DB lookup
 
 **Agent tool parameters:**
 - Single `instrumentId` parameter (canonical id) for all market tools (quote, dailyCloses, etc.)
@@ -60,3 +59,37 @@ metadata:
 - Controller/tool layer calls `exchangeRateProvider.convert()` before building views
 - Portfolio uses `exchangeRateProvider.sum()` for multi-position aggregation
 - A lot is stored in the instrument's native currency; input currency converted at buy-date rate
+
+## Entity ID Unification Pattern (established 2026-06-20, cross-project)
+
+All JPA entities follow one of three patterns:
+
+### 1. External entities (API returns their ID)
+`Long auto-increment PK (id)` + `ULID resourceId` (unique index, used for external references)
+
+Examples: `ConversationEntity`, `ChatMessageEntity`, `TransactionRecordEntity`, `ScheduledAgentTaskEntity`, `MarketNewsEntity`, `AiModelEntity`, `AnnouncementEntity`, `UserNotificationEntity`
+
+### 2. Internal entities (API never returns their ID)
+Single `Long auto-increment PK (id)`
+
+Examples: `UserPreferenceEntity`, `BoardMembershipEntity`, `BoardDailyEntity`, `QuoteEntity`, `CandleEntity`, `FundHoldingEntity`, `MarketNewsSymbolEntity`, `MacroDataEntity`, `DailyPnlEntity`, `AnnouncementReadEntity`
+
+### 3. Business-key PK entities (not auto-increment)
+Business identifier as PK, single column. Neither ULID nor auto-increment Long.
+
+Examples: `BoardEntity` (business key), `SystemConfigEntity` (config key), `InstrumentEntity` (code), `InvitationCodeEntity` (code), `RegisterTokenEntity` (token)
+
+### Cross-entity references
+When Entity A references Entity B, use B's `resourceId` (ULID string), NOT B's auto-increment Long PK. This guarantees stable references across sharding and migration.
+
+Example: `ChatMessageEntity.conversationId` references `ConversationEntity.resourceId`, not `ConversationEntity.id`.
+
+### Migrated entities (from single-ULID PK to dual-id)
+- `HoldingEntity` — PK String→Long, ULID removed (internal only)
+- `WatchlistItemEntity` — PK String→Long, ULID removed (internal only)
+- `ConversationSummaryEntity` — PK String→Long, ULID removed (internal only)
+- `TransactionRecordEntity` — PK String→Long, new `resourceId` ULID column
+- `ConversationEntity` — PK String→Long, new `resourceId` ULID column
+- `ChatMessageEntity` — PK String→Long, new `resourceId` ULID column; `conversation_id` kept as String (stores resourceId reference)
+- `ScheduledAgentTaskEntity` — PK String→Long, new `resourceId` ULID column
+- `MarketNewsEntity` — existing `resource_id` → unique index, new auto-increment `id` column

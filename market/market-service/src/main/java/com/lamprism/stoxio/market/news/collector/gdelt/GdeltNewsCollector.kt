@@ -124,7 +124,7 @@ class GdeltNewsCollector(
     private fun enrichContent(news: MarketNews): MarketNews {
         val url = news.url ?: return news
         val fullContent = runCatching { client.fetchArticleContent(url) }
-            .onFailure { e -> logger.debug("GDELT article fetch failed for {}: {}", url, e.message) }
+            .onFailure { e -> logger.warn("GDELT article fetch failed for {}: {}", url, e.message) }
             .getOrNull()
         if (fullContent.isNullOrEmpty()) {
             return news

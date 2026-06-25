@@ -153,6 +153,7 @@ export default {
     shares: '股',
     avgCost: '成本',
     marketValue: '市值',
+    quoteUnavailable: '行情数据暂不可用，持仓仍已记录。',
     pnl: '盈亏',
     buy: '买入',
     sell: '卖出',

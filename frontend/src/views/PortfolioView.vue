@@ -17,6 +17,7 @@ import type {
     WatchlistItem
 } from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
@@ -300,13 +301,13 @@ onMounted(load)
                 :key="pos.instrumentId"
                 :instrument-id="pos.instrumentId"
                 :name="pos.name"
-                :price="pos.lastPrice"
-                :change-percent="pos.today?.percent"
+                :price="pricedMoney(pos, pos.lastPrice)"
+                :change-percent="pricedNumber(pos, pos.today.percent)"
                 :candles="positionCandles.get(pos.instrumentId)"
                 :quantity="pos.quantity"
-                :market-value="pos.marketValue"
-                :profit-loss="pos.total?.profitLoss"
-                :profit-loss-percent="pos.total?.percent"
+                :market-value="pricedMoney(pos, pos.marketValue)"
+                :profit-loss="pricedMoney(pos, pos.total.profitLoss)"
+                :profit-loss-percent="pricedNumber(pos, pos.total.percent)"
                 :pnl-mode="pnlMode"
                 @click="openSymbol(pos.instrumentId)"
               />

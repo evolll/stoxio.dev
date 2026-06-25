@@ -1,38 +1,71 @@
 # Market Module Capabilities
 
 ## Instrument types
-`STOCK_CN`, `STOCK_US`, `STOCK_HK`, `FUND`, `ETF`, `INDEX`, `BOND`, `FUTURES`, `CURRENCY`, `CRYPTO`
+`STOCK`, `FUND`, `ETF`, `INDEX`, `BOND`, `FUTURES`, `CURRENCY`, `CRYPTO`
 
 ## Unified instrument model
-`Instrument(symbol, name, type, market?, currency?, meta)` — flat model, type-specific metadata in `meta` map.
+`Instrument(id, code, name, type, region, currency?)` — canonical `TYPE.REGION.code` computed id. Currency derived from `type + region` via `InstrumentCurrency.of()` — NOT stored in DB.
 
 ## Unified quote model
 `Quote(symbol, name, last, changePercent, timestamp, open?, high?, low?, volume?)` — optional fields null for types where not applicable.
 
-## Collectors
-- `EastMoneyStockCollector` — A-share (Shanghai/Shenzhen prefix routing)
-- `EastMoneyUsStockCollector` — US stocks (NASDAQ 105 / NYSE 106 / AMEX 107 lookup)
-- `EastMoneyIndexCollector` — A-share indices (000xxx -> Shanghai, 399xxx -> Shenzhen)
-- `EastMoneyBondCollector` — Exchange-traded bonds
-- `EastMoneyFundCollector` — Open-ended funds (JSONP endpoint, no OHLCV)
-- `EastMoneyInstrumentDiscovery` — Browse upstream via clist/get API, 1-hour cache per type
+## Collectors (multi-source, fallback chain)
+
+**Primary source — EastMoney:**
+- `EastMoneyMarketCollector` — unified collector for STOCK/INDEX/ETF/BOND (replaces old separate collectors)
+- `EastMoneyFundCollector` — FUND quotes via JSONP net-value estimate endpoint (no OHLCV)
+- `EastMoneyInstrumentDiscovery` — browse upstream via clist/get API, 1-hour cache per type, search with pagination
+
+**Fallback sources (ordered by @Order):**
+- `TencentMarketCollector` — STOCK/INDEX/ETF quote (qt.gtimg.cn GBK protocol)
+- `SinaMarketCollector` — STOCK/INDEX/ETF/FUTURES quote + kline, A-share history kline with adjust factors
+- `EastMoneyFundCollector` — FUND quotes only
+
+**Overseas sources (since 2026-06-14):**
+- `YahooMarketCollector` — US stock/crypto quote + candles (keyless chart API), no INDEX
+- `FinnHubMarketCollector` — STOCK_US quote only (candle API turned premium)
+- `StooqMarketCollector` — US daily candles fallback
+- `CoinGeckoMarketCollector` — CRYPTO quotes + candles
+
+**Macro / News:**
 - `EastMoneyMacroCollector` — GDP/CPI/PPI/PMI/M2/LPR via datacenter API
+- `FREDMacroCollector` — US macro data (since 2026-06-14)
+- Multiple news collectors: EastMoney, FinnHub, Google News, Yahoo, SEC EDGAR, GDELT, CNBC/MarketWatch/Nasdaq RSS
+
+## CollectorRegistry
+Routes `quoteCollectors(type, region)`, `candleCollectors(type, region)`, `newsCollectors()`. Returns ordered list; caller iterates with fallback on failure. `@Order` annotation controls priority.
+
+`SourceHealthMonitor` — circuit breaker per collector: 3 consecutive failures marks source unavailable, auto-recovers after 5 min cool-down.
 
 ## Scheduler
-`MarketCollectScheduler` reads from instrument table (user-selected watchlist). No hardcoded symbols. Cron from `market.collect.cron` config.
+
+`MarketCollectScheduler` reads from instrument table (only `watched=true` instruments). `IsolatedCollection` abstraction per collection task. Cron from `market.collect.cron` config.
+
+`@EnableScheduling` added (was missing — collectors had never actually run before).
 
 ## Candle periods
-`CandlePeriod` enum: MIN_1, MIN_5, MIN_15, MIN_30, MIN_60, DAILY, WEEKLY, MONTHLY. Maps to EastMoney `klt` parameter.
+`CandlePeriod` enum: MIN_1, MIN_5, MIN_15, MIN_30, MIN_60, DAILY, WEEKLY, MONTHLY. Maps to source-specific parameters.
 
-## REST endpoints
-- `GET /market/quote/{symbol}` — latest quote
-- `GET /market/candles/{symbol}?limit=30` — daily candles
-- `GET /market/instruments/search?keyword=&type=&limit=` — browse upstream
-- `GET /market/instruments` — list watched instruments
-- `POST /market/instruments` — add to watchlist
-- `DELETE /market/instruments/{symbol}` — remove from watchlist
-- `GET /macro/indicator/{indicator}` — latest macro value
-- `GET /macro/indicator/{indicator}/history` — macro history
+## REST endpoints (current — being redesigned, see reduce-api-calls workflow)
+
+Current paths — instrument-related:
+- `GET /market/instruments/{id}` — instrument detail
+- `GET /market/quote/{id}` — latest quote
+- `GET /market/candles/{id}?limit=30` — daily candles
+- `GET /market/instruments/search` — browse upstream
+- `GET /market/instruments/{id}/boards` — board classification
+- `GET /market/fund/{id}/holdings` — fund holdings
+- `GET /market/fund/{id}/valuation` — fund NAV history
+- `GET /market/calendar/{id}` — trading calendar for instrument
+- `GET /market/trading-day` — global trading day check
+- `GET /market/boards/ranking` — board ranking
+- `GET /market/boards/{boardId}/daily` — board daily data
+- `GET /market/boards/{boardId}/members` — board members
+
+Current paths — macro:
+- `GET /macro/{region}/latest` — latest macro value
+- `GET /macro/{region}/indicator/{indicator}` — macro indicator
+- `GET /macro/{region}/indicator/{indicator}/history` — macro history
 
 ## Config
 - `market.collect.cron` (default `0 0 9 * * ?`)
@@ -40,3 +73,13 @@
 - `market.macro.enabled-indicators` (default all 6)
 - `market.news.collect.cron` (default `0 */30 * * * ?`)
 - `market.news.categories` (default all 7)
+- `market.source.*` — per-source API keys (empty → auto-disable)
+- `market.social.collect.cron` / `market.social.platforms` — social sources (deferred)
+
+## Dual-id entity pattern
+
+All market entities use the project-wide dual-id convention:
+- Internal entities: single `Long PK (id)`
+- External-facing entities: `Long PK (id)` + `resourceId` (ULID, unique index)
+- Cross-entity references use `resourceId` (ULID string), not Long FK
+- See `instrument-id-design.md` for full design

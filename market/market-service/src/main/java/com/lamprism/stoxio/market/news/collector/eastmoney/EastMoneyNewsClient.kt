@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.news.collector.eastmoney
 
 import org.jsoup.Jsoup
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import tools.jackson.databind.ObjectMapper
@@ -102,7 +103,11 @@ class EastMoneyNewsClient(
      * changes its markup, instead of silently falling back to the summary.
      */
     private fun extractContent(html: String, baseUri: String): String? {
-        val document = runCatching { Jsoup.parse(html, baseUri) }.getOrNull() ?: return null
+        val document = runCatching { Jsoup.parse(html, baseUri) }.getOrNull()
+        if (document == null) {
+            logger.debug("EastMoney article HTML parse failed for {}", baseUri)
+            return null
+        }
         for (selector in CONTENT_SELECTORS) {
             val body = document.selectFirst(selector) ?: continue
             body.select(NOISE_SELECTOR).forEach { node ->
@@ -113,10 +118,12 @@ class EastMoneyNewsClient(
                 return markdown
             }
         }
+        logger.debug("EastMoney article body extraction: no selector matched for {} (tried {} selectors)", baseUri, CONTENT_SELECTORS.size)
         return null
     }
 
     companion object {
+        private val logger = LoggerFactory.getLogger(EastMoneyNewsClient::class.java)
         private const val SEARCH_URL = "https://search-api-web.eastmoney.com/search/jsonp"
         private const val CALLBACK = "jQuery123"
 

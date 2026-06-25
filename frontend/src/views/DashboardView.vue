@@ -7,6 +7,7 @@ import {MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {MacroDataPoint, NewsItem, PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
 import {Button} from '@/components/ui/button'
@@ -179,13 +180,13 @@ onMounted(load)
                       </TableCell>
                       <TableCell class="text-right tabular-nums">{{ formatNumber(pos.quantity, 0) }}</TableCell>
                       <TableCell class="text-right tabular-nums">{{ formatMoney(pos.costPrice) }}</TableCell>
-                      <TableCell class="text-right tabular-nums">{{ formatMoney(pos.lastPrice) }}</TableCell>
-                      <TableCell class="text-right tabular-nums">{{ formatMoney(pos.marketValue) }}</TableCell>
-                      <TableCell class="text-right tabular-nums" :class="trendClass(pos.total?.profitLoss)">
-                        {{ formatSignedMoney(pos.total?.profitLoss) }}
+                      <TableCell class="text-right tabular-nums">{{ formatMoney(pricedMoney(pos, pos.lastPrice)) }}</TableCell>
+                      <TableCell class="text-right tabular-nums">{{ formatMoney(pricedMoney(pos, pos.marketValue)) }}</TableCell>
+                      <TableCell class="text-right tabular-nums" :class="trendClass(pricedMoney(pos, pos.total.profitLoss))">
+                        {{ formatSignedMoney(pricedMoney(pos, pos.total.profitLoss)) }}
                       </TableCell>
-                      <TableCell class="text-right tabular-nums" :class="trendClass(pos.total?.percent)">
-                        {{ formatPercent(pos.total?.percent) }}
+                      <TableCell class="text-right tabular-nums" :class="trendClass(pricedNumber(pos, pos.total.percent))">
+                        {{ formatPercent(pricedNumber(pos, pos.total.percent)) }}
                       </TableCell>
                     </TableRow>
                     <TableRow v-if="!positions.length">

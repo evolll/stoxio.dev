@@ -50,7 +50,7 @@ class PeopleNewsCollector(
     private fun buildArticle(url: String, title: String, category: NewsCategory): MarketNews? {
         val content = client.fetchArticleContent(url)
         if (content.isNullOrEmpty()) {
-            logger.debug("People.cn article content empty for {}", url)
+            logger.warn("People.cn article content empty for {}", url)
             return null
         }
         return MarketNews(

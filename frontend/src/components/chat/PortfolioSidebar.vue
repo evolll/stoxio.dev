@@ -5,6 +5,7 @@ import {RouterLink} from 'vue-router'
 import {marketApi, portfolioApi} from '@/lib/services'
 import type {PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
 import StockListItem from '@/components/StockListItem.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
@@ -108,12 +109,12 @@ onActivated(loadContext)
               :key="pos.instrumentId"
               :instrument-id="pos.instrumentId"
               :name="pos.name"
-              :price="pos.lastPrice"
-              :change-percent="pos.today?.percent"
+              :price="pricedMoney(pos, pos.lastPrice)"
+              :change-percent="pricedNumber(pos, pos.today.percent)"
               :quantity="pos.quantity"
-              :market-value="pos.marketValue"
-              :profit-loss="pos.total?.profitLoss"
-              :profit-loss-percent="pos.total?.percent"
+              :market-value="pricedMoney(pos, pos.marketValue)"
+              :profit-loss="pricedMoney(pos, pos.total.profitLoss)"
+              :profit-loss-percent="pricedNumber(pos, pos.total.percent)"
               compact
               :to="{ name: 'instrument', params: { instrumentId: pos.instrumentId } }"
             />

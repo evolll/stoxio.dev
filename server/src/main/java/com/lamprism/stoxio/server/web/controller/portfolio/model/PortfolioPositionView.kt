@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.web.controller.portfolio.model
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.portfolio.PortfolioPosition
+import com.lamprism.stoxio.portfolio.PortfolioPositionPricingStatus
 import com.lamprism.stoxio.portfolio.ProfitLoss
 import java.math.BigDecimal
 
@@ -17,6 +18,7 @@ data class PortfolioPositionView(
     val marketValue: Money,
     val today: ProfitLoss,
     val total: ProfitLoss,
+    val pricingStatus: PortfolioPositionPricingStatus,
 ) {
     companion object {
 
@@ -30,6 +32,7 @@ data class PortfolioPositionView(
             marketValue = position.marketValue,
             today = position.today,
             total = position.total,
+            pricingStatus = position.pricingStatus,
         )
     }
 }

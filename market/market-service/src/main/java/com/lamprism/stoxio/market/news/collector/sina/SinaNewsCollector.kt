@@ -48,7 +48,7 @@ class SinaNewsCollector(
     private fun enrichContent(news: MarketNews): MarketNews {
         val url = news.url ?: return news
         val fullContent = runCatching { client.fetchArticleContent(url) }
-            .onFailure { e -> logger.debug("Sina article fetch failed for {}: {}", url, e.message) }
+            .onFailure { e -> logger.warn("Sina article fetch failed for {}: {}", url, e.message) }
             .getOrNull()
         if (fullContent.isNullOrEmpty()) {
             return news

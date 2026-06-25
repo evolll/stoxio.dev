@@ -3,16 +3,18 @@
 import {computed, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
-import {Star} from 'lucide-vue-next'
+import {Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {BoardItem, CalendarPoint, Candle, FundHolding, FundValuation, Instrument, NewsItem, Position, Quote} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
 import TradeDialog from '@/components/TradeDialog.vue'
 import {Button} from '@/components/ui/button'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {
     Dialog,
     DialogContent,
@@ -172,7 +174,7 @@ const latestCandle = computed(() => candles.value.length ? candles.value[candles
 // Native currency of the quote/candles (defaults to USD when unknown).
 const quoteCurrency = computed(() => quote.value?.last?.currency ?? 'USD')
 const positionCurrency = computed(
-  () => position.value?.lastPrice?.currency ?? quoteCurrency.value,
+  () => position.value?.lastPrice.currency ?? position.value?.costPrice.currency ?? quoteCurrency.value,
 )
 
 watch(() => props.instrumentId, load)
@@ -240,17 +242,29 @@ onMounted(load)
                   </span>
                 </div>
                 <div class="flex items-baseline justify-between">
-                  <span class="text-sm text-muted-foreground">{{ t('instrument.marketValue') }}</span>
-                  <span class="text-sm font-semibold tabular-nums text-foreground">{{ formatMoney(position.marketValue, positionCurrency) }}</span>
+                  <span class="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                    {{ t('instrument.marketValue') }}
+                    <Tooltip v-if="position.pricingStatus === 'QUOTE_UNAVAILABLE'">
+                      <TooltipTrigger as-child>
+                        <button type="button" class="inline-flex text-muted-foreground hover:text-foreground" :aria-label="t('instrument.quoteUnavailable')">
+                          <Info class="size-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{{ t('instrument.quoteUnavailable') }}</TooltipContent>
+                    </Tooltip>
+                  </span>
+                  <span class="text-sm font-semibold tabular-nums text-foreground">
+                    {{ formatMoney(pricedMoney(position, position.marketValue), positionCurrency) }}
+                  </span>
                 </div>
                 <div class="flex items-baseline justify-between">
                   <span class="text-sm text-muted-foreground">{{ t('instrument.pnl') }}</span>
                   <div class="flex items-baseline gap-2">
-                    <span class="text-sm font-semibold tabular-nums" :class="trendClass(position.total?.profitLoss)">
-                      {{ formatSignedMoney(position.total?.profitLoss, positionCurrency) }}
+                    <span class="text-sm font-semibold tabular-nums" :class="trendClass(pricedMoney(position, position.total.profitLoss))">
+                      {{ formatSignedMoney(pricedMoney(position, position.total.profitLoss), positionCurrency) }}
                     </span>
-                    <span class="text-sm tabular-nums" :class="trendClass(position.total?.percent)">
-                      {{ formatPercent(position.total?.percent) }}
+                    <span class="text-sm tabular-nums" :class="trendClass(pricedNumber(position, position.total.percent))">
+                      {{ formatPercent(pricedNumber(position, position.total.percent)) }}
                     </span>
                   </div>
                 </div>
