@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.portfolio.Holding
+import com.lamprism.stoxio.portfolio.holding.Holding
 import java.math.BigDecimal
 import java.time.LocalDate
 

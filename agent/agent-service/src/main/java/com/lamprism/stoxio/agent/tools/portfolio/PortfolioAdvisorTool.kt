@@ -3,7 +3,7 @@ package com.lamprism.stoxio.agent.tools.portfolio
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolCallResult
-import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.user.UserPreferenceProvider
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId

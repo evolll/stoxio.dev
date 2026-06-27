@@ -3,9 +3,9 @@ package com.lamprism.stoxio.server.web.controller.admin
 import com.lamprism.stoxio.agent.history.AgentAdminQuery
 import com.lamprism.stoxio.agent.memory.UserMemoryProvider
 import com.lamprism.stoxio.common.http.HttpResponse
-import com.lamprism.stoxio.portfolio.HoldingProvider
-import com.lamprism.stoxio.portfolio.PortfolioWatchlistProvider
-import com.lamprism.stoxio.portfolio.TransactionProvider
+import com.lamprism.stoxio.portfolio.holding.HoldingProvider
+import com.lamprism.stoxio.portfolio.transaction.TransactionProvider
+import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.HoldingView

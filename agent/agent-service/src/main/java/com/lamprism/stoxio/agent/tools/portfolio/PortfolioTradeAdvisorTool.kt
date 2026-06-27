@@ -4,9 +4,11 @@ import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.HoldingProvider
+import com.lamprism.stoxio.market.InstrumentCurrency
+import com.lamprism.stoxio.portfolio.holding.HoldingProvider
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId
@@ -33,8 +35,12 @@ class PortfolioTradeAdvisorTool(
         ) instrumentId: String,
         @P(
             name = "amount",
-            description = "Signed money amount in the instrument's native currency. Positive = buy, negative = sell.",
+            description = "Signed money amount. Positive = buy, negative = sell.",
         ) amount: Double,
+        @P(
+            name = "currency",
+            description = "Currency code for the signed money amount, e.g. CNY, USD, HKD. Leave empty to use the instrument's native currency.",
+        ) currency: String?,
         @P(
             name = "tradeTime",
             description = "Trade time in yyyy-MM-dd format, optionally with time HH:mm:ss"
@@ -57,7 +63,7 @@ class PortfolioTradeAdvisorTool(
             val affected = holdingProvider.trade(
                 userId,
                 id,
-                BigDecimal.valueOf(amount),
+                Money.of(BigDecimal.valueOf(amount), currencyOf(id, currency)),
                 instant,
             )
             val first = affected.firstOrNull()
@@ -73,5 +79,9 @@ class PortfolioTradeAdvisorTool(
         } catch (e: StoxioException) {
             ToolCallResult.fail(e.message ?: "Trade failed. Check the instrument id and amount.")
         }
+    }
+
+    private fun currencyOf(id: InstrumentId, currency: String?): String {
+        return currency?.takeIf { it.isNotBlank() } ?: InstrumentCurrency.of(id.type, id.region)
     }
 }

@@ -440,6 +440,7 @@ interface HoldingProvider {
 - Positions/summary continue reading from `holding` → unchanged
 - Historical trade records read from `trade WHERE status = 'SETTLED'` (replaces `transaction_record`)
 - PnL calculation now considers `fee` (read from trade.fee_detail)
+- Calendar output should expose native currency breakdown and FX projection status so the frontend can show partial/missing FX data instead of silently hiding it
 
 ### DailyPnlBackfiller Changes
 
@@ -594,6 +595,9 @@ FROM transaction_record;
 - [ ] CashFlowProvider: deposit/withdraw/list
 - [ ] Total investment calculation: SUM(deposits) - SUM(withdrawals)
 - [ ] PnL display integration
+  - [ ] Calendar API returns native breakdown by currency
+  - [ ] Calendar API returns FX conversion status (`CONVERTED` / `SAME_CURRENCY` / `PARTIAL` / `MISSING_RATE`)
+  - [ ] Frontend displays partial/missing FX warning for calendar entries
 
 ### Phase 3 (corporate actions)
 

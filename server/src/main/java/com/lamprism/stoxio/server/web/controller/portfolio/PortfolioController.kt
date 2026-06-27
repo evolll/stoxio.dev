@@ -3,11 +3,10 @@ package com.lamprism.stoxio.server.web.controller.portfolio
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
-import com.lamprism.stoxio.portfolio.HoldingProvider
-import com.lamprism.stoxio.portfolio.PortfolioAnalyzer
-import com.lamprism.stoxio.portfolio.PortfolioWatchlistProvider
-import com.lamprism.stoxio.portfolio.WatchlistItem
-import com.lamprism.stoxio.portfolio.service.DailyPnlBackfiller
+import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.holding.HoldingProvider
+import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
+import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingView
@@ -40,7 +39,6 @@ class PortfolioController(
     private val holdingProvider: HoldingProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
-    private val dailyPnlBackfiller: DailyPnlBackfiller,
     private val marketQuery: MarketQuery,
 ) {
 
@@ -109,12 +107,10 @@ class PortfolioController(
         val affected = holdingProvider.trade(
             user.userId,
             id,
-            request.amount,
+            request.money(),
             request.buyTime ?: OffsetDateTime.now(),
-            request.currency,
             request.manualPrice,
         )
-        dailyPnlBackfiller.backfill(user.userId)
         return HttpResponse.success(affected.map { HoldingView.from(it) })
     }
 

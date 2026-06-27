@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.portfolio.WatchlistItem
+import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import java.time.Instant
 
 /**

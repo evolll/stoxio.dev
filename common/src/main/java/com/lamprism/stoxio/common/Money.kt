@@ -9,7 +9,7 @@ import java.math.RoundingMode
  *
  * @author RollW
  */
-data class Money(
+class Money private constructor(
     val amount: BigDecimal,
     val currency: String,
 ) {
@@ -45,12 +45,42 @@ data class Money(
     fun setScale(scale: Int): Money =
         Money(amount.setScale(scale, RoundingMode.HALF_UP), currency)
 
+    fun toMultiCurrencyMoney(): MultiCurrencyMoney = MultiCurrencyMoney.of(this)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) {
+            return true
+        }
+        if (other !is Money) {
+            return false
+        }
+        return amount == other.amount && currency == other.currency
+    }
+
+    override fun hashCode(): Int {
+        var result = amount.hashCode()
+        result = 31 * result + currency.hashCode()
+        return result
+    }
+
+    override fun toString(): String {
+        return "Money(amount=$amount, currency=$currency)"
+    }
+
     companion object {
 
-        fun of(amount: BigDecimal, currency: String): Money = Money(amount, currency)
+        fun of(amount: BigDecimal, currency: String): Money = Money(amount, normalizeCurrency(currency))
 
-        fun of(amount: Double, currency: String): Money = Money(BigDecimal.valueOf(amount), currency)
+        fun of(amount: Double, currency: String): Money = Money(BigDecimal.valueOf(amount), normalizeCurrency(currency))
 
-        fun zero(currency: String): Money = Money(BigDecimal.ZERO, currency)
+        fun zero(currency: String): Money = Money(BigDecimal.ZERO, normalizeCurrency(currency))
+
+        private fun normalizeCurrency(currency: String): String {
+            val normalized = currency.trim().uppercase()
+            require(normalized.isNotBlank()) {
+                "Money currency must not be blank"
+            }
+            return normalized
+        }
     }
 }

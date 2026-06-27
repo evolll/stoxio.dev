@@ -6,6 +6,8 @@ This is a multi-module Kotlin/Java stock analysis platform with AI agent capabil
 
 **Before starting any task, read [.agents/memory/MEMORY.md](.agents/memory/MEMORY.md) for the full index of project knowledge.** Always consult the relevant memory file for context on conventions, architecture decisions, and current state.
 
+**Before designing or implementing production code, read [.agents/memory/code-style-conventions.md](.agents/memory/code-style-conventions.md).** The Clean Code, object-oriented design, SOLID, nullability, naming, and Java-style Kotlin rules in that file are mandatory design constraints, not optional polish.
+
 Key memory files:
 
 | Topic | File |

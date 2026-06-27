@@ -32,17 +32,17 @@
 
 | Workflow | Folder |
 |----------|--------|
-| Admin console memory docs | `.workflow/active/2026-06-25-admin-console-memory-update/` |
 | Agent scheduling remaining (L3 credit, H hooks, S3 cadence) | `.workflow/active/2026-06-25-agent-scheduling-remaining/` |
 | Cross-currency PnL + transaction_record fix | `.workflow/active/2026-06-25-cross-currency-pnl-transaction-record/` |
 | Data source survey | `.workflow/active/2026-06-25-data-source-survey/` |
 | Entity ID unification | `.workflow/active/2026-06-25-entity-id-unification/` |
 | Financial agent enhancement phases | `.workflow/active/2026-06-25-financial-agent-enhancement-phases/` |
 | Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
-| Positions silent skip quote fix | `.workflow/active/2026-06-25-positions-silent-skip-quote/` |
 | Reduce API calls + RESTful redesign | `.workflow/active/2026-06-25-reduce-api-calls/` |
+| Service nullable cleanup | `.workflow/active/2026-06-25-service-nullable-cleanup/` |
 | Trade & portfolio redesign | `.workflow/active/2026-06-25-trade-portfolio-redesign/` |
 | Directive snapshot system | `.workflow/active/2026-06-24-directive-snapshot-system/` |
+| News acquisition optimization | `.workflow/active/2026-06-26-news-acquisition-optimization/` |
 
 ## Reference checkouts
 

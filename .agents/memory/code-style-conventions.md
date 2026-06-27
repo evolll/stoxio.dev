@@ -5,12 +5,15 @@
 3. `build.gradle.kts` may carry a short `description` = module name only (e.g. `"stoxio-config-service"`). Brief, not a sentence.
 4. **Comments (all languages: Java/Kotlin/JS/TS/Vue)**: implementation-body comments explain *why* only, never *what* (no restating code). Class / public-API doc (KDoc/JSDoc/TSDoc) may describe *what it is/does* and document params. KDoc must be multi-line block form (opening `/**`, body lines start with ` *`, closing ` */`), never a single-line `/** ... */`. The same discipline applies to `//` comments in TypeScript and Vue `<script>` sections.
 4b. **Braces required (all languages)**: `if`/`for`/`while` bodies must always use `{}` on separate lines, even for a single statement. Never write `if (x) return y` on one line.
-5. **Java-style Kotlin (mixed Java/Kotlin project)**: one class per file; NO multiple classes in a single Kotlin file; NO file-level (top-level) functions or properties; methods live inside a class/object. Companion factory functions go in a companion object.
+5. **Java-style Kotlin (mixed Java/Kotlin project)**: one top-level class per Kotlin file; NO multiple top-level classes in a single Kotlin file; NO file-level (top-level) functions or properties; methods live inside a class/object. Local or nested classes are acceptable when they are implementation details scoped like they would be in Java. Companion factory functions go in a companion object.
 6. **Language mix**: Java + Kotlin both allowed but used with restraint ("don't write too much Kotlin"); Kotlin written Java-style. Already-written common/config Kotlin files are KEPT (not rewritten to Java).
 7. **JSpecify nullability**: annotate Java with JSpecify (`@Nullable` / `@NonNull`, ideally `@NullMarked` at package level) so Kotlin/Java interop preserves nullability across the boundary.
 7b. **No fully-qualified type references in code bodies**: always `import` a type and use its simple name; never write `a.b.c.Type` inline.
 7c. **No BaseEntity superclass**: each JPA entity declares its own `@Id`, `created_at`, `updated_at`, and `@PrePersist`/`@PreUpdate` directly. No shared concrete/abstract entity base. (`DataEntity`/`TimeAttributed` interfaces in common are fine.) Standard audit pattern: `@Column(name = "created_at"/"updated_at") override var createdAt/updatedAt: Instant = Instant.EPOCH` + `@PrePersist fun onCreate()` (sets both to `Instant.now()`) + `@PreUpdate fun onUpdate()` (sets `updatedAt`). Reference: `SystemConfigEntity`.
 7d. **Time-point columns use `xxx_at`**: any instant/timestamp column ends in `_at` (`created_at`, `updated_at`, `registered_at`, `expires_at`, `published_at`, `added_at`). Kotlin property is the camelCase form (`registeredAt`). DB type is plain `timestamp` (Instant) or `bigint` (epoch millis, e.g. token `expires_at`). EXCEPTION: `LocalDate` business dates (a calendar day, not a moment) keep `_date` (`trade_date`, `tx_date`, `report_date`, `data_date`, `buy_date`); never rename these to `_at`.
+7e. **Entity ID strategy**: every JPA entity must adopt one of two ID patterns. Externally-facing entities (those whose ID is returned in API responses) use **dual identity**: auto-increment `Long id` (internal PK, for B-tree storage/sharding) + `resourceId` (ULID string, unique, externally referenced). Internal-only entities use **single auto-increment `Long id`**. String ULID as the sole primary key is forbidden. `UserEntity` is exempt (keeps its existing auto-increment Long PK as-is).
+
+   When an entity references another entity that has a `resourceId` (ULID), the reference MUST use the `resourceId`, not the auto-increment PK. This ensures cross-entity references remain stable under sharding or migration. For example, `ChatMessageEntity.conversationId` references `ConversationEntity.resourceId`, not its auto-increment `id`.
 8. **Kotlin sources live under `src/main/java`** (not `src/main/kotlin`). Convention plugin adds `kotlin.srcDir("src/main/java")`.
 9. **API base path**: `/api/v1` via `@Api` annotation (`@RestController` + `@RequestMapping("/api/v1")`). Admin: `/api/v1/admin` via `@AdminApi`.
 10. **Web layer**: `*Controller` classes (not `*Resource`), `*Request`/`*View` in `model/` subpackage. `@AdminApi` carries `@RolesAllowed("ADMIN")`.
@@ -22,6 +25,28 @@
 13. **Spring bean interfaces**: interface + `*Impl` pattern. The role name applies to the interface.
 14. **Instrument ID**: canonical format is `TYPE.code` (e.g. `STOCK_CN.600519`). `Instrument.id` is the computed canonical string, `Instrument.code` is the bare market code. Never use `symbol` for the canonical id or `market` as an alias for `type`.
 15. **Agent tool parameters**: use `@P` annotation with descriptive name and description. Single `instrumentId` parameter (canonical id) instead of separate `symbol` + `market`.
+
+## Clean Code & Object-Oriented Design
+
+15a. **Design before code**: before implementing or refactoring production code, identify the core business concepts, the responsibilities that own them, and the dependency direction. Do not start by adding helper methods to the nearest existing class.
+15b. **Small cohesive classes**: each class should have one clear responsibility and one primary reason to change. Avoid god classes, god services, and broad `Manager`/`Helper` objects that collect unrelated behavior.
+15c. **Small single-purpose methods**: methods should do one thing at one abstraction level. Prefer guard clauses and small private methods over deeply nested `if`/`for` blocks. Avoid methods that mix persistence, business rules, conversion policy, DTO construction, and logging.
+15d. **SOLID by default**:
+   - Single Responsibility: a class owns one role.
+   - Open/Closed: add new strategy objects or implementations instead of growing large conditional blocks.
+   - Liskov Substitution: implementations must preserve interface semantics and must not silently weaken contracts.
+   - Interface Segregation: expose small role-specific interfaces; avoid fat application interfaces.
+   - Dependency Inversion: high-level business code depends on role interfaces, not concrete infrastructure implementations.
+15e. **Encapsulate business rules**: domain rules belong in role-revealing objects (`PortfolioFxValuator`, `HoldingProvider`, `CollectorRegistry`), not scattered as ad-hoc conditionals across callers.
+15f. **Low coupling, high cohesion**: depend on the narrowest abstraction needed. Do not let UI/controller/application code know storage details, cache policy, upstream collector behavior, or fallback internals unless that is its explicit responsibility.
+15f-1. **Persistence isolation**: `Entity`, `Dao`, and `Repository` classes belong to their owning feature's `persistence` package and should be used only inside that feature. Cross-feature services must depend on role interfaces or domain/read models, not another feature's repositories or entities. External modules such as `server` must not inject portfolio repositories directly.
+15g. **Composition over inheritance**: prefer constructor-injected collaborators over inheritance for reuse and policy variation. Do not inherit from concrete implementations to reuse behavior.
+15h. **Explicit state over magic values**: represent business states with enums/value objects/result objects, not `null`, zero, empty string, or `BigDecimal.ONE` fallback when those values can be mistaken for real data.
+15i. **Avoid unnecessary abstraction**: do not add hierarchy, sealed result families, or strategy layers unless they reduce coupling or clarify a real variation point. Simpler explicit objects are preferred when they preserve the same semantics.
+15j. **Tell, do not ask**: callers should request a business operation from the responsible object instead of pulling low-level data and reimplementing that object's rules.
+15k. **Law of Demeter**: avoid chained access through multiple collaborators. Use role methods that express intent instead of navigating internal object graphs.
+15l. **No hidden fallback semantics**: fallback behavior must be visible in type names, method names, status fields, or documentation. Never silently convert cross-currency values 1:1 or relabel native amounts as display currency.
+15m. **Readable over clever**: prefer straightforward code and role-revealing names over compact, generic, or highly abstract constructs. If a reader needs to reverse-engineer intent, the design is not clean enough.
 
 ## Money & Precision
 

@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.portfolio
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.portfolio.PortfolioCalendarEntry
+import com.lamprism.stoxio.portfolio.analysis.PortfolioCalendarEntry
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.IsoFields

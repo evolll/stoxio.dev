@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.agent.tools.portfolio
 
-import com.lamprism.stoxio.portfolio.PortfolioPositionPricingStatus
+import com.lamprism.stoxio.portfolio.analysis.PortfolioPositionPricingStatus
 
 /**
  * @author RollW

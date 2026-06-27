@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.server.web.controller.portfolio.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.portfolio.PortfolioSummary
-import com.lamprism.stoxio.portfolio.ProfitLoss
+import com.lamprism.stoxio.portfolio.analysis.PortfolioSummary
+import com.lamprism.stoxio.portfolio.analysis.ProfitLoss
 
 /**
  * @author RollW

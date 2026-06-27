@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.portfolio.TransactionRecord
-import com.lamprism.stoxio.portfolio.TransactionType
+import com.lamprism.stoxio.portfolio.transaction.TransactionRecord
+import com.lamprism.stoxio.portfolio.transaction.TransactionType
 import java.math.BigDecimal
 import java.time.LocalDate
 

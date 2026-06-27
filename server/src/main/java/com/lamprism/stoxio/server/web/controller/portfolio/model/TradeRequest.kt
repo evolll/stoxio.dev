@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.portfolio.model
 
+import com.lamprism.stoxio.common.Money
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 
@@ -12,6 +13,10 @@ import java.time.OffsetDateTime
 data class TradeRequest(
     val amount: BigDecimal,
     val buyTime: OffsetDateTime? = null,
-    val currency: String? = null,
+    val currency: String,
     val manualPrice: BigDecimal? = null,
-)
+) {
+    fun money(): Money {
+        return Money.of(amount, currency)
+    }
+}

@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.server.web.controller.portfolio.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.portfolio.PortfolioPosition
-import com.lamprism.stoxio.portfolio.PortfolioPositionPricingStatus
-import com.lamprism.stoxio.portfolio.ProfitLoss
+import com.lamprism.stoxio.portfolio.analysis.PortfolioPosition
+import com.lamprism.stoxio.portfolio.analysis.PortfolioPositionPricingStatus
+import com.lamprism.stoxio.portfolio.analysis.ProfitLoss
 import java.math.BigDecimal
 
 /**

@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.portfolio.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.portfolio.Holding
+import com.lamprism.stoxio.portfolio.holding.Holding
 import java.math.BigDecimal
 
 /**

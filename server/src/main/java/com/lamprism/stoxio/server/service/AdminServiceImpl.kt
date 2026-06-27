@@ -7,7 +7,7 @@ import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
 import com.lamprism.stoxio.market.news.schedule.NewsCollectScheduler
 import com.lamprism.stoxio.market.persistence.QuoteRepository
 import com.lamprism.stoxio.market.schedule.MarketCollectScheduler
-import com.lamprism.stoxio.portfolio.persistence.HoldingRepository
+import com.lamprism.stoxio.portfolio.holding.HoldingStatistics
 import com.lamprism.stoxio.user.repository.UserRepository
 import org.springframework.stereotype.Service
 
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service
 @Service
 class AdminServiceImpl(
     private val userRepository: UserRepository,
-    private val holdingRepository: HoldingRepository,
+    private val holdingStatistics: HoldingStatistics,
     private val conversationRepository: ConversationRepository,
     private val quoteRepository: QuoteRepository,
     private val marketNewsRepository: MarketNewsRepository,
@@ -33,7 +33,7 @@ class AdminServiceImpl(
 
     override fun overview(): OverviewMetadata = OverviewMetadata(
         userCount = userRepository.count(),
-        holdingCount = holdingRepository.count(),
+        holdingCount = holdingStatistics.holdingCount(),
         conversationCount = conversationRepository.count(),
         quoteCount = quoteRepository.count(),
         newsCount = marketNewsRepository.count(),

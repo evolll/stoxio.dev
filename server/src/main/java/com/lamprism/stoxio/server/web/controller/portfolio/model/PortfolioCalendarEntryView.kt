@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.portfolio.model
 
-import com.lamprism.stoxio.portfolio.PortfolioCalendarEntry
+import com.lamprism.stoxio.portfolio.analysis.PortfolioCalendarEntry
 import java.time.LocalDate
 
 /**
