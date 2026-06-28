@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service
  * @author RollW
  */
 @Service
-@Order(30)
+@Order(5)
 class TencentMarketCollector(
     private val quoteClient: TencentQuoteClient,
     private val quoteParser: TencentQuoteParser,
@@ -34,11 +34,11 @@ class TencentMarketCollector(
     override val sourceName: String get() = "tencent"
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type in SUPPORTED_TYPES
+        return supports(type, region)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return type in SUPPORTED_TYPES
+        return supports(type, region)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
@@ -77,14 +77,17 @@ class TencentMarketCollector(
         }
     }
 
+    private fun supports(type: InstrumentType, region: Region): Boolean {
+        return when (type) {
+            InstrumentType.STOCK -> region != Region.GLOBAL
+            InstrumentType.INDEX -> true
+            InstrumentType.ETF -> region == Region.CN || region == Region.HK || region == Region.US
+            InstrumentType.BOND -> region == Region.CN
+            else -> false
+        }
+    }
+
     companion object {
         private const val DAILY_LIMIT = 120
-
-        // Tencent covers stocks across CN/US/HK and indices; the region only changes the symbol
-        // prefix (TencentSymbolFormat), so support is by type.
-        private val SUPPORTED_TYPES = setOf(
-            InstrumentType.STOCK,
-            InstrumentType.INDEX,
-        )
     }
 }

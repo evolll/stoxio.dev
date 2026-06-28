@@ -22,7 +22,6 @@ data class UserDetailView(
                 conversations = metadata.conversationCount,
                 messages = metadata.messageCount,
                 holdings = metadata.holdingCount,
-                transactions = metadata.transactionCount,
                 watchlist = metadata.watchlistCount,
                 memory = metadata.memoryCount,
                 invitationUsages = metadata.invitationUsageCount,

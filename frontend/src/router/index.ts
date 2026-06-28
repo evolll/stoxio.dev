@@ -122,11 +122,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/UserHoldingsView.vue'),
       },
       {
-        path: 'users/:userId/transactions',
-        name: 'admin-user-transactions',
-        component: () => import('@/views/admin/UserTransactionsView.vue'),
-      },
-      {
         path: 'users/:userId/watchlist',
         name: 'admin-user-watchlist',
         component: () => import('@/views/admin/UserWatchlistView.vue'),

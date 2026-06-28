@@ -22,6 +22,7 @@ import org.springframework.web.client.RestClient
 @Component
 class EastMoneyFundCatalog(
     private val restClient: RestClient,
+    private val fileCache: FundCatalogFileCache,
 ) {
 
     private val log = LoggerFactory.getLogger(EastMoneyFundCatalog::class.java)
@@ -71,16 +72,32 @@ class EastMoneyFundCatalog(
     }
 
     private fun load(): Map<String, FundCatalogEntry> {
-        val body = runCatching {
+        fileCache.readFresh(CACHE_TTL)?.let {
+            return parse(it)
+        }
+        val refreshed = fetchFromUpstream()
+        if (refreshed != null) {
+            fileCache.write(refreshed)
+            return parse(refreshed)
+        }
+        return parseCachedOrEmpty()
+    }
+
+    private fun fetchFromUpstream(): String? {
+        return runCatching {
             restClient.get()
                 .uri(FUND_LIST_URL)
                 .retrieve()
                 .body(String::class.java)
         }.getOrElse { cause ->
             log.warn("Failed to fetch fund catalog from {}", FUND_LIST_URL, cause)
-            return emptyMap()
-        } ?: return emptyMap()
-        return parse(body)
+            null
+        }
+    }
+
+    private fun parseCachedOrEmpty(): Map<String, FundCatalogEntry> {
+        val cached = fileCache.readStale() ?: return emptyMap()
+        return parse(cached)
     }
 
     /**
@@ -122,5 +139,6 @@ class EastMoneyFundCatalog(
         private const val FUND_LIST_URL = "https://fund.eastmoney.com/js/fundcode_search.js"
         private const val CACHE_KEY = "all"
         private const val CACHE_TTL_HOURS = 12L
+        private val CACHE_TTL = Duration.ofHours(CACHE_TTL_HOURS)
     }
 }

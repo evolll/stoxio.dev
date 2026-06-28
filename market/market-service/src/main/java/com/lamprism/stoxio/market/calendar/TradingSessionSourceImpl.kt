@@ -24,7 +24,7 @@ class TradingSessionSourceImpl(
     override fun recentSessions(id: InstrumentId, limit: Int): List<LocalDate> {
         val stored = candleRepository.recentByCode(id, limit)
         if (hasUsableSeries(stored, limit)) {
-            return stored.map { it.tradeDate }
+            return stored.map { it.barAt.toLocalDate() }
         }
         val fetched = collectorRegistry.candleCollectors(id.type, id.region)
             .firstNotNullOfOrNull { collector ->
@@ -44,14 +44,14 @@ class TradingSessionSourceImpl(
         if (fetched != null) {
             return fetched.map { it.date }
         }
-        return stored.map { it.tradeDate }
+        return stored.map { it.barAt.toLocalDate() }
     }
 
     private fun hasUsableSeries(stored: List<CandleEntity>, limit: Int): Boolean {
         if (stored.isEmpty()) {
             return false
         }
-        val newest = stored.last().tradeDate
+        val newest = stored.last().barAt.toLocalDate()
         if (newest.isBefore(LocalDate.now().minusDays(STALE_SESSION_DAYS))) {
             return false
         }

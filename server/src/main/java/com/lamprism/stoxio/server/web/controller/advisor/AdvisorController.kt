@@ -84,7 +84,7 @@ class AdvisorController(
             conversationId = request.conversationId,
             context = request.context,
             parentMessageId = request.parentMessageId,
-            tier = request.tier?.let { runCatching { AiModelTier.valueOf(it) }.getOrDefault(AiModelTier.FREE) },
+            tier = parseTier(request.tier),
         )
 
     /**
@@ -106,6 +106,7 @@ class AdvisorController(
                 user = user,
                 conversationId = id,
                 request = request,
+                tier = parseTier(request.tier),
             ),
         )
     }
@@ -114,6 +115,7 @@ class AdvisorController(
         user: PrivilegedUser,
         conversationId: String,
         request: AnswerRequest,
+        tier: AiModelTier,
     ): SseEmitter {
         val emitter = SseEmitter(STREAM_TIMEOUT_MS)
         var session: GenerationSession? = null
@@ -126,6 +128,7 @@ class AdvisorController(
             conversationId = conversationId,
             askId = request.askId,
             answers = request.answers,
+            tier = tier,
             cancellation = { session?.isCancelled() ?: false },
             onConversationReady = { id ->
                 val newSession = generationRegistry.startOrReject(id, user.userId, emitter)
@@ -146,7 +149,7 @@ class AdvisorController(
                 session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
             },
             onComplete = { id, metadata ->
-                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, AiModelTier.FREE)))
+                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, tier)))
                 generatingStatusPublisher.publishFor(user.userId)
             },
             onAsk = { ask ->

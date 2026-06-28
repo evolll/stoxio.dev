@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface ConversationDao extends CommonDao<ConversationEntity, String> {
+public interface ConversationDao extends CommonDao<ConversationEntity, Long> {
 }

@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class UserMemoryRepository(
     userMemoryDao: UserMemoryDao,
-) : CommonRepository<UserMemoryEntity, String>(userMemoryDao) {
+) : CommonRepository<UserMemoryEntity, Long>(userMemoryDao) {
 
     /**
      * Every entry for [userId], newest first, with only the index columns populated. The model sees
@@ -40,12 +40,11 @@ class UserMemoryRepository(
             )
         }.orElse(null)
 
-    fun findByIdOrNull(id: String): UserMemoryEntity? =
+    fun findByIdOrNull(id: Long): UserMemoryEntity? =
         findById(id).orElse(null)
 
     @Transactional
     fun upsertByName(
-        id: String,
         userId: Long,
         name: String,
         description: String,
@@ -60,7 +59,6 @@ class UserMemoryRepository(
             return save(existing)
         }
         val entity = UserMemoryEntity().apply {
-            this.id = id
             this.userId = userId
             this.name = name
             this.description = description

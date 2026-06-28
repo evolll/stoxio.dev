@@ -3,11 +3,13 @@ package com.lamprism.stoxio.market.schedule
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
+import com.lamprism.stoxio.market.persistence.CandleStoragePolicy
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
@@ -65,21 +67,49 @@ class MarketCollectScheduler(
 
     /**
      * Refreshes quotes grouped by the collector that serves each type, so each source issues one batch
-     * request for all of its instruments. A group whose source is unavailable is isolated and skipped.
+     * request for all remaining instruments it supports. A source failure or missing row leaves that
+     * instrument for the next collector, so scheduled refresh uses the same fallback chain as on-demand
+     * reads without sacrificing batch requests.
      */
     private fun collectQuotesBatched(instruments: List<InstrumentId>) {
-        val byCollector = instruments
-            .groupBy { id -> runCatching { collectorRegistry.quoteCollector(id.type, id.region) }.getOrNull() }
-            .filterKeys { it != null }
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = byCollector.entries,
-            label = { (collector, ids) -> "quotes for ${ids.size} instruments via ${collector?.sourceName}" },
-        ) { (collector, ids) ->
-            collector!!.fetchQuotes(ids).forEach { (canonical, result) ->
-                store(InstrumentId.parse(canonical), result)
+        val pending = LinkedHashMap<String, InstrumentId>()
+        instruments.forEach { id -> pending[id.canonical] = id }
+        val collectors = quoteCollectorsFor(instruments)
+        for (collector in collectors) {
+            val supported = pending.values.filter { id -> collector.supportsQuote(id.type, id.region) }
+            if (supported.isEmpty()) {
+                continue
+            }
+            val results = runCatching {
+                collector.fetchQuotes(supported)
+            }.onFailure { cause ->
+                logger.warn("Failed to collect quotes for {} instruments via {}", supported.size, collector.sourceName, cause)
+            }.getOrDefault(emptyMap())
+            for ((canonical, result) in results) {
+                val id = pending[canonical] ?: continue
+                if (result.quote.last.amount.signum() == 0) {
+                    continue
+                }
+                store(id, result)
+                pending.remove(canonical)
+            }
+            if (pending.isEmpty()) {
+                return
             }
         }
+        if (pending.isNotEmpty()) {
+            logger.warn("Quotes unavailable for {} instruments after trying fallback sources", pending.size)
+        }
+    }
+
+    private fun quoteCollectorsFor(instruments: List<InstrumentId>): List<MarketDataCollector> {
+        val collectors = LinkedHashMap<String, MarketDataCollector>()
+        instruments.forEach { id ->
+            collectorRegistry.quoteCollectors(id.type, id.region).forEach { collector ->
+                collectors.putIfAbsent(collector.sourceName, collector)
+            }
+        }
+        return collectors.values.toList()
     }
 
     /**
@@ -92,10 +122,24 @@ class MarketCollectScheduler(
             items = instruments,
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
-            val collector = collectorRegistry.candleCollector(id.type, id.region)
-            collector.fetchDailyCandles(id, DAILY_CANDLE_LIMIT).forEach { candle ->
-                storeCandle(id, candle)
+            val collectors = collectorRegistry.candleCollectors(id.type, id.region)
+            for (collector in collectors) {
+                val candles = runCatching {
+                    collector.fetchDailyCandles(id, DAILY_CANDLE_LIMIT)
+                }.onFailure { cause ->
+                    logger.info(
+                        "Daily candle source {} skipped for {}: {}",
+                        collector.sourceName,
+                        id.canonical,
+                        cause.message,
+                    )
+                }.getOrDefault(emptyList())
+                if (candles.isNotEmpty()) {
+                    candles.forEach { candle -> storeCandle(id, candle) }
+                    return@forEachIsolated
+                }
             }
+            logger.warn("Daily candles unavailable for {} after trying fallback sources", id.canonical)
         }
     }
 
@@ -114,6 +158,9 @@ class MarketCollectScheduler(
     }
 
     private fun storeCandle(id: InstrumentId, candle: Candle) {
+        if (!CandleStoragePolicy.shouldPersist(candle.period)) {
+            return
+        }
         candleRepository.saveCandle(candle.toEntity(id))
     }
 

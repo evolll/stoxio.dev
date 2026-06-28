@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.collector.yahoo
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.Quote
 import java.time.Instant
@@ -65,7 +66,7 @@ class YahooChartParser(
         )
     }
 
-    fun parseCandles(body: String): List<Candle> {
+    fun parseCandles(body: String, period: CandlePeriod): List<Candle> {
         val result = result(body) ?: return emptyList()
         val meta = result.path("meta")
         val currency = meta.path("currency").asString(DEFAULT_CURRENCY).ifEmpty { DEFAULT_CURRENCY }
@@ -88,15 +89,24 @@ class YahooChartParser(
             if (close == 0.0) {
                 continue
             }
-            val date = Instant.ofEpochSecond(timestamps.path(i).asLong(0L)).atZone(zone).toLocalDate()
+            val zonedBarAt = Instant.ofEpochSecond(timestamps.path(i).asLong(0L)).atZone(zone)
+            val barAt = if (period == CandlePeriod.DAILY ||
+                period == CandlePeriod.WEEKLY ||
+                period == CandlePeriod.MONTHLY
+            ) {
+                zonedBarAt.toLocalDate().atStartOfDay().atOffset(ZoneOffset.UTC)
+            } else {
+                zonedBarAt.toOffsetDateTime()
+            }
             candles.add(
                 Candle(
-                    date = date,
+                    barAt = barAt,
                     open = Money.of(opens.path(i).asDouble(close), currency),
                     high = Money.of(highs.path(i).asDouble(close), currency),
                     low = Money.of(lows.path(i).asDouble(close), currency),
                     close = Money.of(close, currency),
                     volume = volumes.path(i).asLong(0L),
+                    period = period,
                 ),
             )
         }

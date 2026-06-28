@@ -2,8 +2,8 @@ package com.lamprism.stoxio.portfolio.holding
 
 import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
-import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradePriceSource
 import java.math.BigDecimal
 import java.time.LocalTime
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service
 @Service
 class TradePriceResolverImpl(
     private val marketQuery: MarketQuery,
-    private val tradeDateResolver: TradeDateResolver,
+    private val priceDateResolver: PriceDateResolver,
 ) : TradePriceResolver {
 
     override fun resolveResolution(
@@ -26,22 +26,22 @@ class TradePriceResolverImpl(
         time: OffsetDateTime,
         manualPrice: BigDecimal?,
     ): TradePriceResolution? {
+        val priceDate = priceDateResolver.resolve(instrumentId, time)
         if (manualPrice != null) {
-            return TradePriceResolution(manualPrice, TradePriceSource.MANUAL)
+            return TradePriceResolution(manualPrice, TradePriceSource.MANUAL, priceDate)
         }
-        val date = tradeDateResolver.resolve(instrumentId, time)
         if (hasTimeOfDay(time)) {
             intradayPrice(instrumentId, time)?.let {
-                return TradePriceResolution(it, TradePriceSource.INTRADAY)
+                return TradePriceResolution(it, TradePriceSource.INTRADAY, priceDate)
             }
         }
-        return marketQuery.closePriceOnDate(instrumentId, date)?.let {
-            TradePriceResolution(it, TradePriceSource.MARKET_CLOSE)
+        return marketQuery.closePriceOnDate(instrumentId, priceDate)?.let {
+            TradePriceResolution(it, dailyPriceSource(instrumentId), priceDate)
         }
     }
 
     private fun intradayPrice(id: InstrumentId, time: OffsetDateTime): BigDecimal? {
-        val date = tradeDateResolver.resolve(id, time)
+        val date = priceDateResolver.resolve(id, time)
         val bars = runCatching {
             marketQuery.candles(id, CandlePeriod.MIN_1, date, date)
         }.getOrDefault(emptyList())
@@ -53,6 +53,13 @@ class TradePriceResolverImpl(
 
     private fun hasTimeOfDay(time: OffsetDateTime): Boolean {
         return time.toLocalTime() != LocalTime.MIDNIGHT
+    }
+
+    private fun dailyPriceSource(id: InstrumentId): TradePriceSource {
+        if (id.type == InstrumentType.FUND) {
+            return TradePriceSource.FUND_NAV
+        }
+        return TradePriceSource.MARKET_CLOSE
     }
 
 }

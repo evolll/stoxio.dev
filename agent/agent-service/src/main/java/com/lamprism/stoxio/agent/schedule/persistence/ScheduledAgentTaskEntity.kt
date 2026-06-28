@@ -12,11 +12,14 @@ import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
@@ -35,6 +38,9 @@ import tech.rollw.common.web.system.SystemResourceKind
 @Entity
 @Table(
     name = "scheduled_agent_task",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_scheduled_agent_task_resource_id", columnNames = ["resource_id"]),
+    ],
     indexes = [
         Index(name = "idx_scheduled_task_user", columnList = "user_id"),
         // The arming query: enabled tasks due to fire, ordered by when. status is included so the
@@ -44,11 +50,15 @@ import tech.rollw.common.web.system.SystemResourceKind
         Index(name = "idx_scheduled_task_event", columnList = "enabled, trigger_type, event_key"),
     ],
 )
-class ScheduledAgentTaskEntity : DataEntity<String> {
+class ScheduledAgentTaskEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
+    var resourceId: String = ""
 
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
@@ -121,7 +131,7 @@ class ScheduledAgentTaskEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = ScheduledAgentTaskResourceKind
 

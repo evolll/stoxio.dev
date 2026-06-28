@@ -5,6 +5,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.holding.Holding
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
@@ -26,11 +28,12 @@ import tech.rollw.common.web.system.SystemResourceKind
     uniqueConstraints = [UniqueConstraint(name = "uk_holding_user_instrument", columnNames = ["user_id", "instrument_id"])],
     indexes = [Index(name = "idx_holding_user", columnList = "user_id")],
 )
-class HoldingEntity : DataEntity<String> {
+class HoldingEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
@@ -53,7 +56,7 @@ class HoldingEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = HoldingResourceKind
 
@@ -73,7 +76,6 @@ class HoldingEntity : DataEntity<String> {
      * Converts this row to its domain model.
      */
     fun toHolding(): Holding = Holding(
-        id = id,
         userId = userId,
         instrumentId = InstrumentId.parse(instrumentId),
         quantity = quantity,

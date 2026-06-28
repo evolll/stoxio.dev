@@ -4,13 +4,11 @@ import com.lamprism.stoxio.agent.history.AgentAdminQuery
 import com.lamprism.stoxio.agent.memory.UserMemoryProvider
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.portfolio.holding.HoldingProvider
-import com.lamprism.stoxio.portfolio.transaction.TransactionProvider
 import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.HoldingView
 import com.lamprism.stoxio.server.web.controller.admin.model.TokenUsageView
-import com.lamprism.stoxio.server.web.controller.admin.model.TransactionView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserDataCountsView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserDetailView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserMemoryView
@@ -32,7 +30,6 @@ import org.springframework.web.bind.annotation.PathVariable
 class AdminUserDataController(
     private val userProvider: UserProvider,
     private val holdingProvider: HoldingProvider,
-    private val transactionProvider: TransactionProvider,
     private val watchlistProvider: PortfolioWatchlistProvider,
     private val userMemoryProvider: UserMemoryProvider,
     private val userPreferenceProvider: UserPreferenceProvider,
@@ -55,7 +52,6 @@ class AdminUserDataController(
                 conversations = agentStats.conversationCount,
                 messages = agentStats.messageCount,
                 holdings = holdingProvider.listHoldings(id).size.toLong(),
-                transactions = transactionProvider.listTransactions(id).size.toLong(),
                 watchlist = watchlistProvider.list(id).size.toLong(),
                 memory = userMemoryProvider.listForUser(id).size.toLong(),
                 invitationUsages = invitationCodeProvider.countUsagesByUser(id),
@@ -76,14 +72,6 @@ class AdminUserDataController(
     ): HttpResponse<List<HoldingView>> {
         val holdings = holdingProvider.listHoldings(id)
         return HttpResponse.success(holdings.map { HoldingView.from(it) })
-    }
-
-    @GetMapping("/users/{id}/transactions")
-    fun transactions(
-        @PathVariable id: Long,
-    ): HttpResponse<List<TransactionView>> {
-        val records = transactionProvider.listTransactions(id)
-        return HttpResponse.success(records.map { TransactionView.from(it) })
     }
 
     @GetMapping("/users/{id}/watchlist")

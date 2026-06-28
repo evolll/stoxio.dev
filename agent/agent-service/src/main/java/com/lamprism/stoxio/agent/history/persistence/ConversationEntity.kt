@@ -4,26 +4,38 @@ import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.agent.history.ConversationSummary
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * A persisted conversation owned by one user. Messages reference it by id; this row only carries the
- * conversation level metadata.
+ * A persisted conversation owned by one user. Messages reference it by [resourceId]; this row only
+ * carries the conversation level metadata.
  *
  * @author RollW
  */
 @Entity
-@Table(name = "conversation")
-class ConversationEntity : DataEntity<String> {
+@Table(
+    name = "conversation",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_conversation_resource_id", columnNames = ["resource_id"]),
+    ],
+)
+class ConversationEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
+    var resourceId: String = ""
 
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
@@ -52,7 +64,7 @@ class ConversationEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = ConversationResourceKind
 
@@ -72,5 +84,5 @@ class ConversationEntity : DataEntity<String> {
      * Maps this entity to its domain model.
      */
     fun toSummary(): ConversationSummary =
-        ConversationSummary(id, userId, title, createdAt, updatedAt, pinned)
+        ConversationSummary(resourceId, userId, title, createdAt, updatedAt, pinned)
 }

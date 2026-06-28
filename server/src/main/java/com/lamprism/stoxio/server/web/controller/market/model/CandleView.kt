@@ -1,13 +1,17 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 /**
  * @author RollW
  */
 data class CandleView(
     val date: LocalDate,
+    val barAt: OffsetDateTime,
+    val period: CandlePeriod,
     val open: Double,
     val high: Double,
     val low: Double,
@@ -20,6 +24,8 @@ data class CandleView(
         @JvmStatic
         fun from(candle: Candle): CandleView = CandleView(
             date = candle.date,
+            barAt = candle.barAt,
+            period = candle.period,
             open = candle.open.amount.toDouble(),
             high = candle.high.amount.toDouble(),
             low = candle.low.amount.toDouble(),

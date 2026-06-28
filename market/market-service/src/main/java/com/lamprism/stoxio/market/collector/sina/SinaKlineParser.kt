@@ -2,7 +2,12 @@ package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
@@ -22,7 +27,7 @@ class SinaKlineParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parseKline(body: String, currency: String): List<Candle> {
+    fun parseKline(body: String, currency: String, period: CandlePeriod = CandlePeriod.DAILY): List<Candle> {
         val json = extractJson(body)
         if (json.isEmpty()) {
             return emptyList()
@@ -32,22 +37,36 @@ class SinaKlineParser(
             return emptyList()
         }
         return root.mapNotNull { node ->
-            val dateStr = node.path("day").asString("")
-            val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: return@mapNotNull null
+            val barAt = parseBarAt(node.path("day").asString(""), period) ?: return@mapNotNull null
             val open = node.path("open").asString("").toDoubleOrNull() ?: 0.0
             val high = node.path("high").asString("").toDoubleOrNull() ?: 0.0
             val low = node.path("low").asString("").toDoubleOrNull() ?: 0.0
             val close = node.path("close").asString("").toDoubleOrNull() ?: 0.0
             val volume = node.path("volume").asString("").toDoubleOrNull()?.toLong() ?: 0L
             Candle(
-                date = date,
+                barAt = barAt,
                 open = Money.of(open, currency),
                 high = Money.of(high, currency),
                 low = Money.of(low, currency),
                 close = Money.of(close, currency),
                 volume = volume,
+                period = period,
             )
         }
+    }
+
+    private fun parseBarAt(value: String, period: CandlePeriod): OffsetDateTime? {
+        if (period == CandlePeriod.DAILY || period == CandlePeriod.WEEKLY || period == CandlePeriod.MONTHLY) {
+            return runCatching { LocalDate.parse(value).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
+        }
+        val dateTime = parseDateTime(value) ?: return null
+        return dateTime.atOffset(ZoneOffset.UTC)
+    }
+
+    private fun parseDateTime(value: String): LocalDateTime? {
+        // Sina minute bars use "yyyy-MM-dd HH:mm:ss"; ISO parsing is retained as a safe fallback.
+        return runCatching { LocalDateTime.parse(value, DATE_TIME_FORMAT) }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(value) }.getOrNull()
     }
 
     private fun extractJson(body: String): String {
@@ -57,5 +76,9 @@ class SinaKlineParser(
             return ""
         }
         return body.substring(start, end + 1)
+    }
+
+    companion object {
+        private val DATE_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     }
 }

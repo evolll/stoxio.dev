@@ -46,7 +46,7 @@ class ConversationHistoryImpl(
     @Transactional
     override fun startConversation(userId: Long, title: String): ConversationSummary {
         val entity = ConversationEntity().apply {
-            this.id = identifierGenerator.nextId()
+            this.resourceId = identifierGenerator.nextId()
             this.userId = userId
             this.title = title
         }
@@ -65,11 +65,11 @@ class ConversationHistoryImpl(
         // An explicit parent (an edit) branches off that message, creating a sibling version. Edit
         // versions of one turn are simply the user messages sharing a parent, which the transcript
         // groups by parentId, so no separate group key is stored.
-        val parentId = parentMessageId ?: activePath(conversationId, all).lastOrNull()?.id
+        val parentId = parentMessageId ?: activePath(conversationId, all).lastOrNull()?.resourceId
 
-        val id = identifierGenerator.nextId()
+        val resourceId = identifierGenerator.nextId()
         val entity = ChatMessageEntity.create(
-            id = id,
+            resourceId = resourceId,
             conversationId = conversationId,
             role = ChatMessageRole.USER,
             content = ChatMessageContent.userText(text, modelContext),
@@ -79,9 +79,9 @@ class ConversationHistoryImpl(
 
         // Select the new version in its group: point the parent (or the conversation root) at it.
         if (parentId == null) {
-            updateConversation(conversationId) { it.activeRootMessageId = id }
+            updateConversation(conversationId) { it.activeRootMessageId = resourceId }
         } else {
-            updateMessage(all, parentId) { it.activeChildId = id }
+            updateMessage(all, parentId) { it.activeChildId = resourceId }
         }
         recomputeWindow(conversationId)
         // Bump the conversation's activity time so a continued (older) conversation rises to the top of
@@ -137,9 +137,9 @@ class ConversationHistoryImpl(
         metadata: ChatMessageMetadata?,
         status: ChatMessageStatus,
     ): ChatMessage {
-        val id = identifierGenerator.nextId()
+        val resourceId = identifierGenerator.nextId()
         val entity = ChatMessageEntity.create(
-            id = id,
+            resourceId = resourceId,
             conversationId = conversationId,
             role = ChatMessageRole.ASSISTANT,
             content = content,
@@ -154,7 +154,7 @@ class ConversationHistoryImpl(
         // aborted partial answer stays off the active path so it never shows nor reaches the model.
         if (status == ChatMessageStatus.ACTIVE) {
             val all = chatMessageRepository.findAllByConversation(conversationId)
-            updateMessage(all, parentUserMessageId) { it.activeChildId = id }
+            updateMessage(all, parentUserMessageId) { it.activeChildId = resourceId }
             recomputeWindow(conversationId)
         }
         return saved.toMessage()
@@ -174,14 +174,14 @@ class ConversationHistoryImpl(
     @Transactional
     override fun switchBranch(conversationId: String, messageId: String): List<ChatMessage> {
         val all = chatMessageRepository.findAllByConversation(conversationId)
-        val target = all.firstOrNull { it.id == messageId }
+        val target = all.firstOrNull { it.resourceId == messageId }
             ?: return all.map { it.toMessage() }
 
         // 1. Select the target in its sibling group (re-point its parent / the conversation root).
         if (target.parentId == null) {
-            updateConversation(conversationId) { it.activeRootMessageId = target.id }
+            updateConversation(conversationId) { it.activeRootMessageId = target.resourceId }
         } else {
-            all.firstOrNull { it.id == target.parentId }?.activeChildId = target.id
+            all.firstOrNull { it.resourceId == target.parentId }?.activeChildId = target.resourceId
         }
         // 2. Below the target, repair the active path: each node keeps its stored activeChildId when
         //    that child still exists and is ACTIVE, otherwise falls back to its newest ACTIVE child.
@@ -194,7 +194,7 @@ class ConversationHistoryImpl(
     }
 
     override fun isOwner(conversationId: String, userId: Long): Boolean =
-        conversationRepository.findById(conversationId).orElse(null)?.userId == userId
+        conversationRepository.findByResourceId(conversationId)?.userId == userId
 
     @Transactional
     override fun markAborted(messageIds: Collection<String>) {
@@ -204,7 +204,7 @@ class ConversationHistoryImpl(
         // Resolve the conversation before the rows are touched (markAborted is always called with ids
         // from a single conversation: the stopped turn's user row).
         val conversationId = messageIds.firstNotNullOfOrNull {
-            chatMessageRepository.findById(it).orElse(null)?.conversationId
+            chatMessageRepository.findByResourceId(it)?.conversationId
         }
         chatMessageRepository.markAborted(messageIds)
         if (conversationId == null) {
@@ -245,13 +245,13 @@ class ConversationHistoryImpl(
         conversationId: String,
         rows: List<ChatMessageEntity> = chatMessageRepository.findAllByConversation(conversationId),
     ): List<ChatMessageEntity> {
-        val byId = rows.associateBy { it.id }
-        val rootId = conversationRepository.findById(conversationId).orElse(null)?.activeRootMessageId
+        val byId = rows.associateBy { it.resourceId }
+        val rootId = conversationRepository.findByResourceId(conversationId)?.activeRootMessageId
         val path = mutableListOf<ChatMessageEntity>()
         val visited = mutableSetOf<String>()
         var current = rootId?.let { byId[it] }
-        while (current != null && current.id !in visited) {
-            visited.add(current.id)
+        while (current != null && current.resourceId !in visited) {
+            visited.add(current.resourceId)
             path.add(current)
             current = current.activeChildId?.let { byId[it] }
         }
@@ -279,13 +279,13 @@ class ConversationHistoryImpl(
     private fun repairActivePathBelow(node: ChatMessageEntity, rows: List<ChatMessageEntity>) {
         var current: ChatMessageEntity? = node
         val visited = mutableSetOf<String>()
-        while (current != null && current.id !in visited) {
+        while (current != null && current.resourceId !in visited) {
             val node0 = current
-            visited.add(node0.id)
-            val children = rows.filter { it.parentId == node0.id }
-            val stored = node0.activeChildId?.let { childId -> children.firstOrNull { it.id == childId } }
+            visited.add(node0.resourceId)
+            val children = rows.filter { it.parentId == node0.resourceId }
+            val stored = node0.activeChildId?.let { childId -> children.firstOrNull { it.resourceId == childId } }
             val next = stored ?: children.maxByOrNull { it.createdAt }
-            node0.activeChildId = next?.id
+            node0.activeChildId = next?.resourceId
             current = next
         }
     }
@@ -296,21 +296,23 @@ class ConversationHistoryImpl(
      * child, or is cleared. Used after an abort soft-removes rows. Mutates and persists.
      */
     private fun healSelectors(conversationId: String, rows: List<ChatMessageEntity>) {
-        val activeIds = rows.map { it.id }.toSet()
+        val activeIds = rows.map { it.resourceId }.toSet()
         var changed = false
         for (row in rows) {
             val sel = row.activeChildId ?: continue
             if (sel !in activeIds) {
-                row.activeChildId = rows.filter { it.parentId == row.id }.maxByOrNull { it.createdAt }?.id
+                row.activeChildId = rows.filter { it.parentId == row.resourceId }
+                    .maxByOrNull { it.createdAt }
+                    ?.resourceId
                 changed = true
             }
         }
-        val conversation = conversationRepository.findById(conversationId).orElse(null)
+        val conversation = conversationRepository.findByResourceId(conversationId)
         if (conversation != null) {
             val rootSel = conversation.activeRootMessageId
             if (rootSel != null && rootSel !in activeIds) {
                 conversation.activeRootMessageId =
-                    rows.filter { it.parentId == null }.maxByOrNull { it.createdAt }?.id
+                    rows.filter { it.parentId == null }.maxByOrNull { it.createdAt }?.resourceId
                 conversationRepository.save(conversation)
             }
         }
@@ -324,7 +326,7 @@ class ConversationHistoryImpl(
         conversationId: String,
         rows: List<ChatMessageEntity> = chatMessageRepository.findAllByConversation(conversationId),
     ) {
-        val pathIds = activePath(conversationId, rows).map { it.id }.toSet()
+        val pathIds = activePath(conversationId, rows).map { it.resourceId }.toSet()
         chatMessageRepository.setWindow(conversationId, pathIds)
     }
 
@@ -333,13 +335,13 @@ class ConversationHistoryImpl(
         messageId: String,
         mutate: (ChatMessageEntity) -> Unit,
     ) {
-        val row = rows.firstOrNull { it.id == messageId } ?: return
+        val row = rows.firstOrNull { it.resourceId == messageId } ?: return
         mutate(row)
         chatMessageRepository.save(row)
     }
 
     private inline fun updateConversation(conversationId: String, mutate: (ConversationEntity) -> Unit) {
-        val conversation = conversationRepository.findById(conversationId).orElse(null) ?: return
+        val conversation = conversationRepository.findByResourceId(conversationId) ?: return
         mutate(conversation)
         conversationRepository.save(conversation)
     }

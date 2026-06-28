@@ -38,8 +38,8 @@ class PriceAlertEventListener(
         val price = event.quote.last.amount.toDouble()
         tasks.forEach { task ->
             if (matches(task, price)) {
-                runCatching { taskExecutor.fire(task.id) }
-                    .onFailure { logger.warn("Firing price-alert task {} failed", task.id, it) }
+                runCatching { taskExecutor.fire(task.resourceId) }
+                    .onFailure { logger.warn("Firing price-alert task {} failed", task.resourceId, it) }
             }
         }
     }

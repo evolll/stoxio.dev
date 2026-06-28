@@ -12,6 +12,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 class MarketHttpChannel internal constructor(
     internal val spec: MarketHttpChannelSpec,
     internal val requestFactory: HttpComponentsClientHttpRequestFactory,
+    internal val noRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
 ) {
 
     private val inFlight = AtomicInteger()

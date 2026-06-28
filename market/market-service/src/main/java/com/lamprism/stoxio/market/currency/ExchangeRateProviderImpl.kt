@@ -28,7 +28,6 @@ import org.springframework.stereotype.Service
  *
  * @author RollW
  */
-// TODO: has the direct dependency on specific implementation, needs remove
 @Service
 class ExchangeRateProviderImpl(
     private val marketQuery: MarketQuery,

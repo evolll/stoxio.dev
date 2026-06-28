@@ -3,11 +3,15 @@ package com.lamprism.stoxio.market.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
@@ -17,14 +21,13 @@ import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for one daily OHLCV bar. Maps to table candle, with a unique constraint on
- * (code, trade_date) so the recent-bars lookup that backs the read API stays cheap and re-collecting
- * an overlapping range never produces a duplicate row. The [code] column carries the canonical
- * instrument id ("TYPE.REGION.code") this bar belongs to, stored via [InstrumentIdAttributeConverter].
+ * Persistent storage for one OHLCV bar. Maps to table candle, with a unique constraint on
+ * (code, period, bar_at, adjustment_basis) so adjusted and raw bars can coexist.
  *
  * @author RollW
  */
@@ -32,7 +35,10 @@ import tech.rollw.common.web.system.SystemResourceKind
 @Table(
     name = "candle",
     uniqueConstraints = [
-        UniqueConstraint(name = "uk_candle_code_trade_date", columnNames = ["code", "trade_date"]),
+        UniqueConstraint(
+            name = "uk_candle_code_period_bar_basis",
+            columnNames = ["code", "period", "bar_at", "adjustment_basis"],
+        ),
     ],
 )
 class CandleEntity : DataEntity<Long> {
@@ -45,8 +51,16 @@ class CandleEntity : DataEntity<Long> {
     @Column(name = "code", nullable = false, length = 64)
     var code: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
 
-    @Column(name = "trade_date", nullable = false)
-    var tradeDate: LocalDate = LocalDate.now()
+    @Enumerated(EnumType.STRING)
+    @Column(name = "period", nullable = false, length = 16)
+    var period: CandlePeriod = CandlePeriod.DAILY
+
+    @Column(name = "bar_at", nullable = false)
+    var barAt: OffsetDateTime = OffsetDateTime.ofInstant(Instant.EPOCH, ZoneOffset.UTC)
+
+    @Column(name = "adjustment_basis", nullable = false, length = 32)
+    @Enumerated(EnumType.STRING)
+    var adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED
 
     @Column(name = "open", nullable = false, precision = 20, scale = 6)
     var open: BigDecimal = BigDecimal.ZERO
@@ -94,12 +108,13 @@ class CandleEntity : DataEntity<Long> {
     fun toCandle(): Candle {
         val cur = currency ?: DEFAULT_CURRENCY
         return Candle(
-            date = tradeDate,
+            barAt = barAt,
             open = Money.of(open, cur),
             high = Money.of(high, cur),
             low = Money.of(low, cur),
             close = Money.of(close, cur),
             volume = volume,
+            period = period,
         )
     }
 
@@ -111,10 +126,15 @@ class CandleEntity : DataEntity<Long> {
          * Builds a persistable bar for the instrument [id].
          */
         @JvmStatic
-        fun Candle.toEntity(id: InstrumentId): CandleEntity {
+        fun Candle.toEntity(
+            id: InstrumentId,
+            adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+        ): CandleEntity {
             return CandleEntity().also { entity ->
                 entity.code = id
-                entity.tradeDate = date
+                entity.period = period
+                entity.barAt = barAt
+                entity.adjustmentBasis = adjustmentBasis
                 entity.open = open.amount
                 entity.high = high.amount
                 entity.low = low.amount

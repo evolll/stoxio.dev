@@ -71,9 +71,10 @@ Current paths — macro:
 - `market.collect.cron` (default `0 0 9 * * ?`)
 - `market.macro.collect.cron` (default `0 0 6 * * ?`)
 - `market.macro.enabled-indicators` (default all 6)
-- `market.news.collect.cron` (default `0 */30 * * * ?`)
+- News collection runs on a fixed 2-hour scheduler; there is no runtime cron config key.
 - `market.news.categories` (default all 7)
 - `market.source.*` — per-source API keys (empty → auto-disable)
+- `market.source.fund.catalog-cache-file` — local file cache for EastMoney `fundcode_search.js`
 - `market.social.collect.cron` / `market.social.platforms` — social sources (deferred)
 
 ## Dual-id entity pattern

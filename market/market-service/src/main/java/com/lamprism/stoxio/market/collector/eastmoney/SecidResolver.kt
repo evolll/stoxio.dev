@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.collector.eastmoney
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.cn.CnExchangeSymbol
 import com.lamprism.stoxio.market.collector.futures.FuturesExchangeResolver
 import com.lamprism.stoxio.market.collector.futures.GlobalFuturesExchangeResolver
 
@@ -44,9 +45,11 @@ class SecidResolver(
 
             InstrumentType.INDEX -> indexSecid(code)
 
-            InstrumentType.BOND,
-            InstrumentType.FUND,
-            InstrumentType.ETF -> "${chineseStockPrefix(code)}.$code"
+            InstrumentType.FUND -> "${fundPrefix(code)}.$code"
+
+            InstrumentType.ETF -> etfSecid(id)
+
+            InstrumentType.BOND -> "${bondPrefix(code)}.$code"
 
             InstrumentType.FUTURES -> futuresSecid(id, code)
 
@@ -63,6 +66,15 @@ class SecidResolver(
         return when (id.region) {
             Region.HK -> "${EastMoneyConstants.HONG_KONG_PREFIX}.$code"
             else -> "${chineseStockPrefix(code)}.$code"
+        }
+    }
+
+    private fun etfSecid(id: InstrumentId): String {
+        val code = id.code
+        return when (id.region) {
+            Region.US -> exchangeResolver.resolveSecid(code.uppercase())
+            Region.HK -> "${EastMoneyConstants.HONG_KONG_PREFIX}.$code"
+            else -> "${fundPrefix(code)}.$code"
         }
     }
 
@@ -84,38 +96,25 @@ class SecidResolver(
     }
 
     /**
-     * Determines whether a code belongs to Shanghai (prefix "1") or Shenzhen (prefix "0").
-     *
-     * Shanghai: 6xx (main board), 9xx (B shares), 5xx (ETF/warrants),
-     * 01x-02x (treasury/local gov bonds), 10x-14x (corporate/convertible bonds), 20x (repos).
-     *
-     * Shenzhen: 00x (main board), 002/003 (SME), 3xx (ChiNext), 12x (SZ convertible bonds).
+     * Determines whether a CN stock code belongs to Shanghai (prefix "1") or Shenzhen (prefix "0").
      */
     private fun chineseStockPrefix(code: String): String {
-        val first = code.firstOrNull() ?: return EastMoneyConstants.SHENZHEN_PREFIX
-        if (first == '6' || first == '9' || first == '5') {
+        if (CnExchangeSymbol.isShanghaiStock(code)) {
             return EastMoneyConstants.SHANGHAI_PREFIX
         }
-        if (first == '0') {
-            val second = code.getOrNull(1)
-            if (second == '1' || second == '2') {
-                return EastMoneyConstants.SHANGHAI_PREFIX
-            }
-            return EastMoneyConstants.SHENZHEN_PREFIX
+        return EastMoneyConstants.SHENZHEN_PREFIX
+    }
+
+    private fun fundPrefix(code: String): String {
+        if (CnExchangeSymbol.isShanghaiFund(code)) {
+            return EastMoneyConstants.SHANGHAI_PREFIX
         }
-        if (first == '1') {
-            val second = code.getOrNull(1)
-            if (second == '0' || second == '1' || second == '2' || second == '3' || second == '4') {
-                return EastMoneyConstants.SHANGHAI_PREFIX
-            }
-            return EastMoneyConstants.SHENZHEN_PREFIX
-        }
-        if (first == '2') {
-            val second = code.getOrNull(1)
-            if (second == '0') {
-                return EastMoneyConstants.SHANGHAI_PREFIX
-            }
-            return EastMoneyConstants.SHENZHEN_PREFIX
+        return EastMoneyConstants.SHENZHEN_PREFIX
+    }
+
+    private fun bondPrefix(code: String): String {
+        if (CnExchangeSymbol.isShanghaiBond(code)) {
+            return EastMoneyConstants.SHANGHAI_PREFIX
         }
         return EastMoneyConstants.SHENZHEN_PREFIX
     }
@@ -130,7 +129,7 @@ class SecidResolver(
         if (code.any { character -> character.isLetter() }) {
             return exchangeResolver.resolveSecid(code.uppercase(), preferIndex = true)
         }
-        val prefix = if (code.startsWith("000") || code.startsWith("880")) {
+        val prefix = if (CnExchangeSymbol.isShanghaiIndex(code)) {
             EastMoneyConstants.SHANGHAI_PREFIX
         } else {
             EastMoneyConstants.SHENZHEN_PREFIX

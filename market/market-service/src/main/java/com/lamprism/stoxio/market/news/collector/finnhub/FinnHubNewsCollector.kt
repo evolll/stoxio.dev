@@ -85,24 +85,12 @@ class FinnHubNewsCollector(
             category = category,
             symbol = symbol,
             title = title,
-            summary = summarize(summary),
+            summary = summary,
             content = summary,
             source = if (publisher.isEmpty()) sourceName else "$sourceName/$publisher",
             url = url,
             publishedAt = parsePublishedAt(node.path("datetime").asLong(0L)),
         )
-    }
-
-    private fun summarize(content: String): String {
-        val first = content.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            ?: content.trim()
-        return if (first.length <= SUMMARY_MAX_CHARS) {
-            first
-        } else {
-            first.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
-        }
     }
 
     private fun parsePublishedAt(epochSeconds: Long): Instant {
@@ -125,7 +113,6 @@ class FinnHubNewsCollector(
     companion object {
         private const val SOURCE_NAME = "finnhub"
         private const val MAX_ITEMS = 100
-        private const val SUMMARY_MAX_CHARS = 120
 
         // The free tier serves company news up to one year back.
         private const val COMPANY_NEWS_WINDOW_DAYS = 30L

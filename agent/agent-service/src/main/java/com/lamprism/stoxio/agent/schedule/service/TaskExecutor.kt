@@ -86,7 +86,7 @@ class TaskExecutor(
         val action = task.action
         val instruction = action.instruction.orEmpty()
         if (instruction.isBlank()) {
-            logger.warn("AGENT_RUN task {} has no instruction; skipping", task.id)
+            logger.warn("AGENT_RUN task {} has no instruction; skipping", task.resourceId)
             return
         }
         // One persistent thread per AGENT_RUN task: created lazily on first run, then reused so each
@@ -108,7 +108,7 @@ class TaskExecutor(
         task.conversationId?.let { return it }
         val conversationId = conversationHistory.startConversation(task.userId, task.title).id
         // Persist the thread id back on the task so subsequent runs reuse it. Short transaction.
-        repository.settle(task.id) { it.conversationId = conversationId }
+        repository.settle(task.resourceId) { it.conversationId = conversationId }
         return conversationId
     }
 

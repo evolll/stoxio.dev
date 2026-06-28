@@ -34,7 +34,6 @@ cron = "0 0 9 * * ?"
 
 # -- Market news --
 [market.news]
-collect-cron = "0 */30 * * * ?"
 categories = ["stock", "fund", "bond", "macro"]
 
 # -- Market macro --

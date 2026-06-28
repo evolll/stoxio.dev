@@ -8,8 +8,8 @@ import org.springframework.web.client.RestClient
 /**
  * HTTP client for news.cn (Xinhua News Agency).
  *
- * Scrapes channel index.htm pages for article links and fetches individual article bodies from
- * the #detailContent container.
+ * Scrapes channel index pages for article links. Article body extraction is handled by the shared
+ * news pipeline.
  *
  * @author RollW
  */
@@ -25,32 +25,6 @@ class XinhuaNewsClient(
                 .retrieve()
                 .body(String::class.java)
         }.getOrNull()
-
-    fun fetchArticleContent(url: String): String? {
-        if (url.isEmpty()) {
-            return null
-        }
-        val html = runCatching {
-            restClient.get()
-                .uri(URI(url))
-                .retrieve()
-                .body(String::class.java)
-        }.getOrNull() ?: return null
-        return extractContent(html, url)
-    }
-
-    private fun extractContent(html: String, baseUri: String): String? {
-        val document = runCatching { Jsoup.parse(html, baseUri) }.getOrNull() ?: return null
-        for (selector in CONTENT_SELECTORS) {
-            val body = document.selectFirst(selector) ?: continue
-            body.select(NOISE_SELECTOR).forEach { it.remove() }
-            val text = body.text().trim()
-            if (text.length > MIN_CONTENT_LENGTH) {
-                return text
-            }
-        }
-        return null
-    }
 
     /**
      * Parses a channel listing page and returns all article links (absolute URL + title pairs).
@@ -72,18 +46,4 @@ class XinhuaNewsClient(
             .distinctBy { it.first }
     }
 
-    companion object {
-
-        private val CONTENT_SELECTORS = listOf(
-            "#detailContent",
-            "#detail",
-            ".article-body",
-            "article",
-        )
-
-        private const val NOISE_SELECTOR =
-            "script, style, .articleEdit, .editor, #articleEdit, .share"
-
-        private const val MIN_CONTENT_LENGTH = 20
-    }
 }

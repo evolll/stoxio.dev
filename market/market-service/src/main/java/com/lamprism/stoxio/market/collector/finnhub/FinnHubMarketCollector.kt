@@ -17,12 +17,10 @@ import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 
 /**
- * Collects US stock quotes from FinnHub, the highest-priority source for US stocks.
+ * Collects US stock quotes from FinnHub as a configured overseas fallback.
  *
- * FinnHub gives native USD realtime quotes, which is cleaner and timelier than routing US tickers
- * through the Chinese EastMoney/Tencent path. It is ordered ahead of EastMoney so a US quote prefers
- * the native source and falls through to the domestic sources only when FinnHub is disabled or
- * unhealthy.
+ * FinnHub gives native USD realtime quotes, but requires an API key. It is ordered after the keyless
+ * Tencent/Sina/Yahoo path and before EastMoney, so an unconfigured deployment still has free sources.
  *
  * Candles are intentionally not served here: FinnHub's candle endpoint became premium and returns
  * 403 on the free tier, so [supportsCandles] is always false and historical bars are left to the
@@ -32,7 +30,7 @@ import org.springframework.stereotype.Service
  * @author RollW
  */
 @Service
-@Order(5)
+@Order(8)
 class FinnHubMarketCollector(
     private val client: FinnHubClient,
     private val parser: FinnHubQuoteParser,

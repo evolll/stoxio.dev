@@ -2,7 +2,9 @@ import {apiDelete, apiGet, apiPost} from '../api'
 import type {Page} from '../types'
 import type {
   Holding,
+  InstrumentEventView,
   PortfolioCalendarEntry,
+  PortfolioEventView,
   PortfolioSummary,
   Position,
   TradeDirection,
@@ -33,6 +35,9 @@ export const portfolioApi = {
     apiPost<TradeView>(`/portfolio/${encodeURIComponent(instrumentId)}/trade`, body),
   trades: (query?: TradeHistoryQuery) => apiGet<Page<TradeView>>('/portfolio/trades', query),
   tradeById: (tradeId: string) => apiGet<TradeView>(`/portfolio/trades/${encodeURIComponent(tradeId)}`),
+  instrumentEvents: (instrumentId: string) =>
+    apiGet<InstrumentEventView[]>(`/portfolio/${encodeURIComponent(instrumentId)}/instrument-events`),
+  events: (instrumentId?: string) => apiGet<PortfolioEventView[]>('/portfolio/events', { instrumentId }),
   removeHoldings: (instrumentId: string) => apiDelete<unknown>(`/portfolio/${encodeURIComponent(instrumentId)}/holdings`),
   calendar: (period = 'day', start?: string, end?: string) =>
     apiGet<PortfolioCalendarEntry[]>('/portfolio/calendar', { period, start, end }),

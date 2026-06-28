@@ -76,8 +76,42 @@ class TradeRepository(
                     cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
                 )
             },
-            Sort.by(Sort.Direction.ASC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT),
+            SETTLED_SORT,
         )
+    }
+
+    fun findSettledByUserAndInstrument(userId: Long, instrumentId: InstrumentId): List<TradeEntity> {
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(TradeEntity_.userId), userId),
+                    cb.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+                )
+            },
+            SETTLED_SORT,
+        )
+    }
+
+    fun findSettledByInstrument(instrumentId: InstrumentId): List<TradeEntity> {
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+                )
+            },
+            SETTLED_SORT,
+        )
+    }
+
+    fun findSettledInstrumentIds(): List<InstrumentId> {
+        return findAll(
+            { root, _, cb -> cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED) },
+            Sort.by(Sort.Direction.ASC, TradeEntity_.INSTRUMENT_ID),
+        )
+            .map { InstrumentId.parse(it.instrumentId) }
+            .distinctBy { it.canonical }
     }
 
     private fun filter(
@@ -127,5 +161,6 @@ class TradeRepository(
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
         private val LIST_SORT = Sort.by(Sort.Direction.DESC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
+        private val SETTLED_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
     }
 }

@@ -12,6 +12,8 @@ export interface Quote {
 
 export interface Candle {
   date: string
+  barAt: string
+  period: CandlePeriod
   open: number
   high: number
   low: number

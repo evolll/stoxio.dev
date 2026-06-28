@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
  * @author RollW
  */
 @Dao
-public interface HoldingDao extends CommonDao<HoldingEntity, String> {
+public interface HoldingDao extends CommonDao<HoldingEntity, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<HoldingEntity> findByUserIdAndInstrumentId(
             long userId,

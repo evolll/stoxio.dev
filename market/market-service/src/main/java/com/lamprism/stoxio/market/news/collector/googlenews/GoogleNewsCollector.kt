@@ -5,7 +5,6 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
@@ -16,9 +15,9 @@ import org.springframework.stereotype.Service
  * directly, including Bloomberg and Reuters, are reached here through their public reporting that
  * Google indexes, so there is no need to fight those sites' WAFs for a direct integration.
  *
- * The RSS feed yields only a headline and a short snippet, so for each item the full article body is
- * fetched from the linked page; when that fetch yields nothing the snippet is kept as the body. The
- * collector stands down when the overseas master switch is off.
+ * The RSS feed yields only a headline and a short snippet. This collector keeps that cheap feed
+ * parsing separate from article body extraction; the shared news pipeline fetches full bodies only
+ * after deduplication and final limiting.
  *
  * @author RollW
  */
@@ -50,23 +49,8 @@ class GoogleNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val document = client.searchFeed(query)
-        if (document == null) {
-            logger.warn("Google News feed failed for query '{}'", query)
-            return emptyList()
-        }
-        return parser.parse(document, category, symbol).take(safeLimit).map { enrichContent(it) }
-    }
-
-    private fun enrichContent(news: MarketNews): MarketNews {
-        val url = news.url ?: return news
-        val fullContent = runCatching { client.fetchArticleContent(url) }
-            .onFailure { e -> logger.warn("Google News article fetch failed for {}: {}", url, e.message) }
-            .getOrNull()
-        if (fullContent.isNullOrEmpty()) {
-            return news
-        }
-        return news.copy(content = fullContent)
+        val document = client.searchFeed(query) ?: return emptyList()
+        return parser.parse(document, category, symbol).take(safeLimit)
     }
 
     /**
@@ -86,7 +70,6 @@ class GoogleNewsCollector(
     }
 
     companion object {
-        private val logger = LoggerFactory.getLogger(GoogleNewsCollector::class.java)
         private const val SOURCE_NAME = "googlenews"
         private const val MAX_ITEMS = 100
 

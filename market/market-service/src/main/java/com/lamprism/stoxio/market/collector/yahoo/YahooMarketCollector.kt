@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service
 
 /**
  * Collects quotes and candles from Yahoo Finance for the instrument types the domestic sources serve
- * weakly or not at all: US stocks and cryptocurrencies.
+ * weakly or not at all: US stocks, US ETFs and cryptocurrencies.
  *
  * Yahoo is keyless, so it is gated only by the overseas master switch and its own health. It is the
  * native candle source for [InstrumentType.CRYPTO] (which previously had no collector at all) and
@@ -52,11 +52,12 @@ class YahooMarketCollector(
     }
 
     /**
-     * The instrument shapes Yahoo serves: US stocks (native USD data) and crypto. A-share indices and
-     * other domestic instruments are deliberately left to the domestic sources.
+     * The instrument shapes Yahoo serves: US stocks and ETFs (native USD data) and crypto. A-share
+     * indices and other domestic instruments are deliberately left to the domestic sources.
      */
     private fun supported(type: InstrumentType, region: Region): Boolean {
         return type == InstrumentType.CRYPTO ||
+                (type == InstrumentType.ETF && region == Region.US) ||
                 (type == InstrumentType.STOCK && region == Region.US)
     }
 
@@ -89,7 +90,7 @@ class YahooMarketCollector(
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
         healthMonitor.recordSuccess(SOURCE_NAME)
-        val candles = parser.parseCandles(body)
+        val candles = parser.parseCandles(body, period)
         if (startDate == null && endDate == null) {
             return candles
         }

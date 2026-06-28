@@ -53,6 +53,7 @@ class MarketHttpChannelRegistry(
     override fun destroy() {
         for (channel in channels.values) {
             runCatching { channel.requestFactory.destroy() }
+            runCatching { channel.noRedirectRequestFactory.destroy() }
         }
         channels.clear()
     }
@@ -90,11 +91,12 @@ class MarketHttpChannelRegistry(
         for (initializer in channelInitializers) {
             initializer.initialize(spec.id)
         }
-        val requestFactory = HttpComponentsClientHttpRequestFactory(buildHttpClient(spec))
-        return MarketHttpChannel(spec, requestFactory)
+        val requestFactory = HttpComponentsClientHttpRequestFactory(buildHttpClient(spec, redirectsEnabled = true))
+        val noRedirectRequestFactory = HttpComponentsClientHttpRequestFactory(buildHttpClient(spec, redirectsEnabled = false))
+        return MarketHttpChannel(spec, requestFactory, noRedirectRequestFactory)
     }
 
-    private fun buildHttpClient(spec: MarketHttpChannelSpec) = HttpClients.custom()
+    private fun buildHttpClient(spec: MarketHttpChannelSpec, redirectsEnabled: Boolean) = HttpClients.custom()
         .setConnectionManager(buildConnectionManager(spec))
         .setDefaultCookieStore(cookieStoreProvider.cookieStore(spec.id))
         .setDefaultCredentialsProvider(buildCredentialsProvider(spec))
@@ -108,7 +110,7 @@ class MarketHttpChannelRegistry(
             RequestConfig.custom()
                 .setConnectionRequestTimeout(Timeout.ofSeconds(10))
                 .setResponseTimeout(Timeout.ofSeconds(30))
-                .setRedirectsEnabled(true)
+                .setRedirectsEnabled(redirectsEnabled)
                 .build(),
         )
         .build()

@@ -12,6 +12,7 @@ import {splitInstrumentId} from '@/lib/instrument'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
 import {Toaster} from '@/components/ui/sonner'
 import {Badge} from '@/components/ui/badge'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {TooltipProvider, Tooltip, TooltipTrigger, TooltipContent} from '@/components/ui/tooltip'
 import AppNavbar from '@/components/AppNavbar.vue'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
@@ -26,6 +27,10 @@ const router = useRouter()
 const auth = useAuthStore()
 const chat = useChatStore()
 const notifications = useNotificationsStore()
+
+const ALL_SEARCH_FILTERS = 'ALL'
+const SEARCH_TYPE_OPTIONS = ['STOCK', 'FUND', 'ETF', 'INDEX', 'BOND', 'FUTURES', 'CURRENCY', 'CRYPTO'] as const
+const SEARCH_REGION_OPTIONS = ['CN', 'US', 'HK', 'GLOBAL'] as const
 
 // Show announcement banners once authenticated, outside the admin shell (which has its own layout).
 const showBanner = computed(() => {
@@ -210,6 +215,8 @@ function updateViewportMode() {
 // -- Search overlay --
 const searchOpen = ref(false)
 const searchQuery = ref('')
+const searchTypeFilter = ref(ALL_SEARCH_FILTERS)
+const searchRegionFilter = ref(ALL_SEARCH_FILTERS)
 const searchResults = ref<Instrument[]>([])
 const searching = ref(false)
 const searchHasMore = ref(false)
@@ -222,6 +229,8 @@ let searchDebounce: ReturnType<typeof setTimeout> | undefined
 function openSearch() {
   searchOpen.value = true
   searchQuery.value = ''
+  searchTypeFilter.value = ALL_SEARCH_FILTERS
+  searchRegionFilter.value = ALL_SEARCH_FILTERS
   resetSearch()
 }
 
@@ -242,7 +251,12 @@ async function fetchSearchPage() {
   }
   searching.value = true
   try {
-    const page = (await marketApi.search(kw, { offset: searchOffset, limit: SEARCH_PAGE_SIZE })) ?? []
+    const page = (await marketApi.search(kw, {
+      offset: searchOffset,
+      limit: SEARCH_PAGE_SIZE,
+      ...(searchTypeFilter.value !== ALL_SEARCH_FILTERS ? { type: searchTypeFilter.value } : {}),
+      ...(searchRegionFilter.value !== ALL_SEARCH_FILTERS ? { region: searchRegionFilter.value } : {}),
+    })) ?? []
     if (searchOffset === 0) {
       searchResults.value = page
     } else {
@@ -273,6 +287,16 @@ function onSearchInput() {
     resetSearch()
     fetchSearchPage()
   }, 300)
+}
+
+function onSearchFilterChange() {
+  const kw = searchQuery.value.trim()
+  if (!kw) {
+    resetSearch()
+    return
+  }
+  resetSearch()
+  fetchSearchPage()
 }
 
 useInfiniteScroll({
@@ -518,6 +542,30 @@ function handleKeydown(e: KeyboardEvent) {
           />
           <Loader2 v-if="searching" class="size-4 animate-spin text-muted-foreground" />
         </div>
+        <div class="grid gap-2 border-b border-border/60 px-4 py-3 sm:grid-cols-2">
+          <Select v-model="searchTypeFilter" @update:model-value="onSearchFilterChange">
+            <SelectTrigger class="h-9">
+              <SelectValue :placeholder="t('market.filters.allTypes')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem :value="ALL_SEARCH_FILTERS">{{ t('market.filters.allTypes') }}</SelectItem>
+              <SelectItem v-for="option in SEARCH_TYPE_OPTIONS" :key="option" :value="option">
+                {{ option }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <Select v-model="searchRegionFilter" @update:model-value="onSearchFilterChange">
+            <SelectTrigger class="h-9">
+              <SelectValue :placeholder="t('market.filters.allRegions')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem :value="ALL_SEARCH_FILTERS">{{ t('market.filters.allRegions') }}</SelectItem>
+              <SelectItem v-for="option in SEARCH_REGION_OPTIONS" :key="option" :value="option">
+                {{ option }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div ref="searchScroll" class="max-h-[50vh] overflow-y-auto p-2">
           <RouterLink
             v-for="r in searchResults"
@@ -530,7 +578,10 @@ function handleKeydown(e: KeyboardEvent) {
               <div class="text-sm font-semibold">{{ r.code }}</div>
               <div class="truncate text-xs text-muted-foreground">{{ r.name }}</div>
             </div>
-            <Badge variant="secondary" class="text-[10px]">{{ r.type }}</Badge>
+            <div class="flex shrink-0 items-center gap-1">
+              <Badge variant="secondary" class="text-[10px]">{{ r.type }}</Badge>
+              <Badge variant="outline" class="text-[10px]">{{ r.region }}</Badge>
+            </div>
           </RouterLink>
           <!-- Infinite-scroll sentinel: loads the next page when it scrolls into view. -->
           <div v-if="searchHasMore" ref="searchSentinel" class="flex justify-center py-3">

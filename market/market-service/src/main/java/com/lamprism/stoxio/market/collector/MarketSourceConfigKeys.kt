@@ -24,6 +24,7 @@ object MarketSourceConfigKeys : ConfigSpecificationSupplier {
 
     const val DEFAULT_BLANK = ""
     const val DEFAULT_OVERSEAS_ENABLED = true
+    const val DEFAULT_FUND_CATALOG_CACHE_FILE = "data/market/fund/fundcode_search.js"
 
     /**
      * FinnHub API key. Blank by default, which leaves the FinnHub collectors disabled until an admin
@@ -71,6 +72,36 @@ object MarketSourceConfigKeys : ConfigSpecificationSupplier {
             .description("FRED API key; blank disables the US macroeconomic source")
             .build()
 
+    /**
+     * Alpha Vantage API key. Blank by default, which leaves the Alpha Vantage corporate action
+     * collector disabled until an operator configures a key.
+     */
+    @JvmField
+    val ALPHA_VANTAGE_API_KEY: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("market.source.alphavantage.api-key"))
+            .defaultValue(DEFAULT_BLANK)
+            .description("Alpha Vantage API key; blank disables the Alpha Vantage corporate action source")
+            .build()
+
+    /**
+     * Local file cache for EastMoney's full fund catalog. The catalog is used as a fund type signal,
+     * so keeping the latest body on disk preserves fund resolution across restarts and brief upstream
+     * failures.
+     */
+    @JvmField
+    val FUND_CATALOG_CACHE_FILE: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("market.source.fund.catalog-cache-file"))
+            .defaultValue(DEFAULT_FUND_CATALOG_CACHE_FILE)
+            .description("Local file cache path for EastMoney fundcode_search.js")
+            .build()
+
     private val SPECIFICATIONS: List<AttributedConfigSpecification<*, *>> =
-        listOf(FINNHUB_API_KEY, OVERSEAS_ENABLED, SEC_USER_AGENT, FRED_API_KEY)
+        listOf(
+            FINNHUB_API_KEY,
+            OVERSEAS_ENABLED,
+            SEC_USER_AGENT,
+            FRED_API_KEY,
+            ALPHA_VANTAGE_API_KEY,
+            FUND_CATALOG_CACHE_FILE,
+        )
 }

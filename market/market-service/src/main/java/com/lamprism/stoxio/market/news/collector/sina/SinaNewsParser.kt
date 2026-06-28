@@ -14,7 +14,7 @@ import tools.jackson.databind.ObjectMapper
  * Parsing is defensive: the feed shape is not contractually stable, so a malformed body yields an
  * empty list and an item missing a title is skipped rather than aborting the batch. The roll feed
  * carries only a headline and a short intro, not the full body, so content falls back to the intro
- * (the article page fetch that EastMoney needs is not performed for Sina here).
+ * until the shared news pipeline fetches and normalizes the article page.
  *
  * @author RollW
  */
@@ -53,31 +53,13 @@ class SinaNewsParser(
             category = category,
             symbol = null,
             title = title,
-            // Summary stays the raw single-line intro for a compact preview; the body is paragraphed
-            // so the detail page does not render it as one unbroken wall of text.
             summary = intro,
-            content = toParagraphs(intro),
+            content = intro.ifEmpty { title },
             source = SOURCE_NAME,
             url = url,
             publishedAt = parsePublishedAt(node.path("ctime").asString("")),
         )
     }
-
-    /**
-     * Turns the Sina intro into a paragraphed body.
-     *
-     * The roll feed carries no markup and no line breaks: paragraphs are marked only by the run of
-     * leading full-width spaces (U+3000) Chinese articles use for first-line indentation, so the whole
-     * intro arrives as one unbroken run. Splitting on that indent run and rejoining with blank lines
-     * yields Markdown paragraphs the detail page can render as separate blocks; intra-paragraph runs of
-     * whitespace (half-width gaps the feed leaves between sentences) are collapsed so no odd gaps stay.
-     */
-    private fun toParagraphs(intro: String): String =
-        intro
-            .split(PARAGRAPH_INDENT)
-            .map { it.replace(WHITESPACE, " ").trim() }
-            .filter { it.isNotEmpty() }
-            .joinToString("\n\n")
 
     /**
      * Parses the Sina ctime epoch-seconds value, falling back to now when it is absent or malformed
@@ -93,16 +75,5 @@ class SinaNewsParser(
     companion object {
         const val SOURCE_NAME = "sina"
 
-        /**
-         * One or more full-width spaces (U+3000), the first-line indent that marks a paragraph break in
-         * the otherwise unbroken Sina intro. A run is treated as a single break so a doubly-indented
-         * paragraph does not yield an empty segment.
-         */
-        private val PARAGRAPH_INDENT = "\u3000+".toRegex()
-
-        /**
-         * Collapses intra-paragraph whitespace runs (half-width gaps between sentences) to one space.
-         */
-        private val WHITESPACE = "\\s+".toRegex()
     }
 }

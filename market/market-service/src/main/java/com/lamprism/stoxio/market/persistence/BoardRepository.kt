@@ -29,6 +29,23 @@ class BoardRepository(
         ).firstOrNull()
 
     /**
+     * Returns boards with an exact display [name]. Exact-name matching is intentionally conservative:
+     * different upstreams can expose similar but not equivalent board taxonomies, so fuzzy merging is
+     * handled outside the write path.
+     */
+    fun findByName(name: String): List<BoardEntity> =
+        findAll(
+            { root, _, cb -> cb.equal(root.get(BoardEntity_.name), name) },
+        )
+
+    /**
+     * Finds a board by its upstream source-code mapping. The board set is small and the mapping lives
+     * in a converted JSON column, so filtering in memory keeps the persistence model simple.
+     */
+    fun findBySourceMapping(sourceName: String, sourceCode: String): BoardEntity? =
+        findAllBoards().firstOrNull { board -> board.sourceCodes[sourceName] == sourceCode }
+
+    /**
      * Returns the boards with the given canonical [ids], for resolving an instrument's memberships
      * to their board rows in one query.
      */

@@ -6,6 +6,8 @@ import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.event.InstrumentEventProvider
+import com.lamprism.stoxio.portfolio.event.PortfolioEventProvider
 import com.lamprism.stoxio.portfolio.holding.HoldingProvider
 import com.lamprism.stoxio.portfolio.trade.TradeProvider
 import com.lamprism.stoxio.portfolio.trade.TradeSide
@@ -15,7 +17,9 @@ import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.InstrumentEventView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioEventView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPositionView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioSummaryView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeRequest
@@ -44,6 +48,8 @@ class PortfolioController(
     private val portfolioWatchlistProvider: PortfolioWatchlistProvider,
     private val holdingProvider: HoldingProvider,
     private val tradeProvider: TradeProvider,
+    private val instrumentEventProvider: InstrumentEventProvider,
+    private val portfolioEventProvider: PortfolioEventProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val marketQuery: MarketQuery,
@@ -155,6 +161,23 @@ class PortfolioController(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<TradeView> {
         return HttpResponse.success(TradeView.from(tradeProvider.get(user.userId, tradeId)))
+    }
+
+    @GetMapping("/portfolio/{instrumentId}/instrument-events")
+    fun instrumentEvents(
+        @PathVariable instrumentId: String,
+    ): HttpResponse<List<InstrumentEventView>> {
+        val events = instrumentEventProvider.list(InstrumentId.parse(instrumentId))
+        return HttpResponse.success(events.map { InstrumentEventView.from(it) })
+    }
+
+    @GetMapping("/portfolio/events")
+    fun portfolioEvents(
+        @AuthenticationPrincipal user: PrivilegedUser,
+        @RequestParam(required = false) instrumentId: String?,
+    ): HttpResponse<List<PortfolioEventView>> {
+        val events = portfolioEventProvider.list(user.userId, instrumentId?.let { InstrumentId.parse(it) })
+        return HttpResponse.success(events.map { PortfolioEventView.from(it) })
     }
 
     /**

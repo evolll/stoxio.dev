@@ -50,7 +50,11 @@ interface MarketQuery {
      * Returns up to [limit] most recent stored daily bars for [id], newest last. Bars are served from
      * storage and lazily collected from the upstream on a miss.
      */
-    fun dailyCandles(id: InstrumentId, limit: Int): List<Candle>
+    fun dailyCandles(
+        id: InstrumentId,
+        limit: Int,
+        adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+    ): List<Candle>
 
     /**
      * Returns up to [limit] most recent daily changes for [id], oldest first.
@@ -87,9 +91,8 @@ interface MarketQuery {
      * Returns bars for [id] at the given [period] within the inclusive [start]..[end] range, oldest
      * first, backing the interactive chart's range and period selectors.
      *
-     * Daily bars are served from storage (and lazily collected on a miss). Weekly, monthly and
-     * intraday periods are aggregate views with low cache value, so they are fetched live from the
-     * upstream collector without persisting.
+     * Bars are served from storage first and lazily collected on a miss. The persisted series key is
+     * instrument + period + bar time + adjustment basis, so daily and intraday bars can coexist.
      *
      * @param id the resolved instrument identifier
      * @param period the bar period
@@ -109,7 +112,11 @@ interface MarketQuery {
      * Checks the candle cache first; on a miss, fetches from the upstream collector and persists the
      * result so subsequent lookups hit storage.
      */
-    fun closePriceOnDate(id: InstrumentId, date: LocalDate): BigDecimal?
+    fun closePriceOnDate(
+        id: InstrumentId,
+        date: LocalDate,
+        adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+    ): BigDecimal?
 
     /**
      * Returns instruments whose symbol or name matches [keyword], from the start of the result set.
@@ -127,6 +134,24 @@ interface MarketQuery {
      * @param limit max matches to return after the offset
      */
     fun searchInstruments(keyword: String, offset: Int, limit: Int): List<Instrument>
+
+    /**
+     * Returns a window of instruments whose symbol or name matches [keyword], optionally restricted
+     * by [type] and [region].
+     *
+     * @param keyword search term matched against symbol and name
+     * @param type instrument type to search within, null searches all types
+     * @param region market region to search within, null searches all regions
+     * @param offset number of leading matches to skip
+     * @param limit max matches to return after the offset
+     */
+    fun searchInstruments(
+        keyword: String,
+        type: InstrumentType?,
+        region: Region?,
+        offset: Int,
+        limit: Int,
+    ): List<Instrument>
 
     /**
      * Fetches the latest quote for [id] directly from the upstream collector, without persisting the

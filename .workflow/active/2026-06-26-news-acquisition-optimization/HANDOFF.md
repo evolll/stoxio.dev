@@ -6,18 +6,18 @@
 
 ---
 
-## Overview: 5 optimizations + 1 pipeline restructure
+## Overview: pipeline restructure + quality-first collection reduction
 
 | # | Optimization | Scope | Status |
 |---|-------------|-------|--------|
-| 1 | Schedule: 30min → 2h (SpEL) | `NewsCollectScheduler` | Designed |
-| 2 | Per-category limit: 20 → 8 | `NewsAggregator` | Designed |
-| 3 | Keyword blacklist | `NoiseKeywordFilter` | Designed |
-| 4 | Content dedup (JW + guards) | `ContentDedupFilter` | Researched ✓ |
-| 5 | Source priority tiebreaker | `ContentDedupFilter` | Designed |
-| — | **Pipeline restructure**: centralized ContentNormalizeProcessor replaces duplicated body extraction in 7 clients | All collectors | Designed |
+| 1 | Schedule: fixed 30min -> 2h | `NewsCollectScheduler` | Implemented |
+| 2 | Per-category limit: 20 -> 8 | `NewsCollectScheduler` / `NewsLimitStage` | Implemented |
+| 3 | Full pipeline orchestration | `NewsPipeline` + ordered stages | Implemented |
+| 4 | Content dedup (JW + guards) | `NewsDeduplicationStage` | Implemented |
+| 5 | Readability-style content extraction | `NewsContentExtractor` | Implemented |
+| 6 | Content quality gate instead of mechanical keyword blacklist | `NewsContentQualityStage` | Implemented |
 
-All 5 optimizations + pipeline restructure apply to **both** scheduled collection and Agent on-demand (`NewsAdvisorTool`), since both go through `NewsAggregator`.
+All optimizations apply to **both** scheduled collection and Agent on-demand (`NewsAdvisorTool`), since both go through `NewsAggregator` -> `NewsPipeline`.
 
 ---
 
@@ -27,15 +27,14 @@ All 5 optimizations + pipeline restructure apply to **both** scheduled collectio
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  COLLECTOR layer (source-specific, cheap)            │
-│  Parse feed/API → MarketNews with raw content       │
+│  NewsCollectorStage                                  │
+│  Parse source feeds/APIs into bounded candidates     │
 └─────────────────────────────────────────────────────┘
                           │
                           ▼
 ┌─────────────────────────────────────────────────────┐
-│  FILTER layer (shared, stateless, cheap)             │
-│  mergeAndSort → NoiseKeywordFilter → ContentDedup   │
-│  No side effects, no I/O, pure string ops           │
+│  NewsDeduplicationStage                              │
+│  URL dedup + conservative title similarity           │
 └─────────────────────────────────────────────────────┘
                           │
                           ▼
@@ -43,9 +42,21 @@ All 5 optimizations + pipeline restructure apply to **both** scheduled collectio
                           │
                           ▼
 ┌─────────────────────────────────────────────────────┐
-│  PROCESSOR layer (shared, stateful, expensive)       │
-│  ContentNormalizeProcessor: one HTTP fetch per survivor      │
-│  HTML → extract → Markdown + generate summary       │
+│  NewsLimitStage                                      │
+│  Final caller-visible cap after dedup                │
+└─────────────────────────────────────────────────────┘
+                          │
+                          ▼
+┌─────────────────────────────────────────────────────┐
+│  NewsContentProcessingStage                         │
+│  One HTTP fetch per survivor; Readability-style DOM  │
+│  scoring → Markdown + summary                       │
+└─────────────────────────────────────────────────────┘
+                          │
+                          ▼
+┌─────────────────────────────────────────────────────┐
+│  NewsContentQualityStage                            │
+│  Article-like body quality gate, promo/junk removal │
 └─────────────────────────────────────────────────────┘
                           │
                           ▼
@@ -56,29 +67,28 @@ All 5 optimizations + pipeline restructure apply to **both** scheduled collectio
 
 | Layer | `title` | `content` | `summary` |
 |-------|---------|-----------|-----------|
-| **Collector output** | Feed/API headline | Raw inline text (HTML snippet, plain text, or empty) | Placeholder (same as content) |
-| **Filter input** | Same | Same | Same |
-| Filter: mergeAndSort | Untouched | Untouched | Untouched |
-| Filter: NoiseKeywordFilter | **Matched** (title + content) | Matched | Untouched |
-| Filter: ContentDedup | **Matched** (title only) | Untouched | Untouched |
-| **Processor input** (= after take) | Untouched | Same raw text | Untouched |
-| Processor: ContentNormalizeProcessor | Untouched | **HTML → extracted → Markdown** | **Generated from first line** |
+| **Collector output** | Feed/API headline | Candidate snippet, plain text, or fallback title | Placeholder from snippet/title |
+| **Dedup input** | Same | Same | Same |
+| `NewsDeduplicationStage` | **Matched** (URL + title) | Untouched | Untouched |
+| `NewsLimitStage` | Untouched | Untouched | Untouched |
+| `NewsContentProcessingStage` | Untouched | **URL body -> Readability-style extraction -> Markdown** | **Generated from clean content** |
+| `NewsContentQualityStage` | Checked | Checked for article-like quality | Untouched |
 | **Ingest** | Stored | Stored | Stored |
 
 ### What each collector outputs as `content`
 
-| Collector | Raw input | `content` after collector | ContentNormalizeProcessor action |
-|-----------|-----------|--------------------------|-------------------------|
-| Rss | RSS XML `<description>` (HTML snippet) | Raw HTML snippet | HTML detected → extract page → Markdown |
-| Gdelt | GDELT API (no inline body) | Empty string (has URL) | Content empty, URL exists → fetch → extract → Markdown |
-| GoogleNews | RSS `<description>` (HTML snippet) | Raw HTML snippet | HTML detected → extract → Markdown |
-| EastMoney | API JSON (full HTML body) | Raw HTML body | HTML detected → extract → Markdown |
-| Sina | Feed JSON `intro` (plain text) | Raw intro text | Plain text, but URL exists → fetch real page → Markdown (fallback: intro text) |
-| People | Scraped HTML page | Raw HTML | HTML detected → extract → Markdown |
-| Xinhua | Scraped HTML page | Raw HTML | HTML detected → extract → Markdown |
-| Yahoo | RSS `<description>` (HTML snippet) | stripHtml(description) → plain text | Already plain text, skip |
-| Finnhub | API JSON (summary text) | API summary text | Already plain text, skip |
-| SecEdgar | EDGAR filing (inline text) | Plain text | Already plain text, skip |
+| Collector | Raw input | `content` after collector | Pipeline action |
+|-----------|-----------|--------------------------|-----------------|
+| Rss | RSS XML `<description>` | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| Gdelt | GDELT API summary/title | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| GoogleNews | RSS `<description>` | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| EastMoney | API JSON summary/title | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| Sina | Feed JSON `intro` | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| People | Channel listing title/link | Title fallback | Fetch final URL body -> Markdown |
+| Xinhua | Channel listing title/link | Title fallback | Fetch final URL body -> Markdown |
+| Yahoo | RSS `<description>` | Cleaned snippet or title | Fetch final URL body -> Markdown |
+| Finnhub | API JSON summary text | API summary text | Quality gate accepts trusted summary source when full body is unavailable |
+| SecEdgar | EDGAR filing text | Filing text | Quality gate accepts trusted summary source when full body is unavailable |
 
 ---
 
@@ -86,7 +96,7 @@ All 5 optimizations + pipeline restructure apply to **both** scheduled collectio
 
 | Parameter | Before | After |
 |-----------|--------|-------|
-| Frequency | `0 */30 * * * ?` | `${market.news.collect.cron:0 0 */2 * * ?}` (SpEL) |
+| Frequency | `0 */30 * * * ?` | `0 0 */2 * * ?` fixed in scheduler |
 | Reduction | — | 4× (48→12 runs/day) |
 
 ---
@@ -98,30 +108,13 @@ All 5 optimizations + pipeline restructure apply to **both** scheduled collectio
 | Per-category limit | 20 | 8 |
 | Note | Per-run cap, applies after mergeAndSort + filters | Combined with frequency: 12 runs × 8 items × avg 6 categories ≈ 576 items/day max |
 
-**Move from per-collector to pipeline-level**: currently `limit` parameter is passed to each collector's `fetchCategoryNews(category, limit)`. After restructure, each collector still keeps its own `MAX_ITEMS` ceiling (50-100) to bound initial feed fetch. The pipeline's `take(limit)` (now 8) is the hard cap applied after merging all collector results.
+**Move from per-collector to pipeline-level**: currently `limit` parameter is passed to each collector's `fetchCategoryNews(category, limit)`. After restructure, `NewsAggregator` asks each source for a bounded candidate window larger than the final limit, then applies the hard `take(limit)` only after merge, filtering and deduplication. Each collector still keeps its own `MAX_ITEMS` ceiling (50-100) to bound initial feed fetch.
 
 ---
 
-## Optimization 3: Keyword blacklist (NoiseKeywordFilter)
+## Optimization 3: content quality gate
 
-Applied before body fetch, matches against `title + " " + content` (both raw from collector).
-
-### English noise
-```
-entertainment, sports, celebrity, weather, horoscope, lottery,
-football, basketball, tennis, earthquake, typhoon,
-recipes, fashion, travel, video, gossip, rumor
-```
-
-### Chinese noise (catches Sina title-level ads that ContentNormalizeProcessor cannot fix)
-```
-开户, 期货开户, 股票开户, 安全快捷有保障,
-热点栏目, 自选股, 数据中心, 行情中心, 资金流向, 模拟交易, 客户端,
-MACD金叉, 金叉信号, 这些股, 涨势不错,
-炒股, 配资, 加微信, 荐股, 牛股, 黑马
-```
-
-Config key: `market.news.filter.noise-keywords` (comma-separated, default includes both sets).
+The original keyword blacklist plan was rejected as too mechanical and hard to maintain. The implemented gate runs after body extraction and checks readable article quality instead: non-empty title/body, minimum body length, meaningful character variety, trusted short-summary exceptions for sources that do not expose full bodies, and a small hard-coded guard for obvious promotions.
 
 ---
 
@@ -137,7 +130,7 @@ normalize(title):
     collapse whitespace, trim
 ```
 
-**Core metric: Jaro-Winkler similarity (τ=0.40)**
+**Core metric: Jaro-Winkler similarity (default threshold 0.85)**
 
 Standard JW distance (Winkler, 1990):
 - Matching window = max(|s1|,|s2|)//2 - 1
@@ -218,19 +211,19 @@ Decision: synonym map skipped (cost > benefit for 1 remaining FN).
 
 ---
 
-## ContentNormalizeProcessor (Processor layer)
+## News content processing (processor stage)
 
 ### Design
 
 | Aspect | Decision |
 |--------|----------|
 | Dependencies | Pure jsoup (already in project), no new deps |
-| Location | `.../news/processor/ContentNormalizeProcessor.kt` |
+| Location | `.../news/pipeline/NewsContentProcessingStage.kt`, `.../news/processor/NewsContentExtractor.kt` |
 | Rate limiting | Single `RateLimiter` shared across all body fetches (1s interval + 300ms jitter, matching current max throttle). All body fetches from any source go through this one limiter. |
 | HTML detection | `content.startsWith("<") || (content.contains("<") && content.contains(">"))` — simple heuristic |
-| Body extraction | CSS selectors (expanded) → text-density fallback → null |
+| Body extraction | Readability-style paragraph scoring + selectors + text-density fallback |
 | Text-density fallback | Collect `<p>` elements → walk to container with ≥2 paragraphs → score = text_len × (1 - link_density) → pick best |
-| Output format | Always Markdown via `ArticleMarkdownRenderer` |
+| Output format | Always Markdown via `NewsMarkdownRenderer` |
 | Summary algorithm | First non-empty line of clean Markdown content, max 120 chars, append "..." if truncated |
 | Enrichment failure | Keep original `content` field (degrade gracefully, collector's value acts as fallback) |
 
@@ -264,13 +257,13 @@ val NOISE_SELECTOR =
 
 ### Rate limiting
 
-Currently each client has its own `RateLimiter` for body fetches (RSS: 1s+300ms, GDELT: 1s+300ms, etc.). ContentNormalizeProcessor consolidates to a single shared rate limiter at the same cadence. Source API fetch rate limiters (for feed listing pages) stay in each collector.
+Body fetches are consolidated in `NewsContentProcessingStage` with one shared limiter. Source API/feed request limiters stay in their collectors/clients.
 
 ### Sina side effect
 
-Currently Sina uses `intro` field as content, which contains platform ads. After restructure, Sina collector sets content = intro (as placeholder), and ContentNormalizeProcessor sees it has a URL → fetches the real article page → extracts clean body → renders Markdown. The intro ads never reach storage.
+Currently Sina uses the `intro` field as a candidate snippet, which can contain platform ads. In the pipeline design, `NewsContentProcessingStage` fetches the real article page for final selected items, extracts the clean body, and renders Markdown. The intro snippet is only a fallback, not the preferred stored body.
 
-**Fallback**: if the page fetch fails, ContentNormalizeProcessor keeps the original raw intro as content. This is slightly worse than the current `toParagraphs()` hack (which at least pseudo-paragraphed the intro). Acceptable because failures are rare (individual article page, not high-traffic API).
+**Fallback**: if the page fetch fails or extraction returns no useful body, the stage keeps the candidate snippet/title so ingestion remains resilient. The later quality gate may still drop the item if the fallback is too weak.
 
 ---
 
@@ -278,17 +271,16 @@ Currently Sina uses `intro` field as content, which contains platform ads. After
 
 | Case | Handling |
 |------|----------|
-| Blacklist empty | No-op, all items pass |
-| ContentDedup ≤1 item | No-op |
+| Quality guard sees trusted summary source | Accept when summary/body is short but source is reliable |
+| Content dedup ≤1 item | No-op |
 | Title < 8 chars | Skip similarity check |
 | Title null/empty | Skipped by similarity check |
 | Unknown source priority | Default 0 (lowest) |
 | Same priority items duplicated | Keep earlier `publishedAt` |
 | All items filtered out | `store()` no-ops on empty list |
-| ContentNormalizeProcessor body fetch fails (HTTP error, timeout) | Keep original `content` (graceful degradation) |
-| ContentNormalizeProcessor fetch returns empty body | Same degradation |
-| ContentNormalizeProcessor input is plain text | Skip extraction (no-op on content, generate summary) |
-| Collector content is null | Treat as empty → fetch from URL if available, else skip |
+| `NewsContentProcessingStage` body fetch fails (HTTP error, timeout) | Keep original `content` (graceful degradation) |
+| `NewsContentProcessingStage` fetch returns empty body | Same degradation; quality gate may drop it |
+| Collector content is blank | Use title fallback before processing |
 | NewsAdvisorTool (Agent) | Goes through same `NewsAggregator` pipeline |
 
 ---
@@ -299,11 +291,11 @@ Currently Sina uses `intro` field as content, which contains platform ads. After
 |---------|-----------|-------|
 | Frequency 30min→2h | 4× | 48→12 runs/day |
 | Limit 20→8 per category | 2.5× | Per-run cap |
-| Keyword blacklist | ~1.1× | Variable by source |
+| Content quality gate | ~1.1× | Variable by source |
 | Content dedup | ~1.3× | Google News/GDELT/RSS overlap |
 | **Combined** | **~10×** | **>7,000→~500-800 items/day** |
 
-**Body fetch bandwidth**: after filter+dedup+take(8), ~10-20 survivors/run × 12 runs/day = **120-240 body HTTP fetches/day**. Negligible.
+**Body fetch bandwidth**: after filter+dedup+take(8), ~10-20 survivors/run x 12 runs/day = **120-240 body HTTP fetches/day**. Negligible.
 
 ---
 
@@ -313,39 +305,31 @@ Currently Sina uses `intro` field as content, which contains platform ads. After
 
 | File | Content |
 |------|---------|
-| `.../news/filter/NewsFilter.kt` | Interface: `fun filter(items): List<MarketNews>` |
-| `.../news/filter/NoiseKeywordFilter.kt` | Keyword blacklist filter |
-| `.../news/filter/ContentDedupFilter.kt` | JW + guards + source priority |
-| `.../news/processor/ContentNormalizeProcessor.kt` | Body extraction + HTML→MD + summary generation |
+| `.../news/pipeline/NewsPipeline.kt` | Ordered Collector -> Filter -> Processor pipeline runner |
+| `.../news/pipeline/NewsPipelineStage.kt` | Pipeline stage interface |
+| `.../news/pipeline/NewsCollectorStage.kt` | Collector fan-out stage |
+| `.../news/pipeline/NewsDeduplicationStage.kt` | JW + guards + source priority |
+| `.../news/pipeline/NewsLimitStage.kt` | Final limit stage |
+| `.../news/pipeline/NewsContentProcessingStage.kt` | Body fetch + summary generation stage |
+| `.../news/pipeline/NewsContentQualityStage.kt` | Readability/content quality gate |
+| `.../news/processor/NewsContentExtractor.kt` | Readability-style HTML extraction |
+| `.../news/processor/NewsMarkdownRenderer.kt` | DOM-to-Markdown renderer |
 
 ### Modified
 
 | File | Change |
 |------|--------|
-| `.../news/schedule/NewsCollectScheduler.kt` | SpEL cron `0 0 */2 * * ?`, DEFAULT_LIMIT 20→8 |
-| `.../news/collector/NewsAggregator.kt` | Inject `List<NewsFilter>` + `ContentNormalizeProcessor`, orchestrate Collector→Filter→Processor→ingest |
-| `.../collector/MarketSourceConfigKeys.kt` | Add `market.news.filter.noise-keywords` |
+| `.../news/schedule/NewsCollectScheduler.kt` | fixed cron `0 0 */2 * * ?`, DEFAULT_LIMIT 20 -> 8 |
+| `.../news/collector/NewsAggregator.kt` | Delegate to `NewsPipeline`, keep only persistence boundary |
 
-### Cleaned up (remove duplicated code)
+### Cleaned up
 
-| File | Remove |
+| Area | Result |
 |------|--------|
-| `.../rss/RssNewsClient.kt` | `extractContent()`, `fetchArticleContent()`, `CONTENT_SELECTORS`, `NOISE_SELECTOR`, `MIN_CONTENT_LENGTH` |
-| `.../rss/RssNewsCollector.kt` | `enrichContent()`, `stripHtml()`, `summarize()` |
-| `.../gdelt/GdeltClient.kt` | `extractContent()`, `fetchArticleContent()`, content fetch rate limiter |
-| `.../gdelt/GdeltNewsCollector.kt` | `enrichContent()` |
-| `.../googlenews/GoogleNewsClient.kt` | `extractContent()`, `fetchArticleContent()`, `CONTENT_SELECTORS`, `NOISE_SELECTOR` |
-| `.../googlenews/GoogleNewsCollector.kt` | `enrichContent()` |
-| `.../eastmoney/EastMoneyNewsClient.kt` | `extractContent()`, `fetchArticleContent()`, `CONTENT_SELECTORS`, `NOISE_SELECTOR` |
-| `.../eastmoney/EastMoneyNewsCollector.kt` | `enrichContent()` |
-| `.../sina/SinaNewsClient.kt` | `extractContent()`, `fetchArticleContent()` |
-| `.../sina/SinaNewsCollector.kt` | `enrichContent()`, `summarize()` |
-| `.../sina/SinaNewsParser.kt` | `toParagraphs()`, regex | 
-| `.../people/PeopleNewsClient.kt` | `extractContent()`, `fetchArticleContent()`, `CONTENT_SELECTORS` |
-| `.../people/PeopleNewsCollector.kt` | `summarize()` |
-| `.../xinhua/XinhuaNewsClient.kt` | `extractContent()`, `fetchArticleContent()`, `CONTENT_SELECTORS` |
-| `.../xinhua/XinhuaNewsCollector.kt` | `summarize()` |
-| `.../yahoo/YahooNewsCollector.kt` | `stripHtml()`, `summarize()` |
+| RSS/GDELT/Google/EastMoney/Sina/People/Xinhua/Yahoo clients | Source-specific article body readers were removed; clients now fetch only feeds, APIs, or listing pages. |
+| Source collectors | Source-local article enrichment and summary generation were removed; collectors now emit bounded candidates with safe snippets or title fallbacks. |
+| HTML-to-Markdown rendering | The old source-specific renderer was replaced by shared `NewsMarkdownRenderer`. |
+| Text cleanup | Source-local snippet cleanup moved into `NewsSnippetCleaner` and shared text normalization utilities. |
 
 ### No changes
 
@@ -354,7 +338,7 @@ Currently Sina uses `intro` field as content, which contains platform ads. After
 | `NewsAdvisorTool` | Goes through same `NewsAggregator` |
 | `NewsIngestionImpl` | Receives already-filtered data |
 | `MarketNewsQueryImpl` / `NewsController` | Read-only |
-| `ArticleMarkdownRenderer` | Used by ContentNormalizeProcessor |
+| `NewsMarkdownRenderer` | Used by `NewsContentExtractor` |
 | `FinnHubNewsCollector` | Already clean |
 | `SecEdgarNewsCollector` | Already clean |
 
@@ -362,14 +346,13 @@ Currently Sina uses `intro` field as content, which contains platform ads. After
 
 ## TODO
 
-- [ ] Create `NewsFilter` interface (package `filter/`)
-- [ ] Create `NoiseKeywordFilter` (package `filter/`)
-- [ ] Create `ContentDedupFilter` (JW + guards + source priority, package `filter/`)
-- [ ] Create `ContentNormalizeProcessor` (expanded selectors + density fallback + rate limiter, package `processor/`)
-- [ ] Modify `NewsCollectScheduler` — SpEL cron + DEFAULT_LIMIT 8
-- [ ] Modify `NewsAggregator` — inject filters + normalizer, reorder pipeline
-- [ ] Add `market.news.filter.noise-keywords` to `MarketSourceConfigKeys`
-- [ ] Clean up all collectors (remove `extractContent`, `fetchArticleContent`, `enrichContent`, `summarize`, `stripHtml`)
-- [ ] Verify `MarketNews` non-nullable `content`/`summary` contract still holds for all collectors
-- [ ] Run `./gradlew compileKotlin` to verify
+- [x] Create `NewsPipeline` and ordered `NewsPipelineStage` implementations
+- [x] Create `NewsDeduplicationStage` (JW + guards + source priority)
+- [x] Create `NewsContentProcessingStage` + `NewsContentExtractor` (Readability-style scoring + rate limiter)
+- [x] Create `NewsContentQualityStage` (article-like quality gate)
+- [x] Modify `NewsCollectScheduler` — fixed 2h cron + DEFAULT_LIMIT 8
+- [x] Modify `NewsAggregator` — delegate pipeline, keep persistence boundary
+- [x] Clean up collectors/clients so source-specific article enrichment and summary generation are no longer duplicated
+- [x] Verify `MarketNews` non-nullable `content`/`summary` contract still holds for all collectors
+- [x] Run `./gradlew :market:market-service:compileKotlin` to verify
 - [ ] Archive this workflow on completion

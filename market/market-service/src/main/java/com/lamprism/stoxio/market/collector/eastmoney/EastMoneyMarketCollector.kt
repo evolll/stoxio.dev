@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.collector.eastmoney
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
@@ -10,6 +11,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.eastmoney.captcha.EastMoneyUnblocker
@@ -30,7 +32,7 @@ import org.springframework.stereotype.Service
  * @author RollW
  */
 @Service
-@Order(10)
+@Order(20)
 class EastMoneyMarketCollector(
     private val client: EastMoneyClient,
     private val parser: EastMoneyResponseParser,
@@ -49,6 +51,15 @@ class EastMoneyMarketCollector(
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
         return type in SUPPORTED_TYPES && healthMonitor.isHealthy(SOURCE_NAME)
+    }
+
+    override fun supportsCandles(
+        type: InstrumentType,
+        region: Region,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return supportsCandles(type, region) &&
+                (adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED || adjustmentBasis == CandleAdjustmentBasis.RAW)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
@@ -111,16 +122,31 @@ class EastMoneyMarketCollector(
         startDate: LocalDate?,
         endDate: LocalDate?,
     ): List<Candle> {
+        return fetchCandles(id, period, startDate, endDate, CandleAdjustmentBasis.FORWARD_ADJUSTED)
+    }
+
+    override fun fetchCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate?,
+        endDate: LocalDate?,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<Candle> {
         val secid = secidResolver.resolve(id)
         val beg = startDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.BEG_EARLIEST
         val end = endDate?.format(EastMoneyConstants.DATE_FORMAT) ?: EastMoneyConstants.END_LATEST
+        val fqt = if (adjustmentBasis == CandleAdjustmentBasis.RAW) {
+            EastMoneyConstants.FQT_NONE
+        } else {
+            EastMoneyConstants.FQT_FORWARD
+        }
         val response = runCatching {
             client.getCandles(
                 secid,
                 EastMoneyConstants.CANDLE_FIELDS_META,
                 EastMoneyConstants.CANDLE_FIELDS_BARS,
                 period.klt,
-                EastMoneyConstants.FQT_FORWARD,
+                fqt,
                 beg,
                 end,
             )
@@ -130,7 +156,12 @@ class EastMoneyMarketCollector(
             recordFailure(channelIdOf(cause))
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseCandles(response.body, InstrumentCurrency.of(id.type, id.region))
+        return parser.parseCandles(
+            body = response.body,
+            currency = InstrumentCurrency.of(id.type, id.region),
+            period = period,
+            zoneId = MarketRegion.of(id.region).zoneId,
+        )
     }
 
     private fun recordFailure(channelId: String) {

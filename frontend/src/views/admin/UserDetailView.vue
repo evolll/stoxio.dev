@@ -57,7 +57,6 @@ const entries = computed<RelatedEntry[]>(() => {
     { key: 'conversations', count: u.counts.conversations },
     { key: 'messages', count: u.counts.messages },
     { key: 'holdings', count: u.counts.holdings },
-    { key: 'transactions', count: u.counts.transactions },
     { key: 'watchlist', count: u.counts.watchlist },
     { key: 'memory', count: u.counts.memory },
     { key: 'invitationUsages', count: u.counts.invitationUsages },

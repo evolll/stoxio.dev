@@ -11,10 +11,13 @@ import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
@@ -28,6 +31,9 @@ import tech.rollw.common.web.system.SystemResourceKind
 @Entity
 @Table(
     name = "chat_message",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_chat_message_resource_id", columnNames = ["resource_id"]),
+    ],
     indexes = [
         Index(name = "idx_chat_message_conversation", columnList = "conversation_id"),
         Index(
@@ -36,11 +42,15 @@ import tech.rollw.common.web.system.SystemResourceKind
         ),
     ],
 )
-class ChatMessageEntity : DataEntity<String> {
+class ChatMessageEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
+    var resourceId: String = ""
 
     @Column(name = "conversation_id", nullable = false, length = 64)
     var conversationId: String = ""
@@ -95,7 +105,7 @@ class ChatMessageEntity : DataEntity<String> {
     override val updatedAt: Instant
         get() = createdAt
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = ChatMessageResourceKind
 
@@ -105,7 +115,7 @@ class ChatMessageEntity : DataEntity<String> {
     }
 
     fun toMessage(): ChatMessage = ChatMessage(
-        id = id,
+        id = resourceId,
         conversationId = conversationId,
         role = role,
         content = content,
@@ -120,7 +130,7 @@ class ChatMessageEntity : DataEntity<String> {
 
     companion object {
         fun create(
-            id: String,
+            resourceId: String,
             conversationId: String,
             role: ChatMessageRole,
             content: ChatMessageContent,
@@ -129,7 +139,7 @@ class ChatMessageEntity : DataEntity<String> {
             includedInWindow: Boolean = true,
             parentId: String? = null,
         ): ChatMessageEntity = ChatMessageEntity().apply {
-            this.id = id
+            this.resourceId = resourceId
             this.conversationId = conversationId
             this.role = role
             this.content = content

@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.collector.tencent
 
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.cn.CnExchangeSymbol
 
 /**
  * Converts standard symbols to Tencent Finance API format.
@@ -19,16 +20,22 @@ object TencentSymbolFormat {
     fun format(symbol: String, type: InstrumentType, region: Region): String = when (type) {
         InstrumentType.STOCK -> formatStock(symbol, region)
         InstrumentType.INDEX -> formatIndex(symbol)
-        InstrumentType.BOND -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
-        InstrumentType.FUND -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
-        InstrumentType.ETF -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
+        InstrumentType.BOND -> formatBond(symbol)
+        InstrumentType.FUND -> formatFund(symbol)
+        InstrumentType.ETF -> formatEtf(symbol, region)
         else -> symbol
     }
 
     private fun formatStock(symbol: String, region: Region): String = when (region) {
         Region.US -> "us$symbol"
         Region.HK -> "hk$symbol"
-        else -> if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
+        else -> formatCnStock(symbol)
+    }
+
+    private fun formatEtf(symbol: String, region: Region): String = when (region) {
+        Region.US -> "us$symbol"
+        Region.HK -> "hk$symbol"
+        else -> formatFund(symbol)
     }
 
     private fun formatIndex(symbol: String): String {
@@ -36,16 +43,23 @@ object TencentSymbolFormat {
         if (mapped != null) {
             return mapped
         }
-        return if (isShanghai(symbol)) "sh$symbol" else "sz$symbol"
+        return if (CnExchangeSymbol.isShanghaiIndex(symbol)) "sh$symbol" else "sz$symbol"
     }
 
-    private fun isShanghai(code: String): Boolean {
-        val c = code.take(3)
-        return code.startsWith("6") ||
-                code.startsWith("9") ||
-                code.startsWith("5") ||
-                c == "000" ||
-                c == "880"
+    private fun formatCnStock(code: String): String {
+        return if (CnExchangeSymbol.isShanghaiStock(code)) "sh$code" else "sz$code"
+    }
+
+    private fun formatFund(code: String): String {
+        return if (CnExchangeSymbol.isShanghaiFund(code)) "sh$code" else "sz$code"
+    }
+
+    private fun formatBond(code: String): String {
+        return if (CnExchangeSymbol.isShanghaiBond(code)) {
+            "sh$code"
+        } else {
+            "sz$code"
+        }
     }
 
     private val INTERNATIONAL_INDEX_MAP = mapOf(

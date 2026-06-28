@@ -5,7 +5,6 @@ import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.FundQuery
 import com.lamprism.stoxio.market.Instrument
-import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
@@ -43,7 +42,6 @@ import tech.rollw.common.web.CommonErrorCode
 @Api
 class MarketController(
     private val marketQuery: MarketQuery,
-    private val instrumentDiscovery: InstrumentDiscovery,
     private val watchlistService: WatchlistService,
     private val exchangeRateProvider: ExchangeRateProvider,
     private val tradingCalendar: TradingCalendar,
@@ -233,10 +231,13 @@ class MarketController(
     fun searchInstruments(
         @RequestParam keyword: String,
         @RequestParam(required = false) type: InstrumentType?,
+        @RequestParam(required = false) region: Region?,
         @RequestParam(defaultValue = "0") offset: Int,
         @RequestParam(defaultValue = "50") limit: Int,
     ): HttpResponse<List<InstrumentView>> {
-        val results = instrumentDiscovery.search(keyword, type, offset.coerceAtLeast(0), limit)
+        val safeOffset = offset.coerceAtLeast(0)
+        val safeLimit = limit.coerceIn(1, INSTRUMENT_SEARCH_MAX_LIMIT)
+        val results = marketQuery.searchInstruments(keyword, type, region, safeOffset, safeLimit)
         watchlistService.landDiscovered(results)
         return HttpResponse.success(results.map { InstrumentView.from(it) })
     }
@@ -281,5 +282,9 @@ class MarketController(
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         watchlistService.remove(id)
         return HttpResponse.success(null)
+    }
+
+    private companion object {
+        private const val INSTRUMENT_SEARCH_MAX_LIMIT = 100
     }
 }

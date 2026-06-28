@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.tools.market
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
 import dev.langchain4j.agent.tool.P
@@ -18,9 +19,19 @@ class MarketAdvisorTool(
     private val marketQuery: MarketQuery,
 ) : HeadlessAdvisorTool {
 
-    @Tool("Resolve a free text query (name or code) to candidate instruments. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
+    @Tool("Resolve a free text query (name or code) to candidate instruments with optional type and region filters. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
     fun resolveInstrument(
         @P(name = "query", description = "Free text query: stock name, ticker code, or keyword") query: String,
+        @P(
+            name = "type",
+            description = "Optional instrument type filter: STOCK, FUND, ETF, INDEX, BOND, FUTURES, CURRENCY, or CRYPTO. Use an empty string when unknown.",
+            defaultValue = "",
+        ) type: String,
+        @P(
+            name = "region",
+            description = "Optional market region filter: CN, US, HK, or GLOBAL. Use an empty string when unknown.",
+            defaultValue = "",
+        ) region: String,
         @P(
             name = "offset",
             description = "Number of leading matches to skip for paging, 0 for the first page",
@@ -30,11 +41,26 @@ class MarketAdvisorTool(
         if (query.isBlank()) {
             return ToolCallResult.fail("query is required and must not be blank.")
         }
+        val resolvedType = parseType(type)
+        if (type.isNotBlank() && resolvedType == null) {
+            return ToolCallResult.fail("Invalid type '$type'. Expected one of STOCK, FUND, ETF, INDEX, BOND, FUTURES, CURRENCY, CRYPTO, or empty.")
+        }
+        val resolvedRegion = parseRegion(region)
+        if (region.isNotBlank() && resolvedRegion == null) {
+            return ToolCallResult.fail("Invalid region '$region'. Expected one of CN, US, HK, GLOBAL, or empty.")
+        }
         val safeOffset = offset.coerceAtLeast(0)
-        val matches = marketQuery.searchInstruments(query.trim(), safeOffset, RESOLVE_LIMIT).map {
+        val matches = marketQuery.searchInstruments(
+            query.trim(),
+            resolvedType,
+            resolvedRegion,
+            safeOffset,
+            RESOLVE_LIMIT,
+        ).map {
             InstrumentMatch(
                 id = it.id,
                 type = it.type.name,
+                region = it.region.name,
                 name = it.name,
             )
         }
@@ -119,6 +145,22 @@ class MarketAdvisorTool(
     }
 
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0
+
+    private fun parseType(value: String): InstrumentType? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) {
+            return null
+        }
+        return runCatching { InstrumentType.valueOf(trimmed.uppercase()) }.getOrNull()
+    }
+
+    private fun parseRegion(value: String): Region? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) {
+            return null
+        }
+        return runCatching { Region.valueOf(trimmed.uppercase()) }.getOrNull()
+    }
 
     companion object {
         private const val RESOLVE_LIMIT = 5

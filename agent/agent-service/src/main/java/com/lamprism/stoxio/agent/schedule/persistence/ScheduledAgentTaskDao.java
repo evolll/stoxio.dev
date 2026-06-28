@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface ScheduledAgentTaskDao extends CommonDao<ScheduledAgentTaskEntity, String> {
+public interface ScheduledAgentTaskDao extends CommonDao<ScheduledAgentTaskEntity, Long> {
 }

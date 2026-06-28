@@ -13,6 +13,7 @@ import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
+import com.lamprism.stoxio.portfolio.holding.HoldingSnapshotRefresher
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolution
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolver
 import com.lamprism.stoxio.portfolio.holding.persistence.HoldingEntity
@@ -42,6 +43,7 @@ class TradeProviderImpl(
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
     private val dailyPnlRefresher: DailyPnlRefresher,
+    private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
     private val marketQuery: MarketQuery,
     private val watchlistService: WatchlistService,
     private val transactionTemplate: TransactionTemplate,
@@ -59,7 +61,6 @@ class TradeProviderImpl(
         validateTrade(amount, manualPrice, quantity)
         requireHoldable(instrumentId)
         val side = sideOf(amount)
-        val marketDate = tradeDateResolver.resolve(instrumentId, tradedAt)
         val priceResolution = tradePriceResolver.resolveResolution(
             instrumentId,
             tradedAt,
@@ -73,7 +74,7 @@ class TradeProviderImpl(
         requirePositivePrice(priceResolution)
         val nativeCurrency = nativeCurrencyOf(instrumentId)
         val enteredAmount = positiveMoney(amount)
-        val fxRate = resolveFxRate(amount.currency, nativeCurrency, marketDate)
+        val fxRate = resolveFxRate(amount.currency, nativeCurrency, priceResolution.priceDate)
         if (fxRate == null) {
             return transactionTemplate.execute {
                 savePendingFxTrade(
@@ -139,6 +140,7 @@ class TradeProviderImpl(
             nativeCurrency = nativeCurrency,
             fxRate = fxRate,
         )
+        holdingSnapshotRefresher.refresh(userId, instrumentId)
         refreshDailyPnlAfterCommit(userId)
         return trade
     }
@@ -279,7 +281,6 @@ class TradeProviderImpl(
         val holding = holdingRepository.findByUserAndInstrumentForUpdate(userId, instrumentId)
         if (holding == null) {
             val created = HoldingEntity().apply {
-                id = identifierGenerator.nextId()
                 this.userId = userId
                 this.instrumentId = instrumentId.canonical
                 this.quantity = quantity

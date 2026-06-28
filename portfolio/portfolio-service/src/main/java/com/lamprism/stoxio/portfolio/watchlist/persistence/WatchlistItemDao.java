@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface WatchlistItemDao extends CommonDao<WatchlistItemEntity, String> {
+public interface WatchlistItemDao extends CommonDao<WatchlistItemEntity, Long> {
 }

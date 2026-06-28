@@ -28,28 +28,30 @@ import org.springframework.stereotype.Service
  * @author RollW
  */
 @Service
-@Order(50)
+@Order(6)
 class SinaMarketCollector(
     private val stockClient: SinaStockClient,
     private val hkClient: SinaHkClient,
     private val futuresClient: SinaFuturesClient,
     private val klineClient: SinaKlineClient,
+    private val futuresKlineClient: SinaFuturesKlineClient,
     private val quoteParser: SinaStockQuoteParser,
     private val klineParser: SinaKlineParser,
+    private val futuresKlineParser: SinaFuturesKlineParser,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = "sina"
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type in QUOTE_TYPES
+        return supports(type, region)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return type in CANDLE_TYPES
+        return supports(type, region)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
-        if (id.type == InstrumentType.STOCK) {
+        if (id.type == InstrumentType.STOCK || id.type == InstrumentType.ETF) {
             return when (id.region) {
                 Region.HK -> fetchHkQuote(id)
                 Region.US -> fetchUsQuote(id)
@@ -68,15 +70,49 @@ class SinaMarketCollector(
         startDate: LocalDate?,
         endDate: LocalDate?,
     ): List<Candle> {
+        if (id.type == InstrumentType.FUTURES) {
+            return fetchFuturesCandles(id, period, startDate, endDate)
+        }
         val sinaSymbol = SinaSymbolFormat.formatForKline(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
-        val scale = periodToScale(period)
+        val scale = periodToScale(period) ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val body = runCatching {
             klineClient.getKline(sinaSymbol, scale, KLINE_LIMIT)
         }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val candles = klineParser.parseKline(body, InstrumentCurrency.of(id.type, id.region))
+        val candles = klineParser.parseKline(body, InstrumentCurrency.of(id.type, id.region), period)
+        if (startDate == null && endDate == null) {
+            return candles
+        }
+        return candles.filter { candle ->
+            (startDate == null || !candle.date.isBefore(startDate)) &&
+                    (endDate == null || !candle.date.isAfter(endDate))
+        }
+    }
+
+    private fun fetchFuturesCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate?,
+        endDate: LocalDate?,
+    ): List<Candle> {
+        val body = runCatching {
+            when (period) {
+                CandlePeriod.DAILY -> futuresKlineClient.getDailyKline(id.code)
+                CandlePeriod.MIN_5,
+                CandlePeriod.MIN_15,
+                CandlePeriod.MIN_30,
+                CandlePeriod.MIN_60 -> futuresKlineClient.getMinuteKline(
+                    id.code,
+                    periodToScale(period) ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE),
+                )
+                else -> throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+            }
+        }.getOrElse { cause ->
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+        }
+        val candles = futuresKlineParser.parse(body, period)
         if (startDate == null && endDate == null) {
             return candles
         }
@@ -191,12 +227,24 @@ class SinaMarketCollector(
         return body.substring(start + 1, end)
     }
 
-    private fun periodToScale(period: CandlePeriod): Int = when (period) {
+    private fun periodToScale(period: CandlePeriod): Int? = when (period) {
         CandlePeriod.MIN_5 -> 5
         CandlePeriod.MIN_15 -> 15
         CandlePeriod.MIN_30 -> 30
         CandlePeriod.MIN_60 -> 60
-        else -> 240
+        CandlePeriod.DAILY -> 240
+        else -> null
+    }
+
+    private fun supports(type: InstrumentType, region: Region): Boolean {
+        return when (type) {
+            InstrumentType.STOCK -> region != Region.GLOBAL
+            InstrumentType.INDEX -> true
+            InstrumentType.ETF -> region == Region.CN || region == Region.HK || region == Region.US
+            InstrumentType.BOND,
+            InstrumentType.FUTURES -> region == Region.CN
+            else -> false
+        }
     }
 
     companion object {
@@ -205,21 +253,5 @@ class SinaMarketCollector(
         private const val KLINE_LIMIT = 300
         private const val HK_MIN_FIELDS = 7
         private const val FUTURES_MIN_FIELDS = 9
-
-        // Sina formats stocks across CN/US/HK plus indices, ETFs and futures; the region only changes
-        // the symbol prefix (SinaSymbolFormat), and an unmappable code returns null there and is
-        // skipped, so support is by type.
-        private val QUOTE_TYPES = setOf(
-            InstrumentType.STOCK,
-            InstrumentType.INDEX,
-            InstrumentType.ETF,
-            InstrumentType.FUTURES,
-        )
-
-        private val CANDLE_TYPES = setOf(
-            InstrumentType.STOCK,
-            InstrumentType.INDEX,
-            InstrumentType.ETF,
-        )
     }
 }

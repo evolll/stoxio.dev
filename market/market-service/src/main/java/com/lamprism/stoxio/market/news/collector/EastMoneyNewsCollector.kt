@@ -4,7 +4,6 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
-import com.lamprism.stoxio.market.news.collector.EastMoneyNewsCollector.Companion.SUMMARY_MAX_CHARS
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
 import java.time.Instant
 import java.time.LocalDateTime
@@ -25,8 +24,7 @@ import tools.jackson.databind.ObjectMapper
  * same endpoint.
  *
  * Parsing is defensive: the EastMoney news payload shape is not contractually stable, so a missing
- * or malformed field yields a skipped item and an unreadable body yields an empty list rather than
- * an exception. One bad upstream payload must not abort collection.
+ * or malformed field yields a skipped item. One bad upstream payload must not abort collection.
  *
  * @author RollW
  */
@@ -71,89 +69,25 @@ class EastMoneyNewsCollector(
     }
 
     private fun parseItem(node: JsonNode, category: NewsCategory, symbol: String?): MarketNews? {
-        val title = stripHighlight(node.path("title").asString("").trim())
+        val title = NewsSnippetCleaner.clean(node.path("title").asString("").trim())
         if (title.isEmpty()) {
             return null
         }
-        // The search payload's "content" is only the article's opening paragraph, not a real
-        // abstract, so it is treated as a fallback body rather than the summary directly.
-        val searchSnippet = stripHighlight(node.path("content").asString("").trim())
+        val searchSnippet = NewsSnippetCleaner.clean(node.path("content").asString("").trim())
         val url = resolveUrl(node)
-        val content = url
-            ?.let { fetchFullContent(it, searchSnippet) }
-            ?: searchSnippet
+        val content = searchSnippet.ifEmpty { title }
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
             symbol = symbol,
             title = title,
-            // The summary is derived from the final content so it is always a short, consistent
-            // preview of what was stored. Deriving it here means it can never silently diverge from
-            // content, and for a short flash item where the body is a single sentence the two being
-            // equal is the true state of the article rather than a fetch failure.
-            summary = summarize(content),
+            summary = content,
             content = content,
             source = sourceName,
             url = url,
             publishedAt = parsePublishedAt(node.path("date").asString("")),
         )
     }
-
-    /**
-     * Fetches the full article body from the URL, returning null when the page yields no readable
-     * body so the caller can fall back to the search snippet.
-     *
-     * A single warn is logged only when every extraction strategy has failed (fetch error or no
-     * readable container), which is the one case worth surfacing; the normal snippet fallback for a
-     * genuinely short flash item is no longer logged, so the per-article warn noise stays low.
-     */
-    private fun fetchFullContent(url: String, fallback: String): String? {
-        val body = runCatching { client.fetchArticleContent(url) }
-            .getOrElse { e ->
-                logger.warn("EastMoney article fetch failed for {}: {}, falls back to {}-char snippet", url, e.message, fallback.length)
-                return null
-            }
-        if (body.isNullOrEmpty()) {
-            logger.warn(
-                "EastMoney article body unreadable for {} (no content after extraction), falls back to {}-char snippet",
-                url,
-                fallback.length,
-            )
-            return null
-        }
-        return body
-    }
-
-    /**
-     * Builds a short summary from the full content: the first paragraph, capped at [SUMMARY_MAX_CHARS]
-     * so the preview stays scannable. Long articles get a clearly shorter abstract than their body,
-     * while genuinely short flash items keep their single sentence as both content and summary.
-     */
-    private fun summarize(content: String): String {
-        val firstParagraph = content
-            .lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            ?: content.trim()
-        return if (firstParagraph.length <= SUMMARY_MAX_CHARS) {
-            firstParagraph
-        } else {
-            firstParagraph.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
-        }
-    }
-
-    /**
-     * Strips highlight tags and normalizes whitespace from EastMoney search results.
-     * AKShare does the same cleanup in stock_news_em.
-     */
-    private fun stripHighlight(text: String): String =
-        text
-            .replace("<em>", "")
-            .replace("</em>", "")
-            .replace("　", "")
-            .replace("\r\n", " ")
-            .replace("\\s+".toRegex(), " ")
-            .trim()
 
     /**
      * Resolves the article detail URL, preferring the upstream "url" field and falling back to a
@@ -215,7 +149,6 @@ class EastMoneyNewsCollector(
     companion object {
         private val logger = LoggerFactory.getLogger(EastMoneyNewsCollector::class.java)
         private const val MAX_ITEMS = 100
-        private const val SUMMARY_MAX_CHARS = 120
         private val TIMESTAMP_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 

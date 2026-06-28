@@ -26,28 +26,39 @@ class EastMoneyInstrumentDiscovery(
     private val fundCatalog: EastMoneyFundCatalog,
 ) : InstrumentDiscovery {
 
-    override fun search(keyword: String, type: InstrumentType?, offset: Int, limit: Int): List<Instrument> {
+    override fun search(
+        keyword: String,
+        type: InstrumentType?,
+        region: Region?,
+        offset: Int,
+        limit: Int,
+    ): List<Instrument> {
         if (limit <= 0 || offset < 0) {
             return emptyList()
         }
         // Upstream paginates only by total count, so fetch the whole prefix up to the window end and
-        // slice locally. Type filtering happens after parsing, so over-fetch a margin to keep the
-        // window full once a type filter drops some rows.
-        val fetchCount = (offset + limit).let { if (type == null) it else it * TYPE_FILTER_MARGIN }
+        // slice locally. Filtering happens after parsing, so over-fetch a margin to keep the window
+        // full once filters drop some rows.
+        val hasFilter = type != null || region != null
+        val fetchCount = (offset + limit).let { if (hasFilter) it * FILTER_MARGIN else it }
         val body = runCatching {
             client.search(keyword, fetchCount)
         }.getOrElse { cause ->
             logger.warn("EastMoney search failed for keyword '{}'", keyword, cause)
             return emptyList()
         }
-        val all = parseResults(body, type)
+        val all = parseResults(body, type, region)
         if (offset >= all.size) {
             return emptyList()
         }
         return all.subList(offset, minOf(offset + limit, all.size)).toList()
     }
 
-    private fun parseResults(body: String, filterType: InstrumentType?): List<Instrument> {
+    private fun parseResults(
+        body: String,
+        filterType: InstrumentType?,
+        filterRegion: Region?,
+    ): List<Instrument> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val data = root.path("QuotationCodeTable").path("Data")
         if (!data.isArray) {
@@ -56,6 +67,7 @@ class EastMoneyInstrumentDiscovery(
         return data.mapNotNull { node -> parseInstrument(node) }
             .filter { it.name.isNotEmpty() }
             .filter { filterType == null || it.type == filterType }
+            .filter { filterRegion == null || it.region == filterRegion }
     }
 
     private fun parseInstrument(node: JsonNode): Instrument? {
@@ -113,10 +125,10 @@ class EastMoneyInstrumentDiscovery(
         private val logger = LoggerFactory.getLogger(EastMoneyInstrumentDiscovery::class.java)
 
         /**
-         * Multiplier applied to the requested count when a type filter is set, so the window stays
-         * full after type-filtered rows are dropped from the upstream batch.
+         * Multiplier applied to the requested count when a filter is set, so the window stays full
+         * after filtered rows are dropped from the upstream batch.
          */
-        private const val TYPE_FILTER_MARGIN = 3
+        private const val FILTER_MARGIN = 3
 
         /**
          * Maps an EastMoney `Classify` token to a supported (type, region), or null when the token

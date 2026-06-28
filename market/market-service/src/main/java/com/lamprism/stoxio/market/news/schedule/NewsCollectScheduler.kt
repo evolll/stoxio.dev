@@ -23,7 +23,7 @@ class NewsCollectScheduler(
 
     private val logger = LoggerFactory.getLogger(NewsCollectScheduler::class.java)
 
-    @Scheduled(cron = "0 */30 * * * ?")
+    @Scheduled(cron = "0 0 */2 * * ?")
     fun collect() {
         IsolatedCollection.forEachIsolated(
             logger = logger,
@@ -45,7 +45,7 @@ class NewsCollectScheduler(
             }
 
     companion object {
-        private const val DEFAULT_LIMIT = 20
+        private const val DEFAULT_LIMIT = 8
 
         private val CATEGORIES: Set<String> = NewsCategory.entries.map { it.name }.toSet()
     }

@@ -29,6 +29,8 @@ const latest = computed(() => (daily.value.length ? daily.value[daily.value.leng
 const chartCandles = computed<Candle[]>(() =>
   daily.value.map((p) => ({
     date: p.date,
+    barAt: `${p.date}T00:00:00Z`,
+    period: 'DAILY',
     open: p.closeValue.amount,
     high: p.closeValue.amount,
     low: p.closeValue.amount,

@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository
 @Repository
 class HoldingRepository(
     private val holdingDao: HoldingDao,
-) : CommonRepository<HoldingEntity, String>(holdingDao) {
+) : CommonRepository<HoldingEntity, Long>(holdingDao) {
 
     /**
      * Returns every holding snapshot owned by [userId] with remaining quantity, newest first.
@@ -40,6 +40,27 @@ class HoldingRepository(
 
     fun findByUserAndInstrumentForUpdate(userId: Long, instrumentId: InstrumentId): HoldingEntity? {
         return holdingDao.findByUserIdAndInstrumentId(userId, instrumentId.canonical).orElse(null)
+    }
+
+    fun findActiveByInstrument(instrumentId: InstrumentId): List<HoldingEntity> {
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(HoldingEntity_.instrumentId), instrumentId.canonical),
+                    cb.greaterThan(root.get(HoldingEntity_.quantity), BigDecimal.ZERO),
+                )
+            },
+            Sort.by(Sort.Direction.ASC, HoldingEntity_.USER_ID),
+        )
+    }
+
+    fun findActiveInstrumentIds(): List<InstrumentId> {
+        return findAll(
+            { root, _, cb -> cb.greaterThan(root.get(HoldingEntity_.quantity), BigDecimal.ZERO) },
+            Sort.by(Sort.Direction.ASC, HoldingEntity_.INSTRUMENT_ID),
+        )
+            .map { InstrumentId.parse(it.instrumentId) }
+            .distinctBy { it.canonical }
     }
 
     fun findActiveByUserAndInstrument(userId: Long, instrumentId: InstrumentId): HoldingEntity? {

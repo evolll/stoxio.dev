@@ -45,6 +45,11 @@ object EastMoneyConstants {
     const val FQT_FORWARD = "1"
 
     /**
+     * Raw, non-adjusted candle mode.
+     */
+    const val FQT_NONE = "0"
+
+    /**
      * Earliest start sentinel for the candle range.
      */
     const val BEG_EARLIEST = "0"

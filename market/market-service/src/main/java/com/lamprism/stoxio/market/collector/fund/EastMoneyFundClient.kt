@@ -60,9 +60,21 @@ class EastMoneyFundClient(
                 .body(String::class.java) ?: ""
         }
 
+    /**
+     * Fetches the latest rows from EastMoney's public daily NAV table.
+     */
+    fun getDailyNav(code: String, rows: Int): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri("$DAILY_NAV_URL?type=lsjz&code=$code&page=1&per=$rows")
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
     companion object {
         private const val ESTIMATE_URL = "https://fundgz.1234567.com.cn/js/"
         private const val HISTORY_URL = "https://fund.eastmoney.com/pingzhongdata/"
+        private const val DAILY_NAV_URL = "https://fund.eastmoney.com/f10/F10DataApi.aspx"
         private const val MIN_REQUEST_INTERVAL_MS = 200L
         private const val REQUEST_JITTER_MS = 150L
     }

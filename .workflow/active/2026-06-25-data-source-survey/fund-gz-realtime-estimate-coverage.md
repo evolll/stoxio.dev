@@ -32,12 +32,29 @@ Verified against 2026-06-25 production data (trading hours 15:00):
 
 ## Current Code Behavior
 
-**EastMoneyFundParser.parseQuote()** (`EastMoneyFundParser.kt:45-59`):
-- When `readJsonpObject()` returns `null` (empty body), returns `zeroQuote()` — a `CollectedQuote` with `last=0.0` and `changePercent=0.0`.
-- This is **ambiguous**: a zero quote could mean "fund type has no real-time estimation" vs "fund has zero NAV".
+**EastMoneyFundCollector.fetchQuote()**:
+- `EastMoneyFundParser.parseQuote()` can still shape malformed/empty JSONP as a zero quote.
+- The collector now treats `last=0` as `ERROR_SOURCE_UNAVAILABLE` so the registry can try later FUND quote collectors instead of persisting/displaying a fake zero NAV.
 
 **EastMoneyFundParser.parseNav()** (`EastMoneyFundParser.kt:66-80`):
-- Returns `null` on empty body → caller `FundQueryImpl.valuation()` returns `null`.
+- Returns `null` on empty body. `FundQueryImpl.valuation()` now falls back to F10 daily NAV, so categories without
+  `fundgz` still have an official published NAV.
+
+**FundExchangeQuoteCollector / EastMoneyFundDailyNavCollector**:
+- `FundExchangeQuoteCollector` tries listed-fund exchange quote through EastMoney push2 for ETF/LOF style codes.
+- `EastMoneyFundDailyNavCollector` falls back to EastMoney F10 daily NAV (`fund.eastmoney.com/f10/F10DataApi.aspx`)
+  for all fund categories.
+- This covers commodity futures LOF and money market ETF with at least a latest published NAV. Real-time exchange
+  price is available only for listed funds that resolve on SH/SZ push2.
+
+**Tencent/Sina fund NAV probes**:
+- Tencent `ff_` fund NAV probes (`web.sqt.gtimg.cn/q=ff_005827`, `ff_511880`) returned `v_pv_none_match` on
+  2026-06-28, so they are not connected as FUND NAV sources.
+- Tencent/Sina exchange-traded ETF quotes are connected through the general ETF path, not the open-ended FUND NAV path.
+
+**Tonghuashun fallback**:
+- `collector/fund/ths/ThsFundCollector` is connected as a low-priority quote fallback.
+- 2026-06-28 probe of `https://fund.10jqka.com.cn/data/js/fund_005827.js` returned HTTP 200 with `Content-Length: 0`, so this source is strict: it only returns a quote when a parseable NAV field is present.
 
 ## Recommended Handling Approach
 
@@ -78,13 +95,13 @@ For funds without `fundgz` real-time estimate, fallback options:
 
 | Fund Subtype | Available Data | Source |
 |-------------|---------------|--------|
-| 商品期货LOF | Daily NAV + LOF market price | `api.fund.eastmoney.com/f10/lsjz` + exchange quote API |
-| 货币ETF | Daily NAV (7-day yield) | `api.fund.eastmoney.com/f10/lsjz` |
-| 债券型 | Daily NAV | `api.fund.eastmoney.com/f10/lsjz` |
+| 商品期货LOF | Daily NAV + listed market price when exchange-traded | `fund.eastmoney.com/f10/F10DataApi.aspx` + push2 exchange quote |
+| 货币ETF | Listed market price + daily NAV | push2 exchange quote + `fund.eastmoney.com/f10/F10DataApi.aspx` |
+| 债券型 | Daily NAV | `fund.eastmoney.com/f10/F10DataApi.aspx` |
 
 The daily NAV API (`/f10/lsjz`) works for ALL fund types:
 ```
-https://api.fund.eastmoney.com/f10/lsjz?callback=jQuery&fundCode={code}&pageIndex=1&pageSize=1
+https://fund.eastmoney.com/f10/F10DataApi.aspx?type=lsjz&code={code}&page=1&per=1
 ```
 
 ### 4. Exchange Market Price for LOF
@@ -92,13 +109,23 @@ https://api.fund.eastmoney.com/f10/lsjz?callback=jQuery&fundCode={code}&pageInde
 For LOF funds (both stock and commodity), the real-time exchange trading price is available via EastMoney push2:
 
 ```kotlin
-// Shenzhen LOF (all LOF funds trade on SZSE)
-secid = 0.{fundCode}  // e.g. 0.019005
+// Shanghai listed funds usually start with 5, Shenzhen listed funds usually start with 1 or 0.
+secid = 1.{fundCode}  // SH example: 1.511880
+secid = 0.{fundCode}  // SZ example: 0.159915
 // Fields: f43=price, f44=high, f45=low, f46=open, f47=volume, f48=amount,
 //         f50=changePercent, f57=code, f58=name, f170=change, f171=amplitude
 ```
 
 This gives the **market price** (which may differ from NAV), suitable for real-time portfolio valuation but NOT for calculating actual NAV return.
+
+### 5. Self-Estimated Real-Time NAV
+
+When no upstream real-time NAV estimate exists, Stoxio can compute a self estimate only when disclosed holdings
+are available and the constituents have live quotes. This works best for stock-heavy funds. For money market,
+bond, commodity futures, cash, and derivatives-heavy funds, current `FundHolding` rows are stock-oriented and do
+not capture futures contracts, bond positions, repo/cash yield, or derivative exposures. Those categories should
+use exchange trading price or latest published NAV until a separate asset-allocation/derivative-position model is
+implemented.
 
 ## API Latency
 
@@ -108,5 +135,7 @@ This gives the **market price** (which may differ from NAV), suitable for real-t
 
 - `fundgz` only covers **stock-holding funds** (股票型/混合型/指数型/ETF)
 - For **commodity/futures/money market/bond** funds, `fundgz` returns empty — this is expected, not an error
-- The current code silently returns zero quote, which is misleading
-- Fallback to daily NAV API for non-estimable funds, or LOF market price for exchange-traded funds
+- The quote path no longer silently returns a zero quote; empty `fundgz` data triggers source fallback
+- Non-estimable funds now fall back to listed exchange price when available, then latest F10 daily NAV, so every
+  category with a valid EastMoney F10 NAV row can return at least published NAV data
+- Self-estimated real-time NAV is available only when structured, live-quotable holdings are present

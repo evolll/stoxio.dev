@@ -116,7 +116,7 @@ class EastMoneyForexCollector(
             healthMonitor.recordFailure(SOURCE_NAME)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseCandles(body, quoteCurrencyOf(id.code))
+        return parser.parseCandles(body, quoteCurrencyOf(id.code), period)
     }
 
     private fun resolveSecid(id: InstrumentId): String {
@@ -143,7 +143,7 @@ class EastMoneyForexCollector(
     }
 
     companion object {
-        private const val SOURCE_NAME = "eastmoney"
+        private const val SOURCE_NAME = "eastmoney-forex"
         private const val QUOTE_LEG_LENGTH = 3
     }
 }

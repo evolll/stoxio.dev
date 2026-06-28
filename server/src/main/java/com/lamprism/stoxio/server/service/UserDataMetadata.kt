@@ -10,7 +10,6 @@ data class UserDataMetadata(
     val conversationCount: Long,
     val messageCount: Long,
     val holdingCount: Long,
-    val transactionCount: Long,
     val watchlistCount: Long,
     val memoryCount: Long,
     val invitationUsageCount: Long,

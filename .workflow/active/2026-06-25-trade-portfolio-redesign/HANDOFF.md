@@ -1,6 +1,6 @@
 # Trade & Portfolio Redesign Handoff
 
-> Updated: 2026-06-27
+> Updated: 2026-06-28
 >
 > Scope: portfolio trade records and current holding snapshots for a virtual investment tracking system.
 > This is not a brokerage account, not an execution system, and not a cash-account ledger.
@@ -50,7 +50,19 @@ Known validation notes:
 - `PENDING_SETTLEMENT` is removed because this system does not model real trade settlement.
 - `holding` must not store transaction details such as buy date. It is a current-state snapshot.
 - To know how a current holding cost was formed, read trade history and future portfolio events. Do not add transaction history fields to `holding`.
-- Dates used by market data, candles, quotes, and portfolio calendar remain date semantics and are not part of this trade cleanup.
+- Quotes and portfolio calendar remain date-semantics. Candles use `barAt + period` so daily, hourly, and minute bars share one model.
+- `instrument_event` is the market-level company action fact. It is not created by users, frontend flows, or admin screens.
+- `portfolio_event` is the user-specific projection of an `instrument_event`. It is produced by internal business projection only.
+- `trade` remains the core user-entered investment fact and must not be copied into `portfolio_event`.
+- Company action projection is best-effort analytics, not exchange-grade entitlement or settlement accounting. The goal is to give P/L and agents better context.
+- Instrument events carry a normalized `eligibilityDate` for deciding whether a user position is eligible. Prefer upstream record date or entitlement date when available; fall back to a conservative inferred date when the source does not provide one.
+- Instrument events carry an `effectiveDate` for when the event affects portfolio quantities, cash impact, and P/L. Dividends use the ex-dividend date for analytics P/L, while payment date can be modeled later for cash-account views.
+- Historical instrument events are valid inputs. Projection must only create portfolio events for users with positive eligible quantity on `eligibilityDate`.
+- P/L and holding snapshots are derived views. When portfolio events change, derived rows should be rebuilt from `trade + portfolio_event` rather than by mutating trade facts.
+- Corporate actions are now ingested as normalized market `CorporateAction` facts and upserted into `instrument_event` by source identity.
+- Candle storage identifies one bar by `instrument + period + barAt + adjustmentBasis`, so minute/hour/day bars and raw/adjusted bars can coexist without overwriting each other.
+- Candle APIs still expose `date` for daily consumers, and also expose `barAt` and `period` for intraday consumers.
+- Explicit event accounting uses raw daily bars while chart/display paths can continue using forward-adjusted bars.
 
 ## Data Model
 
@@ -96,6 +108,36 @@ Important constraints:
 
 - `idx_holding_user` on `user_id`.
 - `uk_holding_user_instrument` on `user_id, instrument_id`.
+
+### Instrument Event
+
+`instrument_event` stores normalized company actions for one instrument.
+
+Important date semantics:
+
+- `event_date`: source event or announcement date.
+- `eligibility_date`: best-effort date used to decide which user positions are eligible.
+- `effective_date`: date when the event affects analytics P/L and portfolio projection.
+
+Important rules:
+
+- It is written by market/company-action ingestion, not user, frontend, or admin commands.
+- Source collector details should stay outside portfolio controllers.
+- Source identity is persisted through `source` and `source_event_key`, with an idempotency constraint on that pair.
+- Current source coverage is EastMoney for CN/HK stock and ETF actions, EastMoney/Tiantian for CN FUND distributions/splits, and Alpha Vantage for overseas stock and ETF dividends/splits when an API key is configured.
+
+### Portfolio Event
+
+`portfolio_event` stores the user-specific impact of an instrument event.
+
+Important rules:
+
+- It is written by internal projection from `instrument_event` only.
+- Projection uses the user's positive quantity on `eligibility_date`.
+- Projection is idempotent per `source_instrument_event_id + user_id`.
+- Event date is the effective date, so daily P/L can rebuild from the first affected day.
+- Cash dividends become cash adjustments. Splits, reverse splits, and bonus-share style actions become quantity adjustments.
+- Portfolio event writes trigger holding snapshot rebuild from settled `trade + portfolio_event`.
 
 ## API and Tool Surface
 
@@ -198,13 +240,11 @@ Remaining `startDate` or `endDate` references are market collector/calendar date
 
 These tasks are not part of the completed trade/holding loop and remain open:
 
-- Implement `instrument_event` for dividends, splits, reverse splits, and corrections.
-- Implement `portfolio_event` for user-specific event impact and manual corrections.
-- Extend daily P/L rebuild to include instrument events and portfolio events.
-- Decide and implement fund NAV attribution if needed, using a separate concept such as `priceDate` or `navDate`; do not overload `traded_at`.
-- Build legacy `transaction_record` migration/import only if historical data must be preserved.
-- Build a migration audit report comparing legacy records, current holdings, cost basis, FX availability, and P/L deltas.
-- Drop or archive legacy transaction paths only after an explicit checkpoint.
+- Add more authoritative or paid company-action sources if exchange-grade coverage is needed.
+- Add operational visibility for company-action sync jobs, including last successful sync and source error summaries.
+- Add overseas fund/ETF distribution fallback from Yahoo actions/capital-gains data if Alpha Vantage quota or coverage is insufficient.
+- Wire the existing legacy `transaction_record` migration SQL into the executed Liquibase changelog, or explicitly archive it if no deployed data still needs it.
+- Add a migration audit report only if legacy production data must be verified after import.
 
 ## Database Compatibility Rules
 
@@ -219,4 +259,4 @@ These tasks are not part of the completed trade/holding loop and remain open:
 
 No product decision is currently open for the completed core redesign.
 
-Future decisions should be raised before implementing fund NAV attribution, instrument events, portfolio events, or legacy migration behavior.
+Future decisions should be raised before adding paid/exchange-grade action sources, overseas distribution fallback semantics, or legacy migration verification behavior.

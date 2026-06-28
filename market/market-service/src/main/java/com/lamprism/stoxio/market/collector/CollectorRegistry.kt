@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -36,11 +37,28 @@ class CollectorRegistry(
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
+    fun candleCollector(
+        type: InstrumentType,
+        region: Region,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsCandles(type, region, adjustmentBasis) }
+            ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    }
+
     fun quoteCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
         return collectors.filter { it.supportsQuote(type, region) }
     }
 
     fun candleCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
         return collectors.filter { it.supportsCandles(type, region) }
+    }
+
+    fun candleCollectors(
+        type: InstrumentType,
+        region: Region,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<MarketDataCollector> {
+        return collectors.filter { it.supportsCandles(type, region, adjustmentBasis) }
     }
 }

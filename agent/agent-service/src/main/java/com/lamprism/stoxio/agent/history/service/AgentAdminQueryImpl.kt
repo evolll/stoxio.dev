@@ -41,7 +41,7 @@ class AgentAdminQueryImpl(
         if (conversations.isEmpty()) {
             return UserAgentStats(0, 0, TokenUsageSummary.EMPTY)
         }
-        val conversationIds = conversations.map { it.id }
+        val conversationIds = conversations.map { it.resourceId }
         val messages = chatMessageRepository.findByConversationIds(conversationIds)
         var input = 0L
         var output = 0L

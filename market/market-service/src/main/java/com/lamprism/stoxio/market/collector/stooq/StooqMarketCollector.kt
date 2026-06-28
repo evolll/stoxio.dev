@@ -18,7 +18,7 @@ import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 
 /**
- * Last-resort daily-candle source for US stocks, backed by Stooq's keyless CSV history.
+ * Last-resort daily-candle source for US stocks and ETFs, backed by Stooq's keyless CSV history.
  *
  * Ordered last so it runs only when both the native overseas source (Yahoo) and the domestic sources
  * have failed to produce US-stock history. Stooq has no realtime feed, so it serves candles only and
@@ -41,7 +41,10 @@ class StooqMarketCollector(
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.STOCK && region == Region.US && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+        return (type == InstrumentType.STOCK || type == InstrumentType.ETF) &&
+                region == Region.US &&
+                isEnabled() &&
+                healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {

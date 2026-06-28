@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.news.collector.googlenews
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
+import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -43,14 +44,14 @@ class GoogleNewsParser(
             ?: item.selectFirst("guid")?.text()?.trim()?.ifEmpty { null }
             ?: return null
         val (title, publisher) = splitTitle(rawTitle, item.selectFirst("source")?.text()?.trim())
-        val description = stripHtml(item.selectFirst("description")?.text().orEmpty())
+        val description = NewsSnippetCleaner.clean(item.selectFirst("description")?.text().orEmpty())
         val summary = description.ifEmpty { title }
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
             symbol = symbol,
             title = title,
-            summary = summarize(summary),
+            summary = summary,
             content = summary,
             source = if (publisher.isNullOrEmpty()) SOURCE_NAME else "$SOURCE_NAME/$publisher",
             url = url,
@@ -78,28 +79,6 @@ class GoogleNewsParser(
         }
     }
 
-    private fun stripHtml(html: String): String {
-        if (html.isEmpty()) {
-            return ""
-        }
-        return html
-            .replace("<[^>]*>".toRegex(), " ")
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("\\s+".toRegex(), " ")
-            .trim()
-    }
-
-    private fun summarize(content: String): String {
-        return if (content.length <= SUMMARY_MAX_CHARS) {
-            content
-        } else {
-            content.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
-        }
-    }
-
     private fun parsePublishedAt(raw: String?): Instant {
         if (raw.isNullOrBlank()) {
             return Instant.now()
@@ -111,7 +90,6 @@ class GoogleNewsParser(
 
     companion object {
         private const val SOURCE_NAME = "googlenews"
-        private const val SUMMARY_MAX_CHARS = 120
         private val RFC_1123: DateTimeFormatter =
             DateTimeFormatter.RFC_1123_DATE_TIME.withLocale(Locale.ENGLISH)
     }

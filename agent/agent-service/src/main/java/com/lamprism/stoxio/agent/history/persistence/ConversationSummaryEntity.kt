@@ -5,6 +5,8 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
@@ -32,11 +34,12 @@ import tech.rollw.common.web.system.SystemResourceKind
         Index(name = "idx_conversation_summary_conv", columnList = "conversation_id, status"),
     ],
 )
-class ConversationSummaryEntity : DataEntity<String> {
+class ConversationSummaryEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Column(name = "conversation_id", nullable = false, length = 64)
     var conversationId: String = ""
@@ -69,7 +72,7 @@ class ConversationSummaryEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = ConversationSummaryResourceKind
 
@@ -87,7 +90,6 @@ class ConversationSummaryEntity : DataEntity<String> {
 
     companion object {
         fun create(
-            id: String,
             conversationId: String,
             summaryText: String,
             anchorMessageId: String,
@@ -95,7 +97,6 @@ class ConversationSummaryEntity : DataEntity<String> {
             coveredCount: Int,
             model: String?,
         ): ConversationSummaryEntity = ConversationSummaryEntity().apply {
-            this.id = id
             this.conversationId = conversationId
             this.summaryText = summaryText
             this.anchorMessageId = anchorMessageId

@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface UserMemoryDao extends CommonDao<UserMemoryEntity, String> {
+public interface UserMemoryDao extends CommonDao<UserMemoryEntity, Long> {
 }

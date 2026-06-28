@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.collector.sina
 
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.cn.CnExchangeSymbol
 
 /**
  * Converts canonical instrument codes to Sina Finance API symbol format.
@@ -16,8 +17,8 @@ object SinaSymbolFormat {
     fun format(code: String, type: InstrumentType, region: Region): String? = when (type) {
         InstrumentType.STOCK -> formatStock(code, region)
         InstrumentType.INDEX -> formatIndex(code)
-        InstrumentType.ETF -> formatCnStock(code)
-        InstrumentType.BOND -> formatCnStock(code)
+        InstrumentType.ETF -> formatEtf(code, region)
+        InstrumentType.BOND -> formatBond(code)
         InstrumentType.FUTURES -> formatFutures(code)
         else -> null
     }
@@ -31,6 +32,13 @@ object SinaSymbolFormat {
         Region.US -> "gb_${code.lowercase()}"
         Region.HK -> "rt_hk$code"
         Region.CN -> formatCnStock(code)
+        Region.GLOBAL -> null
+    }
+
+    private fun formatEtf(code: String, region: Region): String? = when (region) {
+        Region.US -> "gb_${code.lowercase()}"
+        Region.HK -> "rt_hk$code"
+        Region.CN -> formatCnFund(code)
         Region.GLOBAL -> null
     }
 
@@ -48,22 +56,26 @@ object SinaSymbolFormat {
     }
 
     private fun formatCnStock(code: String): String {
-        return if (isShanghai(code)) "sh$code" else "sz$code"
+        return if (CnExchangeSymbol.isShanghaiStock(code)) "sh$code" else "sz$code"
+    }
+
+    private fun formatCnFund(code: String): String {
+        return if (CnExchangeSymbol.isShanghaiFund(code)) "sh$code" else "sz$code"
+    }
+
+    private fun formatBond(code: String): String {
+        return if (CnExchangeSymbol.isShanghaiBond(code)) {
+            "sh$code"
+        } else {
+            "sz$code"
+        }
     }
 
     private fun formatIndex(code: String): String? {
         if (code.all { it.isDigit() }) {
-            return if (isShanghai(code)) "sh$code" else "sz$code"
+            return if (CnExchangeSymbol.isShanghaiIndex(code)) "sh$code" else "sz$code"
         }
         return INTERNATIONAL_INDEX_MAP[code.uppercase()]
-    }
-
-    private fun isShanghai(code: String): Boolean {
-        return code.startsWith("6") ||
-                code.startsWith("9") ||
-                code.startsWith("5") ||
-                code.startsWith("000") ||
-                code.startsWith("880")
     }
 
     private val INTERNATIONAL_INDEX_MAP = mapOf(

@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -19,8 +20,8 @@ import org.springframework.stereotype.Service
  *
  * Yahoo serves news only by ticker, so this collector supports the [NewsCategory.STOCK] category and
  * returns nothing for the broad category feeds. It is keyless and gated only by the overseas master
- * switch. Each RSS item already carries a usable description body, so the snippet is stored directly
- * without a follow-up article fetch.
+ * switch. The feed description is kept as a candidate snippet; the shared news pipeline fetches and
+ * cleans full article bodies for final selected items.
  *
  * Parsing is defensive: an item without a title or link is skipped, and an unreadable feed yields an
  * empty list rather than an exception.
@@ -67,41 +68,19 @@ class YahooNewsCollector(
         val url = item.selectFirst("link")?.text()?.trim()?.ifEmpty { null }
             ?: item.selectFirst("guid")?.text()?.trim()?.ifEmpty { null }
             ?: return null
-        val description = stripHtml(item.selectFirst("description")?.text().orEmpty())
+        val description = NewsSnippetCleaner.clean(item.selectFirst("description")?.text().orEmpty())
         val content = description.ifEmpty { title }
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = NewsCategory.STOCK,
             symbol = symbol,
             title = title,
-            summary = summarize(content),
+            summary = content,
             content = content,
             source = SOURCE_NAME,
             url = url,
             publishedAt = parsePublishedAt(item.selectFirst("pubDate")?.text()?.trim()),
         )
-    }
-
-    private fun stripHtml(html: String): String {
-        if (html.isEmpty()) {
-            return ""
-        }
-        return html
-            .replace("<[^>]*>".toRegex(), " ")
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("\\s+".toRegex(), " ")
-            .trim()
-    }
-
-    private fun summarize(content: String): String {
-        return if (content.length <= SUMMARY_MAX_CHARS) {
-            content
-        } else {
-            content.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
-        }
     }
 
     private fun parsePublishedAt(raw: String?): Instant {
@@ -119,7 +98,6 @@ class YahooNewsCollector(
         private val logger = LoggerFactory.getLogger(YahooNewsCollector::class.java)
         private const val SOURCE_NAME = "yahoo"
         private const val MAX_ITEMS = 50
-        private const val SUMMARY_MAX_CHARS = 120
         private val RFC_1123: DateTimeFormatter =
             DateTimeFormatter.RFC_1123_DATE_TIME.withLocale(Locale.ENGLISH)
     }

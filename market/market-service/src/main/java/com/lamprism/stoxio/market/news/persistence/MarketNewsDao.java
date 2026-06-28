@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface MarketNewsDao extends CommonDao<MarketNewsEntity, String> {
+public interface MarketNewsDao extends CommonDao<MarketNewsEntity, Long> {
 }

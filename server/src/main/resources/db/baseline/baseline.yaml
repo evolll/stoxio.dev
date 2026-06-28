@@ -174,9 +174,6 @@ databaseChangeLog:
               - column:
                   name: user_id
 
-        # ============================================================
-        # Market: Instrument (Long PK, auto-increment; code is the unique canonical id)
-        # ============================================================
         - createTable:
             tableName: instrument
             columns:
@@ -195,7 +192,7 @@ databaseChangeLog:
                     unique: true
               - column:
                   name: name
-                  type: varchar(128)
+                  type: CIVARCHAR(128)
                   constraints:
                     nullable: false
               - column:
@@ -233,9 +230,6 @@ databaseChangeLog:
               - column:
                   name: region
 
-        # ============================================================
-        # Market: Quote (Long PK, auto-increment; one row per code per trade_date)
-        # ============================================================
         - createTable:
             tableName: quote
             columns:
@@ -299,9 +293,6 @@ databaseChangeLog:
               - column:
                   name: ts
 
-        # ============================================================
-        # Market: Candle (Long PK, auto-increment; one row per code per trade_date)
-        # ============================================================
         - createTable:
             tableName: candle
             columns:
@@ -318,8 +309,20 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: trade_date
-                  type: date
+                  name: period
+                  type: CIVARCHAR(16)
+                  defaultValue: DAILY
+                  constraints:
+                    nullable: false
+              - column:
+                  name: bar_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: adjustment_basis
+                  type: CIVARCHAR(32)
+                  defaultValue: FORWARD_ADJUSTED
                   constraints:
                     nullable: false
               - column:
@@ -362,21 +365,23 @@ databaseChangeLog:
                     nullable: false
         - addUniqueConstraint:
             tableName: candle
-            columnNames: code, trade_date
-            constraintName: uk_candle_code_trade_date
+            columnNames: code, period, bar_at, adjustment_basis
+            constraintName: uk_candle_code_period_bar_basis
 
-        # ============================================================
-        # Market: News (String PK = ULID resource_id, the article's functional id)
-        # Dedup by URL (unique constraint). Articles without URL are not stored.
-        # ============================================================
         - createTable:
             tableName: market_news
             columns:
               - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
                   name: resource_id
                   type: CIVARCHAR(64)
                   constraints:
-                    primaryKey: true
                     nullable: false
               - column:
                   name: category
@@ -385,12 +390,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: title
-                  type: varchar(512)
+                  type: CIVARCHAR(512)
                   constraints:
                     nullable: false
               - column:
                   name: summary
-                  type: varchar(2000)
+                  type: CIVARCHAR(2000)
                   constraints:
                     nullable: false
               - column:
@@ -444,10 +449,11 @@ databaseChangeLog:
                   name: category
               - column:
                   name: published_at
+        - addUniqueConstraint:
+            tableName: market_news
+            columnNames: resource_id
+            constraintName: uk_market_news_resource_id
 
-        # ============================================================
-        # Market: News Symbol link (auto-increment PK, internal join table)
-        # ============================================================
         - createTable:
             tableName: market_news_symbol
             columns:
@@ -489,9 +495,6 @@ databaseChangeLog:
               - column:
                   name: symbol
 
-        # ============================================================
-        # Market: Macro Data (Long PK, auto-increment; one row per indicator/region/date)
-        # ============================================================
         - createTable:
             tableName: macro_data
             columns:
@@ -555,15 +558,13 @@ databaseChangeLog:
             columnNames: indicator, region, data_date
             constraintName: uk_macro_data_indicator_region_date
 
-        # ============================================================
-        # Portfolio: Holding (String PK, ULID)
-        # ============================================================
         - createTable:
             tableName: holding
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -613,81 +614,6 @@ databaseChangeLog:
             columnNames: user_id, instrument_id
             constraintName: uk_holding_user_instrument
 
-        # ============================================================
-        # Portfolio: Transaction Record (String PK, ULID, no update_time)
-        # ============================================================
-        - createTable:
-            tableName: transaction_record
-            columns:
-              - column:
-                  name: id
-                  type: CIVARCHAR(64)
-                  constraints:
-                    primaryKey: true
-                    nullable: false
-              - column:
-                  name: user_id
-                  type: bigint
-                  constraints:
-                    nullable: false
-              - column:
-                  name: instrument_id
-                  type: CIVARCHAR(32)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: tx_type
-                  type: CIVARCHAR(32)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: quantity
-                  type: numeric(19, 4)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: price
-                  type: numeric(19, 4)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: currency
-                  type: CIVARCHAR(8)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: fx_rate
-                  type: numeric(19, 8)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: tx_date
-                  type: date
-                  constraints:
-                    nullable: false
-              - column:
-                  name: created_at
-                  type: timestamp(6)
-                  constraints:
-                    nullable: false
-        - createIndex:
-            indexName: idx_transaction_user_instrument
-            tableName: transaction_record
-            columns:
-              - column:
-                  name: user_id
-              - column:
-                  name: instrument_id
-        - createIndex:
-            indexName: idx_transaction_date
-            tableName: transaction_record
-            columns:
-              - column:
-                  name: tx_date
-
-        # ============================================================
-        # Portfolio: Trade (Long PK + resource id)
-        # ============================================================
         - createTable:
             tableName: trade
             columns:
@@ -715,12 +641,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: direction
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
                   name: status
-                  type: varchar(20)
+                  type: CIVARCHAR(20)
                   constraints:
                     nullable: false
               - column:
@@ -730,7 +656,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: input_currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
                   constraints:
                     nullable: false
               - column:
@@ -741,10 +667,10 @@ databaseChangeLog:
                   type: numeric(20,6)
               - column:
                   name: price_currency
-                  type: varchar(8)
+                  type: CIVARCHAR(8)
               - column:
                   name: price_source
-                  type: varchar(32)
+                  type: CIVARCHAR(32)
               - column:
                   name: fx_rate
                   type: numeric(20,10)
@@ -799,9 +725,186 @@ databaseChangeLog:
               - column:
                   name: traded_at
 
-        # ============================================================
-        # Portfolio: Daily P/L (composite PK: user_id + instrument_id + date)
-        # ============================================================
+        - createTable:
+            tableName: instrument_event
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_event_key
+                  type: CIVARCHAR(160)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: eligibility_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: effective_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: instrument_event
+            columnNames: resource_id
+            constraintName: uk_instrument_event_resource_id
+        - addUniqueConstraint:
+            tableName: instrument_event
+            columnNames: source, source_event_key
+            constraintName: uk_instrument_event_source_key
+        - createIndex:
+            indexName: idx_instrument_event_instrument_date
+            tableName: instrument_event
+            columns:
+              - column:
+                  name: instrument_id
+              - column:
+                  name: effective_date
+        - createIndex:
+            indexName: idx_instrument_event_type
+            tableName: instrument_event
+            columns:
+              - column:
+                  name: event_type
+        - createIndex:
+            indexName: idx_instrument_event_eligibility_date
+            tableName: instrument_event
+            columns:
+              - column:
+                  name: instrument_id
+              - column:
+                  name: eligibility_date
+
+        - createTable:
+            tableName: portfolio_event
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_instrument_event_id
+                  type: CIVARCHAR(64)
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: portfolio_event
+            columnNames: resource_id
+            constraintName: uk_portfolio_event_resource_id
+        - addUniqueConstraint:
+            tableName: portfolio_event
+            columnNames: source_instrument_event_id, user_id
+            constraintName: uk_portfolio_event_source_user
+        - createIndex:
+            indexName: idx_portfolio_event_user_instrument_date
+            tableName: portfolio_event
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: instrument_id
+              - column:
+                  name: event_date
+        - createIndex:
+            indexName: idx_portfolio_event_type
+            tableName: portfolio_event
+            columns:
+              - column:
+                  name: event_type
+        - createIndex:
+            indexName: idx_portfolio_event_source_instrument_event
+            tableName: portfolio_event
+            columns:
+              - column:
+                  name: source_instrument_event_id
+
         - createTable:
             tableName: portfolio_daily_pnl
             columns:
@@ -865,15 +968,13 @@ databaseChangeLog:
               - column:
                   name: date
 
-        # ============================================================
-        # Portfolio: Watchlist Item (String PK, ULID)
-        # ============================================================
         - createTable:
             tableName: watchlist_item
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -907,17 +1008,20 @@ databaseChangeLog:
             columnNames: user_id, instrument_id
             constraintName: uk_watchlist_user_instrument
 
-        # ============================================================
-        # Agent: Conversation (String PK, ULID)
-        # ============================================================
         - createTable:
             tableName: conversation
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
                     nullable: false
               - column:
                   name: user_id
@@ -926,7 +1030,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: title
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     nullable: false
               - column:
@@ -955,17 +1059,20 @@ databaseChangeLog:
                   constraints:
                     nullable: false
 
-        # ============================================================
-        # Agent: Chat Message (String PK, ULID)
-        # ============================================================
         - createTable:
             tableName: chat_message
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
                     nullable: false
               - column:
                   name: conversation_id
@@ -1032,10 +1139,15 @@ databaseChangeLog:
                   name: conversation_id
               - column:
                   name: parent_id
+        - addUniqueConstraint:
+            tableName: conversation
+            columnNames: resource_id
+            constraintName: uk_conversation_resource_id
+        - addUniqueConstraint:
+            tableName: chat_message
+            columnNames: resource_id
+            constraintName: uk_chat_message_resource_id
 
-        # ============================================================
-        # Agent: Directive Snapshot (Long PK, one row per message directive occurrence)
-        # ============================================================
         - createTable:
             tableName: directive_snapshot
             columns:
@@ -1092,15 +1204,13 @@ databaseChangeLog:
               - column:
                   name: message_id
 
-        # ============================================================
-        # Agent: Conversation Summary (String PK, ULID) — long-chat compaction
-        # ============================================================
         - createTable:
             tableName: conversation_summary
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -1157,15 +1267,13 @@ databaseChangeLog:
               - column:
                   name: status
 
-        # ============================================================
-        # Agent: User Memory (String PK, ULID)
-        # ============================================================
         - createTable:
             tableName: user_memory
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     nullable: false
@@ -1181,7 +1289,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: description
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     nullable: false
               - column:
@@ -1214,19 +1322,21 @@ databaseChangeLog:
             columns:
               - column:
                   name: user_id
-        # ============================================================
-        # Agent: Scheduled task (String PK, ULID). One row per user task; the action JSON decides
-        # whether firing pushes pre-stored text (STATIC_NOTIFY) or runs the agent (AGENT_RUN).
-        # The table is the source of truth for the schedule; the in-memory timer is rebuilt from it.
-        # ============================================================
+
         - createTable:
             tableName: scheduled_agent_task
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
                     nullable: false
               - column:
                   name: user_id
@@ -1235,7 +1345,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: title
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     nullable: false
               - column:
@@ -1327,10 +1437,11 @@ databaseChangeLog:
                   name: trigger_type
               - column:
                   name: event_key
+        - addUniqueConstraint:
+            tableName: scheduled_agent_task
+            columnNames: resource_id
+            constraintName: uk_scheduled_agent_task_resource_id
 
-        # ============================================================
-        # Notification: announcement (broadcast). Read state is held by announcement_read.
-        # ============================================================
         - createTable:
             tableName: announcement
             columns:
@@ -1353,7 +1464,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: title
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     nullable: false
               - column:
@@ -1402,9 +1513,6 @@ databaseChangeLog:
               - column:
                   name: published_at
 
-        # ============================================================
-        # Notification: per-user announcement read watermark.
-        # ============================================================
         - createTable:
             tableName: announcement_read
             columns:
@@ -1439,10 +1547,7 @@ databaseChangeLog:
             tableName: announcement_read
             columnNames: user_id
             constraintName: uk_announcement_read_user
-        # ============================================================
-        # Notification: per-user notification (dual id: Long PK + resource_id ULID). Distinct from
-        # announcement (broadcast); read state is intrinsic via read_at. Fed by scheduled tasks etc.
-        # ============================================================
+
         - createTable:
             tableName: user_notification
             columns:
@@ -1470,7 +1575,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: title
-                  type: varchar(256)
+                  type: CIVARCHAR(256)
                   constraints:
                     nullable: false
               - column:
@@ -1512,10 +1617,7 @@ databaseChangeLog:
                   name: user_id
               - column:
                   name: read_at
-        # ============================================================
-        # Agent: AI model catalog (dual id: Long PK + slug). One row per user-selectable model;
-        # supersedes the global agent.model-name / agent.base-url / agent.api-key config keys.
-        # ============================================================
+
         - createTable:
             tableName: ai_model
             columns:
@@ -1538,7 +1640,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: display_name
-                  type: varchar(128)
+                  type: CIVARCHAR(128)
                   constraints:
                     nullable: false
               - column:
@@ -1600,9 +1702,7 @@ databaseChangeLog:
             columns:
               - column:
                   name: enabled
-        # ============================================================
-        # Board dictionary (self-owned id "BOARD_TYPE.slug")
-        # ============================================================
+
         - createTable:
             tableName: board
             columns:
@@ -1620,7 +1720,7 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: name
-                  type: varchar(128)
+                  type: CIVARCHAR(128)
                   constraints:
                     nullable: false
               - column:
@@ -1639,9 +1739,6 @@ databaseChangeLog:
                   constraints:
                     nullable: false
 
-        # ============================================================
-        # Board membership (instrument -> board; both self-owned ids)
-        # ============================================================
         - createTable:
             tableName: board_membership
             columns:
@@ -1684,9 +1781,6 @@ databaseChangeLog:
               - column:
                   name: instrument_id
 
-        # ============================================================
-        # Board daily close (Long PK, auto-increment; one row per board per day)
-        # ============================================================
         - createTable:
             tableName: board_daily
             columns:
@@ -1745,13 +1839,6 @@ databaseChangeLog:
               - column:
                   name: date
 
-        # ============================================================
-        # Market: Fund Holding (Long PK, auto-increment)
-        # One disclosed constituent of a fund for a reporting date. The
-        # disclosure_level (QUARTERLY/INTERIM_ANNUAL) is derived from the
-        # report_date's month and stored so the "latest full disclosure"
-        # lookup stays a plain equality predicate.
-        # ============================================================
         - createTable:
             tableName: fund_holding
             columns:
@@ -1823,9 +1910,6 @@ databaseChangeLog:
               - column:
                   name: report_date
 
-        # ============================================================
-        # Invitation code (Long PK, auto-increment) - gates registration
-        # ============================================================
         - createTable:
             tableName: invitation_code
             columns:
@@ -1886,9 +1970,6 @@ databaseChangeLog:
             columnNames: code
             constraintName: index__invitation_code
 
-        # ============================================================
-        # Invitation code usage (Long PK) - one row per redemption, for tracing
-        # ============================================================
         - createTable:
             tableName: invitation_code_usage
             columns:
@@ -1958,7 +2039,11 @@ databaseChangeLog:
         - dropTable:
             tableName: watchlist_item
         - dropTable:
-            tableName: transaction_record
+            tableName: portfolio_event
+        - dropTable:
+            tableName: instrument_event
+        - dropTable:
+            tableName: trade
         - dropTable:
             tableName: holding
         - dropTable:

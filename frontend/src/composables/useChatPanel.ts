@@ -694,7 +694,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     chat.sending = true
     abortController = new AbortController()
     chat.registerStopHandler(stopGeneration)
-    await advisorApi.answer(conversationId, answers, ask.askId, streamCallbacks(), abortController.signal)
+    await advisorApi.answer(conversationId, answers, ask.askId, streamCallbacks(), abortController.signal, chat.tier)
     await reloadTree()
   }
 

@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -38,63 +39,53 @@ class XinhuaNewsCollector(
             return emptyList()
         }
         val links = client.parseChannelLinks(html, channelUrl)
-        return links.take(limit).mapNotNull { (url, title) -> buildArticle(url, title, category) }
+        return links.take(limit).map { (url, title) -> buildArticle(url, title, category) }
     }
 
-    private fun buildArticle(url: String, title: String, category: NewsCategory): MarketNews? {
-        val content = client.fetchArticleContent(url)
-        if (content.isNullOrEmpty()) {
-            logger.warn("Xinhua article content empty for {}", url)
-            return null
-        }
+    private fun buildArticle(url: String, title: String, category: NewsCategory): MarketNews {
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
             symbol = null,
             title = title,
-            summary = summarize(content),
-            content = content,
+            summary = title,
+            content = title,
             source = sourceName,
             url = url,
             publishedAt = parsePublishedAtFromUrl(url),
         )
     }
 
-    private fun summarize(content: String): String {
-        val first = content.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            ?: content.trim()
-        return if (first.length <= SUMMARY_MAX_CHARS) first
-        else first.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
-    }
-
     /**
      * Extracts a date from the Xinhua URL pattern: /fortune/20260612/xxx/c.html
      */
     private fun parsePublishedAtFromUrl(url: String): Instant {
-        val match = DATE_PATTERN.find(url)
-        if (match != null) {
-            val dateStr = match.groupValues[1]
-            return runCatching {
-                val year = dateStr.substring(0, 4).toInt()
-                val month = dateStr.substring(4, 6).toInt()
-                val day = dateStr.substring(6, 8).toInt()
-                java.time.LocalDate.of(year, month, day).atStartOfDay().atOffset(ZoneOffset.ofHours(8)).toInstant()
-            }.getOrElse { Instant.now() }
+        return readCompactDate(url)?.atStartOfDay()?.atOffset(ZoneOffset.ofHours(8))?.toInstant()
+            ?: Instant.now()
+    }
+
+    private fun readCompactDate(url: String): LocalDate? {
+        val parts = url.split('/')
+        for (part in parts) {
+            if (part.length != COMPACT_DATE_LENGTH || !part.all { it.isDigit() }) {
+                continue
+            }
+            val year = part.substring(0, 4).toIntOrNull() ?: continue
+            val month = part.substring(4, 6).toIntOrNull() ?: continue
+            val day = part.substring(6, 8).toIntOrNull() ?: continue
+            return runCatching { LocalDate.of(year, month, day) }.getOrNull() ?: continue
         }
-        return Instant.now()
+        return null
     }
 
     companion object {
         private val logger = LoggerFactory.getLogger(XinhuaNewsCollector::class.java)
-        private const val SUMMARY_MAX_CHARS = 120
 
         private val CHANNEL_MAP = mapOf(
             NewsCategory.GENERAL to "https://www.news.cn/fortune/index.htm",
             NewsCategory.POLICY to "https://www.xinhuanet.com/politicspro/",
         )
 
-        private val DATE_PATTERN = Regex("/(\\d{8})/")
+        private const val COMPACT_DATE_LENGTH = 8
     }
 }

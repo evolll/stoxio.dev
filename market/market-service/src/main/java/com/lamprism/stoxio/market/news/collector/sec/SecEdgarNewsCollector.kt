@@ -76,7 +76,7 @@ class SecEdgarNewsCollector(
             category = NewsCategory.ANNOUNCEMENT,
             symbol = symbol,
             title = title,
-            summary = summarize(content),
+            summary = content,
             content = content,
             source = SOURCE_NAME,
             url = url,
@@ -90,14 +90,6 @@ class SecEdgarNewsCollector(
             "$form - $rawTitle"
         } else {
             "$companyTitle - $form filing"
-        }
-    }
-
-    private fun summarize(content: String): String {
-        return if (content.length <= SUMMARY_MAX_CHARS) {
-            content
-        } else {
-            content.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
         }
     }
 
@@ -123,7 +115,6 @@ class SecEdgarNewsCollector(
         private val logger = LoggerFactory.getLogger(SecEdgarNewsCollector::class.java)
         private const val SOURCE_NAME = "sec"
         private const val MAX_ITEMS = 40
-        private const val SUMMARY_MAX_CHARS = 120
         private const val FORM_TYPE = "8-K"
 
         private val SUPPORTED_CATEGORIES = setOf(

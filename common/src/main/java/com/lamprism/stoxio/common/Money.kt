@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.common
 
+import com.fasterxml.jackson.annotation.JsonCreator
+import com.fasterxml.jackson.annotation.JsonProperty
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -69,7 +71,12 @@ class Money private constructor(
 
     companion object {
 
-        fun of(amount: BigDecimal, currency: String): Money = Money(amount, normalizeCurrency(currency))
+        @JsonCreator
+        @JvmStatic
+        fun of(
+            @JsonProperty("amount") amount: BigDecimal,
+            @JsonProperty("currency") currency: String,
+        ): Money = Money(amount, normalizeCurrency(currency))
 
         fun of(amount: Double, currency: String): Money = Money(BigDecimal.valueOf(amount), normalizeCurrency(currency))
 

@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.Quote
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.jsoup.Jsoup
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -90,6 +91,19 @@ class EastMoneyFundParser(
         return array.mapNotNull { point -> parseNavPoint(point) }
     }
 
+    fun parseDailyNav(body: String): FundDailyNavSnapshot? {
+        val content = extractContent(body) ?: return null
+        val document = runCatching { Jsoup.parse(content) }.getOrNull() ?: return null
+        val cells = document.select("tbody tr").firstOrNull()?.select("td") ?: return null
+        if (cells.size < DAILY_NAV_MIN_COLUMNS) {
+            return null
+        }
+        val navDate = runCatching { LocalDate.parse(cells[0].text().trim()) }.getOrNull() ?: return null
+        val nav = cells[1].text().trim().toDoubleOrNull() ?: return null
+        val changePercent = cells[3].text().trim().removeSuffix("%").toDoubleOrNull() ?: 0.0
+        return FundDailyNavSnapshot(nav, changePercent, navDate)
+    }
+
     private fun parseNavPoint(point: JsonNode): Candle? {
         val epochMillis = point.path("x").asLong(0L)
         if (epochMillis <= 0L) {
@@ -123,6 +137,19 @@ class EastMoneyFundParser(
         }
         val json = body.substring(start, end + 1)
         return runCatching { objectMapper.readTree(json) }.getOrNull()
+    }
+
+    private fun extractContent(body: String): String? {
+        val marker = body.indexOf(CONTENT_MARKER)
+        if (marker < 0) {
+            return null
+        }
+        val valueStart = marker + CONTENT_MARKER.length
+        val valueEnd = body.indexOf('"', valueStart)
+        if (valueEnd <= valueStart) {
+            return null
+        }
+        return body.substring(valueStart, valueEnd)
     }
 
     /**
@@ -161,6 +188,8 @@ class EastMoneyFundParser(
     companion object {
         private const val CNY = "CNY"
         private const val NET_WORTH_MARKER = "Data_netWorthTrend"
+        private const val CONTENT_MARKER = "content:\""
+        private const val DAILY_NAV_MIN_COLUMNS = 4
         private val SHANGHAI: ZoneId = ZoneId.of("Asia/Shanghai")
     }
 }

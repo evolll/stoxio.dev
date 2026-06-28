@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository
 @Repository
 class ConversationRepository(
     conversationDao: ConversationDao,
-) : CommonRepository<ConversationEntity, String>(conversationDao) {
+) : CommonRepository<ConversationEntity, Long>(conversationDao) {
 
     fun findByUser(userId: Long): List<ConversationEntity> =
         findAll(
@@ -78,6 +78,11 @@ class ConversationRepository(
      * admin overview can report it without reaching into persistence internals.
      */
     fun countAll(): Long = count()
+
+    fun findByResourceId(resourceId: String): ConversationEntity? =
+        findOne { root, _, cb ->
+            cb.equal(root.get(ConversationEntity_.resourceId), resourceId)
+        }.orElse(null)
 
     companion object {
         // Pinned conversations first, then most-recently-active first within each group. Mirrors the

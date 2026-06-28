@@ -31,6 +31,17 @@ interface MarketDataCollector {
     fun supportsCandles(type: InstrumentType, region: Region): Boolean
 
     /**
+     * Whether this collector can serve candles with the requested [adjustmentBasis].
+     */
+    fun supportsCandles(
+        type: InstrumentType,
+        region: Region,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED && supportsCandles(type, region)
+    }
+
+    /**
      * Fetches the latest price snapshot for [id], together with the instrument's name parsed from the
      * same response (see [CollectedQuote]).
      */
@@ -68,6 +79,22 @@ interface MarketDataCollector {
     ): List<Candle>
 
     /**
+     * Fetches candles with the requested [adjustmentBasis].
+     */
+    fun fetchCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate? = null,
+        endDate: LocalDate? = null,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<Candle> {
+        if (adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED) {
+            return fetchCandles(id, period, startDate, endDate)
+        }
+        return emptyList()
+    }
+
+    /**
      * Convenience for daily bars. Delegates to [fetchCandles] with [CandlePeriod.DAILY] and returns
      * the most recent [limit] bars in chronological order (oldest first).
      *
@@ -77,11 +104,22 @@ interface MarketDataCollector {
      * is then trimmed to the most recent [limit] bars so a request for N bars reliably yields about N.
      */
     fun fetchDailyCandles(id: InstrumentId, limit: Int): List<Candle> {
+        return fetchDailyCandles(id, limit, CandleAdjustmentBasis.FORWARD_ADJUSTED)
+    }
+
+    /**
+     * Convenience for daily bars with the requested [adjustmentBasis].
+     */
+    fun fetchDailyCandles(
+        id: InstrumentId,
+        limit: Int,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<Candle> {
         val end = LocalDate.now()
         val calendarSpan = limit.toLong() * CALENDAR_DAYS_PER_TRADING_WEEK / TRADING_DAYS_PER_WEEK +
                 CALENDAR_DAYS_BUFFER
         val start = end.minusDays(calendarSpan)
-        val candles = fetchCandles(id, CandlePeriod.DAILY, start, end)
+        val candles = fetchCandles(id, CandlePeriod.DAILY, start, end, adjustmentBasis)
         if (candles.size <= limit) {
             return candles
         }

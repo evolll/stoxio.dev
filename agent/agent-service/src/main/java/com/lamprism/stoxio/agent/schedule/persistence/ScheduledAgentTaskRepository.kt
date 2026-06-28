@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ScheduledAgentTaskRepository(
     scheduledAgentTaskDao: ScheduledAgentTaskDao,
-) : CommonRepository<ScheduledAgentTaskEntity, String>(scheduledAgentTaskDao) {
+) : CommonRepository<ScheduledAgentTaskEntity, Long>(scheduledAgentTaskDao) {
 
     @PersistenceContext
     private lateinit var entityManager: EntityManager
@@ -88,7 +88,7 @@ class ScheduledAgentTaskRepository(
         )
 
     fun findByIdOrNull(id: String): ScheduledAgentTaskEntity? =
-        findById(id).orElse(null)
+        findByResourceId(id)
 
     /**
      * Atomically claims a task for firing: takes a row lock, and if the task is still
@@ -104,9 +104,10 @@ class ScheduledAgentTaskRepository(
      */
     @Transactional
     fun claim(id: String): Boolean {
+        val taskId = findByResourceId(id)?.id ?: return false
         val task = entityManager.find(
             ScheduledAgentTaskEntity::class.java,
-            id,
+            taskId,
             LockModeType.PESSIMISTIC_WRITE,
         ) ?: return false
         if (task.status != ScheduledTaskStatus.PENDING) {
@@ -128,4 +129,9 @@ class ScheduledAgentTaskRepository(
         mutator(task)
         return save(task)
     }
+
+    private fun findByResourceId(resourceId: String): ScheduledAgentTaskEntity? =
+        findOne { root, _, cb ->
+            cb.equal(root.get(ScheduledAgentTaskEntity_.resourceId), resourceId)
+        }.orElse(null)
 }

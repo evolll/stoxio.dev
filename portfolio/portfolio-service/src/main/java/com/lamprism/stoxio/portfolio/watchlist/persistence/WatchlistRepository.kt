@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository
 @Repository
 class WatchlistRepository(
     watchlistItemDao: WatchlistItemDao,
-) : CommonRepository<WatchlistItemEntity, String>(watchlistItemDao) {
+) : CommonRepository<WatchlistItemEntity, Long>(watchlistItemDao) {
 
     /**
      * Returns every watchlist entry owned by [userId].

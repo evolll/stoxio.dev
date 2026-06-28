@@ -5,7 +5,6 @@ import com.lamprism.stoxio.agent.memory.MemoryEntryType
 import com.lamprism.stoxio.agent.memory.UserMemoryRepository
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.schedule.ScheduleTaskTool
-import com.lamprism.stoxio.common.id.IdentifierGenerator
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId
@@ -25,7 +24,6 @@ import org.springframework.stereotype.Component
 @Component
 class UserMemoryAdvisorTool(
     private val repository: UserMemoryRepository,
-    private val identifierGenerator: IdentifierGenerator,
     private val conversationUserResolver: ConversationUserResolver,
 ) : HeadlessAdvisorTool {
 
@@ -55,7 +53,6 @@ class UserMemoryAdvisorTool(
         val safeName = name.trim().lowercase().replace(" ", "-").take(64)
         val entryType = resolveType(type)
         repository.upsertByName(
-            id = identifierGenerator.nextId(),
             userId = userId,
             name = safeName,
             description = description.trim().take(256),

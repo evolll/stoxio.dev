@@ -11,7 +11,6 @@ import com.lamprism.stoxio.agent.memory.CompactionTuning
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
-import com.lamprism.stoxio.common.id.IdentifierGenerator
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -37,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional
 open class ConversationCompactorImpl(
     private val chatMessageRepository: ChatMessageRepository,
     private val summaryRepository: ConversationSummaryRepository,
-    private val identifierGenerator: IdentifierGenerator,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val aiModelProvider: AiModelProvider,
     private val contextUsageProvider: ConversationContextUsageProvider,
@@ -97,8 +95,8 @@ open class ConversationCompactorImpl(
             if (summaryText.isBlank()) {
                 return false
             }
-            val hash = pathHash(covered.map { it.id })
-            persist(conversationId, summaryText, anchor.id, hash, covered.size)
+            val hash = pathHash(covered.map { it.resourceId })
+            persist(conversationId, summaryText, anchor.resourceId, hash, covered.size)
             chatMemoryStore.evict(conversationId)
             return true
         } finally {
@@ -127,7 +125,6 @@ open class ConversationCompactorImpl(
         summaryRepository.markAllStale(conversationId)
         summaryRepository.save(
             ConversationSummaryEntity.create(
-                id = identifierGenerator.nextId(),
                 conversationId = conversationId,
                 summaryText = summaryText,
                 anchorMessageId = anchorId,
@@ -142,9 +139,9 @@ open class ConversationCompactorImpl(
     override fun invalidateIfStale(conversationId: String) {
         val summary = summaryRepository.findActive(conversationId) ?: return
         val window = chatMessageRepository.findWindow(conversationId)
-        val anchorIndex = window.indexOfFirst { it.id == summary.anchorMessageId }
+        val anchorIndex = window.indexOfFirst { it.resourceId == summary.anchorMessageId }
         val stillValid = anchorIndex >= 0 &&
-                pathHash(window.subList(0, anchorIndex + 1).map { it.id }) == summary.coveredPathHash
+                pathHash(window.subList(0, anchorIndex + 1).map { it.resourceId }) == summary.coveredPathHash
         if (!stillValid) {
             summaryRepository.markAllStale(conversationId)
             chatMemoryStore.evict(conversationId)

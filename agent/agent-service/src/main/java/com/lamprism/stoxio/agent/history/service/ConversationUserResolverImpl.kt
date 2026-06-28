@@ -18,8 +18,7 @@ class ConversationUserResolverImpl(
             return null
         }
         return runCatching {
-            conversationRepository.findById(normalized)
-                .orElse(null)
+            conversationRepository.findByResourceId(normalized)
                 ?.takeUnless { it.deleted }
                 ?.userId
         }.getOrNull()

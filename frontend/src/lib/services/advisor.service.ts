@@ -174,7 +174,14 @@ export const advisorApi = {
 
   // Answers a question batch the advisor asked via askUser and streams the resumed turn. Same SSE
   // protocol as chatStream: answers become the askUser tool result, not a separate user message.
-  answer: async (conversationId: string, answers: AskAnswer[], askId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal) => {
+  answer: async (
+    conversationId: string,
+    answers: AskAnswer[],
+    askId: string | undefined,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal,
+    tier?: string,
+  ) => {
     const token = getStoredToken()
     const res = await fetch(apiUrl(`/advisor/conversations/${conversationId}/answer`), {
       method: 'POST',
@@ -182,7 +189,7 @@ export const advisorApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ answers, askId: askId || undefined }),
+      body: JSON.stringify({ answers, askId: askId || undefined, tier: tier || undefined }),
       signal,
     })
     if (!res.ok) {

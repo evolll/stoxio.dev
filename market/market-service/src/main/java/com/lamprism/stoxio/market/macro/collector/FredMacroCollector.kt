@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.springframework.stereotype.Service
@@ -48,7 +49,10 @@ class FredMacroCollector(
         if (!observations.isArray) {
             return emptyList()
         }
-        return observations.mapNotNull { node -> parseObservation(node, indicator, series.unit) }
+        return MacroRecentWindow.filter(
+            observations.mapNotNull { node -> parseObservation(node, indicator, series.unit) },
+            indicator,
+        )
     }
 
     private fun parseObservation(node: JsonNode, indicator: MacroIndicator, unit: String): MacroDataPoint? {

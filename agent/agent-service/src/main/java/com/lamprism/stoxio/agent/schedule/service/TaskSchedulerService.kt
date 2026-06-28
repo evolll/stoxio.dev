@@ -69,7 +69,7 @@ class TaskSchedulerService(
                 return
             }
             cancelArmed()
-            val taskId = earliest.id
+            val taskId = earliest.resourceId
             armedAt = next
             armed = taskScheduler.schedule({ onFire(taskId) }, next)
             logger.debug("Armed scheduled task {} for {}", taskId, next)

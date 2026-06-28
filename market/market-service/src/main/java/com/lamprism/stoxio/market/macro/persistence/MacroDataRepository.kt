@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.macro.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -46,9 +47,17 @@ class MacroDataRepository(
                 cb.and(
                     cb.equal(root.get(MacroDataEntity_.indicator), indicator),
                     cb.equal(root.get(MacroDataEntity_.region), region),
+                    cb.greaterThanOrEqualTo(
+                        root.get(MacroDataEntity_.dataDate),
+                        MacroRecentWindow.earliestDate(indicator),
+                    ),
                 )
             },
-            PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
+            PageRequest.of(
+                0,
+                limit.coerceAtMost(MacroRecentWindow.limitFor(indicator)),
+                Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE),
+            ),
         ).content.reversed()
 
     /**

@@ -38,11 +38,11 @@ class EastMoneyFundCollector(
     override val sourceName: String get() = "eastmoney-fund"
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.FUND
+        return type == InstrumentType.FUND && region == Region.CN
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.FUND
+        return type == InstrumentType.FUND && region == Region.CN
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
@@ -51,7 +51,11 @@ class EastMoneyFundCollector(
         }.getOrElse { cause ->
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseQuote(id.code, body)
+        val quote = parser.parseQuote(id.code, body)
+        if (quote.quote.last.amount.signum() == 0) {
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        }
+        return quote
     }
 
     override fun fetchCandles(

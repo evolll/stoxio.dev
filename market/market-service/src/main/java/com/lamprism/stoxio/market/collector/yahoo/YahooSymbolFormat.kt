@@ -18,8 +18,7 @@ object YahooSymbolFormat {
 
     /**
      * Returns the Yahoo symbol for [code] of the given [type] in [region], or null when Yahoo cannot
-     * serve it. Only a US stock passes through as a plain ticker; a stock in another region returns
-     * null.
+     * serve it. US stocks and ETFs pass through as plain tickers; non-US exchange symbols return null.
      */
     fun format(code: String, type: InstrumentType, region: Region): String? {
         val trimmed = code.trim()
@@ -28,6 +27,7 @@ object YahooSymbolFormat {
         }
         return when (type) {
             InstrumentType.STOCK -> if (region == Region.US) trimmed.uppercase() else null
+            InstrumentType.ETF -> if (region == Region.US) trimmed.uppercase() else null
             InstrumentType.CRYPTO -> formatCrypto(trimmed)
             InstrumentType.INDEX -> formatIndex(trimmed)
             else -> null

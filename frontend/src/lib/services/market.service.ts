@@ -31,6 +31,8 @@ export interface CandlesQuery {
 export interface SearchQuery {
   /** Restrict to one instrument type; omit to search all types. */
   type?: string
+  /** Restrict to one market region; omit to search all regions. */
+  region?: string
   /** Number of leading results to skip; advance by `limit` to page. */
   offset?: number
   /** Page size. */

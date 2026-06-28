@@ -13,6 +13,7 @@ import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
 import {Input} from '@/components/ui/input'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table'
 
@@ -20,7 +21,13 @@ const router = useRouter()
 const { t } = useI18n()
 const prefs = usePrefsStore()
 
+const ALL_FILTERS = 'ALL'
+const TYPE_OPTIONS = ['STOCK', 'FUND', 'ETF', 'INDEX', 'BOND', 'FUTURES', 'CURRENCY', 'CRYPTO'] as const
+const REGION_OPTIONS = ['CN', 'US', 'HK', 'GLOBAL'] as const
+
 const keyword = ref('')
+const typeFilter = ref(ALL_FILTERS)
+const regionFilter = ref(ALL_FILTERS)
 const results = ref<Instrument[]>([])
 const searching = ref(false)
 const error = ref('')
@@ -41,7 +48,12 @@ async function fetchPage() {
   searching.value = true
   error.value = ''
   try {
-    const page = (await marketApi.search(kw, { offset, limit: PAGE_SIZE })) ?? []
+    const page = (await marketApi.search(kw, {
+      offset,
+      limit: PAGE_SIZE,
+      ...(typeFilter.value !== ALL_FILTERS ? { type: typeFilter.value } : {}),
+      ...(regionFilter.value !== ALL_FILTERS ? { region: regionFilter.value } : {}),
+    })) ?? []
     results.value = offset === 0 ? page : [...results.value, ...page]
     offset += page.length
     hasMore.value = page.length === PAGE_SIZE
@@ -63,7 +75,7 @@ function resetAndSearch() {
   }
 }
 
-watch(keyword, () => {
+watch([keyword, typeFilter, regionFilter], () => {
   if (debounce) {
       clearTimeout(debounce)
   }
@@ -121,7 +133,7 @@ onMounted(loadMovers)
   <div class="space-y-6">
     <h1 class="text-2xl font-semibold tracking-tight">{{ t('market.title') }}</h1>
 
-    <form class="flex gap-2" @submit.prevent="resetAndSearch">
+    <form class="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]" @submit.prevent="resetAndSearch">
       <div class="relative flex-1">
         <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -131,7 +143,29 @@ onMounted(loadMovers)
         />
         <Loader2 v-if="searching" class="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
       </div>
-      <Button type="submit" :disabled="searching || !keyword.trim()">
+      <Select v-model="typeFilter">
+        <SelectTrigger class="h-10">
+          <SelectValue :placeholder="t('market.filters.allTypes')" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL_FILTERS">{{ t('market.filters.allTypes') }}</SelectItem>
+          <SelectItem v-for="option in TYPE_OPTIONS" :key="option" :value="option">
+            {{ option }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <Select v-model="regionFilter">
+        <SelectTrigger class="h-10">
+          <SelectValue :placeholder="t('market.filters.allRegions')" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL_FILTERS">{{ t('market.filters.allRegions') }}</SelectItem>
+          <SelectItem v-for="option in REGION_OPTIONS" :key="option" :value="option">
+            {{ option }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <Button type="submit" class="md:w-auto" :disabled="searching || !keyword.trim()">
         <Search v-if="!searching" class="size-4" />
         {{ t('common.search') }}
       </Button>
@@ -152,6 +186,7 @@ onMounted(loadMovers)
                 <TableHead>{{ t('market.table.symbol') }}</TableHead>
                 <TableHead>{{ t('market.table.name') }}</TableHead>
                 <TableHead>{{ t('market.table.type') }}</TableHead>
+                <TableHead>{{ t('market.table.region') }}</TableHead>
                 <TableHead class="text-right">{{ t('market.table.action') }}</TableHead>
               </TableRow>
             </TableHeader>
@@ -160,6 +195,7 @@ onMounted(loadMovers)
                 <TableCell class="font-medium">{{ r.code }}</TableCell>
                 <TableCell class="text-muted-foreground">{{ r.name }}</TableCell>
                 <TableCell><Badge variant="secondary">{{ r.type }}</Badge></TableCell>
+                <TableCell><Badge variant="outline">{{ r.region }}</Badge></TableCell>
                 <TableCell class="text-right">
                   <Tooltip>
                     <TooltipTrigger as-child>
@@ -172,13 +208,13 @@ onMounted(loadMovers)
                 </TableCell>
               </TableRow>
               <TableRow v-if="!results.length && !searching">
-                <TableCell colspan="4" class="py-8 text-center text-muted-foreground">
+                <TableCell colspan="5" class="py-8 text-center text-muted-foreground">
                   {{ keyword ? t('market.noMatches') : t('market.startTyping') }}
                 </TableCell>
               </TableRow>
               <!-- Infinite-scroll sentinel row: loads the next page when it scrolls into view. -->
               <TableRow v-if="hasMore">
-                <TableCell colspan="4" class="py-3 text-center">
+                <TableCell colspan="5" class="py-3 text-center">
                   <div ref="sentinel" class="flex justify-center">
                     <Loader2 v-if="searching" class="size-4 animate-spin text-muted-foreground" />
                   </div>

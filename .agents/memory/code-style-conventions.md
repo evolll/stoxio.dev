@@ -5,6 +5,7 @@
 3. `build.gradle.kts` may carry a short `description` = module name only (e.g. `"stoxio-config-service"`). Brief, not a sentence.
 4. **Comments (all languages: Java/Kotlin/JS/TS/Vue)**: implementation-body comments explain *why* only, never *what* (no restating code). Class / public-API doc (KDoc/JSDoc/TSDoc) may describe *what it is/does* and document params. KDoc must be multi-line block form (opening `/**`, body lines start with ` *`, closing ` */`), never a single-line `/** ... */`. The same discipline applies to `//` comments in TypeScript and Vue `<script>` sections.
 4b. **Braces required (all languages)**: `if`/`for`/`while` bodies must always use `{}` on separate lines, even for a single statement. Never write `if (x) return y` on one line.
+4c. **Avoid regular expressions by default**: prefer explicit parsers, DOM/JSON APIs, typed date parsing, string scanning, or small readable state machines. Regex is allowed only when it is clearly simpler than the alternatives, locally documented, and bounded to avoid performance traps.
 5. **Java-style Kotlin (mixed Java/Kotlin project)**: one top-level class per Kotlin file; NO multiple top-level classes in a single Kotlin file; NO file-level (top-level) functions or properties; methods live inside a class/object. Local or nested classes are acceptable when they are implementation details scoped like they would be in Java. Companion factory functions go in a companion object.
 6. **Language mix**: Java + Kotlin both allowed but used with restraint ("don't write too much Kotlin"); Kotlin written Java-style. Already-written common/config Kotlin files are KEPT (not rewritten to Java).
 7. **JSpecify nullability**: annotate Java with JSpecify (`@Nullable` / `@NonNull`, ideally `@NullMarked` at package level) so Kotlin/Java interop preserves nullability across the boundary.
@@ -54,7 +55,7 @@
 17. **Internal layer** stores and returns native-currency Money. REST interface layer converts to user's preferred display currency.
 18. **ExchangeRateProvider.convert(from: Money, toCurrency, time?)**: returns Money (falls back to original on rate unavailable, never null). `sum(values, toCurrency)` for multi-currency aggregation.
 19. **Agent tool DTOs**: use `Money.toCompactString()` (e.g. "CNY1800.00") for LLM-facing output.
-20. **DB columns**: `numeric(20,6)` for price fields, separate `currency varchar(8)` column.
+20. **DB columns**: `numeric(20,6)` for price fields, separate `currency CIVARCHAR(8)` column. Liquibase schemas must not use raw `varchar(...)`; use `CIVARCHAR(...)` or `CSVARCHAR(...)` so case sensitivity is explicit.
 
 ## API Design
 

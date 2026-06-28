@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import org.springframework.stereotype.Service
 
 /**
@@ -40,7 +41,7 @@ class EastMoneyMacroCollector(
             .getOrElse { cause ->
                 throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE, cause)
             }
-        return parser.parse(body, indicator, report.valueColumn, report.unit)
+        return MacroRecentWindow.filter(parser.parse(body, indicator, report.valueColumn, report.unit), indicator)
     }
 
     /**

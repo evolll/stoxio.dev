@@ -10,7 +10,6 @@ export interface UserDataCountsVo {
   conversations: number
   messages: number
   holdings: number
-  transactions: number
   watchlist: number
   memory: number
   invitationUsages: number
@@ -28,15 +27,6 @@ export interface HoldingVo {
   quantity: string
   costPrice: string
   currency: string
-}
-
-export interface TransactionVo {
-  instrumentId: string
-  txType: string
-  quantity: string
-  price: string
-  currency: string
-  txDate: string
 }
 
 export interface WatchlistItemVo {

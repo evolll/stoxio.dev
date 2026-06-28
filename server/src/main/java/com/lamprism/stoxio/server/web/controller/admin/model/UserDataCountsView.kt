@@ -10,7 +10,6 @@ data class UserDataCountsView(
     val conversations: Long,
     val messages: Long,
     val holdings: Long,
-    val transactions: Long,
     val watchlist: Long,
     val memory: Long,
     val invitationUsages: Long,

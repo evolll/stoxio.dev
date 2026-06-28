@@ -68,11 +68,11 @@ class DatabaseChatMemoryStore(
         val window = repository.findWindow(conversationId)
         val summary = summaryRepository.findActive(conversationId)
             ?: return expandAll(window)
-        val anchorIndex = window.indexOfFirst { it.id == summary.anchorMessageId }
+        val anchorIndex = window.indexOfFirst { it.resourceId == summary.anchorMessageId }
         if (anchorIndex < 0) {
             return expandAll(window)
         }
-        val prefixIds = window.subList(0, anchorIndex + 1).map { it.id }
+        val prefixIds = window.subList(0, anchorIndex + 1).map { it.resourceId }
         if (pathHash(prefixIds) != summary.coveredPathHash) {
             return expandAll(window)
         }

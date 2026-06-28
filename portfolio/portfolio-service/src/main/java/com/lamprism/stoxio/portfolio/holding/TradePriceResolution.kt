@@ -2,6 +2,7 @@ package com.lamprism.stoxio.portfolio.holding
 
 import com.lamprism.stoxio.portfolio.trade.TradePriceSource
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * Resolved price snapshot and its source.
@@ -11,4 +12,5 @@ import java.math.BigDecimal
 data class TradePriceResolution(
     val price: BigDecimal,
     val source: TradePriceSource,
+    val priceDate: LocalDate,
 )

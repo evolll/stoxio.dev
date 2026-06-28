@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ConversationSummaryRepository(
     conversationSummaryDao: ConversationSummaryDao,
-) : CommonRepository<ConversationSummaryEntity, String>(conversationSummaryDao) {
+) : CommonRepository<ConversationSummaryEntity, Long>(conversationSummaryDao) {
 
     /** The conversation's current active summary, or null if it has never been compacted. */
     fun findActive(conversationId: String): ConversationSummaryEntity? =

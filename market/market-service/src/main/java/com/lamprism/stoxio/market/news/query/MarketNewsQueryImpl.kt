@@ -30,7 +30,7 @@ class MarketNewsQueryImpl(
 ) : MarketNewsQuery {
 
     override fun findById(id: String): MarketNews? =
-        marketNewsRepository.findById(id).orElse(null)?.toMarketNews()
+        marketNewsRepository.findByResourceId(id)?.toMarketNews()
 
     override fun recentForSymbol(symbol: String, limit: Int): List<MarketNews> {
         val ids = marketNewsSymbolRepository.newsResourceIdsFor(symbol)

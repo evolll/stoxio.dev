@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundClient
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundParser
+import com.lamprism.stoxio.market.collector.fund.FundNavSnapshot
 import com.lamprism.stoxio.market.fund.collect.FundHoldingCollector
 import com.lamprism.stoxio.market.fund.persistence.FundHoldingRepository
 import java.math.BigDecimal
@@ -30,7 +31,7 @@ import org.springframework.stereotype.Service
  * holdings prefer the timely quarterly report; the self-estimated NAV instead uses a synthesized
  * portfolio that starts from the full disclosure and overlays the quarterly weights for the
  * constituents it discloses, so the largest positions use their most recent weight while the long
- * tail still contributes — pushing coverage toward the whole net value. Each constituent contributes
+ * tail still contributes, pushing coverage toward the whole net value. Each constituent contributes
  * its weight times its own intraday change percent, and that aggregate percent is applied to the
  * published NAV. Coverage is reported so the UI can convey how complete the estimate is.
  *
@@ -101,8 +102,7 @@ class FundQueryImpl(
 
     override fun valuation(id: InstrumentId): FundValuation? {
         val fundCode = id.code
-        val nav = runCatching { fundParser.parseNav(fundCode, fundClient.getEstimate(fundCode)) }
-            .getOrNull() ?: return null
+        val nav = officialNav(fundCode) ?: return null
 
         val officialNav = Money.of(BigDecimal.valueOf(nav.dwjz), CNY)
         val officialEstimate = nav.gsz?.let { Money.of(BigDecimal.valueOf(it), CNY) }
@@ -117,6 +117,24 @@ class FundQueryImpl(
             selfEstimate = self?.nav,
             selfEstimatePercent = self?.percent,
             constituentCoverage = self?.coverage ?: 0.0,
+        )
+    }
+
+    private fun officialNav(fundCode: String): FundNavSnapshot? {
+        val estimate = runCatching { fundParser.parseNav(fundCode, fundClient.getEstimate(fundCode)) }
+            .getOrNull()
+        if (estimate != null) {
+            return estimate
+        }
+        val body = runCatching { fundClient.getDailyNav(fundCode, DAILY_NAV_ROWS) }.getOrNull()
+            ?: return null
+        val dailyNav = fundParser.parseDailyNav(body) ?: return null
+        return FundNavSnapshot(
+            name = fundCode,
+            dwjz = dailyNav.nav,
+            gsz = null,
+            gszzl = null,
+            navDate = dailyNav.navDate,
         )
     }
 
@@ -191,6 +209,7 @@ class FundQueryImpl(
 
     companion object {
         private const val CNY = "CNY"
+        private const val DAILY_NAV_ROWS = 1
         private val HUNDRED: BigDecimal = BigDecimal.valueOf(100)
         private const val CALC_SCALE = 10
         private const val NAV_SCALE = 4

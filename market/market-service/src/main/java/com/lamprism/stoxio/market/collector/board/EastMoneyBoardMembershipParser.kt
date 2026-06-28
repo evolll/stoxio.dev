@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.collector.board
 
+import com.lamprism.stoxio.market.board.collect.RawBoardMembership
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper

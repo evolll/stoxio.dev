@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity_
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
 import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolRepository
+import com.lamprism.stoxio.market.news.processor.NewsTextNormalizer
 import jakarta.persistence.criteria.Predicate
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -48,7 +49,7 @@ class JpaNewsSearchProvider(
             extraPredicate = filterSpecification(filter),
             limit = CANDIDATE_LIMIT,
         )
-        val terms = normalizedKeyword.lowercase(Locale.ROOT).split(WHITESPACE).filter { it.isNotEmpty() }
+        val terms = splitTerms(normalizedKeyword.lowercase(Locale.ROOT))
         val now = OffsetDateTime.now()
         return candidates
             .map { entity -> entity to score(entity, terms, now) }
@@ -126,12 +127,34 @@ class JpaNewsSearchProvider(
         return count
     }
 
+    private fun splitTerms(text: String): List<String> {
+        val terms = mutableListOf<String>()
+        val current = StringBuilder()
+        for (char in text) {
+            if (char.isWhitespace() || char == '\u3000') {
+                flushTerm(terms, current)
+            } else {
+                current.append(char)
+            }
+        }
+        flushTerm(terms, current)
+        return terms.map { term -> NewsTextNormalizer.collapseWhitespace(term).trim() }
+            .filter { term -> term.isNotEmpty() }
+    }
+
+    private fun flushTerm(terms: MutableList<String>, current: StringBuilder) {
+        if (current.isEmpty()) {
+            return
+        }
+        terms.add(current.toString())
+        current.clear()
+    }
+
     companion object {
         private const val MAX_LIMIT = 100
         private const val CANDIDATE_LIMIT = 200
         private const val TITLE_WEIGHT = 3.0
         private const val SUMMARY_WEIGHT = 1.0
         private const val HALF_LIFE_HOURS = 48.0
-        private val WHITESPACE = "\\s+".toRegex()
     }
 }

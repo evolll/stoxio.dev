@@ -4,7 +4,7 @@
 Expand Sina data source coverage and establish at least one alternative source for all data query types beyond EastMoney, avoiding single-source blocking.
 
 ## Constraints
-- Domestic sources: prefer anti-crawler-friendly, free options (Sina, Tencent, Tonghuashun, Xueqiu Danjuan)
+- Domestic sources: prefer anti-crawler-friendly, free options (Sina, Tencent, Danjuan, Tonghuashun, CNINFO)
 - International sources: fallback via SOCKS5 proxy (`localhost:13659`), prefer free keyless options
 - All sources must pass robots.txt and anti-crawling policy compliance check before use
 - Do not modify existing EastMoney sources, only add fallback layers
@@ -20,10 +20,12 @@ Expand Sina data source coverage and establish at least one alternative source f
 | Source | robots.txt | Verdict |
 |--------|-----------|---------|
 | Tonghuashun `10jqka.com.cn` | `Allow: /` (only `Disallow: /admin/, /images/, /includes/, /themes/, /blocks/, /modules/, /language/`) | Allowed |
-| Xueqiu Danjuan `danjuanfunds.com` | `Allow: /` | Allowed |
+| Xueqiu Danjuan `danjuanfunds.com` | `fund/detail/{code}` user-provided payload verified; 2026-06-28 local DNS probe failed in sandbox and escalated network | Integrated as conservative top-holding source; `fund/hold/{code}` requires login and is not used |
 | Sina `finance.sina.com.cn` | 403/404 — robots.txt unreadable | No explicit restriction, but may have anti-scraping |
 | Tencent `qt.gtimg.cn` | No robots.txt | No restriction |
 | Frankfurter `api.frankfurter.app` | No robots.txt | No restriction |
+| ECB Data Portal `data-api.ecb.europa.eu` | Public SDMX API; no blocking robots rule observed | Allowed for conservative reference-rate use |
+| CNINFO `www.cninfo.com.cn` / `static.cninfo.com.cn` | robots.txt returns 404/no Disallow; stock disclosure API anonymous with browser headers | Allowed with conservative stock-scoped query |
 | Yahoo `query1.finance.yahoo.com` | 403 (robots.txt blocked) | Official discourages scraping |
 | CoinGecko `api.coingecko.com` | Timeout | Has free API |
 | open.er-api.com | Transport error | Free, no key |
@@ -46,9 +48,12 @@ Expand Sina data source coverage and establish at least one alternative source f
 | **Tencent index quote** | `qt.gtimg.cn/q=sz399001` | OK | Normal response |
 | **Tencent ETF** | `qt.gtimg.cn/q=sh510050` | OK | Normal response |
 | **Tencent convertible bond** | `qt.gtimg.cn/q=sz128045` | OK | Normal |
-| **Tonghuashun fund NAV** | `fund.10jqka.com.cn/data/js/fund_005827.js` | OK | JSONP, estimated + unit NAV |
-| **Xueqiu Danjuan fund holdings** | `danjuanfunds.com/djapi/fund/hold/005827` | OK | Returns top 10 holdings |
-| **Frankfurter exchange rate** | `api.frankfurter.app/latest?from=CNY&to=EUR` | OK | Daily frequency, no direct USD/CNY pair |
+| **Tonghuashun fund NAV** | `fund.10jqka.com.cn/data/js/fund_005827.js` | PARTIAL | 2026-06-28 probe returned HTTP 200 with `Content-Length: 0`; implemented only as strict low-priority fallback |
+| **Xueqiu Danjuan fund detail** | `danjuanfunds.com/djapi/fund/detail/005827` | USER VERIFIED | Includes `data.fund_position.stock_list` top holdings; local 2026-06-28 DNS failed |
+| **Xueqiu Danjuan fund hold** | `danjuanfunds.com/djapi/fund/hold/005827` | LOGIN REQUIRED | Returns `result_code=300001`; not used in production path |
+| **Frankfurter exchange rate** | `api.frankfurter.app/latest?from=CNY&to=EUR` | OK | Daily frequency |
+| **ECB reference FX** | `data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A` | OK | Daily EUR reference rates; supports EUR pairs |
+| **CNINFO stock announcements** | `www.cninfo.com.cn/new/hisAnnouncement/query` | OK | Requires `stock={code},{orgId}`; `stock=000001,gssz0000001` returns exact Ping An Bank announcements |
 
 ### 4. Proxy Verification (SOCKS5 `localhost:13659`)
 
@@ -60,7 +65,7 @@ Expand Sina data source coverage and establish at least one alternative source f
 | **CoinGecko BTC price** | `api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd` | OK | Via proxy, no key |
 | **CoinGecko BTC kline** | `api.coingecko.com/api/v3/coins/bitcoin/ohlc?days=1&vs_currency=usd` | OK | Via proxy |
 | **open.er-api.com rate** | `open.er-api.com/v6/latest/USD` | OK | 170+ currencies, `CNY=6.81767` |
-| **Frankfurter rate (proxy)** | `api.frankfurter.app/latest?from=USD&to=CNY` | OK | But no direct USD→CNY support (USD is base) |
+| **Frankfurter rate (proxy)** | `api.frankfurter.app/latest?from=USD&to=CNY` | OK | Daily rate; 2026-06-28 returned USD/CNY direct |
 | **Binance BTC price** | `api.binance.com/api/v3/ticker/price?symbol=BTCUSDT` | 451 | Geo-blocked |
 | **Finnhub quote** | `finnhub.io/api/v1/quote?symbol=AAPL` | OK | Requires token |
 
@@ -90,54 +95,56 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 | STOCK_HK quotes | [OK] | [OK] | [OK] | — | [OK] Covered |
 | STOCK_US quotes | [OK] | [OK] | — | Yahoo/FinnHub | [OK] Covered |
 | INDEX quotes | [OK] | [OK] | [OK] (needs config) | — | [OK] Covered |
-| ETF quotes | [OK] | [OK] | [OK] (needs config) | — | [OK] Covered |
-| BOND quotes | [OK] | [NO] | [OK] (needs config) | — | [!] Add BOND to Sina/Tencent config |
-| FUND quotes | [OK] (stock-holding types only) | [NO] DEAD | [NO] | Tonghuashun | [!] fundgz 对非股票持仓基金（商品期货/货币/债券等）返回空 `jsonpgz();`，参考 [fund-gz-realtime-estimate-coverage.md](./fund-gz-realtime-estimate-coverage.md) |
+| ETF quotes | [OK] | [OK] | [OK] | Yahoo/Stooq for US ETF | [OK] Tencent/Sina preferred; US ETF fallback connected |
+| BOND quotes | [OK] | [OK] | [OK] | — | [OK] CN exchange bonds covered by Tencent/Sina/EM |
+| FUND quotes | [OK] fundgz + exchange quote + F10 daily NAV | [NO] DEAD | [NO] ff_ probe empty | Tonghuashun | [OK] fundgz empty now fails over to listed fund exchange quote, then F10 daily NAV; THS remains strict low-priority |
 | FUTURES quotes | [OK] | [OK] | [NO] | — | [OK] Covered |
-| CRYPTO quotes | [NO] | [NO] | [NO] | Yahoo/CoinGecko | [OK] Yahoo done, CoinGecko WIP |
-| CURRENCY quotes | [OK] | [NO] | [NO] | open.er-api.com/Frankfurter | [!] Need new collector |
-| FUTURES K-lines | [OK] | [NO] | [NO] | Sina futures Kline | [!] Need new FuturesKlineCollector |
+| CRYPTO quotes | [NO] | [NO] | [NO] | Yahoo/CoinGecko | [OK] Yahoo + CoinGecko connected |
+| CURRENCY quotes | [OK] | [NO] | [NO] | open.er-api.com/Frankfurter/ECB | [OK] snapshot/daily fallback connected |
+| FUTURES K-lines | [OK] | [NO] | [NO] | Sina futures Kline | [OK] Sina futures kline client/parser connected |
 | FUND K-lines | [OK] | [NO] | [NO] | Tonghuashun | [!] Need evaluation |
-| FUND holdings | [OK] | [NO] | [NO] | Xueqiu Danjuan | [!] Need new DanjuanFundCollector |
+| FUND holdings | [OK] full stock holdings | [NO] | [NO] | Xueqiu Danjuan detail / CNINFO PDF | [OK] EastMoney full holdings primary; Danjuan detail top holdings fallback connected; CNINFO PDF parsing not implemented |
 | BOARD daily close | [OK] (deploy only) | [NO] | [NO] | Self-calc from constituents | [!] Need self-calc approach |
 | BOARD membership | [OK] | [OK] (board_id) | [NO] | — | [OK] New Sina client added |
 | FUND catalog | [OK] | [NO] | [NO] | — | [OK] Done |
 
 ### 8. Key Decisions
 
-1. **FUND NAV → Tonghuashun as fallback**: `fund.10jqka.com.cn` robots.txt allows (`Allow: /`), full JSONP interface, curl verified. Tonghuashun fund NAV needs type-based batch query (ETF/LOF/equity/hybrid), requires type mapping.
+1. **FUND NAV → structured fallback chain**: `fundgz.1234567.com.cn` remains first for stock-holding funds. Empty `fundgz` now fails over to listed-fund exchange quote (`push2` with SH/SZ secid), then EastMoney F10 daily NAV (`fund.eastmoney.com/f10/F10DataApi.aspx?type=lsjz&code={code}&page=1&per=1`). Tonghuashun remains a strict low-priority fallback because the 2026-06-28 probe returned HTTP 200 with empty body for `005827`.
 
-2. **FUND holdings → Xueqiu Danjuan as fallback**: `danjuanfunds.com` robots.txt allows (`Allow: /`), JSON API returns top 10 holdings (verified `005827` returns complete data). Note: `report_date` parameter requires known disclosure date (e.g., `2025-12-31`), may need to fetch latest reporting period first.
+2. **FUND holdings → ordered sources**: EastMoney full stock disclosure remains primary and stores latest quarterly top holdings plus latest interim/annual full holdings. Danjuan `fund/detail/{code}` is connected as an ordered top-holding source using `data.fund_position.stock_list`. Danjuan `fund/hold/{code}` requires login and is not used. CNINFO can provide official fund report PDFs, but full-position PDF parsing is a separate extraction task and should not be wired until verified.
 
 3. **Sina fund NAV API confirmed DEAD**: `NetValueReturn_Service` all variants return empty. No further investment in this direction.
 
 4. **FUTURES K-line → New Sina FuturesKlineClient**: `stock2.finance.sina.com.cn` daily+minute klines both available, unencrypted JSONP. Symbol format differs from quotes (quotes use `nf_RB2606`, kline uses `RB2606`).
 
-5. **BOND → Sina + Tencent dual coverage**: Existing symbol formats support both (Tencent has `sz128045` format mapping, Sina needs bond code prefix rules confirmed), only config changes needed.
+5. **BOND → Sina + Tencent dual coverage**: Implemented with shared `CnExchangeSymbol` prefix rules. Verified 2026-06-28: Tencent/Sina return `sh113678`, `sh110059`, `sh019547`; Tencent and EastMoney return `sz123124`; wrong-market probes return empty.
 
 6. **CRYPTO → CoinGecko as international fallback**: Free, no key, price+kline both working. Note rate limit (10-30 calls/min unauthenticated), docs suggest caching.
 
 7. **CURRENCY → Triple strategy**:
    - **open.er-api.com**: Free no key, verified `USD→CNY=6.81767`, supports 170+ currencies, real-time capability unverified
-   - **Frankfurter**: Daily frequency (weekdays only), no direct `USD/CNY` pair
+   - **Frankfurter**: Daily frequency (weekdays only), verified direct `USD→CNY` query works
+   - **ECB Data Portal**: Daily EUR reference rates, connected for EUR pairs only
    - **Yahoo `CNY=X`**: Via proxy returns empty (suspected not supporting FX)
 
 8. **Board membership → New Sina classification API**: `Market_Center.getHQNodes` (sector list) + `getHQNodeData` (constituent real-time quotes) verified working.
 
 9. **No Sina fund NAV fallback**: `NetValueReturn_Service` API DEAD (all variants return empty).
 
-10. **Tencent BOND/ETF/INDEX → Just enable via config**: `TencentSymbolFormat` already has BOND/ETF/FUND format mappings, just add types to `TencentMarketCollector.SUPPORTED_TYPES` (2 lines).
+10. **Tencent/Sina preferred routing**: `TencentMarketCollector` is @Order 5, `SinaMarketCollector` @Order 6, Yahoo/FinnHub overseas fallbacks @Order 7/8, and EastMoney exchange-traded collector @Order 20. ETF supports CN/HK/US in Tencent/Sina; BOND/FUTURES are CN-only.
 
 ### 9. Blockers / Risks
 
 - **FUND full holdings**: Only EastMoney (`fundf10.eastmoney.com`) has complete holdings. Xueqiu Danjuan only returns top 10, Tonghuashun has none. Cannot fully fallback.
-- **CURRENCY real-time rate**: Yahoo FX API (`CNY=X`) returns empty via proxy (suspected not supporting), Binance geo-blocked (451), open.er-api.com free but real-time capability unverified, Frankfurter only daily. No complete alternative.
+- **CURRENCY real-time rate**: Yahoo FX API (`CNY=X`) returns empty via proxy (suspected not supporting), Binance geo-blocked (451), open.er-api.com free snapshot and Frankfurter daily are connected but are not intraday kline replacements.
 - **Board daily close**: Sina sector classification has constituents + real-time prices, but standalone sector daily change API not found. Needs self-calculation (iterate through weighted constituents).
-- **Sina convertible bond quotes**: Tested with `sh019547`, but `formatCnStock()` generated bond code format needs confirmation with Sina's actual response (may return with `sh`/`sz` prefix but need to check bond code rules, SSE bond code range 01x/02x/10x-14x/20x).
+- **Minute candles**: Tencent/Sina minute endpoints are reachable, but the current `Candle` domain and persistence model store `LocalDate` only. Minute production support needs a timestamp-aware model/API/database migration first.
 - **Sina futures contracts**: `nf_RB2606` currently valid, `nf_RB2510` expired. Futures quotes depend on contract activity cycle.
 - **Futures kline symbol format**: Differs from quote — quotes use `nf_RB2606`, kline uses `RB2606` (numeric only) or `RB0` (continuous contract).
-- **Tonghuashun fund NAV**: Need to determine fund type (ETF/LOF/equity/hybrid) before querying corresponding interface.
-- **Xueqiu Danjuan holdings**: `report_date` parameter needs known disclosure date, may need to first request `danjuanfunds.com/djapi/fund/hold/005827` for latest reporting period, then request details.
+- **Tonghuashun fund NAV**: Current probed interface returned empty; it remains strict low-priority only.
+- **Xueqiu Danjuan holdings**: `fund/detail/{code}` is connected for top stock holdings, but local DNS failed on 2026-06-28 and `fund/hold/{code}` requires login, so reliability depends on deployment DNS reachability.
+- **CNINFO disclosures**: exact A-share query needs `stock={code},{orgId}`. Current formatter covers common SZSE/SSE A-share orgId patterns; broad all-market query without stock returns `系统异常`, so collector is intentionally stock-scoped.
 - **CoinGecko rate limit**: Unauthenticated 10-30 calls/min, docs suggest caching, may return 429 if exceeded.
 - **JS encryption in AkShare source**: A-share history kline requires decryption via `py_mini_racer`, involves obfuscated variable names like `._data_` — but our project already handles this via `SinaKlineClient` for `quotes.sina.cn/CN_MarketDataService...`, no extra work needed.
 
@@ -145,17 +152,25 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 
 | Action | File | Description |
 |--------|------|-------------|
-| Edit | `TencentMarketCollector.kt` | Add `BOND`/`ETF`/`INDEX` to `SUPPORTED_TYPES` |
-| Edit | `SinaMarketCollector.kt` | Add `BOND` to `QUOTE_TYPES`/`CANDLE_TYPES` |
+| Edit | `TencentMarketCollector.kt` | Prefer Tencent for STOCK/INDEX/ETF/BOND quote/daily paths and restrict unsupported regions |
+| Edit | `SinaMarketCollector.kt` | Prefer Sina after Tencent for STOCK/INDEX/ETF/BOND/FUTURES quote/daily paths and restrict unsupported regions |
 | Edit | `SinaSymbolFormat.kt` | New `formatForFuturesKline()` method |
 | New | `SinaFuturesKlineClient.kt` | Interface with `stock2.finance.sina.com.cn/futures/api/jsonp.php/.../InnerFuturesNewService` |
 | New | `SinaFuturesKlineParser.kt` | Parse futures kline JSONP (format differs from existing `SinaKlineParser`) |
 | New | `ThsFundCollector.kt` | Interface with `fund.10jqka.com.cn` fund NAV JSONP |
-| New | `DanjuanFundCollector.kt` | Interface with `danjuanfunds.com` fund holdings JSON API |
-| New | `ErApiForexCollector.kt` | Interface with `open.er-api.com` exchange rate API |
-| New | `CoinGeckoCollector.kt` | Interface with CoinGecko crypto price+kline |
+| New | `collector/fund/ths/ThsFundCollector.kt` | Interface with `fund.10jqka.com.cn` fund NAV JSONP |
+| New | `collector/fund/FundExchangeQuoteCollector.kt` | Listed fund exchange quote source |
+| New | `collector/fund/EastMoneyFundDailyNavCollector.kt` | F10 latest daily NAV source |
+| New | `collector/fund/danjuan/DanjuanFundHoldingSource.kt` | Danjuan `fund/detail` top stock holdings source |
+| New | `fund/collect/FundHoldingSource.kt` | Ordered fund holding source abstraction |
+| Edit | `fund/collect/FundHoldingCollector.kt` / `FundHoldingCollectorImpl.kt` | Interface + impl orchestration for ordered sources |
+| New | `collector/forex/erapi/ErApiForexCollector.kt` | Interface with `open.er-api.com` exchange rate API |
+| New | `collector/forex/frankfurter/FrankfurterForexCollector.kt` | Interface with Frankfurter daily exchange rates |
+| New | `collector/coingecko/CoinGeckoMarketCollector.kt` | Interface with CoinGecko crypto price+kline |
+| New | `news/collector/cninfo/CninfoAnnouncementCollector.kt` | CNINFO stock-scoped A-share announcements |
+| New | `macro/collector/worldbank/WorldBankMacroCollector.kt` | World Bank recent-window macro fallback |
 | New | `SinaBoardClient.kt` | Interface with Sina sector classification + constituents |
-| Edit | `TencentSymbolFormat.kt` | BOND/ETF/FUND mappings already exist, confirm correctness |
+| Edit | `TencentSymbolFormat.kt` / `SinaSymbolFormat.kt` | Add ETF region routing and shared CN bond prefix rules |
 | Verify | `Yahoo(CNY=X)` | Test FX feasibility via proxy (currently returns empty) |
 
 ## EastMoney Full Coverage Replacement Analysis
@@ -170,23 +185,23 @@ EastMoney is the most broadly covering data source in this project, but deployme
 | STOCK_HK quotes | Sina + Tencent | 100% |
 | STOCK_US quotes | Sina + Yahoo | 100% |
 | INDEX quotes | Sina + Tencent | 100% |
-| ETF quotes | Sina + Tencent (needs config) | 100% |
-| BOND quotes | Tencent (needs config) + Sina (CB prefix verification) | 100% |
+| ETF quotes | Tencent + Sina + Yahoo/Stooq for US fallback | 100% |
+| BOND quotes | Tencent + Sina + EastMoney | 100% for CN exchange bonds |
 | FUTURES quotes | Sina | 100% |
 | CRYPTO quotes | CoinGecko + Yahoo | 100% |
-| CURRENCY quotes | open.er-api.com (snapshot) + Frankfurter (daily fix) | 80% (no real-time) |
+| CURRENCY quotes | open.er-api.com (snapshot) + Frankfurter/ECB (daily fix) | 80% (no real-time) |
 | STOCK_CN candles | Sina (JS decryption) + Tencent (daily only) | 100% |
 | STOCK_HK candles | Tencent (daily only) + Sina (verification needed) | 70% (minute kline may be missing) |
 | STOCK_US candles | Yahoo + Stooq (daily only) | 100% |
 | INDEX candles | Sina + Tencent (daily only) | 100% |
-| ETF candles | Sina + Tencent (daily only) | 100% |
-| BOND candles | Tencent (verify bond kline availability) | TBD |
-| FUTURES candles | Sina futures kline (daily+minute) | 100% |
+| ETF candles | Tencent + Sina + Yahoo/Stooq for US fallback (daily only) | 100% |
+| BOND candles | Tencent + Sina + EastMoney (daily only) | 100% for CN exchange bonds |
+| FUTURES candles | Sina futures daily connected; minute upstream available but model-blocked | Daily 100%; minute pending model upgrade |
 | CRYPTO candles | CoinGecko (OHLC) + Yahoo | 100% |
-| CURRENCY candles | Frankfurter (daily only, no direct USD/CNY) | 30% |
-| FUND NAV | Tonghuashun (estimate + unit NAV) | 100% |
+| CURRENCY candles | Frankfurter (daily only) | 30% |
+| FUND NAV | EastMoney fundgz + exchange quote + EastMoney F10 daily NAV + Tonghuashun strict fallback | 100% for published NAV; real-time estimate only when fundgz or exchange trading price exists |
 | FUND net value K-lines | Tonghuashun (kline interface TBD) | TBD |
-| FUND holdings (top 10) | Xueqiu Danjuan | 100% (top 10 only) |
+| FUND holdings (top 10) | Xueqiu Danjuan `fund/detail` | Integrated as ordered fallback; deployment DNS must resolve host |
 | FUND holdings (full) | **No replacement** (only EastMoney `fundf10`) | 0% |
 | FUND catalog | **No replacement** (only EastMoney `fundcode_search.js`) | 0% |
 | INDEX constituents | CSI index (csindex XLS) + Sina (constituent JSON) | 100% (dual coverage) |
@@ -195,29 +210,32 @@ EastMoney is the most broadly covering data source in this project, but deployme
 
 ### Irreplaceable EastMoney Scenarios
 
-1. **FUND full holdings** (`fundf10.eastmoney.com/FundArchivesDatas.aspx?type=jjcc`) -- Only EastMoney provides complete holdings HTML table. Xueqiu Danjuan only top 10, Tonghuashun has none. This affects fund valuation calculation (weighted weighting) — if using only top 10, valuation accuracy decreases, but can degrade to only using disclosed NAV (gsz/dwjz).
+1. **FUND full holdings** (`fundf10.eastmoney.com/FundArchivesDatas.aspx?type=jjcc`) -- Only EastMoney provides production-ready complete stock holdings HTML table. Danjuan `fund/detail` is top holdings only; Tonghuashun has none. This affects fund valuation calculation: if only top holdings are available, valuation accuracy decreases, but the system can still return published NAV and a lower-coverage self estimate.
 
 2. **FUND full catalog** (`fund.eastmoney.com/js/fundcode_search.js`) -- 3MB JS file with complete fund code/name/category mapping. No other source has this complete data. If missing, fund codes cannot be identified as FUND type (falling back to STOCK_CN).
 
-3. **CURRENCY real-time price and kline** -- EastMoney `push2.eastmoney.com` is the only source providing real-time FX quotes + intraday kline. open.er-api.com is snapshot with no history kline, Frankfurter daily only without direct USD/CNY pair. For real-time FX, must keep EastMoney or use paid API.
+3. **CURRENCY real-time price and kline** -- EastMoney `push2.eastmoney.com` is the only source providing real-time FX quotes + intraday kline. open.er-api.com is snapshot with no history kline, Frankfurter daily only. For real-time FX, must keep EastMoney or use paid API.
 
 ### Minimum Replacement Combination (assuming EastMoney completely unavailable)
 
-Sina + Tencent + Tonghuashun + Xueqiu Danjuan + CoinGecko + open.er-api.com + Frankfurter + Yahoo + Stooq
+Sina + Tencent + Danjuan + Tonghuashun + CoinGecko + open.er-api.com + Frankfurter + ECB + Yahoo + Stooq + World Bank + CNINFO
 
 ```
 Sina       -- Domestic stocks/futures/sector quotes+klines (primary)
 Tencent    -- Domestic stocks/CB/ETF quotes+klines (Sina secondary)
-Tonghuashun -- Fund NAV
-Xueqiu Danjuan -- Fund top 10 holdings
+Tonghuashun -- Fund NAV strict fallback
+Danjuan    -- Fund detail top-holding fallback
 CoinGecko  -- Crypto price+OHLC (via proxy)
 Yahoo      -- US stocks/crypto quotes+klines (via proxy)
 Stooq      -- US daily history kline (Yahoo secondary)
 open.er-api -- FX snapshot
 Frankfurter -- FX daily
+ECB         -- EUR FX reference-rate fallback
+World Bank -- CN/US annual macro fallback
+CNINFO     -- A-share announcements/disclosures
 ```
 
-This combination covers ~85% of EastMoney functionality. Gaps: FUND full holdings, FUND full catalog, CURRENCY real-time kline.
+This combination covers ~85% of EastMoney functionality. Gaps: FUND full holdings beyond EastMoney, FUND full catalog, CURRENCY real-time kline, and CNINFO PDF-to-structured fund holding extraction.
 
 ### Index Constituent Data Sources
 
@@ -256,19 +274,20 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 |--------|----------|-------------|
 | **EastMoney (fundf10)** | Full holdings (all stocks, topline=10000) | Existing implementation |
 | **EastMoney (TTFund)** | Bond holdings, sector allocation, major changes | Existing implementation |
-| **Xueqiu Danjuan (danjuanfunds.com)** | Top 10 holdings | OK (verified 005827) |
+| **Xueqiu Danjuan (danjuanfunds.com)** | Top stock holdings from `fund/detail` | User-provided payload verified; integrated as ordered fallback |
+| **CNINFO (cninfo.com.cn)** | Fund annual/interim report PDFs | Query works for fund report lists, but structured holding extraction requires PDF parsing |
 | **Howbuy (howbuy.com)** | 404 (`/fund/fundhold/005827.htm` doesn't exist) | DEAD |
 | **Morningstar China / Jijin Anxin / Shumi Fund** | Not verified (likely EastMoney data too) | TBD |
 | **Tonghuashun (10jqka)** | No fund holdings interface | Confirmed |
 
-**Conclusion: Full fund holdings (all positions) only available from EastMoney.** Reason:
+**Conclusion: Full fund holdings (all positions) are still only production-ready from EastMoney.** Reason:
 - Chinese public fund holdings disclosure data ultimately comes from fund company quarterly/annual reports. EastMoney (TTFund) is currently the only domestic platform systematically scraping and publishing this data
-- Xueqiu Danjuan, Tonghuashun etc. only show top 10 holdings (minimum quarterly disclosure requirement)
-- No other free data source provides complete holdings
+- Xueqiu Danjuan only shows top holdings through `fund/detail`; `fund/hold` requires login
+- CNINFO carries the official report PDFs, but there is no verified structured endpoint for all holdings; PDF extraction should be implemented separately before use
 
 **Impact on fund valuation:**
 - Self-estimate NAV (own valuation) depends on weighted full holdings
-- If EastMoney unavailable, degrade to Xueqiu Danjuan's top 10 holdings (accuracy drops, typically covers 40-70% NAV)
+- If EastMoney unavailable and Danjuan is reachable, degrade to Danjuan top holdings (accuracy drops, typically covers 40-70% NAV for stock-heavy funds)
 - Worst case: degrade to only returning official gsz/dwjz (no self-estimate)
 
 ## Data Source Scraping Strategies & Anti-Crawling Policies
@@ -320,9 +339,24 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 | Hosts | `danjuanfunds.com` |
 | robots.txt | `Allow: /` |
 | Rate limit | No explicit limit found |
-| Blocking | None observed |
+| Blocking | Local DNS failed in 2026-06-28 sandbox and escalated network probes; user-provided API result confirms endpoint shape |
 | Encryption | Standard JSON API |
-| Recommended strategy | Normal frequency, 500ms+ interval |
+| Usable API | `GET /djapi/fund/detail/{code}`; use `data.fund_position.stock_list` |
+| Login-gated API | `GET /djapi/fund/hold/{code}` returns `result_code=300001`; do not use |
+| Recommended strategy | Conservative ordered source after EastMoney full holdings; skip silently if host is unreachable |
+
+#### CNINFO (Cninfo)
+
+| Dimension | Details |
+|-----------|---------|
+| Hosts | `www.cninfo.com.cn`, `static.cninfo.com.cn` |
+| robots.txt | 404/no Disallow observed for both hosts |
+| Query API | `POST /new/hisAnnouncement/query` with form-urlencoded body |
+| Required headers | Browser User-Agent, `Referer`, `X-Requested-With: XMLHttpRequest` |
+| Stock query | Exact A-share announcements require `stock={code},{orgId}`; `stock=000001,gssz0000001` verified |
+| Broad query | Unscoped all-market query returned `系统异常`, so collector must stay stock-scoped |
+| PDF URL | `adjunctUrl` maps to `https://static.cninfo.com.cn/{adjunctUrl}` |
+| Recommended strategy | 1.5s+ interval, stock-scoped only, keep content as title unless a PDF extractor is explicitly added |
 
 ### International Data Sources
 
@@ -373,7 +407,7 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 | API Key | Not required |
 | Rate limit | No declared limit |
 | Data characteristics | Daily frequency (weekdays), history kline available; base currency is EUR |
-| Limitation | No direct `USD/CNY` reference rate (but can cross-calculate from `EUR/USD` + `EUR/CNY`) |
+| Limitation | Daily frequency; no intraday kline |
 | China direct connect | Verified 200 OK (direct connect works) |
 | Recommended strategy | Fetch once daily |
 
@@ -429,15 +463,15 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 | Dimension | Details |
 |-----------|---------|
 | File | `TencentMarketCollector.kt` |
-| @Order | 30 |
-| SUPPORTED_TYPES | `{STOCK, INDEX}` (note: **no** BOND/ETF/FUND/FUTURES/CRYPTO/CURRENCY) |
-| supportsQuote | `type in SUPPORTED_TYPES` (region independent, distinguished by symbol prefix) |
+| @Order | 5 |
+| Supported types | STOCK CN/HK/US, INDEX, ETF CN/HK/US, BOND CN |
+| supportsQuote | Region-aware `supports(type, region)`; BOND is CN-only |
 | supportsCandles | Same, but fetchCandles **only supports DAILY**, other periods throw exception |
 | Quote API | `qt.gtimg.cn/q=` (GBK encoding, `~` separated fields) |
 | Kline API | `proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get` (JSON) |
-| TencentSymbolFormat.format() | STOCK(CN/US/HK) + INDEX(CN/international 10) + **BOND/FUND/ETF mappings already written but not enabled in collector** |
+| TencentSymbolFormat.format() | STOCK(CN/US/HK), ETF(CN/US/HK), INDEX(CN/international 10), BOND(CN). CN bond rules are shared through `CnExchangeSymbol`. |
 | International indices | NDX->usNDX, SPX->usINX, DJIA->usDJI, IXIC->usIXIC, HSI->hkHSI, HSCEI->hkHSCEI, N225->jpN225, FTSE->ukFTSE, DAX->deDAX, CAC->frCAC |
-| Coverage gaps | BOND/FUND/ETF types `format()` already supported but `SUPPORTED_TYPES` doesn't include them, needs config |
+| Coverage gaps | Open-ended FUND NAV is intentionally left to fund-specific collectors; Tencent `ff_` fund NAV probe returned `v_pv_none_match` on 2026-06-28. |
 
 ### YahooMarketCollector
 
@@ -445,13 +479,13 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 |-----------|---------|
 | File | `YahooMarketCollector.kt` |
 | @Order | 7 |
-| Available types | `CRYPTO` (all regions) + `STOCK_US` |
-| supportsQuote | `type==CRYPTO || (type==STOCK && region==US)`, plus `isEnabled() && healthMonitor.isHealthy()` |
+| Available types | `CRYPTO` (all regions) + `STOCK_US` + `ETF_US` |
+| supportsQuote | `type==CRYPTO || (type==STOCK && region==US) || (type==ETF && region==US)`, plus `isEnabled() && healthMonitor.isHealthy()` |
 | supportsCandles | Same (same chart API returns quote+kline) |
 | Quote+Kline API | `query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=&range=` |
 | Supported kline periods | 1m/5m/15m/30m/60m/1d/1wk/1mo (all) |
 | Symbol mapping | STOCK_US->uppercase code, CRYPTO->append `-USD` (e.g. BTC->BTC-USD), INDEX->prepend `^` (but INDEX type rejected by supports) |
-| Not covered | STOCK_CN/HK, INDEX (has mapping but rejected), FUND, BOND, ETF, FUTURES, CURRENCY |
+| Not covered | STOCK_CN/HK in this collector (handled by lower-priority `YahooFallbackMarketCollector`), INDEX (has mapping but rejected), FUND, BOND, FUTURES, CURRENCY |
 | Proxy behavior | No built-in proxy, uses generic `market.http.proxies` config |
 | HK IP direct | HK not blocked by GFW, Yahoo can connect directly in HK (no proxy needed). But Yahoo's unofficial interface is inherently unstable (429 rate limit, cookie/crumb mechanism changes), even direct connect offers no SLA. |
 | **A/HK stock feasibility** | Yahoo actually covers A-share and HK stocks, but not enabled in current collector. Yahoo symbol format: Shanghai+`.SS`, Shenzhen+`.SZ`, HK+`.HK`. See mapping table below. |
@@ -479,7 +513,7 @@ private fun formatCnYahoo(code: String): String {
     val c = code.trim()
     return when {
         c.startsWith("6") || c.startsWith("9") || c.startsWith("5") -> "${c}.SS"  // SSE mainboard + STAR + funds
-        c.startsWith("0") || c.startsWith("3") -> "${c}.SZ"                        // SZSE mainboard + ChiNext
+        c.startsWith("0") || c.startsWith("1") || c.startsWith("3") -> "${c}.SZ"   // SZSE mainboard + funds + ChiNext
         c.startsWith("4") -> "${c}.BJ"                                              // BSE
         else -> "${c}.SS"  // default Shanghai
     }
@@ -494,7 +528,7 @@ private fun formatCnYahoo(code: String): String {
 | SSE STAR | 688xxx, 689xxx | `.SS` | `688001.SS` |
 | SSE B-share | 900xxx | `.SS` | `900948.SS` |
 | SSE Funds/REITs | 5xxxxx | `.SS` | `510050.SS` |
-| SZSE Mainboard | 000xxx, 001xxx, 002xxx | `.SZ` | `000001.SZ` |
+| SZSE Mainboard / funds | 000xxx, 001xxx, 002xxx, 15xxxx/16xxxx/159xxx | `.SZ` | `000001.SZ`, `159915.SZ` |
 | SZSE ChiNext | 300xxx, 301xxx | `.SZ` | `300750.SZ` |
 | SZSE B-share | 200xxx | `.SZ` | `200625.SZ` |
 | BSE | 4xxxxx, 8xxxxx | `.BJ` | `835185.BJ` |
@@ -505,11 +539,9 @@ private fun formatCnYahoo(code: String): String {
 - Suffix rules consistent with Bloomberg/Google Finance, unchanged for 20+ years
 - BSE `.BJ` suffix added by Yahoo after BSE launch in 2021, verified working
 
-**Enablement steps:**
-1. `YahooSymbolFormat.format()` add `Region.CN` → `formatCnYahoo()`, `Region.HK` → `"$code.HK"`
-2. `YahooMarketCollector.supported()` unblock `STOCK_CN`, `STOCK_HK`
-3. `fetchQuote()` and `fetchCandles()` unchanged (already use generic chart API)
-4. Recommend changing `@Order` from 7 to 40+, ensuring it's only a fallback after Sina/Tencent
+**Current implementation:** CN/HK fallback is implemented in `YahooFallbackMarketCollector` (@Order 70), not in
+`YahooMarketCollector`, so Yahoo stays behind Tencent/Sina/EastMoney for domestic markets. US ETF support is in
+`YahooMarketCollector` and `StooqMarketCollector`.
 
 | Deployment | Yahoo Access Method | Risk |
 |-----------|--------------------|------|
@@ -588,13 +620,13 @@ private fun formatCnYahoo(code: String): String {
 | **A-share fundamentals (financials/research/announcements)** | ~50+ | None | **High** |
 | **Funds (NAV/holdings/rankings/fees)** | ~70 | NAV+holdings have basic support, no rankings/fees/ratings/sector allocation | **High** |
 | **Futures (quotes/inventory/warehouse/basis/open interest)** | ~50+ | Basic quotes only | **High** |
-| **Convertible bonds** | ~20 | None | **High** |
-| **Bonds (treasury/rates/yield curve)** | ~25 | None | **High** |
+| **Convertible bonds** | ~20 | Basic CN exchange quote/daily via Tencent/Sina/EM; no terms/details | Medium |
+| **Bonds (treasury/rates/yield curve)** | ~25 | Basic CN exchange bond quote/daily; no coupon/maturity/yield curve | Medium |
 | **Options** | ~50 | None | **High** |
-| **Dragon-tiger/money flow/SH-HK connect** | ~30 | None | **High** |
+| **Dragon-tiger/money flow/SH-HK connect** | ~30 | Out of current scope | Not planned |
 | **Macro (CN/US/EU/JP/UK etc.)** | ~150+ | CN (EM) + US (FRED) only | **High** |
-| **HK stocks** | ~20 | Basic (Sina fallback) | Medium |
-| **ETF** | ~20 | Basic (EastMoney quote) | Medium |
+| **HK stocks** | ~20 | Basic (Tencent/Sina/Yahoo fallback) | Medium |
+| **ETF** | ~20 | Basic CN/HK/US quote+daily via Tencent/Sina/EastMoney/Yahoo/Stooq | Low |
 | **Industry/concept sectors** | ~20 | Partial coverage | Medium |
 | **FX** | ~10 | Basic (EastMoney forex) | Medium |
 | **Indices (detailed)** | ~70 | Basic | Medium |
@@ -608,6 +640,6 @@ private fun formatCnYahoo(code: String): String {
 
 - **Covered and adequate**: US stocks, news, crypto
 - **Covered but needs strengthening**: A-share basic quotes, HK stocks, fund NAV/holdings, FX, indices
-- **Not covered**: (High priority) Adjusted kline/minute kline, fundamentals, futures details, convertible bonds, bonds, options, dragon-tiger/money flow/SH-HK connect, macro; (Medium priority) REITs, industry sectors, fund rankings/fees
+- **Not covered**: (High priority) Adjusted kline/minute kline, fundamentals, futures details, options, macro; (Medium priority) REITs, industry sectors, fund rankings/fees, bond terms/details
 
 AkShare ~60% of functionality depends on EastMoney — same as this project. If EastMoney is unavailable, our coverage gap is even larger. Priority recommendation: first fill Sina data coverage (futures kline, BOND, sector constituents), then gradually fill fundamentals/macro and other high-priority gaps.

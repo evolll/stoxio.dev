@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component
 @Component
 class MarketNewsRepository(
     marketNewsDao: MarketNewsDao,
-) : CommonRepository<MarketNewsEntity, String>(marketNewsDao) {
+) : CommonRepository<MarketNewsEntity, Long>(marketNewsDao) {
 
     /**
      * Returns up to [limit] most recent articles linked to [symbol], newest first. The symbol
@@ -53,6 +53,11 @@ class MarketNewsRepository(
             { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.urlHash), MarketNewsEntity.hashUrl(url)) },
             PageRequest.of(0, 1),
         ).content.firstOrNull()
+
+    fun findByResourceId(resourceId: String): MarketNewsEntity? =
+        findOne { root, _, cb ->
+            cb.equal(root.get(MarketNewsEntity_.resourceId), resourceId)
+        }.orElse(null)
 
     /**
      * Returns up to [limit] candidate articles matching [keyword] in title or summary, narrowed by

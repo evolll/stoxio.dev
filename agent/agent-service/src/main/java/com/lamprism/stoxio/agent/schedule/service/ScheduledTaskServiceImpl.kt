@@ -31,7 +31,7 @@ class ScheduledTaskServiceImpl(
     override fun create(command: CreateScheduledTaskCommand): ScheduledTaskView {
         val now = Instant.now()
         val entity = ScheduledAgentTaskEntity().apply {
-            id = identifierGenerator.nextId()
+            resourceId = identifierGenerator.nextId()
             userId = command.userId
             title = command.title
             enabled = command.enabled
@@ -105,7 +105,7 @@ class ScheduledTaskServiceImpl(
     }
 
     private fun ScheduledAgentTaskEntity.toView(): ScheduledTaskView = ScheduledTaskView(
-        id = id,
+        id = resourceId,
         userId = userId,
         title = title,
         enabled = enabled,

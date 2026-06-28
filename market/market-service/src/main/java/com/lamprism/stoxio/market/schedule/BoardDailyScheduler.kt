@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.schedule
 
-import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
-import com.lamprism.stoxio.market.collector.board.EastMoneyBoardQuoteClient
+import com.lamprism.stoxio.market.board.collect.BoardDailyClose
+import com.lamprism.stoxio.market.board.collect.BoardDailyCloseSource
 import com.lamprism.stoxio.market.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.persistence.BoardDailyRepository
+import com.lamprism.stoxio.market.persistence.BoardEntity
 import com.lamprism.stoxio.market.persistence.BoardRepository
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -14,8 +15,7 @@ import org.springframework.stereotype.Service
  * Stores one end-of-day close row per board per day after the close.
  *
  * Board intraday moves are not tracked; only a single daily close is kept, so re-running on the same
- * day overwrites that day's row rather than appending. Each board's upstream code comes from its
- * per-source mapping, keeping the scheduler decoupled from how a board was originally discovered.
+ * day overwrites that day's row rather than appending.
  *
  * Like the instrument scheduler this is intentionally not @Transactional: it makes blocking upstream
  * calls and each save commits on its own, so the network work stays outside any transaction.
@@ -26,13 +26,12 @@ import org.springframework.stereotype.Service
 class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
-    private val boardQuoteClient: EastMoneyBoardQuoteClient,
-    private val responseParser: EastMoneyResponseParser,
+    private val dailyCloseSources: List<BoardDailyCloseSource>,
 ) {
 
     private val logger = LoggerFactory.getLogger(BoardDailyScheduler::class.java)
 
-    @Scheduled(cron = "0 30 15 * * ?")
+    @Scheduled(cron = "\${market.board.collect.cron:0 30 15 * * ?}")
     fun collect() {
         val boards = boardRepository.findAllBoards()
         if (boards.isEmpty()) {
@@ -44,26 +43,37 @@ class BoardDailyScheduler(
             items = boards,
             label = { board -> "board daily for ${board.id}" },
         ) { board ->
-            val sourceCode = board.toBoard().sourceCodes[SOURCE_NAME] ?: return@forEachIsolated
-            storeClose(board.id, sourceCode, today)
+            storeClose(board, today)
         }
     }
 
-    private fun storeClose(boardId: String, sourceCode: String, date: LocalDate) {
-        val quote = responseParser.parseQuote(sourceCode, boardQuoteClient.getQuote(sourceCode)).quote
-        if (quote.last.amount.signum() == 0) {
-            return
+    private fun storeClose(board: BoardEntity, date: LocalDate) {
+        for (source in dailyCloseSources) {
+            val close = runCatching { source.fetch(board, date) }
+                .onFailure { exception ->
+                    logger.info(
+                        "Board daily source {} skipped for {}: {}",
+                        source.sourceName,
+                        board.id,
+                        exception.message,
+                    )
+                }
+                .getOrNull()
+            if (close != null) {
+                upsertClose(board.id, date, close)
+                return
+            }
         }
+        logger.warn("Board daily close unavailable for {} after trying all sources", board.id)
+    }
+
+    private fun upsertClose(boardId: String, date: LocalDate, close: BoardDailyClose) {
         val entity = boardDailyRepository.findByBoardAndDate(boardId, date) ?: BoardDailyEntity()
         entity.boardId = boardId
         entity.date = date
-        entity.closeValue = quote.last.amount
-        entity.changePercent = quote.changePercent
-        entity.currency = quote.last.currency
+        entity.closeValue = close.closeValue
+        entity.changePercent = close.changePercent
+        entity.currency = close.currency
         boardDailyRepository.save(entity)
-    }
-
-    companion object {
-        private const val SOURCE_NAME = "eastmoney"
     }
 }

@@ -2,10 +2,16 @@ package com.lamprism.stoxio.market.collector
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.Candle
+import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.Quote
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -98,29 +104,55 @@ class EastMoneyResponseParser(
     /**
      * Parses a push2his candle payload into bars, oldest first.
      */
-    fun parseCandles(body: String, currency: String = DEFAULT_CURRENCY): List<Candle> {
+    fun parseCandles(
+        body: String,
+        currency: String = DEFAULT_CURRENCY,
+        period: CandlePeriod = CandlePeriod.DAILY,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): List<Candle> {
         val klines = readData(body)?.path("klines") ?: return emptyList()
         if (!klines.isArray) {
             return emptyList()
         }
-        return klines.mapNotNull { node -> parseCandleLine(node.asString(""), currency) }
+        return klines.mapNotNull { node -> parseCandleLine(node.asString(""), currency, period, zoneId) }
     }
 
-    private fun parseCandleLine(line: String, currency: String): Candle? {
+    private fun parseCandleLine(
+        line: String,
+        currency: String,
+        period: CandlePeriod,
+        zoneId: ZoneId,
+    ): Candle? {
         val parts = line.split(",")
         // A valid candle carries at least date, open, close, high, low, volume.
         if (parts.size < CANDLE_MIN_FIELDS) {
             return null
         }
-        val date = runCatching { LocalDate.parse(parts[0]) }.getOrNull() ?: return null
+        val barAt = parseBarAt(parts[0], period, zoneId) ?: return null
         return Candle(
-            date = date,
+            barAt = barAt,
             open = Money.of(parts[1].toDoubleOrNull() ?: 0.0, currency),
             close = Money.of(parts[2].toDoubleOrNull() ?: 0.0, currency),
             high = Money.of(parts[3].toDoubleOrNull() ?: 0.0, currency),
             low = Money.of(parts[4].toDoubleOrNull() ?: 0.0, currency),
             volume = parts[5].toLongOrNull() ?: 0L,
+            period = period,
         )
+    }
+
+    private fun parseBarAt(value: String, period: CandlePeriod, zoneId: ZoneId): OffsetDateTime? {
+        if (period == CandlePeriod.DAILY || period == CandlePeriod.WEEKLY || period == CandlePeriod.MONTHLY) {
+            return runCatching { LocalDate.parse(value).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
+        }
+        val dateTime = parseDateTime(value) ?: return null
+        return dateTime.atZone(zoneId).toOffsetDateTime()
+    }
+
+    private fun parseDateTime(value: String): LocalDateTime? {
+        // EastMoney minute bars are usually "yyyy-MM-dd HH:mm:ss"; keep ISO parsing as a fallback
+        // for sources that already return "yyyy-MM-ddTHH:mm:ss".
+        return runCatching { LocalDateTime.parse(value, DATE_TIME_FORMAT) }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(value) }.getOrNull()
     }
 
     private fun readData(body: String): JsonNode? =
@@ -128,6 +160,7 @@ class EastMoneyResponseParser(
         runCatching { objectMapper.readTree(body) }.getOrNull()?.path("data")?.takeUnless { it.isMissingNode }
 
     companion object {
+        private val DATE_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         private const val CANDLE_MIN_FIELDS = 6
         private const val DEFAULT_CURRENCY = "CNY"
     }

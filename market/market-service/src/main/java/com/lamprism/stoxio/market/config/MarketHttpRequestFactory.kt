@@ -73,7 +73,12 @@ internal class MarketHttpRequestFactory(
             val startedAt = System.nanoTime()
             channel.beginRequest()
             attributes[CHANNEL_ATTRIBUTE] = channel
-            val request = channel.requestFactory.createRequest(uri, method)
+            val requestFactory = if (redirectsDisabled()) {
+                channel.noRedirectRequestFactory
+            } else {
+                channel.requestFactory
+            }
+            val request = requestFactory.createRequest(uri, method)
             request.headers.putAll(headers)
             request.body.write(bytes)
             try {
@@ -109,6 +114,10 @@ internal class MarketHttpRequestFactory(
             return registry.select()
         }
 
+        private fun redirectsDisabled(): Boolean {
+            return attributes[DISABLE_REDIRECTS_ATTRIBUTE] == true
+        }
+
         private fun shouldRetryDirect(channel: MarketHttpChannel, response: ClientHttpResponse): Boolean {
             if (!registry.fallbackToDirect() || channel.isDirect) {
                 return false
@@ -123,6 +132,7 @@ internal class MarketHttpRequestFactory(
 
     companion object {
         const val CHANNEL_ATTRIBUTE = "com.lamprism.stoxio.market.http.channel"
+        const val DISABLE_REDIRECTS_ATTRIBUTE = "com.lamprism.stoxio.market.http.disableRedirects"
 
         private const val PROXY_AUTHENTICATION_REQUIRED = 407
         private const val NANOS_PER_MILLI = 1_000_000L

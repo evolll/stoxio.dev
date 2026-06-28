@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class ChatMessageRepository(
     chatMessageDao: ChatMessageDao,
-) : CommonRepository<ChatMessageEntity, String>(chatMessageDao) {
+) : CommonRepository<ChatMessageEntity, Long>(chatMessageDao) {
 
     /**
      * Returns the user-visible transcript for [conversationId], oldest first. Aborted rows are kept
@@ -101,7 +101,7 @@ class ChatMessageRepository(
 
     /**
      * Sets `included_in_window` across the conversation so it equals "ACTIVE and on the active path":
-     * every ACTIVE row whose id is in [activePathIds] is included, all other ACTIVE rows are dropped.
+     * every ACTIVE row whose resource id is in [activePathIds] is included, all other ACTIVE rows are dropped.
      * Centralizes the window-materialization that keeps the model's memory free of off-path edit
      * versions; called by the branch logic after every append and every branch switch.
      */
@@ -111,7 +111,7 @@ class ChatMessageRepository(
         if (rows.isEmpty()) {
             return
         }
-        rows.forEach { it.includedInWindow = it.id in activePathIds }
+        rows.forEach { it.includedInWindow = it.resourceId in activePathIds }
         saveAll(rows)
     }
 
@@ -125,7 +125,7 @@ class ChatMessageRepository(
         if (messageIds.isEmpty()) {
             return
         }
-        val rows = findAllById(messageIds)
+        val rows = findByResourceIds(messageIds)
         if (rows.isEmpty()) {
             return
         }
@@ -135,4 +135,14 @@ class ChatMessageRepository(
         }
         saveAll(rows)
     }
+
+    fun findByResourceId(resourceId: String): ChatMessageEntity? =
+        findOne { root, _, cb ->
+            cb.equal(root.get(ChatMessageEntity_.resourceId), resourceId)
+        }.orElse(null)
+
+    private fun findByResourceIds(resourceIds: Collection<String>): List<ChatMessageEntity> =
+        findAll { root, _, _ ->
+            root.get(ChatMessageEntity_.resourceId).`in`(resourceIds)
+        }
 }

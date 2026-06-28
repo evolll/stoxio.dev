@@ -6,7 +6,6 @@ import java.math.BigDecimal
 /**
  * Current position snapshot for one user and instrument.
  *
- * @param id the unique holding identifier
  * @param userId the owning user
  * @param instrumentId the instrument that was bought, in canonical TYPE.REGION.code form
  * @param quantity the number of units currently held
@@ -16,7 +15,6 @@ import java.math.BigDecimal
  * @author RollW
  */
 data class Holding(
-    val id: String,
     val userId: Long,
     val instrumentId: InstrumentId,
     val quantity: BigDecimal,

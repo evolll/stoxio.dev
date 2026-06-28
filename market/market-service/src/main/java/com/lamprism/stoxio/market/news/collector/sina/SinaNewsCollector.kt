@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service
 /**
  * Collects market news from Sina Finance's public rolling news feed.
  *
- * The feed only returns a headline and short intro. For each item with a URL, the full article
- * body is fetched from the article page.
+ * The feed only returns a headline and short intro. This collector keeps that cheap candidate data;
+ * the shared news pipeline fetches the article body for final selected items.
  *
  * @author RollW
  */
@@ -41,37 +41,12 @@ class SinaNewsCollector(
         val body = runCatching { client.fetchRoll(safeLimit) }
             .onFailure { e -> logger.warn("Sina news feed failed: {}", e.message) }
             .getOrNull() ?: return emptyList()
-        val items = parser.parse(body, category).take(safeLimit)
-        return items.map { enrichContent(it) }
-    }
-
-    private fun enrichContent(news: MarketNews): MarketNews {
-        val url = news.url ?: return news
-        val fullContent = runCatching { client.fetchArticleContent(url) }
-            .onFailure { e -> logger.warn("Sina article fetch failed for {}: {}", url, e.message) }
-            .getOrNull()
-        if (fullContent.isNullOrEmpty()) {
-            return news
-        }
-        return news.copy(
-            content = fullContent,
-            summary = summarize(fullContent),
-        )
-    }
-
-    private fun summarize(content: String): String {
-        val first = content.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            ?: content.trim()
-        return if (first.length <= SUMMARY_MAX_CHARS) first
-        else first.take(SUMMARY_MAX_CHARS).trimEnd() + "..."
+        return parser.parse(body, category).take(safeLimit)
     }
 
     companion object {
         private val logger = LoggerFactory.getLogger(SinaNewsCollector::class.java)
         private const val MAX_ITEMS = 100
-        private const val SUMMARY_MAX_CHARS = 120
 
         private val SUPPORTED_CATEGORIES = setOf(
             NewsCategory.GENERAL,

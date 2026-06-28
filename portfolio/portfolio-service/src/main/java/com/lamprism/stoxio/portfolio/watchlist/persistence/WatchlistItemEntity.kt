@@ -5,6 +5,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
@@ -26,11 +28,12 @@ import tech.rollw.common.web.system.SystemResourceKind
         UniqueConstraint(name = "uk_watchlist_user_instrument", columnNames = ["user_id", "instrument_id"]),
     ],
 )
-class WatchlistItemEntity : DataEntity<String> {
+class WatchlistItemEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
@@ -47,7 +50,7 @@ class WatchlistItemEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = WatchlistItemResourceKind
 

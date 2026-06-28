@@ -51,7 +51,7 @@ class SystemPromptProvider(
     }
 
     private fun resolveUserId(conversationId: String): Long? =
-        runCatching { conversationRepository.findById(conversationId).orElse(null)?.userId }
+        runCatching { conversationRepository.findByResourceId(conversationId)?.userId }
             .getOrNull()
 
     /**

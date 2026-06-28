@@ -7,16 +7,13 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardDailyPoint
-import com.lamprism.stoxio.market.board.BoardId
 import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.board.BoardRankingItem
-import com.lamprism.stoxio.market.board.BoardType
 import com.lamprism.stoxio.market.board.RankingDirection
-import com.lamprism.stoxio.market.collector.board.EastMoneyBoardMembershipClient
-import com.lamprism.stoxio.market.collector.board.EastMoneyBoardMembershipParser
-import com.lamprism.stoxio.market.collector.board.RawBoardMembership
+import com.lamprism.stoxio.market.board.collect.BoardMembershipSource
+import com.lamprism.stoxio.market.board.collect.RawBoardMembership
+import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.persistence.BoardDailyRepository
-import com.lamprism.stoxio.market.persistence.BoardEntity
 import com.lamprism.stoxio.market.persistence.BoardMembershipEntity
 import com.lamprism.stoxio.market.persistence.BoardMembershipRepository
 import com.lamprism.stoxio.market.persistence.BoardRepository
@@ -27,9 +24,8 @@ import org.springframework.stereotype.Service
  * Default board read API.
  *
  * Membership is served from storage and lazily refreshed from upstream on a miss, so a never-seen
- * instrument still resolves its boards. The upstream source does not classify a board as industry or
- * concept, so boards are stored as GENERAL with the upstream code kept in a per-source mapping; a
- * later typed-list pass can promote them without changing their self-owned ids.
+ * instrument still resolves its boards. Upstream board codes are kept in a per-source mapping while
+ * the board id stays self-owned and deterministic.
  *
  * Boards come from the per-stock F10 source, which only covers A-share stocks. A fund/ETF has no
  * board listing upstream, so its boards are inferred from its constituents: the boards its disclosed
@@ -43,8 +39,8 @@ class BoardQueryImpl(
     private val boardRepository: BoardRepository,
     private val membershipRepository: BoardMembershipRepository,
     private val boardDailyRepository: BoardDailyRepository,
-    private val membershipClient: EastMoneyBoardMembershipClient,
-    private val membershipParser: EastMoneyBoardMembershipParser,
+    private val membershipSources: List<BoardMembershipSource>,
+    private val boardIdentityResolver: BoardIdentityResolver,
     private val fundQuery: FundQuery,
 ) : BoardQuery {
 
@@ -170,28 +166,32 @@ class BoardQueryImpl(
      * so re-running does not duplicate rows. Best effort: an upstream failure yields no memberships
      * rather than an error.
      *
-     * Deliberately NOT @Transactional: it makes a blocking upstream call (membershipClient.getBoards),
-     * so a surrounding transaction would pin a JDBC connection for the whole network round-trip and
-     * exhaust the pool. Each persist commits on its own (Spring Data default) and the upserts are
-     * existence-checked and idempotent, so no multi-statement atomicity is needed. Mirrors
-     * MarketCollectScheduler.
+     * Deliberately NOT @Transactional: it makes blocking upstream calls, so a surrounding transaction
+     * would pin a JDBC connection for the whole network round-trip and exhaust the pool. Each persist
+     * commits on its own (Spring Data default) and the upserts are existence-checked and idempotent.
      */
     fun refresh(id: InstrumentId): List<BoardMembershipEntity> {
-        val raw = runCatching {
-            membershipParser.parse(membershipClient.getBoards(exchangeCode(id.code)))
-        }.getOrElse { cause ->
-            log.warn("Failed to refresh boards for {}", id.canonical, cause)
-            return emptyList()
+        for (source in membershipSources) {
+            val raw = runCatching { source.collect(id) }
+                .getOrElse { cause ->
+                    log.warn("Failed to refresh boards for {} from {}", id.canonical, source.sourceName, cause)
+                    emptyList()
+                }
+            if (raw.isEmpty()) {
+                continue
+            }
+            return raw.mapNotNull { membership -> persistMembership(id, source.sourceName, membership) }
         }
-        if (raw.isEmpty()) {
-            return emptyList()
-        }
-        return raw.mapNotNull { membership -> persistMembership(id, membership) }
+        return emptyList()
     }
 
-    private fun persistMembership(instrumentId: InstrumentId, raw: RawBoardMembership): BoardMembershipEntity? {
-        val boardId = BoardId.of(BoardType.GENERAL, raw.name).canonical
-        upsertBoard(boardId, raw)
+    private fun persistMembership(
+        instrumentId: InstrumentId,
+        sourceName: String,
+        raw: RawBoardMembership,
+    ): BoardMembershipEntity? {
+        val board = boardIdentityResolver.resolve(sourceName, raw)
+        val boardId = board.id
 
         val existing = membershipRepository.findByBoardAndInstrument(boardId, instrumentId)
         if (existing != null) {
@@ -204,43 +204,7 @@ class BoardQueryImpl(
         return membershipRepository.save(entity)
     }
 
-    private fun upsertBoard(boardId: String, raw: RawBoardMembership) {
-        val existing = boardRepository.findByBoardId(boardId)
-        if (existing != null) {
-            // Keep the source mapping current so a newly seen source code is recorded without
-            // disturbing the board's identity or its already-stored mappings.
-            val codes = existing.sourceCodes.toMutableMap()
-            if (codes[SOURCE_NAME] != raw.sourceCode) {
-                codes[SOURCE_NAME] = raw.sourceCode
-                existing.sourceCodes = codes
-                boardRepository.save(existing)
-            }
-            return
-        }
-        val entity = BoardEntity().apply {
-            id = boardId
-            type = BoardType.GENERAL
-            name = raw.name
-            sourceCodes = mapOf(SOURCE_NAME to raw.sourceCode)
-        }
-        boardRepository.save(entity)
-    }
-
-    /**
-     * Builds the exchange-prefixed code the F10 endpoint expects ("SH600519" / "SZ000858"). Shanghai
-     * covers the 6xx main board and 5xx funds; everything else is Shenzhen.
-     */
-    private fun exchangeCode(code: String): String {
-        val prefix = if (code.startsWith("6") || code.startsWith("5") || code.startsWith("9")) {
-            "SH"
-        } else {
-            "SZ"
-        }
-        return "$prefix$code"
-    }
-
     companion object {
-        private const val SOURCE_NAME = "eastmoney"
         private const val FUND_BOARD_LIMIT = 8
     }
 }

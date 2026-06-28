@@ -31,6 +31,73 @@ export interface Holding {
   costPrice: Money
 }
 
+export type PortfolioEventType = 'CASH_ADJUSTMENT' | 'QUANTITY_ADJUSTMENT' | 'CORRECTION'
+
+export interface CashAdjustmentPayload {
+  type: 'CASH_ADJUSTMENT'
+  cash: Money
+}
+
+export interface QuantityAdjustmentPayload {
+  type: 'QUANTITY_ADJUSTMENT'
+  quantityDelta: number
+}
+
+export interface CorrectionPayload {
+  type: 'CORRECTION'
+  cash?: Money
+  quantityDelta?: number
+}
+
+export type PortfolioEventPayload = CashAdjustmentPayload | QuantityAdjustmentPayload | CorrectionPayload
+
+export interface PortfolioEventView {
+  id: string
+  userId: number
+  instrumentId: string
+  type: PortfolioEventType
+  eventDate: string
+  sourceInstrumentEventId?: string
+  payload: PortfolioEventPayload
+  createdAt: string
+  updatedAt: string
+}
+
+export type InstrumentEventType = 'CASH_DIVIDEND' | 'SPLIT' | 'REVERSE_SPLIT' | 'CORRECTION'
+
+export interface CashDividendPayload {
+  type: 'CASH_DIVIDEND'
+  cash: Money
+}
+
+export interface SplitPayload {
+  type: 'SPLIT' | 'REVERSE_SPLIT'
+  numerator: number
+  denominator: number
+}
+
+export interface InstrumentCorrectionPayload {
+  type: 'CORRECTION'
+  cash?: Money
+  split?: SplitPayload
+}
+
+export type InstrumentEventPayload = CashDividendPayload | SplitPayload | InstrumentCorrectionPayload
+
+export interface InstrumentEventView {
+  id: string
+  source: string
+  sourceEventKey: string
+  instrumentId: string
+  type: InstrumentEventType
+  eventDate: string
+  eligibilityDate: string
+  effectiveDate: string
+  payload: InstrumentEventPayload
+  createdAt: string
+  updatedAt: string
+}
+
 export interface TradeRequest {
   amount: number
   tradedAt: string
