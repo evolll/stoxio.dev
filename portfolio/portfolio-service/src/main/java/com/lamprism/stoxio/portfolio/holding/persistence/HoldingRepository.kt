@@ -7,18 +7,17 @@ import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
 /**
- * Access to the holding table, including the per-user lookup that backs the book and analyzer, and
- * the FIFO lot lookup used when selling.
+ * Access to current holding snapshots.
  *
  * @author RollW
  */
 @Repository
 class HoldingRepository(
-    holdingDao: HoldingDao,
+    private val holdingDao: HoldingDao,
 ) : CommonRepository<HoldingEntity, String>(holdingDao) {
 
     /**
-     * Returns every holding owned by [userId] with remaining quantity, newest first.
+     * Returns every holding snapshot owned by [userId] with remaining quantity, newest first.
      */
     fun findByUser(userId: Long): List<HoldingEntity> =
         findAll(
@@ -31,21 +30,25 @@ class HoldingRepository(
             Sort.by(Sort.Direction.DESC, HoldingEntity_.CREATED_AT),
         )
 
-    /**
-     * Returns lots for [userId] and [instrumentId] in FIFO order (oldest buy date first), only those
-     * with remaining quantity greater than zero.
-     */
-    fun findActiveLotsByUserAndInstrument(userId: Long, instrumentId: InstrumentId): List<HoldingEntity> =
-        findAll(
-            { root, _, cb ->
-                cb.and(
-                    cb.equal(root.get(HoldingEntity_.userId), userId),
-                    cb.equal(root.get(HoldingEntity_.instrumentId), instrumentId.canonical),
-                    cb.greaterThan(root.get(HoldingEntity_.quantity), BigDecimal.ZERO),
-                )
-            },
-            Sort.by(Sort.Direction.ASC, HoldingEntity_.BUY_DATE, HoldingEntity_.CREATED_AT),
-        )
+    fun findByUserAndInstrument(userId: Long, instrumentId: InstrumentId): HoldingEntity? =
+        findOne { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(HoldingEntity_.userId), userId),
+                cb.equal(root.get(HoldingEntity_.instrumentId), instrumentId.canonical),
+            )
+        }.orElse(null)
+
+    fun findByUserAndInstrumentForUpdate(userId: Long, instrumentId: InstrumentId): HoldingEntity? {
+        return holdingDao.findByUserIdAndInstrumentId(userId, instrumentId.canonical).orElse(null)
+    }
+
+    fun findActiveByUserAndInstrument(userId: Long, instrumentId: InstrumentId): HoldingEntity? {
+        val holding = findByUserAndInstrument(userId, instrumentId) ?: return null
+        if (holding.quantity <= BigDecimal.ZERO) {
+            return null
+        }
+        return holding
+    }
 
     /**
      * Returns the total number of stored holdings. Exposes the protected base count so the admin

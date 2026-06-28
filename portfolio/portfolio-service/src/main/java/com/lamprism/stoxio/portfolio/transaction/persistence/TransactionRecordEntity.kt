@@ -60,7 +60,7 @@ class TransactionRecordEntity : DataEntity<String> {
     var fxRate: BigDecimal = BigDecimal.ONE
 
     @Column(name = "tx_date", nullable = false)
-    var txDate: LocalDate = LocalDate.now()
+    var txDate: LocalDate = LocalDate.of(1970, 1, 1)
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH

@@ -21,6 +21,11 @@ looking at in the original conversation.
 **Non-goal**: By-value directives (`timeline`, `steps`) already embed their data inline — they are
 already snapshot-capable and are not part of this work.
 
+**Follow-up completed (2026-06-27)**: Added a by-value `diagram` directive after the snapshot work.
+It is intentionally outside the snapshot capture path: the assistant emits a small graph structure
+inline and the frontend renders it directly. No backend renderer, Mermaid runtime, new tool, or new
+snapshot table behavior was added for diagrams.
+
 ## Constraints
 
 The user defined two levels of "read-only" on `chat_message`:
@@ -65,8 +70,9 @@ Store `chat_message` immediately → enqueue snapshot job → async worker fetch
 
 ### Sync dual-write with decorator (SELECTED)
 
-Store `chat_message` (raw LLM output) → parse directives in decorator → fetch with fetchers →
-UPSERT `directive_snapshot`. All synchronously, through a `ConversationHistory` decorator.
+Store `chat_message` (raw LLM output) → parse directives in decorator on terminal writes → fetch with
+fetchers → replace that message's `directive_snapshot` rows. All synchronously, through a
+`ConversationHistory` decorator.
 
 **Advantages**: L1+L2 satisfied. No UX flash (data ready in save path). No async infrastructure.
 Fetcher failure → silent degradation to live API (same as pre-snapshot).
@@ -79,22 +85,37 @@ Fetcher failure → silent degradation to live API (same as pre-snapshot).
 -- chat_message: UNTOUCHED. LLM raw output, INSERT only (L1+L2).
 
 CREATE TABLE directive_snapshot (
-    message_id   VARCHAR NOT NULL,
-    card_type    VARCHAR NOT NULL,       -- e.g. 'portfolio', 'instrument'
-    data         JSONB   NOT NULL,
-    schema_ver   VARCHAR NOT NULL,       -- e.g. 'portfolio_v1'
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (message_id, card_type)
+    id              BIGSERIAL PRIMARY KEY,
+    message_id      VARCHAR NOT NULL,
+    directive_index INT     NOT NULL,
+    card_type       VARCHAR NOT NULL,       -- e.g. 'portfolio', 'instrument'
+    directive_hash  VARCHAR NOT NULL,
+    data            TEXT    NOT NULL,       -- JSON payload
+    schema_version  INT     NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (message_id, directive_index)
 );
 ```
 
-**Why JSONB per-row instead of per-card-type tables**: The snapshot service is content-agnostic —
-it receives `(message_id, card_type, data)` and stores it. A new card type needs only a new
-fetcher registration, zero schema change.
+**Why a Long primary key instead of a composite primary key**: `directive_snapshot` is an internal
+entity. The API does not expose snapshot ids directly, so it follows the project's internal-entity
+pattern: a single auto-increment `Long id` primary key. Business uniqueness is expressed separately
+with `UNIQUE (message_id, directive_index)`.
 
-**Why UPSERT**: During streaming, `appendAssistant` may be called multiple times per message.
-The final call carries the complete text with directives. Intermediate calls parse zero directives
-→ no rows inserted → UPSERT conflicts are rare. When they occur, the latest capture wins.
+**Why `directive_index` instead of `(message_id, card_type)`**: a single assistant message may contain
+multiple directives of the same type. For example, an answer can show two `instrument` cards or several
+`chart` cards. The directive list is ordered, so the stable lookup key is the directive occurrence index
+inside that message, not the directive type.
+
+**Why JSON payload per-row instead of per-card-type tables**: The snapshot service is content-agnostic —
+it receives `(message_id, directive_index, card_type, data)` and stores it. A new card type needs only
+a new fetcher registration, zero schema change.
+
+**Why replace/upsert by message**: During streaming, assistant blocks are appended incrementally.
+Snapshot capture should parse the complete persisted assistant message and then replace the snapshot
+set for that message transactionally, or upsert the current `directive_index` rows and delete stale
+rows beyond the new maximum index. This keeps capture idempotent when directives appear, disappear,
+or move while the message is still being assembled.
 
 ### Write Path
 
@@ -106,10 +127,8 @@ class SnapshotAwareConversationHistory(
     private val snapshotService: SnapshotService,
 ) : ConversationHistory by delegate {
 
-    // Per-conversation state: maps conversationId → (messageId, accumulated blocks).
-    // model.chat() is blocking — one response per conversation at a time. No race.
-    private val latestMsgId   = ConcurrentHashMap<String, String>()
-    private val accumulated   = ConcurrentHashMap<String, MutableList<ContentBlock>>()
+    // Optional short-lived optimization only. Correctness must come from the persisted assistant
+    // message returned by ConversationHistory, not from JVM-local accumulated state.
 
     override fun appendAssistant(
         conversationId: String,
@@ -119,10 +138,7 @@ class SnapshotAwareConversationHistory(
         status: ChatMessageStatus,
     ): ChatMessage {
         val msg = delegate.appendAssistant(conversationId, parentId, content, metadata, status)
-        latestMsgId[conversationId] = msg.id
-        accumulated[conversationId] = content.blocks.toMutableList()
-        snapshotService.tryCapture(msg.id, accumulated[conversationId]!!)
-        if (metadata != null) cleanup(conversationId)   // handleError early path (pre-start)
+        snapshotService.tryCapture(msg)
         return msg
     }
 
@@ -132,32 +148,23 @@ class SnapshotAwareConversationHistory(
         metadata: ChatMessageMetadata?,
     ): Boolean {
         val result = delegate.appendAssistantBlocks(conversationId, blocks, metadata)
-        if (result) {
-            accumulated[conversationId]?.addAll(blocks)
-            val msgId = latestMsgId[conversationId]
-            if (msgId != null) {
-                snapshotService.tryCapture(msgId, accumulated[conversationId]!!)
-            }
-            if (metadata != null) cleanup(conversationId)   // terminal paths
+        if (metadata != null && result != null) {
+            snapshotService.tryCapture(result)
         }
         return result
-    }
-
-    private fun cleanup(conversationId: String) {
-        accumulated.remove(conversationId)
-        latestMsgId.remove(conversationId)
     }
 }
 ```
 
-**Why accumulate blocks?** `appendAssistantBlocks` receives only the new blocks, not the full
-message text. Accumulating them lets the parser see complete text and correctly extract directives
-that may be split across persist calls. The alternative (re-read from DB on each
-`appendAssistantBlocks` call) adds one SELECT per tool-loop cycle.
+**Why return the updated assistant message?** `appendAssistantBlocks` currently returns only `Boolean`,
+which forces a decorator to infer the active assistant row through in-memory maps. That is fragile for
+askUser pause/resume, service restarts, multi-instance deployment, and new terminal paths. The durable
+source of truth is the persisted assistant message. Evolve `appendAssistantBlocks` to return the updated
+`ChatMessage?`.
 
-**Cleanup signal**: `metadata != null`. All terminal paths pass non-null metadata:
-`completeFinalResponse` (token-usage metadata), `handleCancellation`/`handleError` (incomplete=true),
-`HeadlessTaskAgentRunner.run` (model tier). Intermediate `continueWithTools` calls pass `null`.
+**Terminal signal**: `metadata != null` is the terminal persist signal for current assistant write paths.
+Snapshot capture runs on terminal writes only and is based on the persisted full assistant message
+returned by `ConversationHistory`, not JVM-local accumulated state.
 
 #### SnapshotService
 
@@ -166,27 +173,35 @@ class SnapshotService(
     private val captureFetchers: Map<String, SnapshotFetcher>,
     private val snapshotRepo: SnapshotRepository,
 ) {
-    fun tryCapture(msgId: String, blocks: List<ContentBlock>) {
-        val text = blocks.filterIsInstance<TextContentBlock>()
+    fun tryCapture(message: ChatMessage) {
+        val text = message.content.blocks.filterIsInstance<TextContentBlock>()
             .joinToString("") { it.text }
-        val directives = parseDirectiveBlocks(text)
+        val directives = directiveParser.parse(text)
         val toCapture = directives.filter { it.type in captureFetchers }
         if (toCapture.isEmpty()) return     // fast no-op for partial content
 
-        toCapture.forEach { directive ->
+        snapshotRepo.replaceForMessage(message.id, toCapture.map { directive ->
             runCatching {
                 val data = captureFetchers[directive.type]!!.fetch(directive)
-                snapshotRepo.upsert(msgId, directive.type, data)
+                SnapshotWrite(
+                    messageId = message.id,
+                    directiveIndex = directive.index,
+                    cardType = directive.type,
+                    directiveHash = directive.hash,
+                    data = data,
+                    schemaVersion = captureFetchers[directive.type]!!.schemaVersion,
+                )
             }.onFailure {
-                log.warn("Snapshot capture failed for {}/{}", msgId, directive.type, it)
-            }
-        }
+                log.warn("Snapshot capture failed for {}/{}", message.id, directive.type, it)
+            }.getOrNull()
+        }.filterNotNull())
     }
 }
 ```
 
-`parseDirectiveBlocks(text)` uses the same regex as `frontend/src/lib/directives.ts` to extract
-` ```directive` fenced JSON blocks from the message text.
+`DirectiveBlockParser` should be a small line scanner, not a copy of the frontend regex. It scans fenced
+blocks, accepts an info string whose first token is `directive`, collects the body until the closing
+fence, and parses the body with Jackson. Malformed JSON and unclosed fences are ignored.
 
 #### DI Configuration
 
@@ -231,42 +246,83 @@ no connection held.
 
 ```
 GET /conversations/{id}/snapshots
-→ Map<messageId, Map<cardType, SnapshotData>>
+→ List<{messageId, directiveIndex, cardType, schemaVersion, data, createdAt}>
 ```
 
 Fetched in parallel with messages during conversation load. Snapshot data is ready before the
 first render — no live→snapshot flash.
 
-### Frontend resolveCardData
+### Frontend snapshot lookup
 
 ```typescript
-function resolveCardData(directive, createdAt, snapshotMap) {
-  const snapshot = snapshotMap[directive.messageId]?.[directive.type]
-
-  // capture → snapshot data
-  if (snapshot) return { data: snapshot, source: 'snapshot', snapshotAt: snapshot.createdAt }
-
-  // asof → use createdAt as query end date
-  if (isAsof(directive.type)) return fetchAsof(directive, createdAt)
-
-  // none → live API (original behavior)
-  return fetchRealtime(directive)
-}
+const snapshot = snapshotsByMessage.get(messageId)?.get(directiveIndex)
+return snapshot ?? liveFallback(directive)
 ```
 
-**Three-way routing**: `capture` (snapshot from DB), `asof` (time-mapped query with `createdAt`),
-`none` (live API — original behavior). The switch is type-level, not per-directive-instance.
+Snapshot data wins when present. Missing snapshots degrade to the original live API behavior.
 
 ### Card Type Strategy Classification
 
+### Controlled diagram directive (completed follow-up)
+
+The generic diagram capability is a by-value directive. The stored assistant message remains raw LLM
+output, but the directive carries only semantic graph data:
+
+```json
+{
+  "type": "diagram",
+  "title": "Rate shock thesis",
+  "nodes": [
+    { "id": "a", "label": "Rate shock", "tag": "primary" },
+    { "id": "b", "label": "Valuation compression", "tag": "warning" },
+    { "id": "c", "label": "Reduce position size", "tag": "success" }
+  ],
+  "edges": [
+    { "from": "a", "to": "b", "label": "raises hurdle" },
+    { "from": "b", "to": "c", "label": "respond" }
+  ]
+}
+```
+
+Frontend contract:
+
+- `DiagramCard.vue` renders SVG directly, not Mermaid.
+- `controlledDiagram.ts` normalizes nodes and edges, computes simple layered layout, and produces
+  rounded elbow SVG paths.
+- Allowed tags are general UI intents only: `primary`, `secondary`, `info`, `success`, `warning`,
+  `danger`.
+- Unknown tags degrade to `secondary`.
+- The model must not output colors, CSS, `classDef`, icons, shape names, theme variables, or layout
+  styling. Colors and label appearance are fixed by frontend token mappings.
+- The tag label is rendered as a small badge-like pill inside each node.
+
+Files added or updated for diagram follow-up:
+
+- `frontend/src/lib/types/advisor.ts`: `diagram` directive, `DiagramNode`, `DiagramEdge`, `DiagramTag`
+- `frontend/src/lib/controlledDiagram.ts`: normalization, layout, tag theme mapping, rounded paths
+- `frontend/src/components/chat/DiagramCard.vue`: SVG renderer
+- `frontend/src/components/chat/DirectiveRenderer.vue`: `diagram` branch
+- `frontend/src/i18n/locales/en.ts`, `frontend/src/i18n/locales/zh-Hans.ts`: `chat.noDiagram`
+- `agent/agent-service/src/main/java/com/lamprism/stoxio/agent/service/AdvisorSystemPrompt.kt`:
+  directive contract for the model
+- `.workflow/active/2026-06-24-directive-snapshot-system/xmind-like-controlled-demo.html`:
+  static visual exploration artifact used before implementation
+
 | Directive type | Strategy | Backend capture? | Frontend resolution |
 |---------------|----------|-----------------|-------------------|
-| `chart` | **asof** | No | `createdAt` as end date → candles API |
-| `compare` | **asof** | No | Same |
+| `chart` | **capture** | Yes — quote + candles | Snapshot data → render; missing snapshot → live |
+| `compare` | **capture** | Yes — candle series | Snapshot data → render; missing snapshot → live |
 | `calendar` | **asof** | No | `createdAt` as initial calendar month |
 | `instrument` | **capture** (quote) + **asof** (mini chart) + **none** (news) | Quote only | Composite |
 | `portfolio` | **capture** | Yes — summary + positions | Snapshot data → render |
-| `timeline` / `steps` | **none** | N/A (already by-value) | Inline data — no API call |
+| `timeline` / `steps` / `diagram` | **none** | N/A (already by-value) | Inline data — no API call |
+
+### Generic Diagram Directive (Completed)
+
+Generic diagrams are now implemented as a by-value frontend directive. They remain outside backend
+snapshot capture because their graph data is already embedded in the directive JSON. Earlier Mermaid
+exploration artifacts in this workflow folder are references only; the implemented renderer is custom
+frontend SVG.
 
 ### Instrument Composite Strategy
 
@@ -275,7 +331,7 @@ The `instrument` card is composite (quote + mini chart + news). Each component h
 | Component | Strategy | Data source |
 |-----------|----------|------------|
 | Quote (price, change%) | **capture** | `directive_snapshot.data.quote` |
-| Mini chart (30-day OHLCV) | **asof** | `candles(id, { end: createdAt.split('T')[0] })` |
+| Mini chart (30-day OHLCV) | **capture** | `directive_snapshot.data.candles` |
 | News (4 recent items) | **none** | `newsApi.bySymbol(id, 4)` — always current |
 
 Rationale: quote has no historical API → must be captured. Mini chart and news can be
@@ -334,18 +390,19 @@ and `completeFinalResponse`.
 
 ### Block accumulation necessity
 **Raised**: `appendAssistantBlocks` only receives new blocks, not full text. If the LLM splits
-a ` ```directive` block across two persist calls, the partial text won't parse. Fix: accumulate
-blocks in-memory, pass accumulated list to `tryCapture` each time.
+a ` ```directive` block across two persist calls, the partial text won't parse. Final position:
+do not accumulate blocks in JVM memory for correctness. Change `appendAssistantBlocks` to return the
+updated full `ChatMessage?`, and capture only on terminal writes.
 
-### Cleanup signal — metadata vs dedicated callback
-**Chosen**: `metadata != null` as the cleanup trigger. `continueWithTools` passes `null`,
-all terminal paths pass non-null. Alternative (dedicated `complete` method on interface) was
-rejected as too invasive.
+### Terminal signal — metadata vs dedicated callback
+**Chosen**: `metadata != null` as the terminal capture signal. `continueWithTools` passes `null`,
+terminal paths pass non-null. Alternative (dedicated `complete` method on interface) was rejected as
+too invasive for this workflow.
 
 ### handleError metadata null edge case
-If `handleError` has a path with `null` metadata, cleanup won't fire. The stale entry for that
-conversationId is harmless (overwritten by next user message; if no more messages, lives until
-process restart). A background TTL scavenger can serve as safety net if this path exists.
+If a terminal error path persists assistant content with `null` metadata, snapshot capture will not run.
+Verify every terminal persist path before implementation. If such a path exists, fix the caller to pass
+incomplete metadata rather than adding a background scavenger.
 
 ### L1+L2 constraint interactions
 L2 (faithful LLM output in chat_message) is the binding constraint:
@@ -361,7 +418,8 @@ the response. The 50ms is invisible — no UX trade-off to justify async's queue
 ### Decorator vs injection into ConversationHistoryImpl
 **Chosen**: decorator over inheritance. Keeps ConversationHistoryImpl clean (storage layer only).
 `SnapshotService` is independently testable. Feature can be removed by reverting the `@Primary`
-bean. Downside: decorator maintains internal state (`latestMsgId`, `accumulated`).
+bean. The earlier downside (decorator-owned accumulated state) is removed by returning the updated
+assistant message from `appendAssistantBlocks`.
 
 ## New Files
 
@@ -373,7 +431,7 @@ bean. Downside: decorator maintains internal state (`latestMsgId`, `accumulated`
 | `agent/agent-service/.../snapshot/SnapshotService.kt` | Capture orchestration |
 | `agent/agent-service/.../snapshot/SnapshotFetcher.kt` | Interface + implementations |
 | `agent/agent-service/.../snapshot/persistence/SnapshotEntity.kt` | JPA entity |
-| `agent/agent-service/.../snapshot/persistence/SnapshotRepository.kt` | UPSERT repo |
+| `agent/agent-service/.../snapshot/persistence/SnapshotRepository.kt` | Replace-by-message repository |
 | `agent/agent-service/.../snapshot/persistence/SnapshotEntityConverter.kt` | JSON converter |
 | `agent/agent-api/.../snapshot/DirectiveSnapshot.kt` | Domain value |
 | `agent/agent-api/.../snapshot/SnapshotFetcher.kt` | Interface (API module) |
@@ -392,12 +450,12 @@ bean. Downside: decorator maintains internal state (`latestMsgId`, `accumulated`
 | `advisor.service.ts` | New `getSnapshots(conversationId)` |
 | `GainLossCalendar.vue` | Accept `initialDate` prop |
 
-## Related Files (no change)
+## Related Files (changed by signature)
 
 | File | Note |
 |------|------|
-| `ConversationHistory.kt` / `ConversationHistoryImpl.kt` | No change — decorator wraps interface |
-| `AdvisorRuntime.kt` | No change — `appendAssistant`/`appendAssistantBlocks` are transparently intercepted |
+| `ConversationHistory.kt` / `ConversationHistoryImpl.kt` | Change `appendAssistantBlocks` to return `ChatMessage?` |
+| `AdvisorRuntime.kt` | Update callers that expect `Boolean` from `appendAssistantBlocks` |
 | `HeadlessTaskAgentRunner.kt` | No change — injects `ConversationHistory`, gets decorator |
 | `ChatMessageContent.kt` / `ContentBlock.kt` | No change — snapshots stored in separate table |
 | `MarketController.kt` | No change — candles API already supports `start`/`end` |
@@ -407,9 +465,9 @@ bean. Downside: decorator maintains internal state (`latestMsgId`, `accumulated`
 1. **handleError metadata values** — verify every handleError path passes non-null metadata.
    If a null path exists, implement a `try-finally` block or TTL scavenger as safety net.
 
-2. **Snapshot endpoint shape** — `Map<messageId, Map<cardType, Data>>` (nested) or
-   `List<{messageId, cardType, data}>` (flat)? Nested matches the frontend lookup pattern.
-   Confirm with frontend team.
+2. **Snapshot endpoint shape** — resolved: return a flat list of snapshot records and let the frontend
+   normalize it for lookup. Shape:
+   `List<{messageId, directiveIndex, cardType, schemaVersion, data, createdAt}>`.
 
 3. **ConversationHistory readback method** — `getActiveAssistantMessageId(conversationId)` would
    let the decorator avoid internal state. If the interface already has a compatible method, use it.

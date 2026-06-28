@@ -8,6 +8,7 @@ import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.AdvisoryService
 import com.lamprism.stoxio.agent.service.ConversationContextUsageProvider
+import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshotProvider
 import com.lamprism.stoxio.common.StoxioErrorCode
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
@@ -21,6 +22,7 @@ import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ContextUsageView
+import com.lamprism.stoxio.server.web.controller.advisor.model.DirectiveSnapshotView
 import com.lamprism.stoxio.server.web.controller.advisor.model.GeneratingStatusView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
@@ -40,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import tech.rollw.common.web.CommonErrorCode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Investment advisor endpoints. Chat delegates to the advisory service, scoping the conversation
@@ -56,6 +59,8 @@ class AdvisorController(
     private val generatingStatusPublisher: GeneratingStatusPublisher,
     private val aiModelProvider: AiModelProvider,
     private val contextUsageProvider: ConversationContextUsageProvider,
+    private val directiveSnapshotProvider: DirectiveSnapshotProvider,
+    private val objectMapper: ObjectMapper,
 ) {
 
     /**
@@ -411,6 +416,22 @@ class AdvisorController(
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         return HttpResponse.success(toTreeView(conversationHistory.listMessages(id)))
+    }
+
+    /**
+     * Returns captured directive snapshots for the caller's conversation as a flat list.
+     */
+    @GetMapping("/advisor/conversations/{id}/snapshots")
+    fun snapshots(
+        @PathVariable id: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<DirectiveSnapshotView>> {
+        if (!conversationHistory.isOwner(id, user.userId)) {
+            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        }
+        return HttpResponse.success(
+            directiveSnapshotProvider.snapshots(id).map { DirectiveSnapshotView.from(it, objectMapper) },
+        )
     }
 
     /**

@@ -1,0 +1,116 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0.1.1-01-trade
+      author: stoxio
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: trade
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: direction
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: input_currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: numeric(20,6)
+              - column:
+                  name: price
+                  type: numeric(20,6)
+              - column:
+                  name: price_currency
+                  type: varchar(8)
+              - column:
+                  name: price_source
+                  type: varchar(32)
+              - column:
+                  name: fx_rate
+                  type: numeric(20,10)
+              - column:
+                  name: fee_detail
+                  type: text
+              - column:
+                  name: traded_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: trade
+            columnNames: resource_id
+            constraintName: uk_trade_resource_id
+        - createIndex:
+            tableName: trade
+            indexName: idx_trade_user_instrument
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: instrument_id
+        - createIndex:
+            tableName: trade
+            indexName: idx_trade_status
+            columns:
+              - column:
+                  name: status
+        - createIndex:
+            tableName: trade
+            indexName: idx_trade_pending
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: updated_at
+        - createIndex:
+            tableName: trade
+            indexName: idx_trade_traded_at
+            columns:
+              - column:
+                  name: traded_at

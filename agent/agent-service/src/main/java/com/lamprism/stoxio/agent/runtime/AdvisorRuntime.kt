@@ -359,7 +359,7 @@ class AdvisorRuntime(
             state.assistantStarted = true
             return
         }
-        if (!conversationHistory.appendAssistantBlocks(conversationId, blocks, metadata)) {
+        if (conversationHistory.appendAssistantBlocks(conversationId, blocks, metadata) == null) {
             throw IllegalStateException("No active assistant message was found for this conversation.")
         }
     }

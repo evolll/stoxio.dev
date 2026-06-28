@@ -1,20 +1,32 @@
 <script setup lang="ts">
-import {onMounted, ref} from 'vue'
+import {ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {portfolioApi} from '@/lib/services'
-import type {PortfolioSummary, Position} from '@/lib/types'
+import type {DirectiveSnapshot, PortfolioSummary, Position} from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {Card, CardContent} from '@/components/ui/card'
 
 const emit = defineEmits<{ openPortfolio: [] }>()
 
+const props = defineProps<{
+  snapshot?: DirectiveSnapshot
+}>()
+
 const { t } = useI18n()
 const summary = ref<PortfolioSummary | null>(null)
 const positions = ref<Position[]>([])
 const loading = ref(true)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  const snap = snapshotRecord(props.snapshot)
+  if (snap) {
+    summary.value = objectOf<PortfolioSummary>(snap.summary)
+    positions.value = arrayOf<Position>(snap.positions)
+    loading.value = false
+    return
+  }
   try {
     const [s, p] = await Promise.all([
       portfolioApi.summary(),
@@ -27,7 +39,25 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+function snapshotRecord(snapshot: DirectiveSnapshot | undefined): Record<string, unknown> | null {
+  return isRecord(snapshot?.data) ? snapshot.data : null
+}
+
+function objectOf<T>(value: unknown): T | null {
+  return isRecord(value) ? value as T : null
+}
+
+function arrayOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(isRecord) as T[] : []
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+watch(() => props.snapshot, load, { immediate: true })
 </script>
 
 <template>

@@ -14,16 +14,17 @@ import org.springframework.stereotype.Service
 class HoldingBookImpl(
     private val holdingRepository: HoldingRepository,
 ) : HoldingBook {
-    override fun activeLots(userId: Long): List<HoldingLot> {
-        return holdingRepository.findByUser(userId).map { it.toLot() }
+    override fun activeSnapshots(userId: Long): List<HoldingSnapshot> {
+        return holdingRepository.findByUser(userId).map { it.toSnapshot() }
     }
 
-    override fun activeLots(userId: Long, instrumentId: InstrumentId): List<HoldingLot> {
-        return holdingRepository.findActiveLotsByUserAndInstrument(userId, instrumentId).map { it.toLot() }
+    override fun activeSnapshots(userId: Long, instrumentId: InstrumentId): List<HoldingSnapshot> {
+        return holdingRepository.findActiveByUserAndInstrument(userId, instrumentId)?.let { listOf(it.toSnapshot()) }
+            ?: emptyList()
     }
 
-    private fun HoldingEntity.toLot(): HoldingLot {
-        return HoldingLot(
+    private fun HoldingEntity.toSnapshot(): HoldingSnapshot {
+        return HoldingSnapshot(
             instrumentId = instrumentId,
             quantity = quantity,
             costPrice = costPrice,

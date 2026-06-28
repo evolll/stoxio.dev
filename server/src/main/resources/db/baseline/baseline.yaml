@@ -593,11 +593,6 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: buy_date
-                  type: date
-                  constraints:
-                    nullable: false
-              - column:
                   name: created_at
                   type: timestamp(6)
                   constraints:
@@ -613,6 +608,10 @@ databaseChangeLog:
             columns:
               - column:
                   name: user_id
+        - addUniqueConstraint:
+            tableName: holding
+            columnNames: user_id, instrument_id
+            constraintName: uk_holding_user_instrument
 
         # ============================================================
         # Portfolio: Transaction Record (String PK, ULID, no update_time)
@@ -685,6 +684,120 @@ databaseChangeLog:
             columns:
               - column:
                   name: tx_date
+
+        # ============================================================
+        # Portfolio: Trade (Long PK + resource id)
+        # ============================================================
+        - createTable:
+            tableName: trade
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: direction
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: input_currency
+                  type: varchar(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: numeric(20,6)
+              - column:
+                  name: price
+                  type: numeric(20,6)
+              - column:
+                  name: price_currency
+                  type: varchar(8)
+              - column:
+                  name: price_source
+                  type: varchar(32)
+              - column:
+                  name: fx_rate
+                  type: numeric(20,10)
+              - column:
+                  name: fee_detail
+                  type: text
+              - column:
+                  name: traded_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: trade
+            columnNames: resource_id
+            constraintName: uk_trade_resource_id
+        - createIndex:
+            indexName: idx_trade_user_instrument
+            tableName: trade
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: instrument_id
+        - createIndex:
+            indexName: idx_trade_status
+            tableName: trade
+            columns:
+              - column:
+                  name: status
+        - createIndex:
+            indexName: idx_trade_pending
+            tableName: trade
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: updated_at
+        - createIndex:
+            indexName: idx_trade_traded_at
+            tableName: trade
+            columns:
+              - column:
+                  name: traded_at
 
         # ============================================================
         # Portfolio: Daily P/L (composite PK: user_id + instrument_id + date)
@@ -919,6 +1032,65 @@ databaseChangeLog:
                   name: conversation_id
               - column:
                   name: parent_id
+
+        # ============================================================
+        # Agent: Directive Snapshot (Long PK, one row per message directive occurrence)
+        # ============================================================
+        - createTable:
+            tableName: directive_snapshot
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: message_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: directive_index
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: card_type
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: directive_hash
+                  type: CSVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: schema_version
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: directive_snapshot
+            columnNames: message_id, directive_index
+            constraintName: uk_directive_snapshot_message_index
+        - createIndex:
+            indexName: idx_directive_snapshot_message
+            tableName: directive_snapshot
+            columns:
+              - column:
+                  name: message_id
 
         # ============================================================
         # Agent: Conversation Summary (String PK, ULID) — long-chat compaction

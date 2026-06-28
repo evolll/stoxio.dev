@@ -3,7 +3,7 @@
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {RouterView, RouterLink, useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
-import {ArrowLeft, FileBarChart, Loader2, Search, Send, Square} from 'lucide-vue-next'
+import {ArrowLeft, FileBarChart, Loader2, MessageSquare, Search, Send, Square, X} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {useChatStore} from '@/stores/chat'
 import {marketApi} from '@/lib/services'
@@ -14,6 +14,7 @@ import {Toaster} from '@/components/ui/sonner'
 import {Badge} from '@/components/ui/badge'
 import {TooltipProvider, Tooltip, TooltipTrigger, TooltipContent} from '@/components/ui/tooltip'
 import AppNavbar from '@/components/AppNavbar.vue'
+import ChatPanel from '@/components/chat/ChatPanel.vue'
 import ContextUsageBar from '@/components/chat/ContextUsageBar.vue'
 import TierSelector from '@/components/chat/TierSelector.vue'
 import GlobalBanner from '@/components/notification/GlobalBanner.vue'
@@ -69,6 +70,56 @@ const showBackButton = computed(() => {
   return route.name !== 'agent';
 })
 
+const showChatPanel = computed(() => {
+  if (!auth.ready) {
+      return false
+  }
+  if (!auth.isAuthenticated) {
+      return false
+  }
+  if (route.meta.public || route.meta.hideShell) {
+      return false
+  }
+  if (route.path.startsWith('/admin')) {
+      return false
+  }
+  return route.name !== 'agent'
+})
+const isMobileViewport = ref(false)
+const renderChatPanel = ref(false)
+const mobileChatOpen = ref(false)
+let chatPanelHideTimer: ReturnType<typeof setTimeout> | undefined
+
+const showDesktopChatPanel = computed(() => showChatPanel.value && !isMobileViewport.value)
+const showMobileChatButton = computed(() => showChatPanel.value && isMobileViewport.value)
+
+watch(showDesktopChatPanel, (visible) => {
+  if (chatPanelHideTimer) {
+    clearTimeout(chatPanelHideTimer)
+    chatPanelHideTimer = undefined
+  }
+  if (visible) {
+    renderChatPanel.value = true
+    return
+  }
+  chatPanelHideTimer = setTimeout(() => {
+    renderChatPanel.value = false
+    chatPanelHideTimer = undefined
+  }, 300)
+}, { immediate: true })
+
+watch(showChatPanel, (visible) => {
+  if (!visible) {
+    mobileChatOpen.value = false
+  }
+})
+
+watch(isMobileViewport, (mobile) => {
+  if (!mobile) {
+    mobileChatOpen.value = false
+  }
+})
+
 // -- Ask bar --
 const askInput = ref('')
 const inputFocused = ref(false)
@@ -117,15 +168,10 @@ async function submitAsk() {
   dispatchQuestion(q)
 }
 
-// Shared by the Ask bar submit and the preset buttons (e.g. analysis report):
-// the chat store survives SPA navigation, so a pending question set here is
-// consumed by AgentChatView on mount. Same mechanism whether already on /agent
-// or routing to it.
+// Shared by the Ask bar submit and the preset buttons. The mounted ChatPanel consumes the pending
+// question in-place, so users can ask from any page without being routed away.
 function dispatchQuestion(question: string, context?: string) {
   chat.submit(question, context)
-  if (route.name !== 'agent') {
-    router.push({ name: 'agent' })
-  }
 }
 
 // Context-aware analysis preset. On an instrument detail page it analyzes that instrument (the entry
@@ -155,6 +201,10 @@ function goBack() {
     return
   }
   router.push({ name: 'agent' })
+}
+
+function updateViewportMode() {
+  isMobileViewport.value = window.matchMedia('(max-width: 767px)').matches
 }
 
 // -- Search overlay --
@@ -237,6 +287,8 @@ function handleOpenSearch() { openSearch() }
 
 onMounted(() => {
   auth.init()
+  updateViewportMode()
+  window.addEventListener('resize', updateViewportMode)
   window.addEventListener('stoxio:open-search', handleOpenSearch)
   window.addEventListener('keydown', handleKeydown)
 })
@@ -252,6 +304,10 @@ watch(
 )
 
 onUnmounted(() => {
+  if (chatPanelHideTimer) {
+    clearTimeout(chatPanelHideTimer)
+  }
+  window.removeEventListener('resize', updateViewportMode)
   window.removeEventListener('stoxio:open-search', handleOpenSearch)
   window.removeEventListener('keydown', handleKeydown)
 })
@@ -274,17 +330,21 @@ function handleKeydown(e: KeyboardEvent) {
       <GlobalBanner />
     </div>
     <AppNavbar v-if="showNavbar" />
-    <div class="min-h-0 flex-1">
-      <!-- Keep the chat view alive across navigation so an in-progress streamed answer keeps
-           rendering when the user visits another page and comes back. Only the chat view is cached;
-           other pages mount fresh so their data stays current. -->
-      <RouterView v-slot="{ Component }">
-        <Transition name="page-fade" mode="out-in">
-          <KeepAlive :include="['AgentChatView']">
+    <div class="flex min-h-0 flex-1">
+      <div
+        class="hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out md:block"
+        :style="{ width: showDesktopChatPanel ? 'clamp(20rem, 26vw, 30rem)' : '0rem' }"
+        :aria-hidden="!showDesktopChatPanel"
+      >
+        <ChatPanel v-if="renderChatPanel" v-show="showDesktopChatPanel" mode="side" />
+      </div>
+      <div class="min-w-0 flex-1">
+        <RouterView v-slot="{ Component }">
+          <Transition name="page-fade" mode="out-in">
             <component :is="Component" />
-          </KeepAlive>
-        </Transition>
-      </RouterView>
+          </Transition>
+        </RouterView>
+      </div>
     </div>
   </div>
   <Toaster />
@@ -395,6 +455,46 @@ function handleKeydown(e: KeyboardEvent) {
       <ArrowLeft class="size-5" />
     </button>
   </Transition>
+
+  <Transition name="back-btn">
+    <button
+      v-if="showMobileChatButton && !mobileChatOpen"
+      class="fixed bottom-20 left-4 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl md:hidden"
+      :aria-label="t('chat.askAdvisor')"
+      :title="t('chat.askAdvisor')"
+      @click="mobileChatOpen = true"
+    >
+      <MessageSquare class="size-5" />
+    </button>
+  </Transition>
+
+  <Teleport to="body">
+    <Transition name="overlay">
+      <div
+        v-if="mobileChatOpen"
+        class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm md:hidden"
+        @click="mobileChatOpen = false"
+      />
+    </Transition>
+    <Transition name="mobile-chat-drawer">
+      <aside
+        v-if="mobileChatOpen"
+        class="fixed inset-y-0 left-0 z-50 flex w-[min(92vw,30rem)] flex-col bg-background md:hidden"
+      >
+        <div class="flex h-11 shrink-0 items-center justify-end border-b border-border/40 px-2">
+          <button
+            class="hover-surface flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
+            @click="mobileChatOpen = false"
+          >
+            <X class="size-4" />
+          </button>
+        </div>
+        <ChatPanel mode="side" embedded />
+      </aside>
+    </Transition>
+  </Teleport>
 
   <!-- Global Search overlay -->
   <Teleport to="body">
@@ -521,6 +621,16 @@ function handleKeydown(e: KeyboardEvent) {
 .back-btn-enter-from,
 .back-btn-leave-to {
   transform: translateY(16px);
+  opacity: 0;
+}
+.mobile-chat-drawer-enter-active,
+.mobile-chat-drawer-leave-active {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mobile-chat-drawer-enter-from,
+.mobile-chat-drawer-leave-to {
+  transform: translateX(-16px);
   opacity: 0;
 }
 </style>

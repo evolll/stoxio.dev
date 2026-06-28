@@ -62,7 +62,6 @@ internal class MarketHttpRequestFactory(
                 execute(channel, bytes)
             } catch (e: IOException) {
                 if (!registry.fallbackToDirect() || channel.isDirect) {
-                    logger.warn("Market HTTP {} {} via channel '{}' failed: {}", method, uri, channel.id, e.message)
                     throw e
                 }
                 logger.warn("Market HTTP proxy channel '{}' failed for {}; retrying direct", channel.id, uri, e)
@@ -90,7 +89,7 @@ internal class MarketHttpRequestFactory(
                     return execute(registry.direct(), bytes)
                 }
                 channel.recordSuccess(elapsedMillis(startedAt))
-                logger.info("Market HTTP {} {} via channel '{}' succeeded", method, uri, channel.id)
+                logger.debug("Market HTTP {} {} via channel '{}' succeeded", method, uri, channel.id)
                 return response
             } catch (e: IOException) {
                 channel.recordFailure(elapsedMillis(startedAt))

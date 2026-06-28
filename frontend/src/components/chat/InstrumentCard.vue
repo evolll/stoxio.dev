@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
 import {marketApi, newsApi} from '@/lib/services'
-import type {Candle, NewsItem, Quote} from '@/lib/types'
+import type {Candle, DirectiveSnapshot, Instrument, NewsItem, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {splitInstrumentId} from '@/lib/instrument'
 import {usePrefsStore} from '@/stores/prefs'
@@ -13,6 +13,7 @@ import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const { t } = useI18n()
@@ -24,7 +25,17 @@ const candles = ref<Candle[]>([])
 const news = ref<NewsItem[]>([])
 const loading = ref(true)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  const snap = snapshotRecord(props.snapshot)
+  if (snap) {
+    quote.value = objectOf<Quote>(snap.quote)
+    instrumentName.value = objectOf<Instrument>(snap.instrument)?.name ?? null
+    candles.value = arrayOf<Candle>(snap.candles)
+    news.value = []
+    loading.value = false
+    return
+  }
   try {
     const [q, c, n, inst] = await Promise.all([
       marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
@@ -41,7 +52,25 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+function snapshotRecord(snapshot: DirectiveSnapshot | undefined): Record<string, unknown> | null {
+  return isRecord(snapshot?.data) ? snapshot.data : null
+}
+
+function objectOf<T>(value: unknown): T | null {
+  return isRecord(value) ? value as T : null
+}
+
+function arrayOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(isRecord) as T[] : []
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+watch(() => [props.instrumentId, props.snapshot], load, { immediate: true })
 </script>
 
 <template>

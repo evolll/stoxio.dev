@@ -2,7 +2,7 @@
 import {computed, ref, watch} from 'vue'
 import {Loader2} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
-import type {Candle, Quote} from '@/lib/types'
+import type {Candle, DirectiveSnapshot, Instrument, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {splitInstrumentId} from '@/lib/instrument'
 import {usePrefsStore} from '@/stores/prefs'
@@ -13,6 +13,7 @@ import {Badge} from '@/components/ui/badge'
 const props = defineProps<{
   instrumentId: string
   period: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
@@ -27,6 +28,14 @@ const split = computed(() => splitInstrumentId(props.instrumentId))
 
 async function fetchData() {
   loading.value = true
+  const snap = snapshotRecord(props.snapshot)
+  if (snap) {
+    candles.value = arrayOf<Candle>(snap.candles)
+    quote.value = objectOf<Quote>(snap.quote)
+    instrumentName.value = objectOf<Instrument>(snap.instrument)?.name ?? null
+    loading.value = false
+    return
+  }
   const limit = periodToLimit(props.period)
   try {
     const [c, q, inst] = await Promise.all([
@@ -42,6 +51,22 @@ async function fetchData() {
   }
 }
 
+function snapshotRecord(snapshot: DirectiveSnapshot | undefined): Record<string, unknown> | null {
+  return isRecord(snapshot?.data) ? snapshot.data : null
+}
+
+function objectOf<T>(value: unknown): T | null {
+  return isRecord(value) ? value as T : null
+}
+
+function arrayOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(isRecord) as T[] : []
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 function periodToLimit(period: string): number {
   switch ((period || '').toLowerCase()) {
     case '1w': case 'week': return 7
@@ -53,8 +78,7 @@ function periodToLimit(period: string): number {
   }
 }
 
-watch(() => props.instrumentId, fetchData)
-fetchData()
+watch(() => [props.instrumentId, props.period, props.snapshot], fetchData, { immediate: true })
 </script>
 
 <template>

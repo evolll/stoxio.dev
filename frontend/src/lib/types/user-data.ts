@@ -28,7 +28,6 @@ export interface HoldingVo {
   quantity: string
   costPrice: string
   currency: string
-  buyDate: string
 }
 
 export interface TransactionVo {

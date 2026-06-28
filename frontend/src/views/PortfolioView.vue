@@ -25,6 +25,7 @@ import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
 import StockListItem from '@/components/StockListItem.vue'
 import NewsList from '@/components/NewsList.vue'
+import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -340,6 +341,11 @@ onMounted(load)
               {{ t('dashboard.emptyWatchlist') }}
             </p>
           </div>
+        </div>
+
+        <!-- Recent trades -->
+        <div class="mb-8">
+          <TradeHistoryPanel :title="t('tradeHistory.portfolioTitle')" />
         </div>
 
         <!-- News -->

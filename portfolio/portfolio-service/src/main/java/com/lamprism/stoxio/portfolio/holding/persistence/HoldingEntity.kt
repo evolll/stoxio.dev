@@ -10,20 +10,22 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for one virtual buy record (lot). Maps to table holding, indexed on user so a
- * user's book can be loaded cheaply. Quantity and cost use a fixed 19,4 precision to keep paper
- * accounting exact. Selling reduces quantity; lots with zero remaining are skipped in queries.
+ * Persistent current position snapshot for one user and instrument.
  *
  * @author RollW
  */
 @Entity
-@Table(name = "holding", indexes = [Index(name = "idx_holding_user", columnList = "user_id")])
+@Table(
+    name = "holding",
+    uniqueConstraints = [UniqueConstraint(name = "uk_holding_user_instrument", columnNames = ["user_id", "instrument_id"])],
+    indexes = [Index(name = "idx_holding_user", columnList = "user_id")],
+)
 class HoldingEntity : DataEntity<String> {
 
     @Id
@@ -44,9 +46,6 @@ class HoldingEntity : DataEntity<String> {
 
     @Column(name = "currency", nullable = false, length = 8)
     var currency: String = DEFAULT_CURRENCY
-
-    @Column(name = "buy_date", nullable = false)
-    var buyDate: LocalDate = LocalDate.now()
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH
@@ -80,7 +79,6 @@ class HoldingEntity : DataEntity<String> {
         quantity = quantity,
         costPrice = costPrice,
         currency = currency,
-        buyDate = buyDate,
     )
 
     companion object {

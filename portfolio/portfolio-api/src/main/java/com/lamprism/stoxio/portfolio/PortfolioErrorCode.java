@@ -22,6 +22,9 @@ public enum PortfolioErrorCode implements ErrorCode, ErrorCodeFinder, ErrorCodeM
     ERROR_INSTRUMENT_NOT_HOLDABLE("P5004", 400),
     ERROR_PRICE_UNAVAILABLE("P5005", 400),
     ERROR_NOT_TRADING_DAY("P5006", 400),
+    ERROR_TRADE_NOT_FOUND("P5007", 404),
+    ERROR_FX_RATE_UNAVAILABLE("P5008", 400),
+    ERROR_INVALID_TRADE_REQUEST("P5009", 400),
     ;
 
     private final String value;

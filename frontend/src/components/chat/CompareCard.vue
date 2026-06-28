@@ -2,7 +2,7 @@
 // Normalized multi-instrument comparison: each series is rebased to 0% at the window start so
 // instruments at very different price levels are visually comparable. Built directly on
 // lightweight-charts (PriceChart is single-series) with the same CSS-variable theming approach.
-import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Loader2} from 'lucide-vue-next'
 import {
@@ -16,13 +16,14 @@ import {
     type Time,
 } from 'lightweight-charts'
 import {marketApi} from '@/lib/services'
-import type {Candle} from '@/lib/types'
+import type {Candle, DirectiveSnapshot} from '@/lib/types'
 import {splitInstrumentId} from '@/lib/instrument'
 import {Card, CardContent} from '@/components/ui/card'
 
 const props = defineProps<{
   instrumentIds: string[]
   period: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
@@ -108,6 +109,18 @@ function applyTheme() {
 
 async function load() {
   loading.value = true
+  destroyChart()
+  const snap = snapshotRecord(props.snapshot)
+  if (snap) {
+    const series = arrayOf<Record<string, unknown>>(snap.series)
+    const ids = series.map((item) => typeof item.instrumentId === 'string' ? item.instrumentId : '')
+      .filter((id) => id.length > 0)
+      .slice(0, PALETTE.length)
+    const candleSets = series.map((item) => arrayOf<Candle>(item.candles)).slice(0, PALETTE.length)
+    buildChart(ids, candleSets)
+    loading.value = false
+    return
+  }
   const limit = periodToLimit(props.period)
   const ids = props.instrumentIds.slice(0, PALETTE.length)
   try {
@@ -120,6 +133,18 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function snapshotRecord(snapshot: DirectiveSnapshot | undefined): Record<string, unknown> | null {
+  return isRecord(snapshot?.data) ? snapshot.data : null
+}
+
+function arrayOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(isRecord) as T[] : []
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function buildChart(ids: string[], candleSets: Candle[][]) {
@@ -199,6 +224,7 @@ function destroyChart() {
 }
 
 onMounted(load)
+watch(() => [props.instrumentIds, props.period, props.snapshot], load)
 onBeforeUnmount(destroyChart)
 </script>
 

@@ -15,6 +15,24 @@ export type ChatDirective =
   | { type: 'compare'; instrumentIds: string[]; period?: string }
   | { type: 'timeline'; items: TimelineItem[] }
   | { type: 'steps'; current?: number; items: StepItem[] }
+  | { type: 'diagram'; title?: string; nodes: DiagramNode[]; edges: DiagramEdge[] }
+
+export type DiagramTag = 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'danger'
+
+/** One node in a controlled graph directive. Visual styling is owned by the frontend. */
+export interface DiagramNode {
+  id: string
+  label: string
+  detail?: string
+  tag?: DiagramTag
+}
+
+/** One relationship between two controlled graph nodes. */
+export interface DiagramEdge {
+  from: string
+  to: string
+  label?: string
+}
 
 /** One event on a generic vertical timeline. `link`, when set, makes the item clickable. */
 export interface TimelineItem {
@@ -81,6 +99,15 @@ export interface ChatMessageView {
   onActivePath: boolean
   // Token usage of the turn (assistant rows only; null for user rows), for billing and accounting.
   usage?: TokenUsage | null
+}
+
+export interface DirectiveSnapshot {
+  messageId: string
+  directiveIndex: number
+  cardType: string
+  schemaVersion: number
+  data: unknown
+  createdAt: string
 }
 
 // Active model name and its context window in tokens, for the context usage display.

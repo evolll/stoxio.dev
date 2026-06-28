@@ -1,5 +1,26 @@
 import {apiDelete, apiGet, apiPost} from '../api'
-import type {Holding, PortfolioCalendarEntry, PortfolioSummary, Position, TradeRequest, WatchlistItem,} from '../types'
+import type {Page} from '../types'
+import type {
+  Holding,
+  PortfolioCalendarEntry,
+  PortfolioSummary,
+  Position,
+  TradeDirection,
+  TradeRequest,
+  TradeStatus,
+  TradeView,
+  WatchlistItem,
+} from '../types'
+
+export interface TradeHistoryQuery extends Record<string, unknown> {
+  instrumentId?: string
+  direction?: TradeDirection
+  status?: TradeStatus
+  startTime?: string
+  endTime?: string
+  page?: number
+  size?: number
+}
 
 export const portfolioApi = {
   summary: () => apiGet<PortfolioSummary>('/portfolio/summary'),
@@ -9,7 +30,9 @@ export const portfolioApi = {
   removeWatch: (instrumentId: string) => apiDelete<unknown>(`/portfolio/watchlist/${encodeURIComponent(instrumentId)}`),
   holdings: () => apiGet<Holding[]>('/portfolio/holdings'),
   trade: (instrumentId: string, body: TradeRequest) =>
-    apiPost<Holding[]>(`/portfolio/${encodeURIComponent(instrumentId)}/trade`, body),
+    apiPost<TradeView>(`/portfolio/${encodeURIComponent(instrumentId)}/trade`, body),
+  trades: (query?: TradeHistoryQuery) => apiGet<Page<TradeView>>('/portfolio/trades', query),
+  tradeById: (tradeId: string) => apiGet<TradeView>(`/portfolio/trades/${encodeURIComponent(tradeId)}`),
   removeHoldings: (instrumentId: string) => apiDelete<unknown>(`/portfolio/${encodeURIComponent(instrumentId)}/holdings`),
   calendar: (period = 'day', start?: string, end?: string) =>
     apiGet<PortfolioCalendarEntry[]>('/portfolio/calendar', { period, start, end }),

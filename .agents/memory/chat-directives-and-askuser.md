@@ -12,11 +12,11 @@ goes by this rule:
 - **By-reference directive** (existing: `chart`, `instrument`, `portfolio`, `calendar`, `compare`):
   carries only an id (e.g. `instrumentId`); the widget fetches its own data. For first-class financial
   views with backend endpoints.
-- **By-value directive** (new: `timeline`, `steps`): carries its data inline; the model transcribes
-  it from tool results into the JSON. Generic, **not bound to any instrument** (timeline uses an
-  optional generic `link`, NOT an `instrumentId`). For mid-size data (tens of points) with no backend
-  endpoint. Does not violate "every figure from a tool" - the number still came from a tool, the model
-  only transcribes it.
+- **By-value directive** (`timeline`, `steps`, `diagram`): carries its data inline; the model
+  transcribes it from tool results into the JSON. Generic, **not bound to any instrument** (timeline
+  uses an optional generic `link`, NOT an `instrumentId`). For mid-size data (tens of points) with no
+  backend endpoint. Does not violate "every figure from a tool" - the number still came from a tool,
+  the model only transcribes it.
 - **Markdown, not a directive**, when the thing is fundamentally prose. A callout (highlighted
   conclusion/risk) is a GitHub-flavored alert blockquote (`> [!WARNING] ...`), implemented as a
   markdown-it rule in `frontend/src/lib/markdown.ts` (same pattern as the existing `table_open`/
@@ -28,6 +28,14 @@ Frontend wiring for a new by-value directive: extend `ChatDirective` union in
 `lib/types/advisor.ts`, add a `*Card.vue` under `components/chat/`, add a branch in
 `DirectiveRenderer.vue` (use `asArray<T>` for object arrays). The prompt's `<directives>` section
 documents each type for the model.
+
+`diagram` is frontend-rendered SVG, not Mermaid. It uses `DiagramCard.vue` plus
+`lib/controlledDiagram.ts`. The model outputs only `{type,title?,nodes,edges}` where nodes are
+`{id,label,detail?,tag?}` and edges are `{from,to,label?}`. Allowed tags are UI intents only:
+`primary`, `secondary`, `info`, `success`, `warning`, `danger`; unknown tags fall back to
+`secondary`. The model must not output colors, CSS, `classDef`, icons, shapes, theme variables, or
+layout styling. Frontend owns colors, badge-like tag labels, node styling, layout, and rounded elbow
+SVG paths. `diagram` has no backend interaction and is not captured by directive snapshots.
 
 ## askUser: model-driven, non-blocking, cross-turn resume
 

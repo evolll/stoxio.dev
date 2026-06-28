@@ -8,7 +8,7 @@ import com.lamprism.stoxio.market.InstrumentId
  * @author RollW
  */
 interface HoldingBook {
-    fun activeLots(userId: Long): List<HoldingLot>
+    fun activeSnapshots(userId: Long): List<HoldingSnapshot>
 
-    fun activeLots(userId: Long, instrumentId: InstrumentId): List<HoldingLot>
+    fun activeSnapshots(userId: Long, instrumentId: InstrumentId): List<HoldingSnapshot>
 }

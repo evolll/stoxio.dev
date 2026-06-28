@@ -3,11 +3,14 @@ package com.lamprism.stoxio.portfolio.analysis.pnl
 import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
-import com.lamprism.stoxio.portfolio.transaction.TransactionRecord
-import com.lamprism.stoxio.portfolio.transaction.TransactionType
-import com.lamprism.stoxio.portfolio.transaction.TransactionLedger
+import com.lamprism.stoxio.portfolio.trade.Trade
+import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
+import com.lamprism.stoxio.portfolio.trade.TradeSide
+import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
@@ -20,41 +23,44 @@ import org.springframework.stereotype.Service
 @Service
 class DailyPnlRefresherImpl(
     private val dailyPnlSeriesStore: DailyPnlSeriesStore,
-    private val transactionLedger: TransactionLedger,
+    private val tradeRepository: TradeRepository,
     private val marketQuery: MarketQuery,
+    private val tradeDateResolver: TradeDateResolver,
+    private val clock: Clock,
 ) : DailyPnlRefresher {
 
     private val log = LoggerFactory.getLogger(DailyPnlRefresherImpl::class.java)
 
     @Async
     override fun refresh(userId: Long) {
-        val records = transactionLedger.recordsOf(userId)
-        if (records.isEmpty()) {
+        val trades = tradeRepository.findSettledByUserId(userId).map { it.toTrade() }
+        if (trades.isEmpty()) {
             return
         }
-        for ((instrumentId, instrumentRecords) in records.groupBy { it.instrumentId }) {
-            refreshInstrument(userId, instrumentId, instrumentRecords)
+        for ((instrumentId, instrumentTrades) in trades.groupBy { it.instrumentId }) {
+            refreshInstrument(userId, instrumentId, instrumentTrades)
         }
     }
 
-    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, records: List<TransactionRecord>) {
-        if (records.isEmpty()) {
+    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, trades: List<Trade>) {
+        if (trades.isEmpty()) {
             return
         }
-        val firstTradeDate = records.first().txDate
-        val today = LocalDate.now()
+        val firstTradeDate = marketDateOf(instrumentId, trades.first())
+        val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         if (firstTradeDate.isAfter(today)) {
             return
         }
 
         val quantityDeltaByDate = HashMap<LocalDate, BigDecimal>()
-        for (record in records) {
-            val signedQuantity = if (record.type == TransactionType.SELL) {
-                record.quantity.negate()
+        for (trade in trades) {
+            val quantity = trade.quantity ?: continue
+            val signedQuantity = if (trade.side == TradeSide.SELL) {
+                quantity.negate()
             } else {
-                record.quantity
+                quantity
             }
-            quantityDeltaByDate.merge(record.txDate, signedQuantity, BigDecimal::add)
+            quantityDeltaByDate.merge(marketDateOf(instrumentId, trade), signedQuantity, BigDecimal::add)
         }
 
         val dayCount = (today.toEpochDay() - firstTradeDate.toEpochDay() + 2).toInt().coerceAtMost(MAX_CANDLE_FETCH)
@@ -103,6 +109,10 @@ class DailyPnlRefresherImpl(
     ): BigDecimal? {
         val prior = tradingDates.lastOrNull { it.isBefore(date) } ?: return null
         return candleMap[prior]?.close?.amount
+    }
+
+    private fun marketDateOf(instrumentId: InstrumentId, trade: Trade): LocalDate {
+        return tradeDateResolver.resolve(instrumentId, trade.tradedAt)
     }
 
     companion object {

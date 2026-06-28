@@ -10,6 +10,7 @@ import {Input} from '@/components/ui/input'
 import {Dialog, DialogContent, DialogHeader, DialogTitle,} from '@/components/ui/dialog'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
 import DateTimePicker from '@/components/DateTimePicker.vue'
+import type {TradeView} from '@/lib/types'
 
 const props = defineProps<{
   open: boolean
@@ -23,7 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  success: []
+  success: [trade: TradeView]
 }>()
 
 const { t } = useI18n()
@@ -33,7 +34,7 @@ const CURRENCY_OPTIONS = ['USD', 'CNY', 'HKD', 'EUR', 'JPY', 'GBP']
 
 const side = ref<'buy' | 'sell'>('buy')
 const amount = ref('')
-const tradeDate = ref('')
+const tradedAt = ref('')
 const currency = ref('')
 const manualPrice = ref('')
 const showAdvanced = ref(false)
@@ -90,15 +91,15 @@ async function submit() {
   priceWarning.value = ''
   try {
     const signedAmount = side.value === 'sell' ? -amt : amt
-    await portfolioApi.trade(props.instrumentId, {
+    const trade = await portfolioApi.trade(props.instrumentId, {
       amount: signedAmount,
-      buyTime: tradeDate.value || undefined,
-      currency: currency.value || undefined,
+      tradedAt: tradedAtValue(),
+      currency: effectiveCurrency.value,
       manualPrice: manualPrice.value ? Number(manualPrice.value) : undefined,
     })
     resetForm()
     emit('update:open', false)
-    emit('success')
+    emit('success', trade)
   } catch {
     priceWarning.value = t('trade.failed')
   } finally {
@@ -108,11 +109,15 @@ async function submit() {
 
 function resetForm() {
   amount.value = ''
-  tradeDate.value = ''
+  tradedAt.value = ''
   currency.value = ''
   manualPrice.value = ''
   showAdvanced.value = false
   priceWarning.value = ''
+}
+
+function tradedAtValue(): string {
+  return tradedAt.value || new Date().toISOString()
 }
 
 watch(() => props.open, (open) => {
@@ -169,7 +174,7 @@ watch(() => props.open, (open) => {
         <!-- Date & Time -->
         <div>
           <label class="mb-1.5 block text-sm font-medium">{{ t('trade.date') }}</label>
-          <DateTimePicker v-model="tradeDate" :placeholder="t('trade.dateHint')" />
+          <DateTimePicker v-model="tradedAt" :placeholder="t('trade.dateHint')" />
         </div>
 
         <!-- Estimated shares -->

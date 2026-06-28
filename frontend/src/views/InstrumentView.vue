@@ -13,6 +13,7 @@ import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
 import TradeDialog from '@/components/TradeDialog.vue'
+import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {
@@ -78,6 +79,7 @@ const watchSaved = ref(false)
 const showTradeDialog = ref(false)
 const showRemoveDialog = ref(false)
 const tradeSide = ref<'buy' | 'sell'>('buy')
+const tradeHistoryRefreshKey = ref(0)
 
 async function load() {
   loading.value = true
@@ -151,6 +153,11 @@ function onCalendarNavigate(payload: { start: string; end: string }) {
 function openTrade(side: 'buy' | 'sell') {
   tradeSide.value = side
   showTradeDialog.value = true
+}
+
+async function onTradeSuccess() {
+  tradeHistoryRefreshKey.value += 1
+  await load()
 }
 
 async function confirmRemove() {
@@ -292,6 +299,15 @@ onMounted(load)
               </div>
             </div>
 
+            <!-- Recent trades for this instrument -->
+            <div class="mb-6">
+              <TradeHistoryPanel
+                :instrument-id="instrumentId"
+                :title="t('tradeHistory.instrumentTitle')"
+                :refresh-key="tradeHistoryRefreshKey"
+              />
+            </div>
+
 
             <!-- Stats -->
             <div v-if="latestCandle">
@@ -426,7 +442,7 @@ onMounted(load)
       :current-price="quote?.last?.amount"
       :current-currency="quote?.last?.currency"
       :max-sell-qty="position?.quantity"
-      @success="load"
+      @success="onTradeSuccess"
     />
 
     <!-- Remove holding confirmation dialog -->

@@ -1,5 +1,5 @@
 import {apiDelete, apiGet, apiPost, apiPut, getStoredToken} from '../api'
-import type {ChatMessageView, ContextUsage, ConversationView, ModelTier, Page, TokenUsage} from '../types'
+import type {ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot, ModelTier, Page, TokenUsage} from '../types'
 import {apiUrl} from '@/lib/runtimeConfig'
 
 export interface ToolEvent {
@@ -236,6 +236,9 @@ export const advisorApi = {
     apiGet<Page<ConversationView>>('/advisor/conversations', { page, size }),
   messages: (id: string) =>
     apiGet<ChatMessageView[]>(`/advisor/conversations/${id}/messages`),
+
+  snapshots: (id: string) =>
+    apiGet<DirectiveSnapshot[]>(`/advisor/conversations/${id}/snapshots`, undefined, { noCache: true }),
 
   contextUsage: (id: string, tier?: string) =>
     apiGet<ContextUsage>(`/advisor/conversations/${id}/context-usage`, { tier: tier || undefined }, { noCache: true }),

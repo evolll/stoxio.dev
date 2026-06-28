@@ -45,12 +45,12 @@ interface ConversationHistory {
         toolResult: String,
     ): Boolean
 
-    /** Appends additional blocks to the active assistant message. */
+    /** Appends additional blocks to the active assistant message and returns the updated message. */
     fun appendAssistantBlocks(
         conversationId: String,
         blocks: List<ContentBlock>,
         metadata: ChatMessageMetadata? = null,
-    ): Boolean
+    ): ChatMessage?
 
     fun listConversations(userId: Long): List<ConversationSummary>
 

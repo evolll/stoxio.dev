@@ -43,7 +43,7 @@ onMounted(load)
             <Badge variant="secondary" class="text-[10px]">{{ h.currency }}</Badge>
           </div>
           <p class="mt-0.5 text-xs text-muted-foreground">
-            {{ t('admin.userDetail.qty') }}: {{ h.quantity }} · {{ t('admin.userDetail.cost') }}: {{ h.costPrice }} · {{ h.buyDate }}
+            {{ t('admin.userDetail.qty') }}: {{ h.quantity }} · {{ t('admin.userDetail.cost') }}: {{ h.costPrice }}
           </p>
         </div>
       </div>

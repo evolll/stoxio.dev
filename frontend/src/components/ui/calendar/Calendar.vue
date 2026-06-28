@@ -52,6 +52,14 @@ const [DefineMonthTemplate, ReuseMonthTemplate] = createReusableTemplate<{ date:
 const [DefineYearTemplate, ReuseYearTemplate] = createReusableTemplate<{ date: DateValue }>()
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+function selectedNumber(event: Event): number {
+  const target = event.target
+  if (!(target instanceof HTMLSelectElement)) {
+    return 0
+  }
+  return Number(target.value)
+}
 </script>
 
 <template>
@@ -66,7 +74,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           :model-value="date.month"
           @change="(e: Event) => {
             placeholder = placeholder.set({
-              month: Number((e?.target as any)?.value),
+              month: selectedNumber(e),
             })
           }"
         >
@@ -89,7 +97,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           :model-value="date.year"
           @change="(e: Event) => {
             placeholder = placeholder.set({
-              year: Number((e?.target as any)?.value),
+              year: selectedNumber(e),
             })
           }"
         >

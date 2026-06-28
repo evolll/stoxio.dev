@@ -5,7 +5,7 @@
 // trailing fence is withheld by the parser until it completes.
 import {computed} from 'vue'
 import {parseMessageSegments} from '@/lib/directives'
-import type {StepItem, TimelineItem} from '@/lib/types'
+import type {DiagramEdge, DiagramNode, DirectiveSnapshot, StepItem, TimelineItem} from '@/lib/types'
 import MarkdownText from '@/components/MarkdownText.vue'
 import ChartCard from '@/components/chat/ChartCard.vue'
 import InstrumentCard from '@/components/chat/InstrumentCard.vue'
@@ -14,9 +14,11 @@ import CalendarCard from '@/components/chat/CalendarCard.vue'
 import CompareCard from '@/components/chat/CompareCard.vue'
 import TimelineCard from '@/components/chat/TimelineCard.vue'
 import StepsCard from '@/components/chat/StepsCard.vue'
+import DiagramCard from '@/components/chat/DiagramCard.vue'
 
 const props = defineProps<{
   text: string
+  snapshots?: Map<number, DirectiveSnapshot>
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +28,16 @@ const emit = defineEmits<{
 }>()
 
 const segments = computed(() => parseMessageSegments(props.text))
+
+function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
+  let directiveIndex = -1
+  for (let i = 0; i <= segmentIndex; i += 1) {
+    if (segments.value[i]?.kind === 'directive') {
+      directiveIndex += 1
+    }
+  }
+  return props.snapshots?.get(directiveIndex)
+}
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -58,14 +70,17 @@ function asNumber(value: unknown): number | undefined {
           v-if="seg.directive.type === 'chart'"
           :instrument-id="asString(seg.directive.instrumentId)"
           :period="asString(seg.directive.period) || '3m'"
+          :snapshot="snapshotAt(i)"
           @open="emit('open', $event)"
         />
         <InstrumentCard
           v-else-if="seg.directive.type === 'instrument'"
           :instrument-id="asString(seg.directive.instrumentId)"
+          :snapshot="snapshotAt(i)"
         />
         <PortfolioCard
           v-else-if="seg.directive.type === 'portfolio'"
+          :snapshot="snapshotAt(i)"
           @open-portfolio="emit('openPortfolio')"
         />
         <CalendarCard
@@ -77,6 +92,7 @@ function asNumber(value: unknown): number | undefined {
           v-else-if="seg.directive.type === 'compare'"
           :instrument-ids="asStringArray(seg.directive.instrumentIds)"
           :period="asString(seg.directive.period) || '3m'"
+          :snapshot="snapshotAt(i)"
           @open="emit('open', $event)"
         />
         <TimelineCard
@@ -88,6 +104,12 @@ function asNumber(value: unknown): number | undefined {
           v-else-if="seg.directive.type === 'steps'"
           :items="asArray<StepItem>(seg.directive.items)"
           :current="asNumber(seg.directive.current)"
+        />
+        <DiagramCard
+          v-else-if="seg.directive.type === 'diagram'"
+          :title="asString(seg.directive.title)"
+          :nodes="asArray<DiagramNode>(seg.directive.nodes)"
+          :edges="asArray<DiagramEdge>(seg.directive.edges)"
         />
       </template>
     </template>

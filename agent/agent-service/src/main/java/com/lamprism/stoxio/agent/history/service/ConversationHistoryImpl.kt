@@ -118,15 +118,15 @@ class ConversationHistoryImpl(
         conversationId: String,
         blocks: List<ContentBlock>,
         metadata: ChatMessageMetadata?,
-    ): Boolean {
-        val row = activeAssistant(conversationId) ?: return false
+    ): ChatMessage? {
+        val row = activeAssistant(conversationId) ?: return null
         if (blocks.isNotEmpty()) {
             row.content = ChatMessageContent.assistantBlocks(row.content.blocks + blocks)
         }
         row.metadata = metadata ?: row.metadata
-        chatMessageRepository.save(row)
+        val saved = chatMessageRepository.save(row)
         updateConversation(conversationId) { it.updatedAt = Instant.now() }
-        return true
+        return saved.toMessage()
     }
 
     @Transactional

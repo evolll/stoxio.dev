@@ -10,5 +10,13 @@ import java.time.OffsetDateTime
  * @author RollW
  */
 interface TradePriceResolver {
-    fun resolve(instrumentId: InstrumentId, time: OffsetDateTime, manualPrice: BigDecimal?): BigDecimal?
+    fun resolve(instrumentId: InstrumentId, time: OffsetDateTime, manualPrice: BigDecimal?): BigDecimal? {
+        return resolveResolution(instrumentId, time, manualPrice)?.price
+    }
+
+    fun resolveResolution(
+        instrumentId: InstrumentId,
+        time: OffsetDateTime,
+        manualPrice: BigDecimal?,
+    ): TradePriceResolution?
 }

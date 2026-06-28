@@ -1,10 +1,15 @@
 package com.lamprism.stoxio.server.web.controller.portfolio
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.holding.HoldingProvider
+import com.lamprism.stoxio.portfolio.trade.TradeProvider
+import com.lamprism.stoxio.portfolio.trade.TradeSide
+import com.lamprism.stoxio.portfolio.trade.TradeStatus
 import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
 import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
@@ -14,6 +19,7 @@ import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalend
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPositionView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioSummaryView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeRequest
+import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.WatchlistItemView
 import com.lamprism.stoxio.user.PreferenceKeys
 import com.lamprism.stoxio.user.UserPreferenceProvider
@@ -29,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam
 
 /**
  * Portfolio endpoints. All instrument-specific operations use the canonical instrument id in the
- * path. Internal lot/holding ids are never exposed.
+ * path. Internal holding ids are never exposed.
  *
  * @author RollW
  */
@@ -37,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestParam
 class PortfolioController(
     private val portfolioWatchlistProvider: PortfolioWatchlistProvider,
     private val holdingProvider: HoldingProvider,
+    private val tradeProvider: TradeProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val marketQuery: MarketQuery,
@@ -102,16 +109,52 @@ class PortfolioController(
         @PathVariable instrumentId: String,
         @RequestBody request: TradeRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
-    ): HttpResponse<List<HoldingView>> {
+    ): HttpResponse<TradeView> {
         val id = InstrumentId.parse(instrumentId)
-        val affected = holdingProvider.trade(
-            user.userId,
-            id,
-            request.money(),
-            request.buyTime ?: OffsetDateTime.now(),
-            request.manualPrice,
+        return HttpResponse.success(
+            TradeView.from(
+                tradeProvider.place(
+                    userId = user.userId,
+                    instrumentId = id,
+                    amount = request.money(),
+                    tradedAt = request.tradedAt,
+                    manualPrice = request.manualPrice,
+                    quantity = request.quantity,
+                    feeDetail = request.feeDetail,
+                ),
+            ),
         )
-        return HttpResponse.success(affected.map { HoldingView.from(it) })
+    }
+
+    @GetMapping("/portfolio/trades")
+    fun trades(
+        @AuthenticationPrincipal user: PrivilegedUser,
+        @RequestParam(required = false) instrumentId: String?,
+        @RequestParam(required = false) direction: TradeSide?,
+        @RequestParam(required = false) status: TradeStatus?,
+        @RequestParam(required = false) startTime: OffsetDateTime?,
+        @RequestParam(required = false) endTime: OffsetDateTime?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+    ): HttpResponse<Page<TradeView>> {
+        val trades = tradeProvider.page(
+            userId = user.userId,
+            pageRequest = PageRequest(page, size),
+            instrumentId = instrumentId?.let { InstrumentId.parse(it) },
+            side = direction,
+            status = status,
+            startTime = startTime,
+            endTime = endTime,
+        )
+        return HttpResponse.success(trades.map { TradeView.from(it) })
+    }
+
+    @GetMapping("/portfolio/trades/{tradeId}")
+    fun trade(
+        @PathVariable tradeId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<TradeView> {
+        return HttpResponse.success(TradeView.from(tradeProvider.get(user.userId, tradeId)))
     }
 
     /**

@@ -14,4 +14,8 @@ data class Page<T>(
 ) {
     val totalPages: Int
         get() = if (size == 0) 0 else ((total + size - 1) / size).toInt()
+
+    fun <R> map(transform: (T) -> R): Page<R> {
+        return Page(content.map(transform), page, size, total)
+    }
 }

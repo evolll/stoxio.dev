@@ -38,6 +38,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: 'route.portfolio' },
   },
   {
+    path: '/portfolio/trades',
+    name: 'portfolio-trades',
+    component: () => import('@/views/TradeHistoryView.vue'),
+    meta: { titleKey: 'route.portfolioTrades' },
+  },
+  {
     // Instrument detail page (Robinhood-style).
     path: '/instrument/:instrumentId',
     name: 'instrument',

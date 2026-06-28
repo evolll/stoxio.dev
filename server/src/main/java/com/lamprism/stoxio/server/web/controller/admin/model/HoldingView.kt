@@ -2,10 +2,9 @@ package com.lamprism.stoxio.server.web.controller.admin.model
 
 import com.lamprism.stoxio.portfolio.holding.Holding
 import java.math.BigDecimal
-import java.time.LocalDate
 
 /**
- * Admin projection of one holding lot. The canonical [instrumentId] is surfaced as a string.
+ * Admin projection of one holding snapshot. The canonical [instrumentId] is surfaced as a string.
  *
  * @author RollW
  */
@@ -14,7 +13,6 @@ data class HoldingView(
     val quantity: BigDecimal,
     val costPrice: BigDecimal,
     val currency: String,
-    val buyDate: LocalDate,
 ) {
     companion object {
         @JvmStatic
@@ -23,7 +21,6 @@ data class HoldingView(
             quantity = holding.quantity,
             costPrice = holding.costPrice,
             currency = holding.currency,
-            buyDate = holding.buyDate,
         )
     }
 }
