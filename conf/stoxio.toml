@@ -31,20 +31,6 @@ name = 'stoxio'
 username = 'postgres'
 password = 'stoxio'
 
-# -----------------------------------------------------------------------------
-# Security
-# -----------------------------------------------------------------------------
-[security.jwt]
-# Issuer claim placed on signed JWT access tokens.
-issuer = "stoxio"
-
-# Lifetime of a signed JWT access token in seconds (default: 3600 = 1 hour).
-expire-seconds = 3600
-
-# Secret key for signing JWT tokens. Override via env var STOXIO_SECURITY_JWT_SECRET
-# or database config in production. Do NOT commit real secrets to this file.
-secret = "change-me-in-production"
-
 [agent]
 
 [market]
