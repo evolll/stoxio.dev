@@ -9,6 +9,7 @@ import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.history.ConversationSummary
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
+import org.slf4j.LoggerFactory
 
 /**
  * Decorates conversation history to capture directive snapshots after terminal assistant persistence.
@@ -19,6 +20,7 @@ class SnapshotAwareConversationHistory(
     private val delegate: ConversationHistory,
     private val snapshotCapturer: DirectiveSnapshotCapturer,
 ) : ConversationHistory {
+    private val logger = LoggerFactory.getLogger(SnapshotAwareConversationHistory::class.java)
 
     override fun startConversation(userId: Long, title: String): ConversationSummary =
         delegate.startConversation(userId, title)
@@ -39,7 +41,8 @@ class SnapshotAwareConversationHistory(
     ): ChatMessage {
         val message = delegate.appendAssistant(conversationId, parentUserMessageId, content, metadata, status)
         if (metadata != null && status == ChatMessageStatus.ACTIVE) {
-            snapshotCapturer.capture(message)
+            runCatching { snapshotCapturer.capture(message) }
+                .onFailure { logger.warn("Failed to capture directive snapshot", it) }
         }
         return message
     }
@@ -58,7 +61,8 @@ class SnapshotAwareConversationHistory(
     ): ChatMessage? {
         val message = delegate.appendAssistantBlocks(conversationId, blocks, metadata)
         if (message != null && metadata != null && metadata.incomplete != true) {
-            snapshotCapturer.capture(message)
+            runCatching { snapshotCapturer.capture(message) }
+                .onFailure { logger.warn("Failed to capture directive snapshot", it) }
         }
         return message
     }

@@ -30,6 +30,9 @@ class MarketSnapshotDataFactory(
     }
 
     fun candles(instrumentId: InstrumentId, limit: Int): List<Map<String, Any?>> {
+        if (limit <= 0) {
+            return emptyList()
+        }
         val candles = if (instrumentId.region == Region.CN) {
             marketQuery.dailyCandles(instrumentId, limit)
         } else {

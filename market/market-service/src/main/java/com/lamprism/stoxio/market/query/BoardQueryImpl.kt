@@ -67,7 +67,8 @@ class BoardQueryImpl(
         val boardIds = if (stored.isNotEmpty()) {
             stored.map { it.boardId }
         } else {
-            refresh(id).map { it.boardId }
+            // TODO: temporarily disabled, awaiting refactor
+            // refresh(id).map { it.boardId }
         }
         if (boardIds.isEmpty()) {
             return emptyList()

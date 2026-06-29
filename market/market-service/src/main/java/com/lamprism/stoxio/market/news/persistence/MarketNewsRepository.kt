@@ -74,8 +74,8 @@ class MarketNewsRepository(
         return findAll(
             { root, query, cb ->
                 val keywordMatch = cb.or(
-                    cb.like(cb.lower(root.get(MarketNewsEntity_.TITLE)), pattern),
-                    cb.like(cb.lower(root.get(MarketNewsEntity_.SUMMARY)), pattern),
+                    cb.like(root.get(MarketNewsEntity_.TITLE), pattern),
+                    cb.like(root.get(MarketNewsEntity_.SUMMARY), pattern),
                 )
                 val extra = extraPredicate?.toPredicate(root, query, cb)
                 if (extra == null) keywordMatch else cb.and(keywordMatch, extra)

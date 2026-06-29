@@ -134,8 +134,8 @@ class InstrumentRepository(
         return findAll(
             { root, _, cb ->
                 cb.or(
-                    cb.like(cb.lower(root.get(InstrumentEntity_.code).`as`(String::class.java)), pattern),
-                    cb.like(cb.lower(root.get(InstrumentEntity_.name)), pattern),
+                    cb.like(root.get(InstrumentEntity_.code).`as`(String::class.java), pattern),
+                    cb.like(root.get(InstrumentEntity_.name), pattern),
                 )
             },
             PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)),

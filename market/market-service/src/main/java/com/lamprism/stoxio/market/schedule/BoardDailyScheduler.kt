@@ -22,7 +22,8 @@ import org.springframework.stereotype.Service
  *
  * @author RollW
  */
-@Service
+// TODO: temporarily disabled, awaiting refactor
+//@Service
 class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,

@@ -65,7 +65,7 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
 
 <template>
   <div :class="rootClasses">
-    <div v-if="isSideMode && !props.embedded" class="flex h-11 shrink-0 items-center justify-between border-b border-border/40 px-2">
+    <div v-if="isSideMode && !props.embedded" class="flex h-11 shrink-0 items-center justify-between px-2">
       <button
         class="hover-surface flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors"
         :title="t('chat.history')"
@@ -73,9 +73,6 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
       >
         <Menu class="size-4" />
       </button>
-      <span class="truncate px-2 text-sm font-medium text-foreground">
-        {{ t('chat.askAdvisor') }}
-      </span>
       <button
         class="hover-surface flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors"
         :title="t('chat.newChat')"

@@ -74,7 +74,7 @@ class EastMoneyFundClient(
     companion object {
         private const val ESTIMATE_URL = "https://fundgz.1234567.com.cn/js/"
         private const val HISTORY_URL = "https://fund.eastmoney.com/pingzhongdata/"
-        private const val DAILY_NAV_URL = "https://fund.eastmoney.com/f10/F10DataApi.aspx"
+        private const val DAILY_NAV_URL = "https://fundf10.eastmoney.com/F10DataApi.aspx"
         private const val MIN_REQUEST_INTERVAL_MS = 200L
         private const val REQUEST_JITTER_MS = 150L
     }
