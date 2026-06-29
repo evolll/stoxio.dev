@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper
  *
  * @author RollW
  */
-@Service
+@Service("eastMoneyInstrumentDiscovery")
 class EastMoneyInstrumentDiscovery(
     private val client: EastMoneyDiscoveryClient,
     private val objectMapper: ObjectMapper,

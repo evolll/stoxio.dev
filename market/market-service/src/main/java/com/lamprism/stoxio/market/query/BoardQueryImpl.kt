@@ -89,7 +89,11 @@ class BoardQueryImpl(
         }
         val tally = HashMap<String, Int>()
         for (holding in constituents) {
-            for (board in stockBoards(InstrumentId.parse(holding.instrumentId))) {
+            val holdingId = InstrumentId.parse(holding.instrumentId)
+            if (holdingId.type != InstrumentType.STOCK) {
+                continue
+            }
+            for (board in stockBoards(holdingId)) {
                 tally[board.id] = (tally[board.id] ?: 0) + 1
             }
         }

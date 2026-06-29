@@ -376,9 +376,35 @@ ALTER TABLE IF EXISTS candle
     DROP COLUMN IF EXISTS trade_date;
 
 ALTER TABLE IF EXISTS fund_holding
+    DROP CONSTRAINT IF EXISTS uk_fund_holding;
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'fund_holding'
+          AND column_name = 'stock_instrument_id'
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'fund_holding'
+          AND column_name = 'holding_instrument_id'
+    ) THEN
+        ALTER TABLE fund_holding
+            RENAME COLUMN stock_instrument_id TO holding_instrument_id;
+    END IF;
+END $$;
+
+ALTER TABLE IF EXISTS fund_holding
     DROP COLUMN IF EXISTS stock_name;
 
 ALTER TABLE IF EXISTS fund_holding
     DROP COLUMN IF EXISTS name;
+
+ALTER TABLE IF EXISTS fund_holding
+    ADD CONSTRAINT uk_fund_holding UNIQUE (fund_instrument_id, report_date, holding_instrument_id);
 
 COMMIT;

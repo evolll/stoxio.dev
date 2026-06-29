@@ -8,7 +8,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * One constituent stock of a fund's disclosed portfolio. [instrumentId] is the canonical id so the
+ * One constituent instrument of a fund's disclosed portfolio. [instrumentId] is the canonical id so the
  * frontend can navigate straight to the constituent's detail page; [code] is the bare code derived
  * from it for display. [reportDate] is the disclosure's reporting date and [level] is how complete
  * that disclosure is, so the UI can label whether it is showing the timely top holdings or the full

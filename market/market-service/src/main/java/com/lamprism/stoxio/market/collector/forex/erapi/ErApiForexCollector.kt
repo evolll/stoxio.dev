@@ -42,7 +42,10 @@ class ErApiForexCollector(
     override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.CURRENCY && isEnabled() && healthMonitor.isHealthy(SOURCE_NAME)
+        return type == InstrumentType.CURRENCY &&
+                region == Region.GLOBAL &&
+                isEnabled() &&
+                healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {

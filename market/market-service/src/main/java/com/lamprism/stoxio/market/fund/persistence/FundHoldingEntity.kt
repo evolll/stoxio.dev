@@ -26,7 +26,7 @@ import tech.rollw.common.web.system.SystemResourceKind
 /**
  * Persistent storage for one fund's disclosed constituent holding for a reporting date. Maps to
  * table fund_holding, with a unique constraint on (fund_instrument_id, report_date,
- * stock_instrument_id) so re-collecting a reporting date is idempotent, and an index on
+ * holding_instrument_id) so re-collecting a reporting date is idempotent, and an index on
  * (fund_instrument_id, disclosure_level, report_date) for the "latest disclosure of this fund at a
  * given level" lookup.
  *
@@ -37,7 +37,7 @@ import tech.rollw.common.web.system.SystemResourceKind
  * market feed, so only the relation (canonical fund/constituent ids) and the disclosed
  * weight/shares/market-value are persisted.
  *
- * Both [fundInstrumentId] and [stockInstrumentId] are canonical instrument ids ("TYPE.REGION.code",
+ * Both [fundInstrumentId] and [holdingInstrumentId] are canonical instrument ids ("TYPE.REGION.code",
  * for example "ETF.CN.510300" and "STOCK.CN.600519"), keeping every cross-row reference in the same
  * id space as quote/candle/portfolio.
  *
@@ -49,7 +49,7 @@ import tech.rollw.common.web.system.SystemResourceKind
     uniqueConstraints = [
         UniqueConstraint(
             name = "uk_fund_holding",
-            columnNames = ["fund_instrument_id", "report_date", "stock_instrument_id"],
+            columnNames = ["fund_instrument_id", "report_date", "holding_instrument_id"],
         ),
     ],
     indexes = [
@@ -76,8 +76,8 @@ class FundHoldingEntity : DataEntity<Long> {
     @Column(name = "disclosure_level", nullable = false, length = 32)
     var disclosureLevel: DisclosureLevel = DisclosureLevel.QUARTERLY
 
-    @Column(name = "stock_instrument_id", nullable = false, length = 64)
-    var stockInstrumentId: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
+    @Column(name = "holding_instrument_id", nullable = false, length = 64)
+    var holdingInstrumentId: InstrumentId = InstrumentId(InstrumentType.STOCK, Region.CN, "")
 
     @Column(name = "weight_percent", nullable = false)
     var weightPercent: Double = 0.0
@@ -116,7 +116,7 @@ class FundHoldingEntity : DataEntity<Long> {
      * constituent's canonical id string.
      */
     fun toFundHolding(): FundHolding = FundHolding(
-        instrumentId = stockInstrumentId.canonical,
+        instrumentId = holdingInstrumentId.canonical,
         name = null,
         weightPercent = weightPercent,
         shares = shares,
@@ -138,7 +138,7 @@ class FundHoldingEntity : DataEntity<Long> {
                 entity.fundInstrumentId = fundInstrumentId
                 entity.reportDate = holding.reportDate
                 entity.disclosureLevel = holding.level
-                entity.stockInstrumentId = InstrumentId.parse(holding.instrumentId)
+                entity.holdingInstrumentId = InstrumentId.parse(holding.instrumentId)
                 entity.weightPercent = holding.weightPercent
                 entity.shares = holding.shares
                 entity.marketValue = holding.marketValue

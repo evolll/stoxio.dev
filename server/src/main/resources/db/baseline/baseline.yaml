@@ -1866,7 +1866,7 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: stock_instrument_id
+                  name: holding_instrument_id
                   type: CIVARCHAR(64)
                   constraints:
                     nullable: false
@@ -1897,7 +1897,7 @@ databaseChangeLog:
                     nullable: false
         - addUniqueConstraint:
             tableName: fund_holding
-            columnNames: fund_instrument_id, report_date, stock_instrument_id
+            columnNames: fund_instrument_id, report_date, holding_instrument_id
             constraintName: uk_fund_holding
         - createIndex:
             indexName: idx_fund_holding_fund_level_date

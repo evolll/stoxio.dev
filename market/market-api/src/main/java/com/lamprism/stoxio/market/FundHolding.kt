@@ -5,7 +5,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * One constituent stock in a fund's disclosed portfolio for a reporting date.
+ * One constituent instrument in a fund's disclosed portfolio for a reporting date.
  *
  * Funds disclose holdings on a fixed cadence, so this is a point-in-time snapshot rather than a live
  * view. [reportDate] is the disclosure's reporting date (for example 2024-12-31) and [level] is how
@@ -17,10 +17,10 @@ import java.time.LocalDate
  * rather than persisted (the disclosure stores only the relation and weight). They are null when the
  * constituent has no resolvable quote.
  *
- * @param instrumentId the constituent's canonical id (for example "STOCK.CN.600519" or, for a QDII
- *        fund's Hong Kong holdings, "STOCK.HK.00700")
+ * @param instrumentId the constituent's canonical id (for example "STOCK.CN.600519",
+ *        "ETF.CN.159659", or for a QDII fund's Hong Kong holdings, "STOCK.HK.00700")
  * @param name the constituent's name, filled from the live quote, when available
- * @param weightPercent the percent of the fund's net value held in this stock
+ * @param weightPercent the percent of the fund's net value held in this instrument
  * @param shares the number of shares held, in tens of thousands as disclosed, when available
  * @param marketValue the position market value as disclosed, when available
  * @param reportDate the disclosure's reporting date (for example 2024-12-31)
