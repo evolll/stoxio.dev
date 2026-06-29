@@ -69,6 +69,7 @@ class BoardQueryImpl(
         } else {
             // TODO: temporarily disabled, awaiting refactor
             // refresh(id).map { it.boardId }
+            emptyList()
         }
         if (boardIds.isEmpty()) {
             return emptyList()
