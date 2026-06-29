@@ -63,6 +63,24 @@ export interface PortfolioEventView {
   updatedAt: string
 }
 
+export interface CashAdjustmentRequest {
+  eventDate: string
+  amount: number
+  currency: string
+}
+
+export interface QuantityAdjustmentRequest {
+  eventDate: string
+  quantityDelta: number
+}
+
+export interface ManualCorrectionRequest {
+  eventDate: string
+  cashAmount?: number
+  cashCurrency?: string
+  quantityDelta?: number
+}
+
 export type InstrumentEventType = 'CASH_DIVIDEND' | 'SPLIT' | 'REVERSE_SPLIT' | 'CORRECTION'
 
 export interface CashDividendPayload {

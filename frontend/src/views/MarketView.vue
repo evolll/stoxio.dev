@@ -9,7 +9,6 @@ import type {Instrument, Money, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
-import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
 import {Input} from '@/components/ui/input'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
@@ -133,7 +132,7 @@ onMounted(loadMovers)
   <div class="space-y-6">
     <h1 class="text-2xl font-semibold tracking-tight">{{ t('market.title') }}</h1>
 
-    <form class="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]" @submit.prevent="resetAndSearch">
+    <form class="grid gap-3 border-y border-border/60 py-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]" @submit.prevent="resetAndSearch">
       <div class="relative flex-1">
         <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -175,11 +174,11 @@ onMounted(loadMovers)
 
     <div class="grid gap-6 lg:grid-cols-3">
       <!-- Results -->
-      <Card class="lg:col-span-2">
-        <CardHeader>
-          <CardTitle class="text-base">{{ t('market.results') }}</CardTitle>
-        </CardHeader>
-        <CardContent class="px-0">
+      <section class="overflow-hidden rounded-lg border border-border/60 lg:col-span-2">
+        <div class="border-b border-border/60 px-3 py-2">
+          <h2 class="text-base font-semibold text-foreground">{{ t('market.results') }}</h2>
+        </div>
+        <div class="px-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -222,15 +221,15 @@ onMounted(loadMovers)
               </TableRow>
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <!-- Movers -->
-      <Card>
-        <CardHeader>
-          <CardTitle class="text-base">{{ t('market.movers') }}</CardTitle>
-        </CardHeader>
-        <CardContent class="space-y-1">
+      <aside class="rounded-lg border border-border/60">
+        <div class="border-b border-border/60 px-3 py-2">
+          <h2 class="text-base font-semibold text-foreground">{{ t('market.movers') }}</h2>
+        </div>
+        <div class="space-y-1 p-2">
           <button
             v-for="m in movers"
             :key="m.instrumentId"
@@ -251,8 +250,8 @@ onMounted(loadMovers)
           <p v-if="!movers.length" class="py-6 text-center text-sm text-muted-foreground">
             {{ t('market.noMovers') }}
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </aside>
     </div>
   </div>
 </template>

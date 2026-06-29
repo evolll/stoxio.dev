@@ -100,10 +100,15 @@ metadata:
   Sina/申万 industry nodes (`new_`, `hangye_`, `sw*`) and regional nodes (`diyu_`).
 - Board taxonomy unification is conservative by design. EastMoney BK boards and Sina nodes are not assumed
   to be the same taxonomy. `BoardIdentityResolverImpl` resolves a board in this order: existing `sourceCodes[sourceName]`
-  alias, exact self-owned board id (`BoardType + name`), then exact display-name compatible match. A typed
+  alias, exact self-owned board id (`BoardType + name`), exact display-name compatible match, then exact
+  same-language suffix-normalized match for generic Chinese suffixes such as `板块`/`概念`/`行业`. A typed
   source is never collapsed into an existing `GENERAL` board; an unknown/GENERAL source can alias to one
-  exact-name typed board only when that typed candidate is unique. No fuzzy name matching is performed.
-  Cross-source aliases are recorded in `BoardEntity.sourceCodes`.
+  typed board only when that typed candidate is unique. No fuzzy name matching or translation matching is
+  performed. Cross-source aliases are recorded in `BoardEntity.sourceCodes`.
+- Board i18n must be a display-label layer, not a collector/identity concern. Sina/EastMoney do not provide
+  reliable English board names. Persist source-native display names for ingestion, and add a local reviewed
+  label dictionary later if UI/API needs English labels. Missing localized labels should fall back to the
+  source-native Chinese name; generated or translated names must not be used for board identity matching.
 - Needed next step for true board normalization: add an explicit board-alias/board-taxonomy mapping workflow
   rather than automatic fuzzy matching. Recommended shape: keep source boards immutable, map verified equivalent
   upstream codes/names into one canonical board id, and mark ambiguous pairs for manual review. EastMoney BK,

@@ -2,6 +2,3 @@ databaseChangeLog:
   - include:
       file: db/baseline/baseline.yaml
       context: baseline
-  - include:
-      file: db/changelog/0.1.0/0.1.0-01-changelog.yaml
-      context: incremental

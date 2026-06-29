@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Instrument detail page — Robinhood-style, no cards, clean sections.
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {Info, Star} from 'lucide-vue-next'
@@ -16,14 +16,6 @@ import TradeDialog from '@/components/TradeDialog.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
 import {Badge} from '@/components/ui/badge'
 
 import {splitInstrumentId} from '@/lib/instrument'
@@ -44,10 +36,14 @@ const position = ref<Position | null>(null)
 const calendarMap = ref<Map<string, CalendarPoint>>(new Map())
 const calendarPoints = computed(() => Array.from(calendarMap.value.values()))
 const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
-const loading = ref(false)
+const loading = shallowRef(true)
+const secondaryLoading = shallowRef(false)
 const fundHoldings = ref<FundHolding[]>([])
 const fundValuation = ref<FundValuation | null>(null)
 const boards = ref<BoardItem[]>([])
+let loadToken = 0
+let primaryPending = 0
+let loadedInstrumentId = ''
 
 // A fund is priced by NAV and has disclosed constituents, so it gets its own valuation and holdings
 // sections instead of the generic OHLCV statistics. Exchange-traded funds are typed ETF and
@@ -67,49 +63,130 @@ const hasBoardConcept = computed(() => {
   return (split.type === 'STOCK' && split.region === 'CN') || split.type === 'FUND' || split.type === 'ETF'
 })
 
+const hasInstrumentContent = computed(() => instrument.value !== null || quote.value !== null)
+
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
   // Different granularity can't share the day-keyed accumulation; start fresh on switch.
   calendarMap.value = new Map()
   loadCalendar()
 }
+
 const error = ref('')
 const watchSaved = ref(false)
 
 const showTradeDialog = ref(false)
-const showRemoveDialog = ref(false)
 const tradeSide = ref<'buy' | 'sell'>('buy')
 const tradeHistoryRefreshKey = ref(0)
 
-async function load() {
-  loading.value = true
+function load() {
+  const token = ++loadToken
+  const instrumentChanged = loadedInstrumentId !== props.instrumentId
+  loadedInstrumentId = props.instrumentId
+  if (instrumentChanged) {
+    resetInstrumentState()
+  }
   error.value = ''
   watchSaved.value = false
+  primaryPending = 3
+  loading.value = !hasInstrumentContent.value
+  void loadQuote(token)
+  void loadInstrument(token)
+  void loadPosition(token)
+  void loadInstrumentDetails(token)
+}
+
+function resetInstrumentState() {
+  quote.value = null
+  instrument.value = null
+  candles.value = []
+  news.value = []
+  position.value = null
+  calendarMap.value = new Map()
+  fundHoldings.value = []
+  fundValuation.value = null
+  boards.value = []
+}
+
+async function loadQuote(token: number) {
   try {
-    const [q, c, n, positions, b, inst] = await Promise.all([
-      marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
-      marketApi.candles(props.instrumentId, 60).catch(() => []),
-      newsApi.bySymbol(props.instrumentId, 8).catch(() => []),
-      portfolioApi.positions().catch(() => []),
-      marketApi.instrumentBoards(props.instrumentId).catch(() => []),
-      marketApi.instrument(props.instrumentId).catch(() => null),
-    ])
-    quote.value = q
-    instrument.value = inst
-    candles.value = c ?? []
-    news.value = n ?? []
-    position.value = positions?.find((p) => p.instrumentId === props.instrumentId) ?? null
-    boards.value = b ?? []
-    // Calendar is loaded by GainLossCalendar's mount-time navigate emit, not here.
-    await loadFund()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : t('instrument.loadFailed')
+    const result = await marketApi.quote(props.instrumentId, prefs.displayCurrency)
+    if (token !== loadToken) {
+      return
+    }
+    quote.value = result
+  } catch {
+    if (token === loadToken) {
+      quote.value = null
+    }
   } finally {
-    loading.value = false
+    finishPrimaryLoad(token)
   }
 }
 
-async function loadFund() {
+async function loadInstrument(token: number) {
+  try {
+    const result = await marketApi.instrument(props.instrumentId)
+    if (token !== loadToken) {
+      return
+    }
+    instrument.value = result
+    error.value = ''
+  } catch {
+    if (token === loadToken) {
+      instrument.value = null
+    }
+  } finally {
+    finishPrimaryLoad(token)
+  }
+}
+
+async function loadPosition(token: number) {
+  try {
+    await refreshPosition(token)
+  } finally {
+    finishPrimaryLoad(token)
+  }
+}
+
+async function refreshPosition(token = loadToken) {
+  try {
+    const result = await portfolioApi.positions()
+    if (token !== loadToken) {
+      return
+    }
+    position.value = result?.find((p) => p.instrumentId === props.instrumentId) ?? null
+  } catch {
+    if (token === loadToken) {
+      position.value = null
+    }
+  }
+}
+
+async function loadInstrumentDetails(token: number) {
+  secondaryLoading.value = true
+  try {
+    const [c, n, b] = await Promise.all([
+      marketApi.candles(props.instrumentId, 60).catch(() => []),
+      newsApi.bySymbol(props.instrumentId, 8).catch(() => []),
+      marketApi.instrumentBoards(props.instrumentId).catch(() => []),
+    ])
+    if (token !== loadToken) {
+      return
+    }
+    candles.value = c ?? []
+    news.value = n ?? []
+    boards.value = b ?? []
+    // Calendar is loaded by GainLossCalendar's mount-time navigate emit, not here.
+    await loadFund(token)
+  } finally {
+    if (token === loadToken) {
+      secondaryLoading.value = false
+    }
+  }
+}
+
+async function loadFund(token = loadToken) {
   if (!isFund.value) {
     fundHoldings.value = []
     fundValuation.value = null
@@ -119,8 +196,25 @@ async function loadFund() {
     marketApi.fundHoldings(props.instrumentId).catch(() => []),
     marketApi.fundValuation(props.instrumentId).catch(() => null),
   ])
+  if (token !== loadToken) {
+    return
+  }
   fundHoldings.value = holdings ?? []
   fundValuation.value = valuation
+}
+
+function finishPrimaryLoad(token: number) {
+  if (token === loadToken) {
+    primaryPending -= 1
+    if (primaryPending <= 0 || hasInstrumentContent.value) {
+      loading.value = false
+    }
+    if (hasInstrumentContent.value) {
+      error.value = ''
+    } else if (primaryPending <= 0) {
+      error.value = t('instrument.loadFailed')
+    }
+  }
 }
 
 async function addWatch() {
@@ -157,15 +251,7 @@ function openTrade(side: 'buy' | 'sell') {
 
 async function onTradeSuccess() {
   tradeHistoryRefreshKey.value += 1
-  await load()
-}
-
-async function confirmRemove() {
-  try {
-    await portfolioApi.removeHoldings(props.instrumentId)
-    showRemoveDialog.value = false
-    await load()
-  } catch { /* Non-fatal */ }
+  void refreshPosition()
 }
 
 function openSymbol(instrumentId: string) {
@@ -197,13 +283,13 @@ onMounted(load)
     <main class="px-6 py-6 pb-24 lg:px-12">
       <p v-if="error" class="mb-4 text-sm text-destructive">{{ error }}</p>
 
-      <div v-if="loading" class="space-y-6">
+      <div v-if="loading && !hasInstrumentContent" class="mb-6 space-y-6">
         <div class="mx-auto h-10 w-48 skeleton rounded" />
         <div class="mx-auto h-14 w-64 skeleton rounded" />
         <div class="skeleton h-[360px] rounded-xl" />
       </div>
 
-      <template v-else>
+      <template v-if="!loading || hasInstrumentContent">
         <!-- ═══ Centered hero ═══ -->
         <div class="mb-8 text-center">
           <div class="flex items-center justify-center gap-2">
@@ -282,9 +368,6 @@ onMounted(load)
                   <Button variant="outline" size="sm" @click="openTrade('sell')">
                     {{ t('instrument.sell') }}
                   </Button>
-                  <Button variant="ghost" size="sm" class="text-destructive" @click="showRemoveDialog = true">
-                    {{ t('instrument.remove') }}
-                  </Button>
                 </div>
               </div>
 
@@ -326,6 +409,7 @@ onMounted(load)
                 </div>
               </div>
             </div>
+            <div v-else-if="secondaryLoading" class="skeleton h-24 rounded-lg" />
 
             <!-- Boards this instrument belongs to -->
             <div v-if="hasBoardConcept" class="mt-6">
@@ -337,7 +421,7 @@ onMounted(load)
                   <Badge variant="secondary" class="cursor-pointer hover:bg-secondary/80">{{ b.name }}</Badge>
                 </button>
               </div>
-              <p v-else class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
+              <p v-else-if="!secondaryLoading" class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
             </div>
 
             <!-- Fund valuation: official NAV/estimate vs self-computed constituent estimate -->
@@ -408,6 +492,9 @@ onMounted(load)
                   <span class="w-16 text-right text-sm font-semibold tabular-nums text-foreground">{{ formatNumber(h.weightPercent, 2) }}%</span>
                 </button>
               </div>
+              <div v-else-if="secondaryLoading" class="space-y-2">
+                <div v-for="i in 4" :key="i" class="skeleton h-12 rounded-lg" />
+              </div>
               <p v-else class="text-sm text-muted-foreground">{{ t('instrument.fund.noHoldings') }}</p>
             </div>
 
@@ -445,18 +532,5 @@ onMounted(load)
       @success="onTradeSuccess"
     />
 
-    <!-- Remove holding confirmation dialog -->
-    <Dialog v-model:open="showRemoveDialog">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{{ t('instrument.removeHolding') }}</DialogTitle>
-          <DialogDescription>{{ t('instrument.removeHoldingConfirm') }}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" @click="showRemoveDialog = false">{{ t('common.cancel') }}</Button>
-          <Button variant="destructive" @click="confirmRemove">{{ t('common.confirm') }}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   </div>
 </template>

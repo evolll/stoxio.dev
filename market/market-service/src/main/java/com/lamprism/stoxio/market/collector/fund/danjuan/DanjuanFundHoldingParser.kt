@@ -45,7 +45,7 @@ class DanjuanFundHoldingParser(
         }
         return FundHolding(
             instrumentId = InstrumentId.of(InstrumentType.STOCK, regionOf(node, code), code).canonical,
-            name = node.path("name").asString("").trim().ifEmpty { code },
+            name = null,
             weightPercent = weight,
             shares = null,
             marketValue = null,

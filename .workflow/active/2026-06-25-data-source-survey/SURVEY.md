@@ -111,9 +111,12 @@ is ignored by the endpoint, so production code builds a 12h inverted index from 
 instead of issuing one query per stock. Used for: index constituents, sector classification, board membership.
 
 Board taxonomy caveat: EastMoney BK boards and Sina nodes are not the same taxonomy. Production currently uses
-conservative aliasing only: same source-code mapping, exact canonical id, or exact-name compatible match. There is
-no fuzzy merge. True normalization needs an explicit alias/mapping table and review workflow so Sina concepts,
-Sina/申万 industries, regions, and EastMoney BK concepts do not collapse incorrectly.
+conservative aliasing only: same source-code mapping, exact canonical id, exact-name compatible match, or exact
+same-language suffix-normalized match for generic Chinese suffixes such as `板块`/`概念`/`行业`. There is no fuzzy
+merge and no translation-based merge. Board i18n should be a local display-label dictionary with source-native
+Chinese fallback, because Sina/EastMoney do not provide reliable English board names. True normalization needs an
+explicit alias/mapping table and review workflow so Sina concepts, Sina/申万 industries, regions, and EastMoney BK
+concepts do not collapse incorrectly.
 
 ### Sina Forex API
 ```

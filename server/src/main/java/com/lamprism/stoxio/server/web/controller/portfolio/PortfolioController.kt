@@ -4,6 +4,7 @@ import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.event.InstrumentEventProvider
@@ -16,12 +17,15 @@ import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
 import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
+import com.lamprism.stoxio.server.web.controller.portfolio.model.CashAdjustmentRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.InstrumentEventView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.ManualCorrectionRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioEventView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPositionView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioSummaryView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.QuantityAdjustmentRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.WatchlistItemView
@@ -53,6 +57,7 @@ class PortfolioController(
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
 ) {
 
     /**
@@ -82,7 +87,7 @@ class PortfolioController(
      * instrument record.
      */
     private fun toView(item: WatchlistItem): WatchlistItemView {
-        val instrument = marketQuery.findInstrument(item.instrumentId)
+        val instrument = instrumentRegistry.register(item.instrumentId)
         return WatchlistItemView.from(item, instrument?.name, instrument?.type?.name)
     }
 
@@ -180,16 +185,50 @@ class PortfolioController(
         return HttpResponse.success(events.map { PortfolioEventView.from(it) })
     }
 
-    /**
-     * Removes all holdings for an instrument.
-     */
-    @DeleteMapping("/portfolio/{instrumentId}/holdings")
-    fun removeHoldings(
+    @PostMapping("/portfolio/{instrumentId}/cash-adjustment")
+    fun cashAdjustment(
         @PathVariable instrumentId: String,
+        @RequestBody request: CashAdjustmentRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
-    ): HttpResponse<Unit> {
-        holdingProvider.remove(user.userId, InstrumentId.parse(instrumentId))
-        return HttpResponse.success(null)
+    ): HttpResponse<PortfolioEventView> {
+        val event = portfolioEventProvider.recordCashAdjustment(
+            userId = user.userId,
+            instrumentId = InstrumentId.parse(instrumentId),
+            eventDate = request.eventDate,
+            cash = request.money(),
+        )
+        return HttpResponse.success(PortfolioEventView.from(event))
+    }
+
+    @PostMapping("/portfolio/{instrumentId}/quantity-adjustment")
+    fun quantityAdjustment(
+        @PathVariable instrumentId: String,
+        @RequestBody request: QuantityAdjustmentRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<PortfolioEventView> {
+        val event = portfolioEventProvider.recordQuantityAdjustment(
+            userId = user.userId,
+            instrumentId = InstrumentId.parse(instrumentId),
+            eventDate = request.eventDate,
+            quantityDelta = request.quantityDelta,
+        )
+        return HttpResponse.success(PortfolioEventView.from(event))
+    }
+
+    @PostMapping("/portfolio/{instrumentId}/manual-correction")
+    fun manualCorrection(
+        @PathVariable instrumentId: String,
+        @RequestBody request: ManualCorrectionRequest,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<PortfolioEventView> {
+        val event = portfolioEventProvider.recordManualCorrection(
+            userId = user.userId,
+            instrumentId = InstrumentId.parse(instrumentId),
+            eventDate = request.eventDate,
+            cash = request.cash(),
+            quantityDelta = request.quantityDelta,
+        )
+        return HttpResponse.success(PortfolioEventView.from(event))
     }
 
     /**

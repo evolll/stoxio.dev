@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component
 @Component
 class BoardIdentityResolverImpl(
     private val boardRepository: BoardRepository,
+    private val boardNameNormalizer: BoardNameNormalizer,
 ) : BoardIdentityResolver {
 
     override fun resolve(sourceName: String, raw: RawBoardMembership): BoardEntity {
@@ -44,23 +45,55 @@ class BoardIdentityResolverImpl(
     }
 
     private fun compatibleNameMatch(raw: RawBoardMembership): BoardEntity? {
-        val candidates = boardRepository.findByName(raw.name)
+        val exact = compatibleByType(raw, boardRepository.findByName(raw.name))
+        if (exact != null) {
+            return exact
+        }
+        return normalizedNameMatch(raw)
+    }
+
+    private fun normalizedNameMatch(raw: RawBoardMembership): BoardEntity? {
+        val normalizedName = boardNameNormalizer.normalize(raw.name)
+        if (normalizedName == raw.name.trim()) {
+            return null
+        }
+        val candidates = boardRepository.findAllBoards()
+            .filter { board -> boardNameNormalizer.normalize(board.name) == normalizedName }
+        return compatibleByType(raw, candidates)
+    }
+
+    private fun compatibleByType(raw: RawBoardMembership, candidates: List<BoardEntity>): BoardEntity? {
         if (candidates.isEmpty()) {
             return null
         }
-        candidates.firstOrNull { board -> board.type == raw.type }?.let { return it }
-        if (raw.type == BoardType.GENERAL) {
-            val typedCandidates = candidates.filter { board -> board.type != BoardType.GENERAL }
-            if (typedCandidates.size == 1) {
-                return typedCandidates.first()
-            }
+
+        val sameTypeCandidates = candidates.filter { board -> board.type == raw.type }
+        if (sameTypeCandidates.size == 1) {
+            return sameTypeCandidates.first()
+        }
+        if (sameTypeCandidates.size > 1) {
+            return null
+        }
+
+        if (raw.type != BoardType.GENERAL) {
+            return null
+        }
+
+        val typedCandidates = candidates.filter { board -> board.type != BoardType.GENERAL }
+        if (typedCandidates.size == 1) {
+            return typedCandidates.first()
+        }
+
+        val generalCandidates = candidates.filter { board -> board.type == BoardType.GENERAL }
+        if (generalCandidates.size == 1) {
+            return generalCandidates.first()
         }
         return null
     }
 
     private fun saveSourceCode(board: BoardEntity, sourceName: String, sourceCode: String): BoardEntity {
-        // Source taxonomies are not identical. We only add exact upstream-code aliases to an existing
-        // board chosen by conservative matching; no fuzzy name matching is performed here.
+        // Source taxonomies are not identical. We only add upstream-code aliases to a board chosen by
+        // conservative same-language matching; translations must be handled by explicit labels/aliases.
         val codes = board.sourceCodes.toMutableMap()
         if (codes[sourceName] == sourceCode) {
             return board

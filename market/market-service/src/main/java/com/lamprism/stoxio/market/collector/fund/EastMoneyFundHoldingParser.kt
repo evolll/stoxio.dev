@@ -64,26 +64,25 @@ class EastMoneyFundHoldingParser {
      */
     private fun parseReportDate(box: Element): LocalDate? {
         val text = box.select("h4.t font").text().trim()
-        val match = DATE_PATTERN.find(text) ?: return null
-        return runCatching { LocalDate.parse(match.value) }.getOrNull()
+        val dateText = firstDateText(text) ?: return null
+        return runCatching { LocalDate.parse(dateText) }.getOrNull()
     }
 
     /**
-     * Maps the columns this box needs (code, name, weight, shares, market value) to their indices by
+     * Maps the columns this box needs (code, weight, shares, market value) to their indices by
      * matching header text, so a layout with or without the 最新价/涨跌幅 columns both resolve. Returns
      * null when a required column is absent, skipping the box rather than reading the wrong cell.
      */
     private fun locateColumns(box: Element): Columns? {
-        val headers = box.select("table thead th").mapIndexed { index, th -> th.text().trim() to index }
+        val headers = box.select("table thead th").mapIndexed { index, th -> compact(th.text()) to index }
         fun indexOf(vararg keys: String): Int? =
             headers.firstOrNull { (text, _) -> keys.any { text.contains(it) } }?.second
 
         val code = indexOf("股票代码") ?: return null
-        val name = indexOf("股票名称") ?: return null
         val weight = indexOf("占净值比例") ?: return null
         val shares = indexOf("持股数") ?: return null
         val marketValue = indexOf("持仓市值") ?: return null
-        return Columns(code, name, weight, shares, marketValue)
+        return Columns(code, weight, shares, marketValue)
     }
 
     private fun parseRow(
@@ -101,7 +100,7 @@ class EastMoneyFundHoldingParser {
         val region = constituentRegion(codeCell)
         return FundHolding(
             instrumentId = InstrumentId.of(InstrumentType.STOCK, region, code).canonical,
-            name = cells[columns.name].text().trim(),
+            name = null,
             weightPercent = parsePercent(cells[columns.weight].text()),
             shares = parseDecimal(cells[columns.shares].text()),
             marketValue = parseDecimal(cells[columns.marketValue].text()),
@@ -118,7 +117,7 @@ class EastMoneyFundHoldingParser {
      */
     private fun constituentRegion(codeCell: Element): Region {
         val href = codeCell.selectFirst("a")?.attr("href").orEmpty()
-        val mktNum = MARKET_NUMBER_PATTERN.find(href)?.groupValues?.getOrNull(1)
+        val mktNum = marketNumber(href)
         return when (mktNum) {
             in HK_MARKET_NUMBERS -> Region.HK
             in US_MARKET_NUMBERS -> Region.US
@@ -156,26 +155,62 @@ class EastMoneyFundHoldingParser {
         return cleaned.toBigDecimalOrNull()
     }
 
+    private fun compact(text: String): String {
+        return text.filterNot { it.isWhitespace() }
+    }
+
+    private fun firstDateText(text: String): String? {
+        for (index in 0..text.length - DATE_LENGTH) {
+            val candidate = text.substring(index, index + DATE_LENGTH)
+            if (isDateText(candidate)) {
+                return candidate
+            }
+        }
+        return null
+    }
+
+    private fun isDateText(value: String): Boolean {
+        if (value.length != DATE_LENGTH || value[4] != '-' || value[7] != '-') {
+            return false
+        }
+        return value.withIndex().all { (index, char) ->
+            index == 4 || index == 7 || char.isDigit()
+        }
+    }
+
+    private fun marketNumber(href: String): String? {
+        val marker = "/r/"
+        val start = href.indexOf(marker)
+        if (start < 0) {
+            return null
+        }
+        val valueStart = start + marker.length
+        val valueEnd = href.indexOf('.', valueStart)
+        if (valueEnd <= valueStart) {
+            return null
+        }
+        val value = href.substring(valueStart, valueEnd)
+        return value.takeIf { it.all { char -> char.isDigit() } }
+    }
+
     /**
      * Column indices for one box's table, resolved by header text so the two upstream layouts (with
      * or without the 最新价/涨跌幅 columns) both parse.
      */
     private data class Columns(
         val code: Int,
-        val name: Int,
         val weight: Int,
         val shares: Int,
         val marketValue: Int,
     ) {
-        val maxIndex: Int = maxOf(code, name, weight, shares, marketValue)
+        val maxIndex: Int = maxOf(code, weight, shares, marketValue)
     }
 
     companion object {
         private const val CONTENT_MARKER = "content:\""
-        private val DATE_PATTERN = Regex("""\d{4}-\d{2}-\d{2}""")
+        private const val DATE_LENGTH = 10
 
         // The market number precedes the code in the quote link path: "/unify/r/<mktNum>.<code>".
-        private val MARKET_NUMBER_PATTERN = Regex("""/r/(\d+)\.""")
         private val HK_MARKET_NUMBERS = setOf("116", "128")
         private val US_MARKET_NUMBERS = setOf("105", "106", "107")
     }

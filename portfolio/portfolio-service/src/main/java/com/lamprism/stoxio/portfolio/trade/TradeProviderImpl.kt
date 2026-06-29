@@ -8,6 +8,7 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
@@ -45,6 +46,7 @@ class TradeProviderImpl(
     private val dailyPnlRefresher: DailyPnlRefresher,
     private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
     private val watchlistService: WatchlistService,
     private val transactionTemplate: TransactionTemplate,
 ) : TradeProvider {
@@ -316,7 +318,7 @@ class TradeProviderImpl(
 
     private fun ensureCollected(instrumentId: InstrumentId) {
         runCatching {
-            val name = marketQuery.findInstrument(instrumentId)?.name?.takeIf { it.isNotBlank() } ?: instrumentId.code
+            val name = instrumentRegistry.register(instrumentId)?.name?.takeIf { it.isNotBlank() } ?: instrumentId.code
             watchlistService.markWatched(instrumentId, name)
         }
     }

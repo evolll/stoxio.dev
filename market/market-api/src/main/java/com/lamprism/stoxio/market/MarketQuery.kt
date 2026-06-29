@@ -41,8 +41,8 @@ interface MarketQuery {
 
     /**
      * Returns the stored instrument metadata for [id] (id, code, name, type, region, currency), or
-     * null when the instrument is unknown. Backs the instrument detail endpoint now that quotes carry
-     * no name.
+     * null when the instrument is unknown. This is a pure read and never discovers or writes an
+     * instrument row.
      */
     fun findInstrument(id: InstrumentId): Instrument?
 

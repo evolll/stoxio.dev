@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.FundQuery
 import com.lamprism.stoxio.market.FundValuation
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundClient
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundParser
@@ -42,6 +43,7 @@ class FundQueryImpl(
     private val fundClient: EastMoneyFundClient,
     private val fundParser: EastMoneyFundParser,
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
     private val fundHoldingRepository: FundHoldingRepository,
     private val fundHoldingCollector: FundHoldingCollector,
 ) : FundQuery {
@@ -56,9 +58,10 @@ class FundQueryImpl(
         return displayedHoldings(id).map { holding ->
             val constituentId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull()
                 ?: return@map holding
-            val quote = constituentQuote(constituentId) ?: return@map holding
+            val name = instrumentRegistry.register(constituentId)?.name
+            val quote = constituentQuote(constituentId) ?: return@map holding.copy(name = name)
             holding.copy(
-                name = marketQuery.instrumentName(constituentId),
+                name = name,
                 lastPrice = quote.last,
                 changePercent = quote.changePercent,
             )
@@ -75,7 +78,11 @@ class FundQueryImpl(
         storedAt(id, DisclosureLevel.QUARTERLY)
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
-        return storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
+        val full = storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
+        if (full.isNotEmpty()) {
+            return full
+        }
+        return emptyList()
     }
 
     /**

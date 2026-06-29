@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.FundQuery
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
@@ -42,6 +43,7 @@ import tech.rollw.common.web.CommonErrorCode
 @Api
 class MarketController(
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
     private val watchlistService: WatchlistService,
     private val exchangeRateProvider: ExchangeRateProvider,
     private val tradingCalendar: TradingCalendar,
@@ -198,7 +200,7 @@ class MarketController(
     fun boardMembers(@PathVariable boardId: String): HttpResponse<List<BoardMemberView>> {
         val members = boardQuery.membersOf(boardId).map { id ->
             val quote = runCatching { marketQuery.latestQuote(id) }.getOrNull()
-            BoardMemberView.of(id.canonical, quote, marketQuery.instrumentName(id))
+            BoardMemberView.of(id.canonical, quote, instrumentRegistry.find(id)?.name ?: id.code)
         }
         return HttpResponse.success(members)
     }
@@ -252,7 +254,7 @@ class MarketController(
     fun instrument(@PathVariable id: String): HttpResponse<InstrumentView> {
         val instrumentId = marketQuery.resolveInstrument(id)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val instrument = marketQuery.findInstrument(instrumentId)
+        val instrument = instrumentRegistry.register(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(InstrumentView.from(instrument))
     }

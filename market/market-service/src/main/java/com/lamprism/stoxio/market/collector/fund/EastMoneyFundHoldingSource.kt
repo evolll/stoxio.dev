@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.collector.fund
 import com.lamprism.stoxio.market.DisclosureLevel
 import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.fund.collect.FundHoldingSource
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -26,7 +27,7 @@ class EastMoneyFundHoldingSource(
 
     override fun collect(id: InstrumentId): List<FundHolding> {
         val bareCode = id.code
-        val latest = holdingParser.parse(holdingClient.getHoldings(bareCode))
+        val latest = holdingParser.parse(holdingClient.getHoldings(bareCode, topline = latestTopline(id)))
         if (latest.isEmpty()) {
             return emptyList()
         }
@@ -37,6 +38,13 @@ class EastMoneyFundHoldingSource(
         }
         rows.addAll(latestFull(bareCode, id, latestDate.year))
         return rows
+    }
+
+    private fun latestTopline(id: InstrumentId): Int {
+        if (id.type == InstrumentType.ETF) {
+            return FULL_TOPLINE
+        }
+        return DEFAULT_TOPLINE
     }
 
     private fun latestFull(bareCode: String, id: InstrumentId, fromYear: Int): List<FundHolding> {
@@ -59,6 +67,7 @@ class EastMoneyFundHoldingSource(
 
     companion object {
         private const val SOURCE_NAME = "eastmoney-fund-holding"
+        private const val DEFAULT_TOPLINE = 50
         private const val FULL_TOPLINE = 10000
         private const val MAX_FULL_LOOKBACK_YEARS = 2
     }

@@ -366,3 +366,19 @@ SELECT pg_temp.stoxio_migrate_internal_entity('conversation_summary');
 SELECT pg_temp.stoxio_migrate_internal_entity('user_memory');
 
 COMMIT;
+
+BEGIN;
+
+ALTER TABLE IF EXISTS candle
+    DROP CONSTRAINT IF EXISTS uk_candle_code_trade_date;
+
+ALTER TABLE IF EXISTS candle
+    DROP COLUMN IF EXISTS trade_date;
+
+ALTER TABLE IF EXISTS fund_holding
+    DROP COLUMN IF EXISTS stock_name;
+
+ALTER TABLE IF EXISTS fund_holding
+    DROP COLUMN IF EXISTS name;
+
+COMMIT;

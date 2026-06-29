@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.tools.market
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component
 @Component
 class MarketAdvisorTool(
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
 ) : HeadlessAdvisorTool {
 
     @Tool("Resolve a free text query (name or code) to candidate instruments with optional type and region filters. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
@@ -83,7 +85,7 @@ class MarketAdvisorTool(
             marketQuery.fetchQuoteOnDemand(instrument)
         }
         val brief = quote?.let {
-            val name = marketQuery.instrumentName(instrument) ?: instrument.code
+            val name = instrumentRegistry.register(instrument)?.name ?: instrument.code
             QuoteBrief(it.instrumentId, name, it.last.toCompactString(), round2(it.changePercent))
         } ?: QuoteBrief(instrument.code, instrument.code, "N/A", 0.0)
         return ToolCallResult.ok(brief)

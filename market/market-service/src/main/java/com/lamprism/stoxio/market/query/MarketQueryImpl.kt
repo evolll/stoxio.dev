@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.DailyChange
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Quote
@@ -49,6 +50,7 @@ class MarketQueryImpl(
     private val quoteRepository: QuoteRepository,
     private val candleRepository: CandleRepository,
     private val instrumentRepository: InstrumentRepository,
+    private val instrumentRegistry: InstrumentRegistry,
     private val collectorRegistry: CollectorRegistry,
     private val instrumentDiscovery: InstrumentDiscovery,
 ) : MarketQuery {
@@ -109,12 +111,13 @@ class MarketQueryImpl(
         return null
     }
 
+    @Deprecated(message = "replace with findInstrument")
     override fun instrumentName(id: InstrumentId): String? {
-        return instrumentRepository.findByCode(id)?.name ?: id.code
+        return instrumentRegistry.find(id)?.name ?: id.code
     }
 
     override fun findInstrument(id: InstrumentId): Instrument? {
-        return instrumentRepository.findByCode(id)?.toInstrument()
+        return instrumentRegistry.find(id)
     }
 
     // Deliberately NOT @Transactional: a DB miss falls back to a blocking upstream fetch
@@ -183,7 +186,7 @@ class MarketQueryImpl(
                     // Upstream only returns real trading-day bars, so persisting each satisfies
                     // "no zero placeholder for non-trading days" with no extra filtering.
                     fetched.forEach { candle -> persistCandle(id, candle, CandleAdjustmentBasis.FORWARD_ADJUSTED) }
-                    ensureInstrument(id, null)
+                    instrumentRegistry.recordObserved(id, null)
                     invalidateCandleCaches(id.canonical)
                     break
                 }
@@ -250,7 +253,7 @@ class MarketQueryImpl(
                     normalized.forEach { candle -> persistCandle(id, candle, CandleAdjustmentBasis.FORWARD_ADJUSTED) }
                     invalidateCandleCaches(id.canonical)
                 }
-                ensureInstrument(id, null)
+                instrumentRegistry.recordObserved(id, null)
                 return normalized.also { rangeCandleCache.put(rangeKey, it) }
             }
         }
@@ -381,7 +384,7 @@ class MarketQueryImpl(
                     id.canonical, collector.sourceName, quote.last
                 )
                 persistQuote(id, quote)
-                ensureInstrument(id, result.name)
+                instrumentRegistry.recordObserved(id, result.name)
                 quoteCache.put(id.canonical, quote)
                 return quote
             }
@@ -418,7 +421,7 @@ class MarketQueryImpl(
                     id.canonical, collector.sourceName, candles.size
                 )
                 candles.forEach { candle -> persistCandle(id, candle, adjustmentBasis) }
-                ensureInstrument(id, null)
+                instrumentRegistry.recordObserved(id, null)
                 invalidateCandleCaches(id.canonical)
                 return candles
             }
@@ -438,23 +441,6 @@ class MarketQueryImpl(
         candleSeriesCache.invalidate(canonical)
         dailyCandlesCache.invalidateAll()
         rangeCandleCache.invalidateAll()
-    }
-
-    /**
-     * Seeds (or name-upgrades) the instrument row the first time an instrument is priced, so a queried
-     * symbol enters the catalog without a separate watchlist add and gets its real name from the
-     * collected quote. Delegates to [InstrumentRepository.upsertName], which creates a missing row and
-     * upgrades a placeholder (bare-code) name to the real one without clobbering an already-good name.
-     */
-    private fun ensureInstrument(id: InstrumentId, name: String?) {
-        runCatching { instrumentRepository.upsertName(id, name) }
-            .onFailure { cause ->
-                logger.debug(
-                    "Instrument auto-ingest skipped for {}: {}",
-                    id.canonical,
-                    cause.message
-                )
-            }
     }
 
     /**

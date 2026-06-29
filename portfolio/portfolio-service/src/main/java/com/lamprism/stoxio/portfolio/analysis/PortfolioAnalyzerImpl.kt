@@ -3,6 +3,7 @@ package com.lamprism.stoxio.portfolio.analysis
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.MultiCurrencyMoney
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.portfolio.analysis.fx.FxConversionStatus
@@ -29,6 +30,7 @@ class PortfolioAnalyzerImpl(
     private val holdingBook: HoldingBook,
     private val dailyPnlTimeline: DailyPnlTimeline,
     private val marketQuery: MarketQuery,
+    private val instrumentRegistry: InstrumentRegistry,
     private val fxValuator: PortfolioFxValuator,
 ) : PortfolioAnalyzer {
 
@@ -138,7 +140,7 @@ class PortfolioAnalyzerImpl(
     }
 
     private fun instrumentName(id: InstrumentId, fallback: String): String {
-        return marketQuery.findInstrument(id)?.name ?: fallback
+        return instrumentRegistry.register(id)?.name ?: fallback
     }
 
     override fun summary(userId: Long, displayCurrency: String): PortfolioSummary {

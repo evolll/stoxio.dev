@@ -70,13 +70,11 @@ function asNumber(value: unknown): number | undefined {
           v-if="seg.directive.type === 'chart'"
           :instrument-id="asString(seg.directive.instrumentId)"
           :period="asString(seg.directive.period) || '3m'"
-          :snapshot="snapshotAt(i)"
           @open="emit('open', $event)"
         />
         <InstrumentCard
           v-else-if="seg.directive.type === 'instrument'"
           :instrument-id="asString(seg.directive.instrumentId)"
-          :snapshot="snapshotAt(i)"
         />
         <PortfolioCard
           v-else-if="seg.directive.type === 'portfolio'"
@@ -92,7 +90,6 @@ function asNumber(value: unknown): number | undefined {
           v-else-if="seg.directive.type === 'compare'"
           :instrument-ids="asStringArray(seg.directive.instrumentIds)"
           :period="asString(seg.directive.period) || '3m'"
-          :snapshot="snapshotAt(i)"
           @open="emit('open', $event)"
         />
         <TimelineCard

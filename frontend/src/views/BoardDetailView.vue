@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Board detail page — Robinhood-style: hero with latest close + day change, a trend chart built
 // from the stored daily series, and the list of member stocks with their live quotes.
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {marketApi} from '@/lib/services'
@@ -16,7 +16,9 @@ const { t } = useI18n()
 
 const daily = ref<BoardDailyPoint[]>([])
 const members = ref<BoardMember[]>([])
-const loading = ref(false)
+const loadingDaily = shallowRef(true)
+const loadingMembers = shallowRef(true)
+let loadToken = 0
 
 // Board name/type are encoded in the canonical id "BOARD_TYPE.slug"; we don't have a name endpoint,
 // so the chips that link here pass the name via query, falling back to the slug.
@@ -40,17 +42,29 @@ const chartCandles = computed<Candle[]>(() =>
   })),
 )
 
-async function load() {
-  loading.value = true
-  try {
-    const [d, m] = await Promise.all([
-      marketApi.boardDaily(props.boardId, 180).catch(() => []),
-      marketApi.boardMembers(props.boardId).catch(() => []),
-    ])
-    daily.value = d ?? []
-    members.value = m ?? []
-  } finally {
-    loading.value = false
+function load() {
+  const token = ++loadToken
+  daily.value = []
+  members.value = []
+  void loadDaily(token)
+  void loadMembers(token)
+}
+
+async function loadDaily(token: number) {
+  loadingDaily.value = true
+  const result = await marketApi.boardDaily(props.boardId, 180).catch(() => [])
+  if (token === loadToken) {
+    daily.value = result ?? []
+    loadingDaily.value = false
+  }
+}
+
+async function loadMembers(token: number) {
+  loadingMembers.value = true
+  const result = await marketApi.boardMembers(props.boardId).catch(() => [])
+  if (token === loadToken) {
+    members.value = result ?? []
+    loadingMembers.value = false
   }
 }
 
@@ -65,7 +79,7 @@ onMounted(load)
 <template>
   <div class="h-full overflow-y-auto bg-background text-foreground">
     <main class="px-6 py-6 pb-24 lg:px-12">
-      <div v-if="loading" class="space-y-6">
+      <div v-if="loadingDaily && loadingMembers" class="space-y-6">
         <div class="mx-auto h-10 w-48 skeleton rounded" />
         <div class="skeleton h-[320px] rounded-xl" />
       </div>
@@ -89,6 +103,7 @@ onMounted(load)
         <div v-if="chartCandles.length" class="mb-8">
           <PriceChart :candles="chartCandles" :height="360" />
         </div>
+        <div v-else-if="loadingDaily" class="mb-8 skeleton h-[360px] rounded-xl" />
         <p v-else class="mb-8 py-8 text-center text-sm text-muted-foreground">{{ t('board.noTrend') }}</p>
 
         <!-- Member stocks -->
@@ -107,6 +122,9 @@ onMounted(load)
             :change-percent="m.changePercent"
             @click="openSymbol(m.instrumentId)"
           />
+        </div>
+        <div v-else-if="loadingMembers" class="space-y-2">
+          <div v-for="i in 6" :key="i" class="skeleton h-14 rounded-lg" />
         </div>
         <p v-else class="py-8 text-center text-sm text-muted-foreground">{{ t('board.noMembers') }}</p>
       </template>

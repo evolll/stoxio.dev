@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Portfolio detail page — Robinhood-style, no cards, clean sections.
-import {computed, onMounted, ref, watch} from 'vue'
+import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
@@ -45,66 +45,157 @@ const news = ref<NewsItem[]>([])
 const macroPoints = ref<MacroDataPoint[]>([])
 const calendarEntries = ref<PortfolioCalendarEntry[]>([])
 const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
-const loading = ref(true)
+const loading = shallowRef(true)
+const secondaryLoading = shallowRef(false)
+const error = shallowRef('')
 const tradingDay = ref<TradingDay | null>(null)
 const boardRanking = ref<BoardRankingItem[]>([])
 const indexQuotes = ref<IndexQuote[]>([])
+let loadToken = 0
+let marketDetailsRequest = 0
+let primaryPending = 0
+
+const hasPortfolioContent = computed(() =>
+  summary.value !== null || positions.value.length > 0 || watchlistItems.value.length > 0,
+)
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
 }
 
-async function load() {
-  loading.value = true
+function load() {
+  const token = ++loadToken
+  error.value = ''
+  primaryPending = 3
+  loading.value = !hasPortfolioContent.value
+  void loadSummary(token)
+  void loadPositions(token)
+  void loadWatchlist(token)
+  void loadSupplemental(token)
+}
+
+async function loadSummary(token: number) {
   try {
-    const [s, p, w, n, macro, td, ranking] = await Promise.all([
-      portfolioApi.summary(),
-      portfolioApi.positions(),
-      portfolioApi.watchlist(),
+    const result = await portfolioApi.summary()
+    if (token !== loadToken) {
+      return
+    }
+    summary.value = result
+  } catch {
+    if (token === loadToken) {
+      summary.value = null
+    }
+  } finally {
+    finishPrimaryLoad(token)
+  }
+}
+
+async function loadPositions(token: number) {
+  try {
+    const items = await portfolioApi.positions()
+    if (token !== loadToken) {
+      return
+    }
+    positions.value = items ?? []
+    void loadMarketDetails(token)
+  } catch {
+    if (token === loadToken) {
+      positions.value = []
+      void loadMarketDetails(token)
+    }
+  } finally {
+    finishPrimaryLoad(token)
+  }
+}
+
+async function loadWatchlist(token: number) {
+  try {
+    const items = await portfolioApi.watchlist()
+    if (token !== loadToken) {
+      return
+    }
+    watchlistItems.value = items ?? []
+    void loadMarketDetails(token)
+  } catch {
+    if (token === loadToken) {
+      watchlistItems.value = []
+      void loadMarketDetails(token)
+    }
+  } finally {
+    finishPrimaryLoad(token)
+  }
+}
+
+async function loadSupplemental(token: number) {
+  secondaryLoading.value = true
+  try {
+    const [n, macro, td, ranking, ixQuotes] = await Promise.all([
       newsApi.byCategory('general', 8).catch(() => []),
       macroApi.latest('CN').catch(() => []),
       marketApi.tradingDay('CN').catch(() => null),
       marketApi.boardRanking(10, 'up').catch(() => []),
+      loadIndexQuotes(),
     ])
-    summary.value = s
-    positions.value = p ?? []
-    watchlistItems.value = w ?? []
+    if (token !== loadToken) {
+      return
+    }
     news.value = n ?? []
     macroPoints.value = macro ?? []
     tradingDay.value = td
     boardRanking.value = ranking ?? []
-
-    // Watchlist-only symbols need quotes (positions already carry price data).
-    const watchSymbols = watchlistItems.value.map((w) => w.instrumentId)
-    const posSymbols = positions.value.map((p) => p.instrumentId)
-    const quoteSymbols = watchSymbols.filter((s) => !posSymbols.includes(s))
-    const candleSymbols = [...new Set([...posSymbols, ...watchSymbols])]
-
-    const [quotes, candlesResults, ixQuotes] = await Promise.all([
-      quoteSymbols.length
-        ? Promise.all(quoteSymbols.map((s) => marketApi.quote(s, prefs.displayCurrency).catch(() => null)))
-        : Promise.resolve<[]>([]),
-      Promise.all(candleSymbols.map((s) => marketApi.candles(s, 30).catch(() => []))),
-      loadIndexQuotes(),
-    ])
-
-    const qMap = new Map<string, Quote>()
-    quotes.forEach((q, i) => {
-      if (q) {
-          qMap.set(quoteSymbols[i], q)
-      }
-    })
-    const cMap = new Map<string, Candle[]>()
-    candleSymbols.forEach((s, i) => {
-      cMap.set(s, candlesResults[i] ?? [])
-    })
-    watchlistQuotes.value = qMap
-    positionCandles.value = cMap
     indexQuotes.value = ixQuotes
-  } catch {
-    // Non-fatal
   } finally {
-    loading.value = false
+    if (token === loadToken) {
+      secondaryLoading.value = false
+    }
+  }
+}
+
+async function loadMarketDetails(token: number) {
+  const request = ++marketDetailsRequest
+  const watchSymbols = watchlistItems.value.map((item) => item.instrumentId)
+  const posSymbols = positions.value.map((item) => item.instrumentId)
+  const quoteSymbols = watchSymbols.filter((symbol) => !posSymbols.includes(symbol))
+  const candleSymbols = Array.from(new Set([...posSymbols, ...watchSymbols]))
+
+  const [quotes, candlesResults] = await Promise.all([
+    quoteSymbols.length
+      ? Promise.all(quoteSymbols.map((symbol) => marketApi.quote(symbol, prefs.displayCurrency).catch(() => null)))
+      : Promise.resolve([]),
+    Promise.all(candleSymbols.map((symbol) => marketApi.candles(symbol, 30).catch(() => []))),
+  ])
+
+  if (token !== loadToken || request !== marketDetailsRequest) {
+    return
+  }
+
+  const qMap = new Map<string, Quote>()
+  quotes.forEach((quote, index) => {
+    if (quote) {
+      qMap.set(quoteSymbols[index], quote)
+    }
+  })
+
+  const cMap = new Map<string, Candle[]>()
+  candleSymbols.forEach((symbol, index) => {
+    cMap.set(symbol, candlesResults[index] ?? [])
+  })
+
+  watchlistQuotes.value = qMap
+  positionCandles.value = cMap
+}
+
+function finishPrimaryLoad(token: number) {
+  if (token === loadToken) {
+    primaryPending -= 1
+    if (primaryPending <= 0 || hasPortfolioContent.value) {
+      loading.value = false
+    }
+    if (hasPortfolioContent.value) {
+      error.value = ''
+    } else if (primaryPending <= 0) {
+      error.value = t('dashboard.loadFailed')
+    }
   }
 }
 
@@ -147,13 +238,15 @@ onMounted(load)
 
     <!-- ═══ Content ═══ -->
     <main class="px-6 py-6 pb-24 lg:px-12">
-      <div v-if="loading" class="space-y-6">
+      <p v-if="error" class="mb-4 text-sm text-destructive">{{ error }}</p>
+
+      <div v-if="loading && !hasPortfolioContent" class="mb-6 space-y-6">
         <div class="mx-auto h-10 w-48 skeleton rounded" />
         <div class="mx-auto h-12 w-64 skeleton rounded" />
         <div class="skeleton h-[280px] rounded-xl" />
       </div>
 
-      <template v-else>
+      <template v-if="!loading || hasPortfolioContent">
         <!-- Non-trading-day banner: figures reflect the last session, not live prices. -->
         <div
           v-if="tradingDay && !tradingDay.isTradingDay"
@@ -213,6 +306,7 @@ onMounted(load)
             :height="320"
           />
         </div>
+        <div v-else-if="secondaryLoading" class="mb-8 skeleton h-[320px] rounded-xl" />
 
         <!-- P/L Calendar -->
         <div v-if="positions.length" class="mb-8">
@@ -231,7 +325,13 @@ onMounted(load)
 
         <!-- Market indices -->
         <div class="mb-8">
-          <IndexBoard :quotes="indexQuotes" />
+          <IndexBoard v-if="indexQuotes.length" :quotes="indexQuotes" />
+          <div v-else-if="secondaryLoading">
+            <div class="mb-2 h-4 w-32 skeleton rounded" />
+            <div class="grid grid-cols-2 gap-2">
+              <div v-for="i in 6" :key="i" class="skeleton h-14 rounded-lg" />
+            </div>
+          </div>
         </div>
 
         <!-- Macro indicators -->
@@ -281,7 +381,7 @@ onMounted(load)
               </span>
             </button>
           </div>
-          <p v-else class="rounded-lg border border-dashed border-border/60 py-6 text-center text-sm text-muted-foreground">
+          <p v-else-if="!secondaryLoading" class="rounded-lg border border-dashed border-border/60 py-6 text-center text-sm text-muted-foreground">
             {{ t('dashboard.noBoardRanking') }}
           </p>
         </div>

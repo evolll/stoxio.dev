@@ -1,9 +1,7 @@
 import type {DiagramEdge, DiagramNode, DiagramTag} from '@/lib/types'
 
 export interface DiagramTagTheme {
-  label: string
   nodeClass: string
-  markerClass: string
 }
 
 export interface DiagramLayoutNode {
@@ -45,34 +43,22 @@ const FALLBACK_TAG: DiagramTag = 'secondary'
 
 const TAG_THEMES: Record<DiagramTag, DiagramTagTheme> = {
   primary: {
-    label: 'primary',
     nodeClass: 'diagram-node-primary',
-    markerClass: 'diagram-marker-primary',
   },
   secondary: {
-    label: 'secondary',
     nodeClass: 'diagram-node-secondary',
-    markerClass: 'diagram-marker-secondary',
   },
   info: {
-    label: 'info',
     nodeClass: 'diagram-node-info',
-    markerClass: 'diagram-marker-info',
   },
   success: {
-    label: 'success',
     nodeClass: 'diagram-node-success',
-    markerClass: 'diagram-marker-success',
   },
   warning: {
-    label: 'warning',
     nodeClass: 'diagram-node-warning',
-    markerClass: 'diagram-marker-warning',
   },
   danger: {
-    label: 'danger',
     nodeClass: 'diagram-node-danger',
-    markerClass: 'diagram-marker-danger',
   },
 }
 

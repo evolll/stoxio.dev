@@ -1,12 +1,15 @@
 import {apiDelete, apiGet, apiPost} from '../api'
 import type {Page} from '../types'
 import type {
+  CashAdjustmentRequest,
   Holding,
   InstrumentEventView,
+  ManualCorrectionRequest,
   PortfolioCalendarEntry,
   PortfolioEventView,
   PortfolioSummary,
   Position,
+  QuantityAdjustmentRequest,
   TradeDirection,
   TradeRequest,
   TradeStatus,
@@ -38,7 +41,12 @@ export const portfolioApi = {
   instrumentEvents: (instrumentId: string) =>
     apiGet<InstrumentEventView[]>(`/portfolio/${encodeURIComponent(instrumentId)}/instrument-events`),
   events: (instrumentId?: string) => apiGet<PortfolioEventView[]>('/portfolio/events', { instrumentId }),
-  removeHoldings: (instrumentId: string) => apiDelete<unknown>(`/portfolio/${encodeURIComponent(instrumentId)}/holdings`),
+  cashAdjustment: (instrumentId: string, body: CashAdjustmentRequest) =>
+    apiPost<PortfolioEventView>(`/portfolio/${encodeURIComponent(instrumentId)}/cash-adjustment`, body),
+  quantityAdjustment: (instrumentId: string, body: QuantityAdjustmentRequest) =>
+    apiPost<PortfolioEventView>(`/portfolio/${encodeURIComponent(instrumentId)}/quantity-adjustment`, body),
+  manualCorrection: (instrumentId: string, body: ManualCorrectionRequest) =>
+    apiPost<PortfolioEventView>(`/portfolio/${encodeURIComponent(instrumentId)}/manual-correction`, body),
   calendar: (period = 'day', start?: string, end?: string) =>
     apiGet<PortfolioCalendarEntry[]>('/portfolio/calendar', { period, start, end }),
 }

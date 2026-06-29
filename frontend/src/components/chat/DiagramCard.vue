@@ -23,16 +23,8 @@ function nodeThemeClass(node: DiagramLayoutNode): string {
   return diagramTagTheme(node.tag).nodeClass
 }
 
-function tagMarkerClass(node: DiagramLayoutNode): string {
-  return diagramTagTheme(node.tag).markerClass
-}
-
-function tagLabel(node: DiagramLayoutNode): string {
-  return diagramTagTheme(node.tag).label
-}
-
 function titleLines(node: DiagramLayoutNode): string[] {
-  return linesFromText(node.label, 23, 2)
+  return linesFromText(node.label, 25, 2)
 }
 
 function detailLines(node: DiagramLayoutNode): string[] {
@@ -119,9 +111,6 @@ function ellipsize(text: string, maxLength: number): string {
       <div class="min-w-0 truncate text-sm font-medium text-foreground">
         {{ title }}
       </div>
-      <div class="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">
-        diagram
-      </div>
     </div>
 
     <div v-if="layout.nodes.length" class="overflow-hidden rounded-md border border-border/60 bg-card">
@@ -177,19 +166,7 @@ function ellipsize(text: string, maxLength: number): string {
               :height="node.height"
               rx="8"
             />
-            <rect
-              class="diagram-tag-pill"
-              :class="tagMarkerClass(node)"
-              x="14"
-              y="13"
-              width="74"
-              height="22"
-              rx="11"
-            />
-            <text class="diagram-tag-label" x="51" y="28" text-anchor="middle">
-              {{ tagLabel(node) }}
-            </text>
-            <text class="diagram-node-title" x="14" y="55">
+            <text class="diagram-node-title" x="14" y="31">
               <tspan
                 v-for="(line, index) in titleLines(node)"
                 :key="`${node.id}-title-${index}`"
@@ -199,7 +176,7 @@ function ellipsize(text: string, maxLength: number): string {
                 {{ line }}
               </tspan>
             </text>
-            <text v-if="detailLines(node).length" class="diagram-node-detail" x="14" y="83">
+            <text v-if="detailLines(node).length" class="diagram-node-detail" x="14" y="65">
               <tspan
                 v-for="(line, index) in detailLines(node)"
                 :key="`${node.id}-detail-${index}`"
@@ -277,46 +254,6 @@ function ellipsize(text: string, maxLength: number): string {
 .diagram-node-success .diagram-node-box {
   fill: color-mix(in srgb, var(--chart-3) 8%, var(--background));
   stroke: color-mix(in srgb, var(--chart-3) 24%, var(--border));
-}
-
-.diagram-tag-pill {
-  stroke-width: 1;
-}
-
-.diagram-marker-secondary {
-  fill: var(--secondary);
-  stroke: var(--border);
-}
-
-.diagram-marker-primary {
-  fill: color-mix(in srgb, var(--primary) 12%, var(--background));
-  stroke: color-mix(in srgb, var(--primary) 30%, var(--border));
-}
-
-.diagram-marker-info {
-  fill: color-mix(in srgb, var(--chart-2) 13%, var(--background));
-  stroke: color-mix(in srgb, var(--chart-2) 32%, var(--border));
-}
-
-.diagram-marker-warning {
-  fill: color-mix(in srgb, var(--chart-4) 16%, var(--background));
-  stroke: color-mix(in srgb, var(--chart-4) 36%, var(--border));
-}
-
-.diagram-marker-danger {
-  fill: color-mix(in srgb, var(--destructive) 12%, var(--background));
-  stroke: color-mix(in srgb, var(--destructive) 32%, var(--border));
-}
-
-.diagram-marker-success {
-  fill: color-mix(in srgb, var(--chart-3) 13%, var(--background));
-  stroke: color-mix(in srgb, var(--chart-3) 32%, var(--border));
-}
-
-.diagram-tag-label {
-  fill: var(--foreground);
-  font-size: 10.5px;
-  font-weight: 650;
 }
 
 .diagram-node-title {

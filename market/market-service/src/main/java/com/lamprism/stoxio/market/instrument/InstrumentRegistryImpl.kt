@@ -1,0 +1,61 @@
+package com.lamprism.stoxio.market.instrument
+
+import com.lamprism.stoxio.market.Instrument
+import com.lamprism.stoxio.market.InstrumentDiscovery
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.InstrumentRegistry
+import com.lamprism.stoxio.market.persistence.InstrumentRepository
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+
+/**
+ * Default instrument catalog registry.
+ *
+ * @author RollW
+ */
+@Service
+class InstrumentRegistryImpl(
+    private val instrumentRepository: InstrumentRepository,
+    private val instrumentDiscovery: InstrumentDiscovery,
+) : InstrumentRegistry {
+
+    override fun find(id: InstrumentId): Instrument? {
+        return instrumentRepository.findByCode(id)?.toInstrument()
+    }
+
+    override fun register(id: InstrumentId): Instrument? {
+        find(id)?.let { return it }
+        val discovered = discover(id) ?: return null
+        recordObserved(id, discovered.name)
+        return find(id) ?: discovered
+    }
+
+    override fun recordObserved(id: InstrumentId, name: String?) {
+        runCatching { instrumentRepository.upsertName(id, name) }
+            .onFailure { cause ->
+                log.debug(
+                    "Instrument auto-ingest skipped for {}: {}",
+                    id.canonical,
+                    cause.message
+                )
+            }
+    }
+
+    private fun discover(id: InstrumentId): Instrument? {
+        val matches = runCatching {
+            instrumentDiscovery.search(id.code, id.type, id.region, 0, DISCOVERY_LIMIT)
+        }.onFailure { cause ->
+            log.warn("Instrument discovery lookup failed for {}: {}", id.canonical, cause.message)
+        }.getOrDefault(emptyList())
+        return matches.firstOrNull { candidate ->
+            candidate.code.equals(id.code, ignoreCase = true) &&
+                    candidate.type == id.type &&
+                    candidate.region == id.region
+        }
+    }
+
+    companion object {
+        private val log = LoggerFactory.getLogger(InstrumentRegistryImpl::class.java)
+        private const val DISCOVERY_LIMIT = 20
+    }
+}

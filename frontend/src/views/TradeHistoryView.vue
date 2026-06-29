@@ -202,7 +202,7 @@ watch(
           </div>
         </div>
 
-        <div class="mb-4 grid gap-3 rounded-lg border border-border/60 bg-background/80 p-3 md:grid-cols-2 lg:grid-cols-5">
+        <div class="mb-4 grid gap-3 border-y border-border/60 py-3 md:grid-cols-2 lg:grid-cols-5">
           <Select v-model="directionFilter">
             <SelectTrigger class="h-9">
               <SelectValue :placeholder="t('tradeHistory.allDirections')" />
