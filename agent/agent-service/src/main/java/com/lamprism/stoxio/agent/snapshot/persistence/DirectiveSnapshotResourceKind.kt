@@ -10,4 +10,6 @@ import tech.rollw.common.web.system.SystemResourceKind
 object DirectiveSnapshotResourceKind : SystemResourceKind {
 
     override fun getName(): String = "directive_snapshot"
+
+    override fun getAliases(): List<String> = emptyList()
 }

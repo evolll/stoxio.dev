@@ -7,4 +7,6 @@ import tech.rollw.common.web.system.SystemResourceKind
  */
 object PortfolioEventResourceKind : SystemResourceKind {
     override fun getName(): String = "portfolio_event"
+
+    override fun getAliases(): List<String> = emptyList()
 }

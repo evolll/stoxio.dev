@@ -68,7 +68,7 @@ class DirectiveBlockParser(
 
     private fun cardType(node: JsonNode): String? {
         val type = node.path("type")
-        if (!type.isTextual) {
+        if (!type.isString) {
             return null
         }
         val value = type.asString().trim()
