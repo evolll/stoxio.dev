@@ -12,9 +12,8 @@ import org.springframework.stereotype.Service
  * Refreshes the disclosed constituent holdings of watched funds into the fund_holding table.
  *
  * Delegates the per-fund two-disclosure collection (latest quarterly + latest interim/annual) to
- * [FundHoldingCollector], which is shared with the on-demand read path. Holdings change only on the
- * disclosure cadence and the scrape is comparatively expensive, so reads serve from storage and this
- * runs on a low cadence.
+ * [FundHoldingCollector]. Holdings change only on the disclosure cadence and the scrape is
+ * comparatively expensive, so reads serve from storage and this runs on a low cadence.
  *
  * Like the other market schedulers this is intentionally not @Transactional: it makes blocking
  * upstream calls and each reporting date is replaced in its own transaction, so the network work

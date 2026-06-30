@@ -14,7 +14,7 @@ import com.lamprism.stoxio.market.TradingCalendar
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.board.RankingDirection
-import com.lamprism.stoxio.market.profile.InstrumentProfileProvider
+import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.market.model.BoardDailyView
@@ -51,7 +51,7 @@ class MarketController(
     private val tradingCalendar: TradingCalendar,
     private val fundQuery: FundQuery,
     private val boardQuery: BoardQuery,
-    private val instrumentProfileProvider: InstrumentProfileProvider,
+    private val instrumentProfileResolver: InstrumentProfileResolver,
     private val clock: Clock,
 ) {
 
@@ -96,7 +96,7 @@ class MarketController(
         val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         val lookupDate = date ?: LocalDate.now(clock)
-        val profile = instrumentProfileProvider.findEffective(id, profileType, lookupDate)
+        val profile = instrumentProfileResolver.resolveEffective(id, profileType, lookupDate)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(InstrumentProfileView.from(profile))
     }

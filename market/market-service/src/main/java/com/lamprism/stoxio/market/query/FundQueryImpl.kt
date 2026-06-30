@@ -11,11 +11,9 @@ import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundClient
 import com.lamprism.stoxio.market.collector.fund.EastMoneyFundParser
 import com.lamprism.stoxio.market.collector.fund.FundNavSnapshot
-import com.lamprism.stoxio.market.fund.collect.FundHoldingCollector
 import com.lamprism.stoxio.market.fund.persistence.FundHoldingRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
@@ -23,9 +21,8 @@ import org.springframework.stereotype.Service
  *
  * Constituent holdings are served from the fund_holding table, which the scheduled collector keeps
  * current; holdings change only on the disclosure cadence and the scrape is comparatively expensive,
- * so a fund detail view reads storage instead of scraping. When storage has no disclosure for a fund
- * yet (it was never collected), holdings are collected once on demand (via the shared
- * [FundHoldingCollector]) and persisted so later reads are served from storage.
+ * so a fund detail view reads storage instead of scraping. Empty storage means the background
+ * collector has not populated the fund yet.
  *
  * Two disclosures are kept per fund (see [FundHoldingCollector]): the latest quarterly report (top
  * holdings, timely) and the latest interim/annual report (full holdings, lagging). The displayed
@@ -45,10 +42,7 @@ class FundQueryImpl(
     private val marketQuery: MarketQuery,
     private val instrumentRegistry: InstrumentRegistry,
     private val fundHoldingRepository: FundHoldingRepository,
-    private val fundHoldingCollector: FundHoldingCollector,
 ) : FundQuery {
-
-    private val log = LoggerFactory.getLogger(FundQueryImpl::class.java)
 
     override fun holdings(id: InstrumentId): List<FundHolding> {
         // Fill each disclosed constituent with its live quote and name on read. The stored disclosure
@@ -71,10 +65,9 @@ class FundQueryImpl(
     /**
      * The holdings shown on the fund detail page: the latest quarterly (timely top-holdings)
      * disclosure when available, else the latest interim/annual full disclosure. Served from storage,
-     * collecting once on demand when the fund has never been collected.
+     * so the read path never mutates fund_holding.
      */
     private fun displayedHoldings(id: InstrumentId): List<FundHolding> {
-        ensureCollected(id)
         storedAt(id, DisclosureLevel.QUARTERLY)
             .takeIf { it.isNotEmpty() }
             ?.let { return it }
@@ -92,19 +85,6 @@ class FundQueryImpl(
     private fun storedAt(id: InstrumentId, level: DisclosureLevel): List<FundHolding> {
         val reportDate = fundHoldingRepository.latestReportDate(id, level) ?: return emptyList()
         return fundHoldingRepository.findByFundAndReportDate(id, reportDate).map { it.toFundHolding() }
-    }
-
-    /**
-     * Collects the fund's disclosures once when storage has none yet, so a never-collected fund is
-     * still served (and then cached in storage) rather than returning empty until the next scheduled
-     * run.
-     */
-    private fun ensureCollected(id: InstrumentId) {
-        if (fundHoldingRepository.latestReportDate(id) != null) {
-            return
-        }
-        runCatching { fundHoldingCollector.collect(id) }
-            .onFailure { cause -> log.warn("On-demand holding collection failed for {}", id, cause) }
     }
 
     override fun valuation(id: InstrumentId): FundValuation? {

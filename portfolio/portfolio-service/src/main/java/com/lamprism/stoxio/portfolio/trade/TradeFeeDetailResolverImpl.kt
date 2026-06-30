@@ -3,7 +3,7 @@ package com.lamprism.stoxio.portfolio.trade
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.profile.InstrumentFeeScheduleProfile
-import com.lamprism.stoxio.market.profile.InstrumentProfileProvider
+import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import java.time.LocalDate
 import org.springframework.stereotype.Service
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class TradeFeeDetailResolverImpl(
-    private val instrumentProfileProvider: InstrumentProfileProvider,
+    private val instrumentProfileResolver: InstrumentProfileResolver,
     private val tradeFeeScheduleEstimator: TradeFeeScheduleEstimator,
 ) : TradeFeeDetailResolver {
     override fun resolve(
@@ -44,7 +44,7 @@ class TradeFeeDetailResolverImpl(
         tradeAmount: Money,
         totalFee: Money,
     ): List<FeeLine> {
-        val profile = instrumentProfileProvider.findEffective(
+        val profile = instrumentProfileResolver.resolveEffective(
             instrumentId,
             InstrumentProfileType.FEE_SCHEDULE,
             tradeDate,

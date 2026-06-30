@@ -21,6 +21,11 @@ class FundHoldingCollectorImpl(
     private val logger = LoggerFactory.getLogger(FundHoldingCollectorImpl::class.java)
 
     override fun collect(id: InstrumentId) {
+        if (fundHoldingRepository.latestReportDate(id) != null) {
+            // TODO: Move fund holding refresh to a dedicated background policy that compares reports
+            // before replacing rows.
+            return
+        }
         val holdings = LinkedHashMap<ReportHoldingKey, FundHolding>()
         for (source in holdingSources) {
             val rows = runCatching { source.collect(id) }
@@ -32,7 +37,8 @@ class FundHoldingCollectorImpl(
                 continue
             }
             for (row in rows) {
-                holdings.putIfAbsent(ReportHoldingKey(row.reportDate, row.instrumentId), row)
+                val key = reportHoldingKey(row) ?: continue
+                holdings.putIfAbsent(key, row.copy(instrumentId = key.instrumentId))
             }
         }
         if (holdings.isNotEmpty()) {
@@ -46,8 +52,14 @@ class FundHoldingCollectorImpl(
                 if (rows.isEmpty()) {
                     return@forEach
                 }
-                fundHoldingRepository.replaceReportDate(id, reportDate, rows)
+                fundHoldingRepository.refreshReportDate(id, reportDate, rows)
             }
+    }
+
+    private fun reportHoldingKey(row: FundHolding): ReportHoldingKey? {
+        val holdingId = runCatching { InstrumentId.parse(row.instrumentId) }.getOrNull()
+            ?: return null
+        return ReportHoldingKey(row.reportDate, holdingId.canonical)
     }
 
     private data class ReportHoldingKey(

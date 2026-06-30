@@ -1,0 +1,66 @@
+package com.lamprism.stoxio.market.profile
+
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.profile.collection.InstrumentProfileChangeDetector
+import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollectorRegistry
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+
+/**
+ * Repository-first profile resolver with on-demand collection for first reads.
+ *
+ * @author RollW
+ */
+@Service
+class InstrumentProfileResolverImpl(
+    private val instrumentProfileProvider: InstrumentProfileProvider,
+    private val collectorRegistry: InstrumentProfileCollectorRegistry,
+    private val changeDetector: InstrumentProfileChangeDetector,
+    private val clock: Clock,
+) : InstrumentProfileResolver {
+
+    private val logger = LoggerFactory.getLogger(InstrumentProfileResolverImpl::class.java)
+
+    override fun resolveEffective(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+        date: LocalDate,
+    ): InstrumentProfile? {
+        val stored = instrumentProfileProvider.findEffective(instrumentId, type, date)
+        if (stored != null) {
+            return stored
+        }
+        collect(instrumentId, type)
+        return instrumentProfileProvider.findEffective(instrumentId, type, date)
+    }
+
+    private fun collect(instrumentId: InstrumentId, type: InstrumentProfileType) {
+        val collectors = collectorRegistry.collectors(instrumentId, type)
+        if (collectors.isEmpty()) {
+            return
+        }
+        val collectedDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
+        for (collector in collectors) {
+            val candidate = runCatching {
+                collector.collect(instrumentId, type, collectedDate)
+            }.onFailure { cause ->
+                logger.info(
+                    "On-demand profile source {} skipped for {} {}: {}",
+                    collector.sourceName,
+                    type,
+                    instrumentId.canonical,
+                    cause.message,
+                )
+            }.getOrNull()
+            if (candidate == null) {
+                continue
+            }
+            changeDetector.saveIfChanged(instrumentId, candidate)
+            return
+        }
+    }
+}

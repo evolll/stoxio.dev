@@ -1,6 +1,6 @@
 # Trade Fee And Instrument Profile Handoff
 
-> Updated: 2026-07-01 (session 4 — implementation status)
+> Updated: 2026-07-01 (session 5 — frontend/profile availability/fund holding status)
 >
 > Scope: user-recorded trade fee facts, fee-aware portfolio calculation, and a conservative instrument profile model for collected trade constraints and fee schedules.
 >
@@ -21,12 +21,15 @@ Implementation progress:
   - Validation in `TradeProviderImpl`: positive fee amounts; for `INCLUDED` same-currency fees, sum ≤ abs(trade amount). Cross-currency fee sum check deferred.
   - Old JSON without `inclusion` deserializes as `EXCLUDED` via Jackson + kotlin-module default handling.
   - Compile + full test suite passes.
-- **Main product flow**: Complete (session 4).
+- **Main product flow**: Complete (session 5).
   - Trade fee domain, backend request handling, `totalFee` split, `FeeType.TOTAL` fallback, and frontend trade dialog fee input are implemented.
   - Fee-aware portfolio calculation is implemented through `TradeFeeView`; buy quantity derivation uses tradable notional and buy holding cost uses native trade amount.
   - `instrument_profile` storage, typed payload conversion, effective-date lookup, REST read surface, profile collection scheduling, change-detection upsert, and portfolio-service profile lookup are implemented.
+  - `InstrumentProfileResolver` now makes profile reads repository-first and collects on demand when no effective row exists; the market REST profile endpoint and trade fee splitting both use this resolver, so first page view / first trade can populate `instrument_profile`.
+  - Instrument detail frontend now shows trade constraints and fee schedule in the right column.
   - Profile collectors are implemented for EastMoney/Tiantian, Howbuy, Sina, and CNINFO PDF historical trade-constraint timelines.
   - Project compile validation: `cmd.exe /c gradlew.bat compileKotlin` passes.
+  - Frontend type validation: `cmd.exe /c pnpm --dir frontend exec vue-tsc -b` passes.
 - **Remaining scope**: Data-source coverage and cross-source validation only.
   - Danjuan fee-schedule cross-check is not connected.
   - THS trade-constraint and purchase-minimum cross-check is not connected.
@@ -41,6 +44,7 @@ Important current-state notes:
 - The `portfolio_event` write loop already has business-command entry points for cash adjustment, quantity adjustment, and manual correction. Fee handling should not create a generic event endpoint.
 - Holding rebuild now uses native trade amount for buy cost and fee-aware quantity derivation when quantity is omitted.
 - Daily P/L remains mark-to-market and does not consume trade fee lines as separate cash events.
+- Fund holding reads are storage-only. The query path no longer triggers holding collection; current collector calls also skip when any report date is already stored. A TODO remains to add a dedicated background refresh policy that compares reports before replacing rows.
 
 ## Final Decisions
 
@@ -591,9 +595,10 @@ Use this order to keep the work small and verifiable:
 5. Profile storage slice:
    - Add `instrument_profile` table and typed payload converter.
    - Add provider lookup by `instrumentId + profileType + date`.
+   - Add resolver lookup by `instrumentId + profileType + date` that collects on demand when no effective row exists.
    - Implement CNINFO PDF → TRADE_CONSTRAINTS profile pipeline.
    - Implement daily poll → change-detection upsert pipeline.
-   - **Status: COMPLETE (session 4).**
+   - **Status: COMPLETE (session 5).**
 6. Estimator slice:
    - Add fee prefill only after profile lookup and source tests exist.
    - Use FEE_SCHEDULE profile to split `totalFee` into per-type lines.

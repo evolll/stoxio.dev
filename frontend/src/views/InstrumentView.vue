@@ -12,6 +12,7 @@ import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
+import InstrumentProfilePanel from '@/components/InstrumentProfilePanel.vue'
 import TradeDialog from '@/components/TradeDialog.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import {Button} from '@/components/ui/button'
@@ -514,8 +515,11 @@ onMounted(load)
             </div>
           </div>
 
-          <!-- Right: News -->
-          <NewsList v-if="news.length" :items="news" />
+          <!-- Right: Profiles + News -->
+          <div class="space-y-6">
+            <InstrumentProfilePanel :instrument-id="instrumentId" />
+            <NewsList v-if="news.length" :items="news" />
+          </div>
         </div>
       </template>
     </main>
