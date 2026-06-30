@@ -20,13 +20,13 @@ class UserPreferenceController(
     private val userPreferenceProvider: UserPreferenceProvider,
 ) {
 
-    @GetMapping("/me/preferences")
+    @GetMapping("/user/preferences")
     fun preferences(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<Map<String, String>> {
         val prefs = userPreferenceProvider.getAll(user.userId)
         return HttpResponse.success(prefs)
     }
 
-    @PutMapping("/me/preferences")
+    @PutMapping("/user/preferences")
     fun updatePreferences(
         @RequestBody body: Map<String, String>,
         @AuthenticationPrincipal user: PrivilegedUser,

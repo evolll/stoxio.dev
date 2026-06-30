@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.history.AgentAdminQuery
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
@@ -43,25 +44,43 @@ class AdminConversationController(
         return HttpResponse.success(views)
     }
 
-    @GetMapping("/conversations/{id}/messages")
+    @GetMapping("/conversations/{conversationId}/messages")
     fun messages(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
     ): HttpResponse<List<ChatMessageView>> {
-        val messages = conversationHistory.listMessages(id)
-        return HttpResponse.success(messages.map { toView(it) })
+        val messages = conversationHistory.listMessages(conversationId)
+        val internalIds = messages
+            .filter { InternalContextBlocks.isContextSnapshot(it) }
+            .map { it.id }
+            .toSet()
+        return HttpResponse.success(
+            messages
+                .filterNot { it.id in internalIds }
+                .map { toView(it, internalIds) },
+        )
     }
 
-    private fun toView(message: ChatMessage): ChatMessageView = ChatMessageView(
+    private fun toView(message: ChatMessage, internalIds: Set<String>): ChatMessageView = ChatMessageView(
         id = message.id,
         conversationId = message.conversationId,
         role = message.role,
         content = visibleContent(message.content),
         createdAt = message.createdAt,
-        parentId = message.parentId,
+        parentId = visibleParentId(message.parentId, internalIds),
         activeChildId = message.activeChildId,
         onActivePath = message.onActivePath,
         usage = message.metadata,
     )
+
+    private fun visibleParentId(parentId: String?, internalIds: Set<String>): String? {
+        if (parentId == null) {
+            return null
+        }
+        if (parentId in internalIds) {
+            return null
+        }
+        return parentId
+    }
 
     private fun visibleContent(content: ChatMessageContent): ChatMessageContent =
         ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })

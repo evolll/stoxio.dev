@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ChevronDown, Loader2} from 'lucide-vue-next'
 import {portfolioApi} from '@/lib/services'
@@ -10,7 +10,9 @@ import {Input} from '@/components/ui/input'
 import {Dialog, DialogContent, DialogHeader, DialogTitle,} from '@/components/ui/dialog'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
 import DateTimePicker from '@/components/DateTimePicker.vue'
-import type {TradeView} from '@/lib/types'
+import type {FeeInclusion, TradeView} from '@/lib/types'
+
+type FeeStatement = 'UNKNOWN' | FeeInclusion
 
 const props = defineProps<{
   open: boolean
@@ -32,24 +34,54 @@ const prefs = usePrefsStore()
 
 const CURRENCY_OPTIONS = ['USD', 'CNY', 'HKD', 'EUR', 'JPY', 'GBP']
 
-const side = ref<'buy' | 'sell'>('buy')
-const amount = ref('')
-const tradedAt = ref('')
-const currency = ref('')
-const manualPrice = ref('')
-const showAdvanced = ref(false)
-const submitting = ref(false)
-const priceWarning = ref('')
+const side = shallowRef<'buy' | 'sell'>('buy')
+const amount = shallowRef('')
+const tradedAt = shallowRef('')
+const currency = shallowRef('')
+const manualPrice = shallowRef('')
+const totalFee = shallowRef('')
+const feeStatement = shallowRef<FeeStatement>('UNKNOWN')
+const showAdvanced = shallowRef(false)
+const submitting = shallowRef(false)
+const priceWarning = shallowRef('')
 
 const effectiveCurrency = computed(() => currency.value || props.currentCurrency || prefs.displayCurrency)
+const amountValue = computed(() => Number(amount.value))
+const totalFeeValue = computed(() => Number(totalFee.value))
+const hasTotalFee = computed(() => totalFee.value.trim().length > 0)
+const feeInclusion = computed<FeeInclusion | undefined>(() =>
+  feeStatement.value === 'UNKNOWN' ? undefined : feeStatement.value,
+)
+const hasRequiredFeeInclusion = computed(() => !hasTotalFee.value || feeInclusion.value != null)
+const validTotalFee = computed(() => {
+  if (!hasTotalFee.value) {
+    return true
+  }
+  if (!Number.isFinite(totalFeeValue.value) || totalFeeValue.value <= 0) {
+    return false
+  }
+  return side.value !== 'buy' || feeInclusion.value !== 'INCLUDED' || totalFeeValue.value < amountValue.value
+})
+const canSubmit = computed(() =>
+  Number.isFinite(amountValue.value)
+    && amountValue.value > 0
+    && hasRequiredFeeInclusion.value
+    && validTotalFee.value
+    && !submitting.value,
+)
 
 const estimatedShares = computed(() => {
-  const amt = Number(amount.value)
   const price = manualPrice.value ? Number(manualPrice.value) : props.currentPrice
-  if (!amt || !price || price <= 0) {
-      return null
+  if (!amountValue.value || !price || price <= 0) {
+    return null
   }
-  return amt / price
+  const tradableAmount = side.value === 'buy' && feeInclusion.value === 'INCLUDED'
+    ? amountValue.value - Math.max(totalFeeValue.value, 0)
+    : amountValue.value
+  if (tradableAmount <= 0) {
+    return null
+  }
+  return tradableAmount / price
 })
 
 watch(manualPrice, (val) => {
@@ -74,14 +106,18 @@ watch(manualPrice, (val) => {
 })
 
 async function submit() {
-  const amt = Number(amount.value)
-  if (!amt || amt <= 0 || submitting.value) {
-      return
+  if (!canSubmit.value) {
+    if (hasTotalFee.value && !hasRequiredFeeInclusion.value) {
+      priceWarning.value = t('trade.selectFeeInclusion')
+    } else if (hasTotalFee.value && !validTotalFee.value) {
+      priceWarning.value = t('trade.invalidFee')
+    }
+    return
   }
 
   if (side.value === 'sell' && props.maxSellQty != null) {
     const price = manualPrice.value ? Number(manualPrice.value) : props.currentPrice
-    if (price && amt / price > props.maxSellQty) {
+    if (price && Number.isFinite(price) && amountValue.value / price > props.maxSellQty) {
       priceWarning.value = t('trade.exceedsPosition')
       return
     }
@@ -90,12 +126,22 @@ async function submit() {
   submitting.value = true
   priceWarning.value = ''
   try {
-    const signedAmount = side.value === 'sell' ? -amt : amt
+    const fee = hasTotalFee.value
+      ? { amount: totalFeeValue.value, currency: effectiveCurrency.value }
+      : undefined
+    const signedAmount = side.value === 'sell' ? -amountValue.value : amountValue.value
     const trade = await portfolioApi.trade(props.instrumentId, {
       amount: signedAmount,
       tradedAt: tradedAtValue(),
       currency: effectiveCurrency.value,
       manualPrice: manualPrice.value ? Number(manualPrice.value) : undefined,
+      totalFee: fee,
+      feeDetail: feeInclusion.value
+        ? {
+          inclusion: feeInclusion.value,
+          lines: [],
+        }
+        : undefined,
     })
     resetForm()
     emit('update:open', false)
@@ -112,6 +158,8 @@ function resetForm() {
   tradedAt.value = ''
   currency.value = ''
   manualPrice.value = ''
+  totalFee.value = ''
+  feeStatement.value = 'UNKNOWN'
   showAdvanced.value = false
   priceWarning.value = ''
 }
@@ -215,6 +263,25 @@ watch(() => props.open, (open) => {
             <Input v-model="manualPrice" type="number" :placeholder="t('trade.manualPricePlaceholder')" min="0" step="any" />
             <p class="mt-1 text-xs text-muted-foreground">{{ t('trade.manualPriceHint') }}</p>
           </div>
+          <div class="grid grid-cols-[minmax(0,1fr)_9rem] gap-2">
+            <div>
+              <label class="mb-1.5 block text-xs font-medium">{{ t('trade.totalFee') }}</label>
+              <Input v-model="totalFee" type="number" :placeholder="t('trade.totalFeePlaceholder')" min="0" step="any" />
+            </div>
+            <div>
+              <label class="mb-1.5 block text-xs font-medium">{{ t('trade.feeInclusion') }}</label>
+              <Select v-model="feeStatement">
+                <SelectTrigger class="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UNKNOWN">{{ t('trade.feeUnknown') }}</SelectItem>
+                  <SelectItem value="EXCLUDED">{{ t('trade.feeExcluded') }}</SelectItem>
+                  <SelectItem value="INCLUDED">{{ t('trade.feeIncluded') }}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
 
         <!-- Warning -->
@@ -223,7 +290,7 @@ watch(() => props.open, (open) => {
         </p>
 
         <!-- Submit -->
-        <Button class="w-full" :disabled="submitting || !amount || Number(amount) <= 0" @click="submit">
+        <Button class="w-full" :disabled="!canSubmit" @click="submit">
           <Loader2 v-if="submitting" class="size-4 animate-spin" />
           <span v-else>
             {{ side === 'buy' ? t('trade.confirmBuy') : t('trade.confirmSell') }}

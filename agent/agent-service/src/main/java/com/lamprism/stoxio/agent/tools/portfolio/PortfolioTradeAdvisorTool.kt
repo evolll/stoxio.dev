@@ -30,8 +30,13 @@ class PortfolioTradeAdvisorTool(
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
 
-    @Tool("Record an investment entry for the current user. Positive amount = buy, negative = sell. The system resolves the unit price and computes the share count.")
-    fun trade(
+    @Tool(
+        name = "portfolio_record_trade",
+        value = [
+            "Record an investment entry for the current user. Positive amount means buy, negative amount means sell. The system resolves the unit price and computes the share count.",
+        ],
+    )
+    fun recordTrade(
         @ToolMemoryId conversationId: String,
         @P(
             name = "instrumentId",
@@ -47,7 +52,7 @@ class PortfolioTradeAdvisorTool(
         ) currency: String?,
         @P(
             name = "tradedAt",
-            description = "Investment record time in yyyy-MM-dd format, optionally with time HH:mm:ss"
+            description = "Exact trade time in yyyy-MM-dd HH:mm:ss or ISO offset date-time format. Date-only values are rejected.",
         ) tradedAt: String,
     ): ToolCallResult<TradeResult> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
@@ -58,9 +63,9 @@ class PortfolioTradeAdvisorTool(
         val id = runCatching { InstrumentId.parse(instrumentId) }.getOrElse {
             return ToolCallResult.fail("Invalid instrument id '$instrumentId'.")
         }
-        val instant = ToolArguments.requireInstant(tradedAt)
+        val instant = ToolArguments.requireTradeDateTime(tradedAt, id)
             ?: return ToolCallResult.fail(
-                "Invalid tradedAt '$tradedAt'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.",
+                "Invalid tradedAt '$tradedAt'. Expected ${ToolArguments.tradeDateTimeFormat()} or an ISO offset date-time. Ask the user for the exact trade time before recording.",
             )
 
         return try {
@@ -86,7 +91,12 @@ class PortfolioTradeAdvisorTool(
         }
     }
 
-    @Tool("List the current user's investment records with optional filters for instrument id, direction, status, time range, and result limit.")
+    @Tool(
+        name = "portfolio_list_trades",
+        value = [
+            "List the current user's investment records with optional filters for instrument id, direction, status, time range, and result limit.",
+        ],
+    )
     fun listTrades(
         @ToolMemoryId conversationId: String,
         @P(

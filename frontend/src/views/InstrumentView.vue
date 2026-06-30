@@ -151,11 +151,11 @@ async function loadPosition(token: number) {
 
 async function refreshPosition(token = loadToken) {
   try {
-    const result = await portfolioApi.positions()
+    const result = await portfolioApi.position(props.instrumentId)
     if (token !== loadToken) {
       return
     }
-    position.value = result?.find((p) => p.instrumentId === props.instrumentId) ?? null
+    position.value = result ?? null
   } catch {
     if (token === loadToken) {
       position.value = null

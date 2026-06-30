@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.collector.cash
 
+import com.lamprism.stoxio.market.CashInstrument
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentDiscovery
@@ -49,14 +50,14 @@ class CashInstrumentDiscovery : InstrumentDiscovery {
 
     companion object {
         private val CASH_INSTRUMENTS = Region.entries
-            .filter { CashMarketCollector.supports(InstrumentType.CURRENCY, it) }
+            .filter { CashInstrument.supports(InstrumentType.CURRENCY, it) }
             .map { cash(it) }
 
         private fun cash(region: Region): Instrument {
             val currency = InstrumentCurrency.of(InstrumentType.CURRENCY, region)
             return Instrument(
                 code = currency,
-                name = "$currency cash",
+                name = currency,
                 type = InstrumentType.CURRENCY,
                 region = region,
             )

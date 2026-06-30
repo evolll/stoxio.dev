@@ -32,6 +32,12 @@ interface MarketQuery {
     fun latestQuote(id: InstrumentId): Quote?
 
     /**
+     * Returns the latest available quotes for [ids], keyed by each canonical instrument id. Missing
+     * or unavailable quotes are omitted from the result.
+     */
+    fun latestQuotes(ids: List<InstrumentId>): Map<String, Quote>
+
+    /**
      * Returns the display name of [id] from the instrument record, or null when the instrument is
      * unknown. Quotes no longer carry a name, so callers that need one (views, portfolio positions)
      * resolve it here.

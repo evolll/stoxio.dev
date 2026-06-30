@@ -4,16 +4,18 @@ import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.FundQuery
-import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.TradingCalendar
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.board.RankingDirection
+import com.lamprism.stoxio.market.profile.InstrumentProfileProvider
+import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.market.model.BoardDailyView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardMemberView
@@ -23,15 +25,15 @@ import com.lamprism.stoxio.server.web.controller.market.model.CandleView
 import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
 import com.lamprism.stoxio.server.web.controller.market.model.FundHoldingView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import com.lamprism.stoxio.server.web.controller.market.model.QuoteView
 import com.lamprism.stoxio.server.web.controller.market.model.TradingDayView
+import java.time.Clock
 import java.time.LocalDate
-import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import tech.rollw.common.web.CommonErrorCode
 
@@ -49,11 +51,31 @@ class MarketController(
     private val tradingCalendar: TradingCalendar,
     private val fundQuery: FundQuery,
     private val boardQuery: BoardQuery,
+    private val instrumentProfileProvider: InstrumentProfileProvider,
+    private val clock: Clock,
 ) {
 
     // -- Quote & Candle endpoints --
 
-    @GetMapping("/market/quote/{instrumentId}")
+    /**
+     * Returns latest quote sub-resources for the requested instruments.
+     */
+    @GetMapping("/instruments/quotes")
+    fun quotes(
+        @RequestParam instrumentIds: List<String>,
+        @RequestParam(required = false) currency: String?,
+    ): HttpResponse<List<QuoteView>> {
+        val ids = resolveInstrumentIds(instrumentIds, QUOTES_MAX_INSTRUMENTS)
+        val quotes = marketQuery.latestQuotes(ids)
+        return HttpResponse.success(
+            ids.mapNotNull { id ->
+                val quote = quotes[id.canonical] ?: return@mapNotNull null
+                QuoteView.from(convertQuote(id, quote, currency))
+            },
+        )
+    }
+
+    @GetMapping("/instruments/{instrumentId}/quote")
     fun quote(
         @PathVariable instrumentId: String,
         @RequestParam(required = false) currency: String?,
@@ -62,16 +84,21 @@ class MarketController(
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         val quote = marketQuery.latestQuote(id)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        if (currency == null || id.type == InstrumentType.INDEX || quote.last.currency == currency) {
-            return HttpResponse.success(QuoteView.from(quote))
-        }
-        val converted = quote.copy(
-            last = exchangeRateProvider.convert(quote.last, currency),
-            open = quote.open?.let { exchangeRateProvider.convert(it, currency) },
-            high = quote.high?.let { exchangeRateProvider.convert(it, currency) },
-            low = quote.low?.let { exchangeRateProvider.convert(it, currency) },
-        )
-        return HttpResponse.success(QuoteView.from(converted))
+        return HttpResponse.success(QuoteView.from(convertQuote(id, quote, currency)))
+    }
+
+    @GetMapping("/instruments/{instrumentId}/profiles/{profileType}")
+    fun profile(
+        @PathVariable instrumentId: String,
+        @PathVariable profileType: InstrumentProfileType,
+        @RequestParam(required = false) date: LocalDate?,
+    ): HttpResponse<InstrumentProfileView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        val lookupDate = date ?: LocalDate.now(clock)
+        val profile = instrumentProfileProvider.findEffective(id, profileType, lookupDate)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        return HttpResponse.success(InstrumentProfileView.from(profile))
     }
 
     /**
@@ -79,7 +106,7 @@ class MarketController(
      * [limit] daily bars (the cached path). When [period] or a [start]/[end] range is given, returns
      * the bars for that period and range, backing the interactive chart's selectors.
      */
-    @GetMapping("/market/candles/{instrumentId}")
+    @GetMapping("/instruments/{instrumentId}/candles")
     fun candles(
         @PathVariable instrumentId: String,
         @RequestParam(defaultValue = "30") limit: Int,
@@ -99,11 +126,33 @@ class MarketController(
     }
 
     /**
+     * Returns candle sub-resources for the requested instruments using one shared query window.
+     */
+    @GetMapping("/instruments/candles")
+    fun candles(
+        @RequestParam instrumentIds: List<String>,
+        @RequestParam(defaultValue = "30") limit: Int,
+        @RequestParam(required = false) period: CandlePeriod?,
+        @RequestParam(required = false) start: LocalDate?,
+        @RequestParam(required = false) end: LocalDate?,
+    ): HttpResponse<List<InstrumentCandlesView>> {
+        val ids = resolveInstrumentIds(instrumentIds, CANDLES_MAX_INSTRUMENTS)
+        return HttpResponse.success(
+            ids.map { id ->
+                InstrumentCandlesView(
+                    instrumentId = id.canonical,
+                    candles = candlesOf(id, limit, period, start, end).map { CandleView.from(it) },
+                )
+            },
+        )
+    }
+
+    /**
      * Returns the most recent [limit] daily changes for the instrument, oldest first, backing the
      * calendar heatmap. Each entry carries the day's close and its percent change versus the prior
      * trading day. Optional [period] aggregates daily data into week/month/year buckets.
      */
-    @GetMapping("/market/calendar/{instrumentId}")
+    @GetMapping("/instruments/{instrumentId}/calendar")
     fun calendar(
         @PathVariable instrumentId: String,
         @RequestParam(defaultValue = "120") limit: Int,
@@ -129,7 +178,7 @@ class MarketController(
      * latest session on or before it. Backs the non-trading-day banner that tells the user a screen is
      * showing the previous session's data.
      */
-    @GetMapping("/market/trading-day")
+    @GetMapping("/trading-day")
     fun tradingDay(
         @RequestParam region: Region,
         @RequestParam(required = false) date: LocalDate?,
@@ -148,24 +197,24 @@ class MarketController(
 
     /**
      * Returns a fund's most recently disclosed constituent holdings, ordered by weight descending.
-     * [id] is the fund's canonical instrument id ("FUND.161725" / "ETF.510300").
+     * [instrumentId] is the fund's canonical instrument id ("FUND.161725" / "ETF.510300").
      */
-    @GetMapping("/market/fund/{id}/holdings")
-    fun fundHoldings(@PathVariable id: String): HttpResponse<List<FundHoldingView>> {
-        val instrumentId = marketQuery.resolveInstrument(id)
+    @GetMapping("/instruments/{instrumentId}/holdings")
+    fun fundHoldings(@PathVariable instrumentId: String): HttpResponse<List<FundHoldingView>> {
+        val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.success(emptyList())
-        return HttpResponse.success(fundQuery.holdings(instrumentId).map { FundHoldingView.from(it) })
+        return HttpResponse.success(fundQuery.holdings(id).map { FundHoldingView.from(it) })
     }
 
     /**
      * Returns a fund's valuation: the official NAV and EastMoney estimate alongside a self-computed
-     * constituent-weighted estimate. [id] is the fund's canonical instrument id.
+     * constituent-weighted estimate. [instrumentId] is the fund's canonical instrument id.
      */
-    @GetMapping("/market/fund/{id}/valuation")
-    fun fundValuation(@PathVariable id: String): HttpResponse<FundValuationView> {
-        val instrumentId = marketQuery.resolveInstrument(id)
+    @GetMapping("/instruments/{instrumentId}/valuation")
+    fun fundValuation(@PathVariable instrumentId: String): HttpResponse<FundValuationView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val valuation = fundQuery.valuation(instrumentId)
+        val valuation = fundQuery.valuation(id)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(FundValuationView.from(valuation))
     }
@@ -173,20 +222,20 @@ class MarketController(
     // -- Board classification --
 
     /**
-     * Returns the classification boards the instrument with canonical [id] belongs to. Ids returned
-     * are self-owned; upstream board codes are not exposed.
+     * Returns the classification boards the instrument with canonical [instrumentId] belongs to. Ids
+     * returned are self-owned; upstream board codes are not exposed.
      */
-    @GetMapping("/market/instruments/{id}/boards")
-    fun instrumentBoards(@PathVariable id: String): HttpResponse<List<BoardView>> {
-        val instrumentId = marketQuery.resolveInstrument(id)
+    @GetMapping("/instruments/{instrumentId}/boards")
+    fun instrumentBoards(@PathVariable instrumentId: String): HttpResponse<List<BoardView>> {
+        val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.success(emptyList())
-        return HttpResponse.success(boardQuery.boardsOf(instrumentId).map { BoardView.from(it) })
+        return HttpResponse.success(boardQuery.boardsOf(id).map { BoardView.from(it) })
     }
 
     /**
      * Returns up to [limit] most recent stored daily points for a board, oldest first.
      */
-    @GetMapping("/market/boards/{boardId}/daily")
+    @GetMapping("/boards/{boardId}/daily")
     fun boardDaily(
         @PathVariable boardId: String,
         @RequestParam(defaultValue = "120") limit: Int,
@@ -196,7 +245,7 @@ class MarketController(
     /**
      * Returns the stocks that belong to a board, each enriched with its latest quote when available.
      */
-    @GetMapping("/market/boards/{boardId}/members")
+    @GetMapping("/boards/{boardId}/members")
     fun boardMembers(@PathVariable boardId: String): HttpResponse<List<BoardMemberView>> {
         val members = boardQuery.membersOf(boardId).map { id ->
             val quote = runCatching { marketQuery.latestQuote(id) }.getOrNull()
@@ -209,7 +258,7 @@ class MarketController(
      * Returns the top [limit] boards by their latest stored day change. [direction] picks gainers
      * ("up", the default) or losers ("down"); an unrecognized value falls back to gainers.
      */
-    @GetMapping("/market/boards/ranking")
+    @GetMapping("/boards/ranking")
     fun boardRanking(
         @RequestParam(defaultValue = "10") limit: Int,
         @RequestParam(defaultValue = "up") direction: String,
@@ -229,7 +278,7 @@ class MarketController(
      * size to load more; an empty or short page means the end. Results are landed into the catalog
      * (unwatched) so later searches and id resolution can be served from storage and work offline.
      */
-    @GetMapping("/market/instruments/search")
+    @GetMapping("/instruments/search")
     fun searchInstruments(
         @RequestParam keyword: String,
         @RequestParam(required = false) type: InstrumentType?,
@@ -244,49 +293,61 @@ class MarketController(
         return HttpResponse.success(results.map { InstrumentView.from(it) })
     }
 
-    // -- Watchlist management --
-
     /**
      * Returns the stored metadata for a single instrument (id, code, name, type, currency). Quotes no
      * longer carry a name, so the instrument detail view resolves the name and other metadata here.
      */
-    @GetMapping("/market/instruments/{id}")
-    fun instrument(@PathVariable id: String): HttpResponse<InstrumentView> {
-        val instrumentId = marketQuery.resolveInstrument(id)
+    @GetMapping("/instruments/{instrumentId}")
+    fun instrument(@PathVariable instrumentId: String): HttpResponse<InstrumentView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val instrument = instrumentRegistry.register(instrumentId)
+        val instrument = instrumentRegistry.register(id)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(InstrumentView.from(instrument))
     }
 
-    /**
-     * Returns all instruments the user has added to the watchlist.
-     */
-    @GetMapping("/market/instruments")
-    fun listWatchedInstruments(): HttpResponse<List<InstrumentView>> =
-        HttpResponse.success(watchlistService.listAll().map { InstrumentView.from(it) })
-
-    /**
-     * Adds an instrument to the watchlist. The scheduler will collect data for it.
-     */
-    @PostMapping("/market/instruments")
-    fun addInstrument(@RequestBody instrument: Instrument): HttpResponse<InstrumentView> {
-        val saved = watchlistService.add(instrument)
-        return HttpResponse.success(InstrumentView.from(saved))
-    }
-
-    /**
-     * Removes an instrument from the watchlist.
-     */
-    @DeleteMapping("/market/instruments/{instrumentId}")
-    fun removeInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
-        val id = runCatching { InstrumentId.parse(instrumentId) }.getOrNull()
-            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        watchlistService.remove(id)
-        return HttpResponse.success(null)
-    }
-
     private companion object {
         private const val INSTRUMENT_SEARCH_MAX_LIMIT = 100
+        private const val QUOTES_MAX_INSTRUMENTS = 100
+        private const val CANDLES_MAX_INSTRUMENTS = 30
+    }
+
+    private fun resolveInstrumentIds(rawIds: List<String>, maxSize: Int) =
+        rawIds.asSequence()
+            .flatMap { it.split(",") }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(maxSize)
+            .mapNotNull { marketQuery.resolveInstrument(it) }
+            .distinctBy { it.canonical }
+            .toList()
+
+    private fun convertQuote(
+        id: InstrumentId,
+        quote: Quote,
+        currency: String?,
+    ): Quote {
+        if (currency == null || id.type == InstrumentType.INDEX || quote.last.currency == currency) {
+            return quote
+        }
+        return quote.copy(
+            last = exchangeRateProvider.convert(quote.last, currency),
+            open = quote.open?.let { exchangeRateProvider.convert(it, currency) },
+            high = quote.high?.let { exchangeRateProvider.convert(it, currency) },
+            low = quote.low?.let { exchangeRateProvider.convert(it, currency) },
+        )
+    }
+
+    private fun candlesOf(
+        id: InstrumentId,
+        limit: Int,
+        period: CandlePeriod?,
+        start: LocalDate?,
+        end: LocalDate?,
+    ) = if (period == null && start == null && end == null) {
+        marketQuery.dailyCandles(id, limit)
+    } else {
+        marketQuery.candles(id, period ?: CandlePeriod.DAILY, start, end)
     }
 }

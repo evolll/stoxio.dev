@@ -30,9 +30,43 @@ import tech.rollw.common.web.page.Page
 abstract class CommonRepository<T : DataEntity<ID>, ID>(
     protected val commonDao: CommonDao<T, ID>
 ) : CommonDao<T, ID> by commonDao {
+
+    override fun <S : T> save(entity: S): S {
+        if (!shouldPersist(entity)) {
+            return entity
+        }
+        return commonDao.save(entity)
+    }
+
+    override fun <S : T> saveAll(entities: Iterable<S>): MutableList<S> {
+        val persistentEntities = entities.filter { shouldPersist(it) }
+        if (persistentEntities.isEmpty()) {
+            return mutableListOf()
+        }
+        return commonDao.saveAll(persistentEntities)
+    }
+
+    override fun <S : T> saveAndFlush(entity: S): S {
+        if (!shouldPersist(entity)) {
+            return entity
+        }
+        return commonDao.saveAndFlush(entity)
+    }
+
+    override fun <S : T> saveAllAndFlush(entities: Iterable<S>): MutableList<S> {
+        val persistentEntities = entities.filter { shouldPersist(it) }
+        if (persistentEntities.isEmpty()) {
+            return mutableListOf()
+        }
+        return commonDao.saveAllAndFlush(persistentEntities)
+    }
+
     fun findAll(
         pageable: Pageable,
         spec: Specification<T>
     ): Page<T> = findAll(spec, pageable).toPage()
 
+    protected open fun shouldPersist(entity: T): Boolean {
+        return true
+    }
 }

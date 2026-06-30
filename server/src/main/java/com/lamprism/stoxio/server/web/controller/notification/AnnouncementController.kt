@@ -26,7 +26,7 @@ import com.lamprism.stoxio.server.web.controller.notification.model.UserAnnounce
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 
 /**
  * User-facing announcement endpoints: the active banner set shown at the top of the app, the
@@ -74,19 +74,19 @@ class AnnouncementController(
     /**
      * Marks a single announcement read by the caller.
      */
-    @PostMapping("/announcements/{id}/read")
+    @PutMapping("/announcements/{announcementId}/read")
     fun markRead(
-        @PathVariable id: String,
+        @PathVariable announcementId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        announcementProvider.markRead(user.userId, id)
+        announcementProvider.markRead(user.userId, announcementId)
         return HttpResponse.success(null)
     }
 
     /**
      * Marks every published announcement read by the caller.
      */
-    @PostMapping("/announcements/read-all")
+    @PutMapping("/announcements/read")
     fun markAllRead(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {

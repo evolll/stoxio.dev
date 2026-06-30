@@ -2,10 +2,10 @@ import {apiGet, apiPut} from '../api'
 import type {ChangePasswordRequest, UpdateEmailRequest, UserPreferences, UserVo,} from '../types'
 
 export const userApi = {
-  me: () => apiGet<UserVo>('/me'),
-  changePassword: (body: ChangePasswordRequest) => apiPut<void>('/me/password', body),
-  updateEmail: (body: UpdateEmailRequest) => apiPut<UserVo>('/me/email', body),
-  getPreferences: () => apiGet<UserPreferences>('/me/preferences'),
+  me: () => apiGet<UserVo>('/user'),
+  changePassword: (body: ChangePasswordRequest) => apiPut<void>('/user/password', body),
+  updateEmail: (body: UpdateEmailRequest) => apiPut<UserVo>('/user/email', body),
+  getPreferences: () => apiGet<UserPreferences>('/user/preferences'),
   updatePreferences: (prefs: UserPreferences) =>
-    apiPut<UserPreferences>('/me/preferences', prefs),
+    apiPut<UserPreferences>('/user/preferences', prefs),
 }

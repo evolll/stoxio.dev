@@ -48,8 +48,11 @@ class CandleRepository(
         period: CandlePeriod,
         limit: Int,
         adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
-    ): List<CandleEntity> =
-        findAll(
+    ): List<CandleEntity> {
+        if (!shouldPersist(code, period)) {
+            return emptyList()
+        }
+        return findAll(
             { root, _, cb ->
                 cb.and(
                     cb.equal(root.get(CandleEntity_.code), code),
@@ -59,6 +62,7 @@ class CandleRepository(
             },
             PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, CandleEntity_.BAR_AT)),
         ).content.reversed()
+    }
 
     /**
      * Returns the bar for [code] on [date], or null if none is stored.
@@ -67,8 +71,11 @@ class CandleRepository(
         code: InstrumentId,
         date: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
-    ): CandleEntity? =
-        findOne { root, _, cb ->
+    ): CandleEntity? {
+        if (!shouldPersist(code, CandlePeriod.DAILY)) {
+            return null
+        }
+        return findOne { root, _, cb ->
             cb.and(
                 cb.equal(root.get(CandleEntity_.code), code),
                 cb.equal(root.get(CandleEntity_.period), CandlePeriod.DAILY),
@@ -76,6 +83,7 @@ class CandleRepository(
                 cb.equal(root.get(CandleEntity_.adjustmentBasis), adjustmentBasis),
             )
         }.orElse(null)
+    }
 
     fun findByCodeAndDateRange(
         code: InstrumentId,
@@ -96,8 +104,11 @@ class CandleRepository(
         start: LocalDate,
         end: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
-    ): List<CandleEntity> =
-        findAll(
+    ): List<CandleEntity> {
+        if (!shouldPersist(code, period)) {
+            return emptyList()
+        }
+        return findAll(
             { root, _, cb ->
                 cb.and(
                     cb.equal(root.get(CandleEntity_.code), code),
@@ -109,6 +120,7 @@ class CandleRepository(
             },
             Sort.by(Sort.Direction.ASC, CandleEntity_.BAR_AT),
         )
+    }
 
     /**
      * Whether a bar for [code] on [date] is already stored, used to guard against duplicate inserts.
@@ -117,8 +129,11 @@ class CandleRepository(
         code: InstrumentId,
         date: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis,
-    ): Boolean =
-        count { root, _, cb ->
+    ): Boolean {
+        if (!shouldPersist(code, CandlePeriod.DAILY)) {
+            return false
+        }
+        return count { root, _, cb ->
             cb.and(
                 cb.equal(root.get(CandleEntity_.code), code),
                 cb.equal(root.get(CandleEntity_.period), CandlePeriod.DAILY),
@@ -126,8 +141,12 @@ class CandleRepository(
                 cb.equal(root.get(CandleEntity_.adjustmentBasis), adjustmentBasis),
             )
         } > 0
+    }
 
     fun existsBySeriesKey(entity: CandleEntity): Boolean {
+        if (!shouldPersist(entity)) {
+            return false
+        }
         return count { root, _, cb ->
             cb.and(
                 cb.equal(root.get(CandleEntity_.code), entity.code),
@@ -157,10 +176,21 @@ class CandleRepository(
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun saveCandle(entity: CandleEntity): CandleEntity? {
+        if (!shouldPersist(entity)) {
+            return null
+        }
         if (existsBySeriesKey(entity)) {
             return null
         }
         return saveAndFlush(entity)
+    }
+
+    override fun shouldPersist(entity: CandleEntity): Boolean {
+        return shouldPersist(entity.code, entity.period)
+    }
+
+    private fun shouldPersist(code: InstrumentId, period: CandlePeriod): Boolean {
+        return MarketDataStoragePolicy.shouldPersist(code) && CandleStoragePolicy.shouldPersist(period)
     }
 
     private fun startOfDay(date: LocalDate): OffsetDateTime {

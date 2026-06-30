@@ -112,9 +112,9 @@ async function load() {
   const limit = periodToLimit(props.period)
   const ids = props.instrumentIds.slice(0, PALETTE.length)
   try {
-    const all = await Promise.all(
-      ids.map((id) => marketApi.candles(id, limit).catch(() => [] as Candle[])),
-    )
+    const results = await marketApi.candlesForInstruments(ids, limit).catch(() => [])
+    const candleMap = new Map(results.map((entry) => [entry.instrumentId, entry.candles]))
+    const all = ids.map((id) => candleMap.get(id) ?? [])
     buildChart(ids, all)
   } catch {
     legend.value = []

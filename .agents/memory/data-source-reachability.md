@@ -78,7 +78,7 @@ metadata:
 - Self NAV estimate: `FundQueryImpl` = official gsz/dwjz (`EastMoneyFundParser.parseNav`) + constituent-weighted
   estimate (sum weight*changePercent of disclosed holdings applied to dwjz). If `fundgz` is empty, valuation falls
   back to F10 daily NAV before computing any self estimate. Both surfaced in `FundValuation`.
-  REST `GET /market/fund/{code}/holdings` + `/valuation`. Holdings cached 12h.
+  REST `GET /instruments/{instrumentId}/holdings` + `/valuation`. Holdings cached 12h.
 - EastMoney fund quote fallback behavior: an empty `fundgz` response no longer persists a zero quote;
   `EastMoneyFundCollector` throws `ERROR_SOURCE_UNAVAILABLE` on `last=0`, allowing later FUND collectors to try.
 - Tonghuashun fund NAV (`collector/fund/ths/`, @Order 50): low-priority FUND quote fallback.
@@ -185,7 +185,8 @@ metadata:
 - Yahoo news RSS (`feeds.finance.yahoo.com/rss/2.0/headline?s=`): `YahooNewsCollector`, keyless, STOCK only
   (per-ticker feed). `<description>` is kept as a candidate snippet; final body extraction is handled by the shared news pipeline.
 - All overseas news collectors gated by `market.source.overseas.enabled`. `NewsAggregator` auto-merges them
-  by URL with the domestic sources; agent's stockNews/categoryNews/searchNews get overseas coverage for free.
+  by URL with the domestic sources; agent news tools `news_list_by_instrument`,
+  `news_list_by_category`, and `news_search` get overseas coverage for free.
 
 **Deliberately skipped (paid / not worth it):**
 - Bloomberg Terminal/API, Twitter-X API: paid. Bloomberg/Reuters public reporting covered via Google News RSS.

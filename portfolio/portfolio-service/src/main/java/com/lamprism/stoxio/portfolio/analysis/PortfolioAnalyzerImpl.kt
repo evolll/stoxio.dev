@@ -41,6 +41,14 @@ class PortfolioAnalyzerImpl(
             .mapNotNull { (canonical, snapshots) -> positionOf(canonical, snapshots, target) }
     }
 
+    override fun position(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition? {
+        val snapshots = holdingBook.activeSnapshots(userId, instrumentId)
+        if (snapshots.isEmpty()) {
+            return null
+        }
+        return positionOf(instrumentId.canonical, snapshots, displayCurrency.uppercase())
+    }
+
     private fun positionOf(canonical: String, snapshots: List<HoldingSnapshot>, target: String): PortfolioPosition? {
         val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return null
         val quantity = snapshots.sumOf { it.quantity }

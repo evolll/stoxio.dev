@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.analysis
 
+import com.lamprism.stoxio.market.InstrumentId
 import java.time.LocalDate
 
 /**
@@ -22,6 +23,11 @@ interface PortfolioAnalyzer {
      * money fields are placeholders and should not be displayed as live prices.
      */
     fun positions(userId: Long, displayCurrency: String): List<PortfolioPosition>
+
+    /**
+     * Returns one position for [instrumentId], or null when the user has no active holding for it.
+     */
+    fun position(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition?
 
     /**
      * Returns a rolled-up summary of [userId]'s portfolio in [displayCurrency]. Only positions with

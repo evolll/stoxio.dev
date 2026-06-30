@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.holding
 
+import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.CorrectionPayload
@@ -78,11 +79,19 @@ class HoldingSnapshotRefresherImpl(
             return
         }
         val currentCost = snapshot.quantity.multiply(snapshot.costPrice)
-        val addedCost = quantity.multiply(price.amount)
+        val holdingCost = nativeHoldingCostOf(trade, quantity, price)
         val nextQuantity = snapshot.quantity.add(quantity)
         snapshot.quantity = nextQuantity
-        snapshot.costPrice = currentCost.add(addedCost).divide(nextQuantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
-        snapshot.currency = price.currency
+        snapshot.costPrice = currentCost.add(holdingCost.amount).divide(nextQuantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
+        snapshot.currency = holdingCost.currency
+    }
+
+    private fun nativeHoldingCostOf(trade: Trade, quantity: BigDecimal, price: Money): Money {
+        val fxRate = trade.fxRate
+        if (fxRate != null) {
+            return Money.of(trade.amount.amount.abs().multiply(fxRate), price.currency)
+        }
+        return Money.of(quantity.multiply(price.amount), price.currency)
     }
 
     private fun applyPortfolioEvent(snapshot: Snapshot, payload: PortfolioEventPayload) {

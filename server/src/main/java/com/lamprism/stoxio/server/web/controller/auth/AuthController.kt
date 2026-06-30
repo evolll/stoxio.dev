@@ -49,7 +49,7 @@ class AuthController(
      * identity. The login provider handles password verification, Spring Security authentication,
      * and security context setup.
      */
-    @PostMapping("/user/login")
+    @PostMapping("/auth/login")
     fun login(@Valid @RequestBody request: LoginRequest): HttpResponse<AuthView> {
         val signature = loginProvider.login(
             request.username,
@@ -75,7 +75,7 @@ class AuthController(
      * the user. The account starts disabled and is activated through the email link; the first user is
      * promoted and enabled by the interceptor chain.
      */
-    @PostMapping("/user/register")
+    @PostMapping("/auth/register")
     fun register(@Valid @RequestBody request: RegisterRequest): HttpResponse<UserView> {
         val attributedUser = registerProvider.register(
             SimpleRegistration(
@@ -94,7 +94,7 @@ class AuthController(
      * Activates an account from the token carried by the activation email link, marking the user
      * enabled.
      */
-    @PostMapping("/user/register/activation")
+    @PostMapping("/auth/register/activation")
     fun activate(@Valid @RequestBody request: ActivationRequest): HttpResponse<Void> {
         registerProvider.verifyRegisterToken(request.token)
         return HttpResponse.success(null)
@@ -103,7 +103,7 @@ class AuthController(
     /**
      * Resends a fresh verification email to the account with the given address.
      */
-    @PostMapping("/user/register/verification")
+    @PostMapping("/auth/register/verification")
     fun resendVerification(@Valid @RequestBody request: VerificationRequest): HttpResponse<Void> {
         val user = userProvider.getUserByEmail(request.email)
         registerProvider.resendRegisterToken(user)
@@ -114,7 +114,7 @@ class AuthController(
      * Returns the registration policy so the frontend can decide whether to show the register entry,
      * require an invitation code, and whether email activation applies.
      */
-    @GetMapping("/user/register/policy")
+    @GetMapping("/auth/register/policy")
     fun policy(): HttpResponse<RegisterPolicyView> {
         val view = RegisterPolicyView(
             registrationEnabled = configReader.get(RegistrationConfigKeys.REGISTRATION_ENABLED, true),

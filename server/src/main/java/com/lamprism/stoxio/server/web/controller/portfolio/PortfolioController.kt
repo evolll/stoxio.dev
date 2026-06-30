@@ -5,11 +5,9 @@ import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentRegistry
-import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.event.InstrumentEventProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEventProvider
-import com.lamprism.stoxio.portfolio.holding.HoldingProvider
 import com.lamprism.stoxio.portfolio.trade.TradeProvider
 import com.lamprism.stoxio.portfolio.trade.TradeSide
 import com.lamprism.stoxio.portfolio.trade.TradeStatus
@@ -18,7 +16,6 @@ import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.portfolio.model.CashAdjustmentRequest
-import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.InstrumentEventView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.ManualCorrectionRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
@@ -38,8 +35,10 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
+import tech.rollw.common.web.CommonErrorCode
 
 /**
  * Portfolio endpoints. All instrument-specific operations use the canonical instrument id in the
@@ -50,13 +49,11 @@ import org.springframework.web.bind.annotation.RequestParam
 @Api
 class PortfolioController(
     private val portfolioWatchlistProvider: PortfolioWatchlistProvider,
-    private val holdingProvider: HoldingProvider,
     private val tradeProvider: TradeProvider,
     private val instrumentEventProvider: InstrumentEventProvider,
     private val portfolioEventProvider: PortfolioEventProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
-    private val marketQuery: MarketQuery,
     private val instrumentRegistry: InstrumentRegistry,
 ) {
 
@@ -64,7 +61,7 @@ class PortfolioController(
      * Returns every instrument the current user is watching, each with the instrument's display name
      * and type resolved from the instrument record (quotes no longer carry a name).
      */
-    @GetMapping("/portfolio/watchlist")
+    @GetMapping("/user/portfolio/watchlist")
     fun watchlist(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<WatchlistItemView>> =
@@ -73,7 +70,7 @@ class PortfolioController(
     /**
      * Adds an instrument to the current user's watchlist.
      */
-    @PostMapping("/portfolio/watchlist/{instrumentId}")
+    @PutMapping("/user/portfolio/watchlist/{instrumentId}")
     fun addWatch(
         @PathVariable instrumentId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
@@ -94,7 +91,7 @@ class PortfolioController(
     /**
      * Removes an instrument from the current user's watchlist.
      */
-    @DeleteMapping("/portfolio/watchlist/{instrumentId}")
+    @DeleteMapping("/user/portfolio/watchlist/{instrumentId}")
     fun removeWatch(
         @PathVariable instrumentId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
@@ -104,18 +101,9 @@ class PortfolioController(
     }
 
     /**
-     * Returns every holding owned by the current user.
-     */
-    @GetMapping("/portfolio/holdings")
-    fun holdings(
-        @AuthenticationPrincipal user: PrivilegedUser,
-    ): HttpResponse<List<HoldingView>> =
-        HttpResponse.success(holdingProvider.listHoldings(user.userId).map { HoldingView.from(it) })
-
-    /**
      * Unified trade. Positive amount = buy, negative = sell.
      */
-    @PostMapping("/portfolio/{instrumentId}/trade")
+    @PostMapping("/user/portfolio/instruments/{instrumentId}/trades")
     fun trade(
         @PathVariable instrumentId: String,
         @RequestBody request: TradeRequest,
@@ -132,12 +120,13 @@ class PortfolioController(
                     manualPrice = request.manualPrice,
                     quantity = request.quantity,
                     feeDetail = request.feeDetail,
+                    totalFee = request.totalFee,
                 ),
             ),
         )
     }
 
-    @GetMapping("/portfolio/trades")
+    @GetMapping("/user/portfolio/trades")
     fun trades(
         @AuthenticationPrincipal user: PrivilegedUser,
         @RequestParam(required = false) instrumentId: String?,
@@ -160,7 +149,7 @@ class PortfolioController(
         return HttpResponse.success(trades.map { TradeView.from(it) })
     }
 
-    @GetMapping("/portfolio/trades/{tradeId}")
+    @GetMapping("/user/portfolio/trades/{tradeId}")
     fun trade(
         @PathVariable tradeId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
@@ -168,7 +157,7 @@ class PortfolioController(
         return HttpResponse.success(TradeView.from(tradeProvider.get(user.userId, tradeId)))
     }
 
-    @GetMapping("/portfolio/{instrumentId}/instrument-events")
+    @GetMapping("/instruments/{instrumentId}/events")
     fun instrumentEvents(
         @PathVariable instrumentId: String,
     ): HttpResponse<List<InstrumentEventView>> {
@@ -176,7 +165,7 @@ class PortfolioController(
         return HttpResponse.success(events.map { InstrumentEventView.from(it) })
     }
 
-    @GetMapping("/portfolio/events")
+    @GetMapping("/user/portfolio/events")
     fun portfolioEvents(
         @AuthenticationPrincipal user: PrivilegedUser,
         @RequestParam(required = false) instrumentId: String?,
@@ -185,7 +174,7 @@ class PortfolioController(
         return HttpResponse.success(events.map { PortfolioEventView.from(it) })
     }
 
-    @PostMapping("/portfolio/{instrumentId}/cash-adjustment")
+    @PostMapping("/user/portfolio/instruments/{instrumentId}/cash-adjustments")
     fun cashAdjustment(
         @PathVariable instrumentId: String,
         @RequestBody request: CashAdjustmentRequest,
@@ -200,7 +189,7 @@ class PortfolioController(
         return HttpResponse.success(PortfolioEventView.from(event))
     }
 
-    @PostMapping("/portfolio/{instrumentId}/quantity-adjustment")
+    @PostMapping("/user/portfolio/instruments/{instrumentId}/quantity-adjustments")
     fun quantityAdjustment(
         @PathVariable instrumentId: String,
         @RequestBody request: QuantityAdjustmentRequest,
@@ -215,7 +204,7 @@ class PortfolioController(
         return HttpResponse.success(PortfolioEventView.from(event))
     }
 
-    @PostMapping("/portfolio/{instrumentId}/manual-correction")
+    @PostMapping("/user/portfolio/instruments/{instrumentId}/corrections")
     fun manualCorrection(
         @PathVariable instrumentId: String,
         @RequestBody request: ManualCorrectionRequest,
@@ -235,7 +224,7 @@ class PortfolioController(
      * Returns the current user's holdings enriched with their latest quotes, in the display
      * currency.
      */
-    @GetMapping("/portfolio/positions")
+    @GetMapping("/user/portfolio/positions")
     fun positions(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<PortfolioPositionView>> {
@@ -246,9 +235,23 @@ class PortfolioController(
     }
 
     /**
+     * Returns one current-user position by instrument id.
+     */
+    @GetMapping("/user/portfolio/positions/{instrumentId}")
+    fun position(
+        @PathVariable instrumentId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<PortfolioPositionView> {
+        val id = InstrumentId.parse(instrumentId)
+        val position = portfolioAnalyzer.position(user.userId, id, displayCurrencyOf(user.userId))
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        return HttpResponse.success(PortfolioPositionView.from(position))
+    }
+
+    /**
      * Returns the current user's portfolio rollup in the display currency.
      */
-    @GetMapping("/portfolio/summary")
+    @GetMapping("/user/portfolio/summary")
     fun summary(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<PortfolioSummaryView> {
         val summary = portfolioAnalyzer.summary(user.userId, displayCurrencyOf(user.userId))
         return HttpResponse.success(PortfolioSummaryView.from(summary))
@@ -258,7 +261,7 @@ class PortfolioController(
      * Returns a P/L calendar for the user's portfolio between [start] and [end]. Daily data is
      * aggregated by [period] (day/week/month/year). Dates default to the last 90 days.
      */
-    @GetMapping("/portfolio/calendar")
+    @GetMapping("/user/portfolio/calendar")
     fun calendar(
         @AuthenticationPrincipal user: PrivilegedUser,
         @RequestParam(required = false) start: LocalDate?,

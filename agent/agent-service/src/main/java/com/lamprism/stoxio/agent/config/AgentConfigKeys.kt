@@ -26,9 +26,8 @@ class AgentConfigKeys : ConfigSpecificationSupplier {
             ConfigSpecificationBuilder(ConfigKey.ofString("agent.system-prompt"))
                 .defaultValue(AdvisorSystemPrompt.TEXT)
                 .description(
-                    "Advisor system prompt template, rendered per turn. Supports interpolation of " +
-                            "{{current_date}}, {{current_time}}, {{current_date_time}} (auto), plus " +
-                            "{{username}} and {{preferences}} of the asking user."
+                    "Static advisor system prompt. Dynamic user context is carried by persisted " +
+                            "conversation context messages, not prompt interpolation."
                 )
                 .supportedSources(ConfigSource.VALUES)
                 .build()

@@ -13,13 +13,18 @@ import type {
  */
 export const adminAnnouncementApi = {
   list: () => apiGet<AnnouncementVo[]>('/admin/announcements'),
-  get: (id: string) => apiGet<AnnouncementVo>(`/admin/announcements/${id}`),
+  get: (announcementId: string) =>
+    apiGet<AnnouncementVo>(`/admin/announcements/${announcementId}`),
   create: (body: AnnouncementRequest) => apiPost<AnnouncementVo>('/admin/announcements', body),
-  update: (id: string, body: AnnouncementRequest) =>
-    apiPut<AnnouncementVo>(`/admin/announcements/${id}`, body),
-  setVisibility: (id: string, visibility: string) =>
-    apiPut<AnnouncementVo>(`/admin/announcements/${id}/visibility`, { visibility }),
-  remove: (id: string) => apiDelete<void>(`/admin/announcements/${id}`),
+  update: (announcementId: string, body: AnnouncementRequest) =>
+    apiPut<AnnouncementVo>(`/admin/announcements/${announcementId}`, body),
+  setVisibility: (announcementId: string, visibility: string) =>
+    apiPut<AnnouncementVo>(
+      `/admin/announcements/${announcementId}/visibility`,
+      {visibility},
+    ),
+  remove: (announcementId: string) =>
+    apiDelete<void>(`/admin/announcements/${announcementId}`),
 }
 
 /**
@@ -32,12 +37,14 @@ export const notificationApi = {
   activeAnnouncements: () => apiGet<AnnouncementVo[]>('/announcements/active'),
   announcementFeed: () => apiGet<UserAnnouncementVo[]>('/announcements'),
   announcementUnreadCount: () => apiGet<UnreadCountVo>('/announcements/unread-count'),
-  readAnnouncement: (id: string) => apiPost<void>(`/announcements/${id}/read`),
-  readAllAnnouncements: () => apiPost<void>('/announcements/read-all'),
+  readAnnouncement: (announcementId: string) =>
+    apiPut<void>(`/announcements/${announcementId}/read`, {}),
+  readAllAnnouncements: () => apiPut<void>('/announcements/read', {}),
 
   // Per-user notifications (provided by the scheduling backend).
   notificationFeed: () => apiGet<UserNotificationVo[]>('/notifications'),
   notificationUnreadCount: () => apiGet<UnreadCountVo>('/notifications/unread-count'),
-  readNotification: (id: string) => apiPost<void>(`/notifications/${id}/read`),
-  readAllNotifications: () => apiPost<void>('/notifications/read-all'),
+  readNotification: (notificationId: string) =>
+    apiPut<void>(`/notifications/${notificationId}/read`, {}),
+  readAllNotifications: () => apiPut<void>('/notifications/read', {}),
 }

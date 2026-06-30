@@ -11,6 +11,17 @@ interface ConversationHistory {
     fun startConversation(userId: Long, title: String): ConversationSummary
 
     /**
+     * Appends an internal assistant message that carries a synthetic tool call and result. The row is
+     * part of the model window but filtered from user-facing transcript views.
+     */
+    fun appendInternalToolResult(
+        conversationId: String,
+        toolName: String,
+        toolArguments: String,
+        toolResult: String,
+    ): ChatMessage
+
+    /**
      * Appends a user message as a child of [parentMessageId], or (when null) at the end of the
      * conversation's current active path (a normal next turn). A non-null parent that already has user
      * children creates a new sibling edit version (a branch): the new row becomes the active child of

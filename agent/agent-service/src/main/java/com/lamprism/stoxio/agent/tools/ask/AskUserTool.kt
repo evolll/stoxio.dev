@@ -22,18 +22,18 @@ import org.springframework.stereotype.Component
 class AskUserTool : AdvisorTool {
 
     @Tool(
-        "Ask the user one or more structured questions and stop. Each question can be SINGLE, " +
-                "MULTI, or TEXT. Use ONLY when the answers would genuinely change your analysis " +
-                "(e.g. risk tolerance, time horizon, which of several instruments). Do not use it " +
-                "for things you can look up with other tools.",
+        name = AskUserTool.NAME,
+        value = [
+            "Ask the user one or more structured questions and stop. Each question can be SINGLE, MULTI, or TEXT. Use only when the answers would genuinely change your analysis, for example risk tolerance, time horizon, or which of several instruments. Do not use it for things you can look up with other tools.",
+        ],
     )
-    fun askUser(
+    fun ask(
         @P(
             name = "questions",
             description = "Questions to show together; keep the batch short and necessary."
         ) questions: List<AskQuestion>,
     ): Nothing {
-        throw IllegalStateException("askUser is intercepted before execution and must never run")
+        throw IllegalStateException("user_ask is intercepted before execution and must never run")
     }
 
     companion object {
@@ -41,6 +41,7 @@ class AskUserTool : AdvisorTool {
         /**
          * Tool name as the model sees it; the streaming pipeline matches on this to intercept.
          */
-        const val NAME = "askUser"
+        const val NAME = "user_ask"
+        const val LEGACY_NAME = "askUser"
     }
 }

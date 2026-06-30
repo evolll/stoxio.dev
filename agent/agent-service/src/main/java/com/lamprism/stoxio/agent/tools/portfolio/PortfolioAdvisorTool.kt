@@ -20,8 +20,13 @@ class PortfolioAdvisorTool(
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
 
-    @Tool("List the current user's holdings with live profit and loss. Returns instrument id, name, quantity, cost price, current price, daily change percent and profit-loss percent per position. pricingStatus tells whether quote-derived zero values are real or placeholders.")
-    fun getMyHoldings(@ToolMemoryId conversationId: String): ToolCallResult<List<HoldingBrief>> {
+    @Tool(
+        name = "portfolio_list_holdings",
+        value = [
+            "List the current user's holdings with live profit and loss. Returns instrument id, name, quantity, cost price, current price, daily change percent, and profit-loss percent per position. pricingStatus tells whether quote-derived zero values are real or placeholders.",
+        ],
+    )
+    fun listHoldings(@ToolMemoryId conversationId: String): ToolCallResult<List<HoldingBrief>> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
         val holdings = analyzer.positions(userId, displayCurrencyOf(userId)).map {
@@ -39,8 +44,13 @@ class PortfolioAdvisorTool(
         return ToolCallResult.ok(holdings)
     }
 
-    @Tool("Get the current user's total portfolio market value and total profit-loss in currency units.")
-    fun getPortfolioSummary(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioSummary> {
+    @Tool(
+        name = "portfolio_get_summary",
+        value = [
+            "Get the current user's total portfolio market value, today profit-loss, and total profit-loss in currency units.",
+        ],
+    )
+    fun getSummary(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioSummary> {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
         val summary = analyzer.summary(userId, displayCurrencyOf(userId))

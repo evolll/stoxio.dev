@@ -1,5 +1,8 @@
 package com.lamprism.stoxio.agent.service
 
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
+import com.lamprism.stoxio.agent.context.InternalContextTool
+import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ConversationHistory
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
@@ -23,6 +26,7 @@ class AdvisoryService(
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val compactor: ConversationCompactor,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
+    private val userContextSnapshotProvider: UserContextSnapshotProvider,
     private val postTurnHooks: List<PostTurnHook>,
     private val objectMapper: ObjectMapper,
 ) {
@@ -70,34 +74,26 @@ class AdvisoryService(
         // cannot run (an async compaction is mid-flight, or data is insufficient) the turn proceeds and
         // the message-count backstop guards against a truly unbounded window.
         runCatching { compactor.compactNowIfOverHardLimit(conversation, tier) }
-        val cancellationProbe = cancellation
-        val tokenCallback = onToken
-        val thinkingCallback = onThinking
-        val toolStartCallback = onToolStart
-        val toolEndCallback = onToolEnd
-        val completeCallback = onComplete
-        val askCallback = onAsk
-        val errorCallback = onError
         advisorRuntime.run(
             conversationId = conversation,
             parentUserMessageId = userMessageId,
             tier = tier,
             callbacks = object : AdvisorRunCallbacks {
-                override fun cancellation(): Boolean = cancellationProbe()
+                override fun cancellation(): Boolean = cancellation()
 
-                override fun onToken(token: String) = tokenCallback(token)
+                override fun onToken(token: String) = onToken(token)
 
-                override fun onThinking(text: String) = thinkingCallback(text)
+                override fun onThinking(text: String) = onThinking(text)
 
-                override fun onToolStart(name: String, args: String) = toolStartCallback(name, args)
+                override fun onToolStart(name: String, args: String) = onToolStart(name, args)
 
-                override fun onToolEnd(name: String, resultPreview: String) = toolEndCallback(name, resultPreview)
+                override fun onToolEnd(name: String, resultPreview: String) = onToolEnd(name, resultPreview)
 
                 override fun onPause(pause: AdvisorRunPause) {
                     val ask = (pause as? AskUserRunPause)?.ask
-                        ?: return errorCallback(IllegalStateException("Unsupported advisor pause: ${pause.toolRequest.name()}"))
-                    askCallback(ask)
-                    completeCallback(conversation, null)
+                        ?: return onError(IllegalStateException("Unsupported advisor pause: ${pause.toolRequest.name()}"))
+                    onAsk(ask)
+                    onComplete(conversation, null)
                 }
 
                 override fun onComplete(metadata: ChatMessageMetadata?, answerText: String) {
@@ -113,10 +109,10 @@ class AdvisoryService(
                     postTurnHooks.forEach { hook ->
                         runCatching { hook.onTurnComplete(turnContext) }
                     }
-                    completeCallback(conversation, metadata)
+                    onComplete(conversation, metadata)
                 }
 
-                override fun onError(error: Throwable) = errorCallback(error)
+                override fun onError(error: Throwable) = onError(error)
             },
         )
     }
@@ -139,39 +135,31 @@ class AdvisoryService(
     ) {
         onConversationReady(conversationId)
         val toolResult = objectMapper.writeValueAsString(mapOf("answers" to answers))
-        if (!conversationHistory.appendToolResult(conversationId, AskUserTool.NAME, askId, toolResult)) {
-            onError(IllegalStateException("No pending askUser tool call was found for this conversation."))
+        if (!appendAskResult(conversationId, askId, toolResult)) {
+            onError(IllegalStateException("No pending user_ask tool call was found for this conversation."))
             return
         }
         chatMemoryStore.evict(conversationId)
-        val cancellationProbe = cancellation
-        val tokenCallback = onToken
-        val thinkingCallback = onThinking
-        val toolStartCallback = onToolStart
-        val toolEndCallback = onToolEnd
-        val completeCallback = onComplete
-        val askCallback = onAsk
-        val errorCallback = onError
         advisorRuntime.run(
             conversationId = conversationId,
             parentUserMessageId = null,
             tier = tier,
             callbacks = object : AdvisorRunCallbacks {
-                override fun cancellation(): Boolean = cancellationProbe()
+                override fun cancellation(): Boolean = cancellation()
 
-                override fun onToken(token: String) = tokenCallback(token)
+                override fun onToken(token: String) = onToken(token)
 
-                override fun onThinking(text: String) = thinkingCallback(text)
+                override fun onThinking(text: String) = onThinking(text)
 
-                override fun onToolStart(name: String, args: String) = toolStartCallback(name, args)
+                override fun onToolStart(name: String, args: String) = onToolStart(name, args)
 
-                override fun onToolEnd(name: String, resultPreview: String) = toolEndCallback(name, resultPreview)
+                override fun onToolEnd(name: String, resultPreview: String) = onToolEnd(name, resultPreview)
 
                 override fun onPause(pause: AdvisorRunPause) {
                     val ask = (pause as? AskUserRunPause)?.ask
-                        ?: return errorCallback(IllegalStateException("Unsupported advisor pause: ${pause.toolRequest.name()}"))
-                    askCallback(ask)
-                    completeCallback(conversationId, null)
+                        ?: return onError(IllegalStateException("Unsupported advisor pause: ${pause.toolRequest.name()}"))
+                    onAsk(ask)
+                    onComplete(conversationId, null)
                 }
 
                 override fun onComplete(metadata: ChatMessageMetadata?, answerText: String) {
@@ -187,10 +175,10 @@ class AdvisoryService(
                     postTurnHooks.forEach { hook ->
                         runCatching { hook.onTurnComplete(turnContext) }
                     }
-                    completeCallback(conversationId, metadata)
+                    onComplete(conversationId, metadata)
                 }
 
-                override fun onError(error: Throwable) = errorCallback(error)
+                override fun onError(error: Throwable) = onError(error)
             },
         )
     }
@@ -199,7 +187,29 @@ class AdvisoryService(
     // is generated from the first exchange once the turn completes, so it never overwrites a later
     // manual rename and reads better than a truncated first question.
     private fun ensureConversation(userId: Long, conversationId: String?): String =
-        conversationId
-            ?: conversationHistory.startConversation(userId, "").id
+        conversationId ?: startConversationWithBootstrap(userId)
+
+    private fun startConversationWithBootstrap(userId: Long): String {
+        val conversationId = conversationHistory.startConversation(userId, "").id
+        val snapshot = userContextSnapshotProvider.bootstrap(userId)
+        conversationHistory.appendInternalToolResult(
+            conversationId = conversationId,
+            toolName = InternalContextTool.CONTEXT_SNAPSHOT,
+            toolArguments = InternalContextBlocks.bootstrapArguments(),
+            toolResult = objectMapper.writeValueAsString(snapshot),
+        )
+        return conversationId
+    }
+
+    private fun appendAskResult(
+        conversationId: String,
+        askId: String?,
+        toolResult: String,
+    ): Boolean {
+        if (conversationHistory.appendToolResult(conversationId, AskUserTool.NAME, askId, toolResult)) {
+            return true
+        }
+        return conversationHistory.appendToolResult(conversationId, AskUserTool.LEGACY_NAME, askId, toolResult)
+    }
 
 }

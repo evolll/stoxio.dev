@@ -14,7 +14,7 @@ import {RouterLink} from 'vue-router'
 import type {RouteLocationRaw} from 'vue-router'
 import {Newspaper, TrendingDown, TrendingUp, Wallet} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {NewsItem, Quote} from '@/lib/types'
+import type {NewsItem} from '@/lib/types'
 import {formatMoney, formatPercent} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 
@@ -75,15 +75,17 @@ async function load() {
   // Index quotes (canonical ids; a failing one is silently skipped).
   try {
     const [quotes, names] = await Promise.all([
-      Promise.all(INDEX_IDS.map((id) => marketApi.quote(id, prefs.displayCurrency).catch(() => null))),
+      marketApi.quotes(INDEX_IDS, prefs.displayCurrency).catch(() => []),
       Promise.all(INDEX_IDS.map((id) => marketApi.instrument(id).catch(() => null))),
     ])
-    quotes.forEach((q: Quote | null, i) => {
+    const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
+    INDEX_IDS.forEach((instrumentId, i) => {
+      const q = quoteMap.get(instrumentId)
       if (q) {
         collected.push({
           kind: 'index',
-          instrumentId: INDEX_IDS[i],
-          label: names[i]?.name || INDEX_IDS[i],
+          instrumentId,
+          label: names[i]?.name || instrumentId,
           percent: q.changePercent,
         })
       }

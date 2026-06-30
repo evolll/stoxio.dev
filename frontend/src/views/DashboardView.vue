@@ -46,14 +46,14 @@ async function load() {
     watchlistItems.value = w ?? []
     macroPoints.value = macro ?? []
     newsItems.value = news ?? []
-    // Fetch quotes for each watchlist symbol.
-    const quotes = await Promise.all(
-      watchlistItems.value.map((item) =>
-        marketApi.quote(item.instrumentId, prefs.displayCurrency).catch(() => null),
-      ),
-    )
     const map = new Map<string, Quote>()
-    quotes.forEach((q) => { if (q) map.set(q.instrumentId, q) })
+    const instrumentIds = watchlistItems.value.map((item) => item.instrumentId)
+    const quotes = instrumentIds.length
+      ? await marketApi.quotes(instrumentIds, prefs.displayCurrency).catch(() => [])
+      : []
+    quotes.forEach((quote) => {
+      map.set(quote.instrumentId, quote)
+    })
     watchlistQuotes.value = map
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('dashboard.loadFailed')

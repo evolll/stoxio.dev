@@ -30,7 +30,7 @@ class UserController(
     /**
      * Returns the current user's profile, or a not-found envelope when the account no longer exists.
      */
-    @GetMapping("/me")
+    @GetMapping("/user")
     fun me(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<UserView> {
         val found = userProvider.getUser(user.userId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
@@ -40,7 +40,7 @@ class UserController(
     /**
      * Replaces the current user's password after verifying the current one.
      */
-    @PutMapping("/me/password")
+    @PutMapping("/user/password")
     fun changePassword(
         @Valid @RequestBody request: ChangePasswordRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
@@ -52,7 +52,7 @@ class UserController(
     /**
      * Changes the current user's contact email and returns the updated profile.
      */
-    @PutMapping("/me/email")
+    @PutMapping("/user/email")
     fun updateEmail(
         @Valid @RequestBody request: UpdateEmailRequest,
         @AuthenticationPrincipal user: PrivilegedUser,

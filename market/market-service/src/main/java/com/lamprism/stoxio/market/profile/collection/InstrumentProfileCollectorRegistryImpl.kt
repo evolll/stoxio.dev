@@ -1,0 +1,22 @@
+package com.lamprism.stoxio.market.profile.collection
+
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.profile.InstrumentProfileType
+import org.springframework.stereotype.Component
+
+/**
+ * Default collector registry backed by Spring-discovered profile collectors.
+ *
+ * @author RollW
+ */
+@Component
+class InstrumentProfileCollectorRegistryImpl(
+    private val collectors: List<InstrumentProfileCollector>,
+) : InstrumentProfileCollectorRegistry {
+    override fun collectors(
+        instrumentId: InstrumentId,
+        profileType: InstrumentProfileType,
+    ): List<InstrumentProfileCollector> {
+        return collectors.filter { collector -> collector.supports(instrumentId, profileType) }
+    }
+}

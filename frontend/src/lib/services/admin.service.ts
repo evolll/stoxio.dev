@@ -12,31 +12,34 @@ export const adminApi = {
   overview: () => apiGet<OverviewVo>('/admin/overview'),
   // Backend returns a flat list (no pagination).
   users: () => apiGet<UserVo[]>('/admin/users'),
-  setUserStatus: (id: number, status: UserStatus) =>
-    apiPut<UserVo>(`/admin/users/${id}/status`, { status }),
-  setUserRole: (id: number, role: UserRole) =>
-    apiPut<UserVo>(`/admin/users/${id}/role`, { role }),
-  userDetail: (id: number) => apiGet<UserDetailVo>(`/admin/users/${id}`),
-  userHoldings: (id: number) => apiGet<HoldingVo[]>(`/admin/users/${id}/holdings`),
-  userWatchlist: (id: number) => apiGet<WatchlistItemVo[]>(`/admin/users/${id}/watchlist`),
-  userMemory: (id: number) => apiGet<UserMemoryVo[]>(`/admin/users/${id}/memory`),
-  userPreferences: (id: number) => apiGet<UserPreferenceVo[]>(`/admin/users/${id}/preferences`),
+  setUserStatus: (userId: number, status: UserStatus) =>
+    apiPut<UserVo>(`/admin/users/${userId}/status`, {status}),
+  setUserRole: (userId: number, role: UserRole) =>
+    apiPut<UserVo>(`/admin/users/${userId}/role`, {role}),
+  userDetail: (userId: number) => apiGet<UserDetailVo>(`/admin/users/${userId}`),
+  userHoldings: (userId: number) =>
+    apiGet<HoldingVo[]>(`/admin/users/${userId}/holdings`),
+  userWatchlist: (userId: number) =>
+    apiGet<WatchlistItemVo[]>(`/admin/users/${userId}/watchlist`),
+  userMemory: (userId: number) => apiGet<UserMemoryVo[]>(`/admin/users/${userId}/memory`),
+  userPreferences: (userId: number) =>
+    apiGet<UserPreferenceVo[]>(`/admin/users/${userId}/preferences`),
   config: () => apiGet<ConfigItemVo[]>('/admin/config'),
   setConfig: (key: string, value: string) =>
     apiPut<void>(`/admin/config/${key}`, { value }),
   resetConfig: (key: string) => apiDelete<void>(`/admin/config/${key}`),
   conversations: (page = 0, size = 25) =>
-    apiGet<Page<AdminConversationVo>>('/admin/conversations', { page, size }),
-  conversationMessages: (id: string) =>
-    apiGet<ChatMessageView[]>(`/admin/conversations/${id}/messages`),
+    apiGet<Page<AdminConversationVo>>('/admin/conversations', {page, size}),
+  conversationMessages: (conversationId: string) =>
+    apiGet<ChatMessageView[]>(`/admin/conversations/${conversationId}/messages`),
   dataInstruments: (page = 0, size = 25) =>
-    apiGet<Page<DataInstrumentVo>>('/admin/data/instruments', { page, size }),
+    apiGet<Page<DataInstrumentVo>>('/admin/data/instruments', {page, size}),
   dataQuotes: (page = 0, size = 25) =>
-    apiGet<Page<DataQuoteVo>>('/admin/data/quotes', { page, size }),
+    apiGet<Page<DataQuoteVo>>('/admin/data/quotes', {page, size}),
   dataNews: (page = 0, size = 25) =>
-    apiGet<Page<DataNewsVo>>('/admin/data/news', { page, size }),
+    apiGet<Page<DataNewsVo>>('/admin/data/news', {page, size}),
   dataMacro: (page = 0, size = 25) =>
-    apiGet<Page<DataMacroVo>>('/admin/data/macro', { page, size }),
+    apiGet<Page<DataMacroVo>>('/admin/data/macro', {page, size}),
   collectionStatus: () => apiGet<CollectionStatusVo>('/admin/collection/status'),
   triggerCollection: () => apiPost<void>('/admin/collection/trigger'),
   models: () => apiGet<AdminAiModelVo[]>('/admin/models'),

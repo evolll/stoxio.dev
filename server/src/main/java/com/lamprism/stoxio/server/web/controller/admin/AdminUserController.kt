@@ -52,24 +52,24 @@ class AdminUserController(
     /**
      * Sets the lifecycle status of a user account.
      */
-    @PutMapping("/users/{id}/status")
+    @PutMapping("/users/{userId}/status")
     fun setStatus(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
         @RequestBody request: UserStatusRequest,
     ): HttpResponse<UserView> {
-        val user = userManageService.setUserStatus(id, request.status)
+        val user = userManageService.setUserStatus(userId, request.status)
         return HttpResponse.success(UserView.from(user))
     }
 
     /**
      * Reassigns a user's authorization role.
      */
-    @PutMapping("/users/{id}/role")
+    @PutMapping("/users/{userId}/role")
     fun setRole(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
         @RequestBody request: RoleRequest,
     ): HttpResponse<UserView> {
-        val user = userManageService.setUserRole(id, request.role)
+        val user = userManageService.setUserRole(userId, request.role)
         return HttpResponse.success(UserView.from(user))
     }
 }

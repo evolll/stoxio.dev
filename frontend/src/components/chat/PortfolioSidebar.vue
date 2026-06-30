@@ -37,11 +37,13 @@ async function loadContext() {
     ]
     const uniqueSymbols = [...new Set(allSymbols)]
 
-    const quotes = await Promise.all(
-      uniqueSymbols.map((s) => marketApi.quote(s, prefs.displayCurrency).catch(() => null)),
-    )
+    const quotes = uniqueSymbols.length
+      ? await marketApi.quotes(uniqueSymbols, prefs.displayCurrency).catch(() => [])
+      : []
     const qMap = new Map<string, Quote>()
-    quotes.forEach((q, i) => { if (q) qMap.set(uniqueSymbols[i], q) })
+    quotes.forEach((quote) => {
+      qMap.set(quote.instrumentId, quote)
+    })
     watchlistQuotes.value = qMap
   } catch {
     // Non-fatal

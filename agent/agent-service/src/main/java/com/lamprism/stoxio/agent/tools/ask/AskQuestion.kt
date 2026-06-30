@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import dev.langchain4j.model.output.structured.Description
 
 /**
- * One question in an askUser batch.
+ * One question in a user_ask batch.
  *
  * @author RollW
  */

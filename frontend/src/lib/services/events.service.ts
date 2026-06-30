@@ -11,7 +11,7 @@ export type ServerEvent =
 type ServerEventHandler = (event: ServerEvent) => void
 
 /**
- * Single per-user server event stream. Opens one SSE connection to `/events/stream`, parses the
+ * Single per-user server event stream. Opens one SSE connection to `/events`, parses the
  * `data:` JSON frames, and dispatches each event to handlers registered by `type`. Reconnects with
  * backoff if the connection drops. One connection carries every push feature, so a new event type is
  * handled by registering a handler, not by opening another stream.
@@ -49,7 +49,7 @@ class UserEventStream {
       this.abort = new AbortController()
       try {
         const token = getStoredToken()
-        const res = await fetch(apiUrl('/events/stream'), {
+        const res = await fetch(apiUrl('/events'), {
           method: 'GET',
           headers: {
             Accept: 'text/event-stream',

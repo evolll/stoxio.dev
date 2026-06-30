@@ -4,10 +4,10 @@ import com.lamprism.stoxio.agent.tools.ask.AskAnswer
 import jakarta.validation.constraints.NotEmpty
 
 /**
- * Answers to a question batch the advisor asked via the askUser tool. Posted to the answer endpoint
+ * Answers to a question batch the advisor asked via the user_ask tool. Posted to the answer endpoint
  * to resume the paused conversation.
  *
- * @param answers the answers for every question in the askUser batch
+ * @param answers the answers for every question in the user_ask batch
  * @param askId the id of the question being answered, from the ask stream event
  * @param tier optional model tier used to resume the paused turn
  *

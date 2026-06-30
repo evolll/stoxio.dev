@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.tools.ask
 
 /**
- * The kind of answer an [AskUserTool.askUser] question expects. Exposed to the model as an enum so the
+ * The kind of answer an [AskUserTool] question expects. Exposed to the model as an enum so the
  * JSON schema constrains it to exactly these values.
  *
  * @author RollW

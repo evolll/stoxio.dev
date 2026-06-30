@@ -4,7 +4,7 @@ import com.lamprism.stoxio.agent.service.AskUserInterruptException
 import dev.langchain4j.agent.tool.ToolExecutionRequest
 
 /**
- * Pause emitted by the askUser tool.
+ * Pause emitted by the user_ask tool.
  *
  * @author RollW
  */

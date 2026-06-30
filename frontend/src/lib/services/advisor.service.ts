@@ -9,7 +9,7 @@ export interface ToolEvent {
   resultPreview?: string
 }
 
-// One option in an askUser question, mirrored from the backend Ask event.
+// One option in a user_ask question, mirrored from the backend Ask event.
 export interface AskOption {
   label: string
   description?: string
@@ -32,7 +32,7 @@ export interface AskAnswer {
   text?: string
 }
 
-// The askUser tool paused the turn to ask the user a structured question. The client renders a form
+// The user_ask tool paused the turn to ask the user a structured question. The client renders a form
 // and posts the selection back via `answer` to resume the conversation.
 export interface AskEvent {
   askId: string
@@ -172,8 +172,8 @@ export const advisorApi = {
     await readSseStream(res, callbacks)
   },
 
-  // Answers a question batch the advisor asked via askUser and streams the resumed turn. Same SSE
-  // protocol as chatStream: answers become the askUser tool result, not a separate user message.
+  // Answers a question batch the advisor asked via user_ask and streams the resumed turn. Same SSE
+  // protocol as chatStream: answers become the user_ask tool result, not a separate user message.
   answer: async (
     conversationId: string,
     answers: AskAnswer[],
@@ -241,23 +241,31 @@ export const advisorApi = {
 
   conversations: (page = 0, size = 20) =>
     apiGet<Page<ConversationView>>('/advisor/conversations', { page, size }),
-  messages: (id: string) =>
-    apiGet<ChatMessageView[]>(`/advisor/conversations/${id}/messages`),
+  messages: (conversationId: string) =>
+    apiGet<ChatMessageView[]>(`/advisor/conversations/${conversationId}/messages`),
 
-  snapshots: (id: string) =>
-    apiGet<DirectiveSnapshot[]>(`/advisor/conversations/${id}/snapshots`, undefined, { noCache: true }),
+  snapshots: (conversationId: string) =>
+    apiGet<DirectiveSnapshot[]>(
+      `/advisor/conversations/${conversationId}/snapshots`,
+      undefined,
+      { noCache: true },
+    ),
 
-  contextUsage: (id: string, tier?: string) =>
-    apiGet<ContextUsage>(`/advisor/conversations/${id}/context-usage`, { tier: tier || undefined }, { noCache: true }),
+  contextUsage: (conversationId: string, tier?: string) =>
+    apiGet<ContextUsage>(
+      `/advisor/conversations/${conversationId}/context-usage`,
+      {tier: tier || undefined},
+      {noCache: true},
+    ),
 
   // Updates a conversation's list-level attributes: rename (title) and/or pin (pinned). Only the
   // provided fields are applied.
-  updateConversation: (id: string, patch: { title?: string; pinned?: boolean }) =>
-    apiPut<void>(`/advisor/conversations/${id}`, patch),
+  updateConversation: (conversationId: string, patch: { title?: string; pinned?: boolean }) =>
+    apiPut<void>(`/advisor/conversations/${conversationId}`, patch),
 
   // Logically deletes a conversation (hidden from the list, kept server-side for audit).
-  deleteConversation: (id: string) =>
-    apiDelete<void>(`/advisor/conversations/${id}`),
+  deleteConversation: (conversationId: string) =>
+    apiDelete<void>(`/advisor/conversations/${conversationId}`),
 
   // All enabled tiers with their context windows, for the tier selector and context-usage bar.
   models: () =>

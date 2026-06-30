@@ -10,10 +10,10 @@ import type {
 } from '../types'
 
 export const authApi = {
-  login: (body: LoginRequest) => apiPost<AuthResult>('/user/login', body),
-  register: (body: RegisterRequest) => apiPost<UserVo>('/user/register', body),
-  activate: (body: ActivationRequest) => apiPost<void>('/user/register/activation', body),
+  login: (body: LoginRequest) => apiPost<AuthResult>('/auth/login', body),
+  register: (body: RegisterRequest) => apiPost<UserVo>('/auth/register', body),
+  activate: (body: ActivationRequest) => apiPost<void>('/auth/register/activation', body),
   resendVerification: (body: VerificationRequest) =>
-    apiPost<void>('/user/register/verification', body),
-  getRegisterPolicy: () => apiGet<RegisterPolicy>('/user/register/policy'),
+    apiPost<void>('/auth/register/verification', body),
+  getRegisterPolicy: () => apiGet<RegisterPolicy>('/auth/register/policy'),
 }

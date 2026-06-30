@@ -5,7 +5,7 @@ export interface ProfitLoss {
   percent: number
 }
 
-export type PositionPricingStatus = 'PRICED' | 'QUOTE_UNAVAILABLE'
+export type PositionPricingStatus = 'PRICED' | 'QUOTE_UNAVAILABLE' | 'FX_UNAVAILABLE'
 
 export interface Position {
   instrumentId: string
@@ -123,6 +123,7 @@ export interface TradeRequest {
   manualPrice?: number
   quantity?: number
   feeDetail?: FeeDetail
+  totalFee?: Money
 }
 
 export type TradeDirection = 'BUY' | 'SELL'
@@ -132,6 +133,7 @@ export type TradeStatus = 'PENDING_PRICE' | 'PENDING_FX' | 'SETTLED' | 'CANCELLE
 export type TradePriceSource = 'MANUAL' | 'INTRADAY' | 'MARKET_CLOSE' | 'NEXT_REGULAR_SESSION' | 'FUND_NAV' | 'ESTIMATED'
 
 export type FeeType =
+  | 'TOTAL'
   | 'COMMISSION'
   | 'STAMP_DUTY'
   | 'TRANSFER_FEE'
@@ -144,12 +146,15 @@ export type FeeType =
   | 'TAX'
   | 'OTHER'
 
+export type FeeInclusion = 'EXCLUDED' | 'INCLUDED'
+
 export interface FeeLine {
   type: FeeType
   amount: Money
 }
 
 export interface FeeDetail {
+  inclusion: FeeInclusion
   lines: FeeLine[]
 }
 

@@ -1,8 +1,7 @@
 package com.lamprism.stoxio.portfolio.watchlist
 
-import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.PortfolioErrorCode
+import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.portfolio.watchlist.persistence.WatchlistItemEntity
 import com.lamprism.stoxio.portfolio.watchlist.persistence.WatchlistRepository
 import java.time.Instant
@@ -10,27 +9,31 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Default watchlist backed by the watchlist_item table. Rejects duplicates up front so the caller
- * gets a clear conflict instead of a database constraint violation.
+ * Default watchlist backed by the watchlist_item table.
  *
  * @author RollW
  */
 @Service
 class PortfolioWatchlistProviderImpl(
     private val watchlistRepository: WatchlistRepository,
+    private val watchlistService: WatchlistService,
 ) : PortfolioWatchlistProvider {
 
     @Transactional
     override fun add(userId: Long, instrumentId: InstrumentId): WatchlistItem {
-        if (watchlistRepository.findByUserAndInstrument(userId, instrumentId) != null) {
-            throw StoxioException(PortfolioErrorCode.ERROR_DUPLICATE_WATCH)
+        val existing = watchlistRepository.findByUserAndInstrument(userId, instrumentId)
+        if (existing != null) {
+            ensureCollected(instrumentId)
+            return existing.toWatchlistItem()
         }
         val entity = WatchlistItemEntity().apply {
             this.userId = userId
             this.instrumentId = instrumentId.canonical
             addedAt = Instant.now()
         }
-        return watchlistRepository.save(entity).toWatchlistItem()
+        val saved = watchlistRepository.save(entity).toWatchlistItem()
+        ensureCollected(instrumentId)
+        return saved
     }
 
     @Transactional
@@ -42,4 +45,8 @@ class PortfolioWatchlistProviderImpl(
 
     override fun list(userId: Long): List<WatchlistItem> =
         watchlistRepository.findByUser(userId).map { it.toWatchlistItem() }
+
+    private fun ensureCollected(instrumentId: InstrumentId) {
+        watchlistService.markWatched(instrumentId, instrumentId.code)
+    }
 }

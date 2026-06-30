@@ -2,10 +2,9 @@ package com.lamprism.stoxio.market.collector
 
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.CandleAdjustmentBasis
-import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.Region
 import org.springframework.stereotype.Component
 
 /**
@@ -27,38 +26,30 @@ class CollectorRegistry(
     private val collectors: List<MarketDataCollector>,
 ) {
 
-    fun quoteCollector(type: InstrumentType, region: Region): MarketDataCollector {
-        return collectors.firstOrNull { it.supportsQuote(type, region) }
+    fun quoteCollector(id: InstrumentId): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsQuote(id) }
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    fun candleCollector(type: InstrumentType, region: Region): MarketDataCollector {
-        return collectors.firstOrNull { it.supportsCandles(type, region) }
+    fun candleCollector(id: InstrumentId): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsCandles(id) }
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    fun candleCollector(
-        type: InstrumentType,
-        region: Region,
-        adjustmentBasis: CandleAdjustmentBasis,
-    ): MarketDataCollector {
-        return collectors.firstOrNull { it.supportsCandles(type, region, adjustmentBasis) }
+    fun candleCollector(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): MarketDataCollector {
+        return collectors.firstOrNull { it.supportsCandles(id, adjustmentBasis) }
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    fun quoteCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
-        return collectors.filter { it.supportsQuote(type, region) }
+    fun quoteCollectors(id: InstrumentId): List<MarketDataCollector> {
+        return collectors.filter { it.supportsQuote(id) }
     }
 
-    fun candleCollectors(type: InstrumentType, region: Region): List<MarketDataCollector> {
-        return collectors.filter { it.supportsCandles(type, region) }
+    fun candleCollectors(id: InstrumentId): List<MarketDataCollector> {
+        return collectors.filter { it.supportsCandles(id) }
     }
 
-    fun candleCollectors(
-        type: InstrumentType,
-        region: Region,
-        adjustmentBasis: CandleAdjustmentBasis,
-    ): List<MarketDataCollector> {
-        return collectors.filter { it.supportsCandles(type, region, adjustmentBasis) }
+    fun candleCollectors(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): List<MarketDataCollector> {
+        return collectors.filter { it.supportsCandles(id, adjustmentBasis) }
     }
 }

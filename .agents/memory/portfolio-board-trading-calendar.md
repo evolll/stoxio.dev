@@ -35,7 +35,7 @@ metadata:
   representative index's daily bars (`INDEX.NDX`/`INDEX.HSI`) via MarketQuery (`@Lazy` to avoid wiring cycle),
   Caffeine 6h. CONTINUOUS (currency/crypto/global futures) always trading.
 - `HoldingProviderImpl.trade` rejects non-trading-day trades (`ERROR_NOT_TRADING_DAY` P5006).
-- REST `GET /market/trading-day?type=&date=` -> `{date,isTradingDay,lastTradingDay}`. Frontend PortfolioView
+- REST `GET /trading-day?region=&date=` -> `{date,isTradingDay,lastTradingDay}`. Frontend PortfolioView
   shows a non-trading-day banner (checks STOCK_CN).
 
 ## Boards: self-owned ids, not coupled to EastMoney BK codes
@@ -49,8 +49,8 @@ metadata:
   see only the self-owned id.
 - `BoardQueryImpl.boardsOf(instrumentId)` (STOCK_CN only) DB-first, lazy `refresh` from F10 on miss.
   `BoardDailyScheduler` (cron `market.board.collect.cron` default 15:30) stores one close/board/day, reusing
-  `EastMoneyResponseParser.parseQuote` (board quote uses `fltt=2`). REST `GET /market/instruments/{id}/boards`,
-  `GET /market/boards/{boardId}/daily`. Frontend InstrumentView shows board chips.
+  `EastMoneyResponseParser.parseQuote` (board quote uses `fltt=2`). REST `GET /instruments/{instrumentId}/boards`,
+  `GET /boards/{boardId}/daily`. Frontend InstrumentView shows board chips.
 
 **How to apply:** new market reads go through `MarketQuery`/`FundQuery`/`BoardQuery` (service layer + canonical-key
 caching). Vendor-specific clients/parsers keep an `EastMoney` prefix; generic roles are the interfaces. No JPQL.

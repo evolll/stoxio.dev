@@ -47,7 +47,10 @@ Instead, a DB-backed **model catalog** with tiered providers:
 - User-facing: `GET /advisor/models` → `ModelTierView[]` (resourceId, tier, contextWindow)
 - Frontend: `TierSelector.vue` dropdown, `ContextUsageBar` uses selected tier's contextWindow
 
-System prompt: `AdvisorSystemPrompt.TEXT` with `<instruments>`, `<analysis>`, `<rules>`, `<format>`, `<directives>`, `<asking>` sections. Interpolated per request via `SystemPromptProvider` (username, preferences, profile, current_date_time, memory index).
+System prompt: `AdvisorSystemPrompt.TEXT` with `<instruments>`, `<analysis>`, `<rules>`, `<format>`, `<directives>`, `<asking>` sections. `SystemPromptProvider` returns it as a static prompt to preserve provider prompt-cache stability. Dynamic user context is moved out of the system prompt:
+- New conversations get a hidden persisted synthetic tool pair named `stoxio_context_snapshot`, carrying username, profile, and a fixed Memory Index snapshot.
+- Each user turn still persists model-only turn context with request time and page context.
+- The bootstrap snapshot is a pinned model-window prefix but is filtered from user/admin transcript views.
 
 `returnThinking(true)` + `sendThinking(true)` for DeepSeek thinking mode support.
 
@@ -60,11 +63,18 @@ System prompt: `AdvisorSystemPrompt.TEXT` with `<instruments>`, `<analysis>`, `<
 ## Agent tools
 
 - Single `instrumentId` parameter (canonical id like "STOCK_CN.600519")
-- `resolveInstrument(query)` for discovery → returns `InstrumentMatch { id, type, name }`
+- `market_resolve_instrument(query)` for discovery -> returns `InstrumentMatch { id, type, name }`
 - Money amounts formatted as `Money.toCompactString()` ("CNY1800.00") for LLM
 - `ToolCallResult<T>` wraps all returns (data vs error separation)
 - `@P` annotation on every parameter with name + description
 - `@field:Description` on POJO fields for structured tool params (langchain4j reads declared fields, not Kotlin getter)
+- Tool names are explicit snake_case capability names grouped by domain (`market_*`, `news_*`,
+  `portfolio_*`, `macro_*`, `memory_*`, `schedule_*`, `user_ask`). `news_get_article` returns bounded
+  content slices with `offset` / `nextOffset` instead of dumping the full article by default.
+- `portfolio_record_trade` is a mutation and must not accept date-only trade time. It requires an
+  exact `tradedAt` (`yyyy-MM-dd HH:mm:ss` interpreted in the instrument market timezone, or ISO
+  offset date-time). If the user gives only a date or relative time, the model must ask with
+  `user_ask` before recording because trade price resolution is time-sensitive.
 
 ## Memory index (two-tier, since 2026-06-20)
 
@@ -73,11 +83,11 @@ System prompt: `AdvisorSystemPrompt.TEXT` with `<instruments>`, `<analysis>`, `<
 - Unique constraint: `(user_id, name)`
 - `UserMemoryRepository`: `listForUser`, `findByName`, `upsertByName`, `deleteByName`
 
-Prompt only sees the **index** (bullet list of `name — description` lines), injected via `SystemPromptProvider.formatMemories()` as a `<memory_index>` block. The model fetches full content via `recallMemory(name)` tool — keeps prompt small and avoids loading all memories on every turn.
+Conversation bootstrap sees a fixed Memory Index snapshot. The model can call `memory_list` when the snapshot may be stale, then fetch full content via `memory_recall(name)` only for relevant entries.
 
 `risk_tolerance` migrated from `UserPreference` KV into `UserMemory` (removed from `PreferenceKeys.ALLOWED_KEYS`).
 
-Agent tools: `saveMemory`, `recallMemory`, `deleteMemory` on `UserMemoryAdvisorTool`. UserId resolved from conversationId lookup (not the buggy `@MemoryId userId: Long` pattern other tools use).
+Agent tools: `memory_list`, `memory_save`, `memory_recall`, `memory_delete` on `UserMemoryAdvisorTool`. UserId resolved from conversationId lookup (not the buggy `@MemoryId userId: Long` pattern other tools use).
 
 ## Scheduling system (since 2026-06-20)
 
@@ -88,7 +98,7 @@ Agent tools: `saveMemory`, `recallMemory`, `deleteMemory` on `UserMemoryAdvisorT
 - Self-arming `TaskSchedulerService`: arm earliest `nextFireAt`, re-arm on fire and on create/cancel. On startup, arm from DB (restart recovery).
 - `ScheduledTaskReconciler`: low-frequency `@Scheduled` safety net for overdue tasks
 - Guardrails: default `expiresAt` for periodic, `maxRuns`, per-run budget, anti-self-recursion
-- Agent tools: `ScheduleTaskTool` — `scheduleReminder`, `scheduleAgentTask`, `schedulePriceAlert`, `listTasks`, `cancelTask`
+- Agent tools: `ScheduleTaskTool` -> `schedule_create_task`, `schedule_list_tasks`, `schedule_cancel_task`
 
 **Headless agent runner** (`HeadlessTaskAgentRunner`): appends instruction as user turn, runs non-streaming `InvestmentAdvisor`, persists assistant turn, returns summary.
 

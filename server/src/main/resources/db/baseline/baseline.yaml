@@ -231,6 +231,66 @@ databaseChangeLog:
                   name: region
 
         - createTable:
+            tableName: instrument_profile
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: profile_type
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: effective_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: collected_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: instrument_profile
+            columnNames: instrument_id, profile_type, effective_date
+            constraintName: uk_instrument_profile_effective
+        - createIndex:
+            indexName: idx_instrument_profile_lookup
+            tableName: instrument_profile
+            columns:
+              - column:
+                  name: instrument_id
+              - column:
+                  name: profile_type
+              - column:
+                  name: effective_date
+
+        - createTable:
             tableName: quote
             columns:
               - column:

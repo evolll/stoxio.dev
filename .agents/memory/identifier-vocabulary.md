@@ -38,6 +38,7 @@ field, pick the name from this table; do not invent a synonym.
 
 ## Remaining legitimate uses of `symbol`
 
-- News module: `MarketNews.symbol`, `NewsController /news/symbol/{symbol}`, `NewsCollector.fetchStockNews(symbol)` all use `symbol` to mean **bare code** (not canonical id). This is intentional.
+- News module: `MarketNews.symbol` and `NewsCollector.fetchStockNews(symbol)` use `symbol` to mean
+  **bare code** (not canonical id). REST news filtering uses `GET /news?instrumentId=...`.
 - Upstream collector APIs: `ExchangeResolver.resolveSecid(symbol)`, `FinnHubClient.getQuote(symbol)` use `symbol` for the upstream ticker.
-- Frontend `marketApi.quote/candles/calendar` params are named `idOrSymbol` and the backend path accepts both a canonical id and a bare code. Tolerated for on-demand lookups; prefer passing the canonical id.
+- Frontend market APIs use `instrumentId` and should pass the canonical id.

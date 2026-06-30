@@ -46,26 +46,28 @@ Routes `quoteCollectors(type, region)`, `candleCollectors(type, region)`, `newsC
 ## Candle periods
 `CandlePeriod` enum: MIN_1, MIN_5, MIN_15, MIN_30, MIN_60, DAILY, WEEKLY, MONTHLY. Maps to source-specific parameters.
 
-## REST endpoints (current — being redesigned, see reduce-api-calls workflow)
+## REST endpoints
 
 Current paths — instrument-related:
-- `GET /market/instruments/{id}` — instrument detail
-- `GET /market/quote/{id}` — latest quote
-- `GET /market/candles/{id}?limit=30` — daily candles
-- `GET /market/instruments/search` — browse upstream
-- `GET /market/instruments/{id}/boards` — board classification
-- `GET /market/fund/{id}/holdings` — fund holdings
-- `GET /market/fund/{id}/valuation` — fund NAV history
-- `GET /market/calendar/{id}` — trading calendar for instrument
-- `GET /market/trading-day` — global trading day check
-- `GET /market/boards/ranking` — board ranking
-- `GET /market/boards/{boardId}/daily` — board daily data
-- `GET /market/boards/{boardId}/members` — board members
+- `GET /instruments/{instrumentId}` — instrument detail
+- `GET /instruments/quotes?instrumentIds=...` — latest quotes for multiple instruments
+- `GET /instruments/{instrumentId}/quote` — latest quote
+- `GET /instruments/candles?instrumentIds=...&limit=30` — candles for multiple instruments
+- `GET /instruments/{instrumentId}/candles?limit=30` — daily candles
+- `GET /instruments/search` — browse upstream
+- `GET /instruments/{instrumentId}/boards` — board classification
+- `GET /instruments/{instrumentId}/holdings` — fund holdings
+- `GET /instruments/{instrumentId}/valuation` — fund NAV history
+- `GET /instruments/{instrumentId}/calendar` — trading calendar for instrument
+- `GET /trading-day` — global trading day check
+- `GET /boards/ranking` — board ranking
+- `GET /boards/{boardId}/daily` — board daily data
+- `GET /boards/{boardId}/members` — board members
 
 Current paths — macro:
-- `GET /macro/{region}/latest` — latest macro value
-- `GET /macro/{region}/indicator/{indicator}` — macro indicator
-- `GET /macro/{region}/indicator/{indicator}/history` — macro history
+- `GET /macro/{region}` — latest macro values
+- `GET /macro/{region}/indicators/{indicator}` — macro indicator
+- `GET /macro/{region}/indicators/{indicator}/history` — macro history
 
 ## Config
 - `market.collect.cron` (default `0 0 9 * * ?`)

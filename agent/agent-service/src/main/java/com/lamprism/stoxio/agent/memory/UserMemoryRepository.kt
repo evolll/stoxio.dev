@@ -9,11 +9,10 @@ import org.springframework.transaction.annotation.Transactional
  * Stores durable per-user memories. Queries are always scoped to one user.
  *
  * The two-tier index design:
- * - [listIndexForUser] returns only the index fields (`name` + `description`), used by
- *   [com.lamprism.stoxio.agent.config.SystemPromptProvider] to build the lightweight Memory Index
- *   block injected into every prompt.
+ * - [listForUser] supplies index fields for the conversation bootstrap snapshot and the
+ *   `memory_list` tool.
  * - [findByName] fetches the full entity (including [UserMemoryEntity.content]), used by the
- *   `recallMemory` tool when the model decides an entry is relevant.
+ *   `memory_recall` tool when the model decides an entry is relevant.
  *
  * @author RollW
  */
@@ -23,8 +22,8 @@ class UserMemoryRepository(
 ) : CommonRepository<UserMemoryEntity, Long>(userMemoryDao) {
 
     /**
-     * Every entry for [userId], newest first, with only the index columns populated. The model sees
-     * one line per entry in the prompt and decides whether to call `recallMemory` for the full text.
+     * Every entry for [userId], newest first. The model sees index fields through the conversation
+     * bootstrap or `memory_list`, then decides whether to call `memory_recall` for the full text.
      */
     fun listForUser(userId: Long): List<UserMemoryEntity> =
         findAll(

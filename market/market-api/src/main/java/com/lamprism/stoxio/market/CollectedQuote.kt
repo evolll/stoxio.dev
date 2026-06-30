@@ -15,6 +15,7 @@ package com.lamprism.stoxio.market
  *
  * @author RollW
  */
+@Deprecated("Use Quote instead")// TODO: remove CollectedQuote replace with Quote
 data class CollectedQuote(
     val quote: Quote,
     val name: String?,

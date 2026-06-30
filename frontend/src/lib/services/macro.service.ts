@@ -6,9 +6,9 @@ import type {MacroDataPoint} from '../types'
  * more than one region, so every call names the region it wants.
  */
 export const macroApi = {
-  latest: (region: string) => apiGet<MacroDataPoint[]>(`/macro/${region}/latest`),
+  latest: (region: string) => apiGet<MacroDataPoint[]>(`/macro/${region}`),
   indicator: (region: string, name: string) =>
-    apiGet<MacroDataPoint>(`/macro/${region}/indicator/${name}`),
+    apiGet<MacroDataPoint>(`/macro/${region}/indicators/${name}`),
   indicatorHistory: (region: string, name: string) =>
-    apiGet<MacroDataPoint[]>(`/macro/${region}/indicator/${name}/history`),
+    apiGet<MacroDataPoint[]>(`/macro/${region}/indicators/${name}/history`),
 }

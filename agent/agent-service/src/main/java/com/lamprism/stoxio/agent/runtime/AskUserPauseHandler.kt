@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /**
- * Pause handler for askUser.
+ * Pause handler for user_ask.
  *
  * @author RollW
  */
@@ -45,7 +45,7 @@ class AskUserPauseHandler(
             ?.mapNotNull { questionNode -> parseQuestion(questionNode) }
             .orEmpty()
         if (questions.isEmpty()) {
-            throw IllegalArgumentException("askUser requires at least one question.")
+            throw IllegalArgumentException("user_ask requires at least one question.")
         }
         return AskUserInterruptException(
             askId = identifierGenerator.nextId(),

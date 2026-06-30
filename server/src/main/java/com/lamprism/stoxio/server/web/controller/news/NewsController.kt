@@ -22,47 +22,32 @@ class NewsController(
 ) {
 
     /**
-     * Returns up to [limit] stored news items whose title contains [keyword], newest first.
-     *
-     * Declared before the id route so the literal "search" segment is not captured as an id.
+     * Returns news filtered by keyword, instrument id, or category.
      */
-    @GetMapping("/news/search")
-    fun search(
-        @RequestParam keyword: String,
+    @GetMapping("/news")
+    fun list(
+        @RequestParam(name = "q", required = false) keyword: String?,
+        @RequestParam(required = false) instrumentId: String?,
+        @RequestParam(required = false) category: String?,
         @RequestParam(defaultValue = "10") limit: Int,
-    ): HttpResponse<List<MarketNewsView>> =
-        HttpResponse.success(marketNewsQuery.searchNews(keyword, limit).map { MarketNewsView.from(it) })
+    ): HttpResponse<List<MarketNewsView>> {
+        val news = when {
+            !keyword.isNullOrBlank() -> marketNewsQuery.searchNews(keyword, limit)
+            !instrumentId.isNullOrBlank() -> marketNewsQuery.recentForSymbol(instrumentId, limit)
+            !category.isNullOrBlank() -> marketNewsQuery.recentByCategory(parseCategory(category), limit)
+            else -> emptyList()
+        }
+        return HttpResponse.success(news.map { MarketNewsView.from(it) })
+    }
 
     /**
      * Returns a single news item by id, or 404 if not found.
      */
-    @GetMapping("/news/{id}")
-    fun byId(@PathVariable id: String): HttpResponse<MarketNewsView> {
-        val news = marketNewsQuery.findById(id)
+    @GetMapping("/news/{newsId}")
+    fun byId(@PathVariable newsId: String): HttpResponse<MarketNewsView> {
+        val news = marketNewsQuery.findById(newsId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(MarketNewsView.from(news))
-    }
-
-    /**
-     * Returns up to [limit] most recent news items about the symbol, newest first.
-     */
-    @GetMapping("/news/symbol/{symbol}")
-    fun bySymbol(
-        @PathVariable symbol: String,
-        @RequestParam(defaultValue = "10") limit: Int,
-    ): HttpResponse<List<MarketNewsView>> =
-        HttpResponse.success(marketNewsQuery.recentForSymbol(symbol, limit).map { MarketNewsView.from(it) })
-
-    /**
-     * Returns up to [limit] most recent news items for the category, newest first.
-     */
-    @GetMapping("/news/category/{category}")
-    fun byCategory(
-        @PathVariable category: String,
-        @RequestParam(defaultValue = "10") limit: Int,
-    ): HttpResponse<List<MarketNewsView>> {
-        val parsed = parseCategory(category)
-        return HttpResponse.success(marketNewsQuery.recentByCategory(parsed, limit).map { MarketNewsView.from(it) })
     }
 
     /**

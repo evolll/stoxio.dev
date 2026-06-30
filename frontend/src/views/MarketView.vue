@@ -92,11 +92,11 @@ async function loadMovers() {
   // from the watchlist item (quotes no longer carry a name).
   try {
     const items: WatchlistItem[] = (await portfolioApi.watchlist()) ?? []
-    const quotes = await Promise.all(
-      items.map((item) => marketApi.quote(item.instrumentId, prefs.displayCurrency).catch(() => null)),
-    )
+    const instrumentIds = items.map((item) => item.instrumentId)
+    const quotes = await marketApi.quotes(instrumentIds, prefs.displayCurrency).catch(() => [])
+    const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
     movers.value = items
-      .map((item, i) => ({ item, quote: quotes[i] }))
+      .map((item) => ({ item, quote: quoteMap.get(item.instrumentId) ?? null }))
       .filter((entry): entry is { item: WatchlistItem; quote: Quote } => entry.quote !== null)
       .map(({ item, quote }) => ({
         instrumentId: item.instrumentId,

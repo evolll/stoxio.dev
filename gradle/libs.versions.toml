@@ -14,6 +14,7 @@ commonsLang3 = "3.18.0"
 bouncycastle = "1.81"
 seancfoleyIpaddress = "5.5.1"
 jsoup = "1.18.3"
+pdfbox = "3.0.7"
 
 [libraries]
 rollw-web-common-core = { module = "tech.rollw.common:web-common-core", version.ref = "rollwWebCommon" }
@@ -35,6 +36,7 @@ bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = 
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 seancfoley-ipaddress = { module = "com.github.seancfoley:ipaddress", version.ref = "seancfoleyIpaddress" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 langchain4j-core = { module = "dev.langchain4j:langchain4j", version.ref = "langchain4j" }
 langchain4j-open-ai = { module = "dev.langchain4j:langchain4j-open-ai", version.ref = "langchain4j" }
 

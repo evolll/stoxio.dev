@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.agent.history.service
 
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
@@ -51,6 +52,32 @@ class ConversationHistoryImpl(
             this.title = title
         }
         return conversationRepository.save(entity).toSummary()
+    }
+
+    @Transactional
+    override fun appendInternalToolResult(
+        conversationId: String,
+        toolName: String,
+        toolArguments: String,
+        toolResult: String,
+    ): ChatMessage {
+        val resourceId = identifierGenerator.nextId()
+        val callId = identifierGenerator.nextId()
+        val entity = ChatMessageEntity.create(
+            resourceId = resourceId,
+            conversationId = conversationId,
+            role = ChatMessageRole.ASSISTANT,
+            content = ChatMessageContent.assistantBlocks(
+                listOf(
+                    ContentBlocks.toolCall(callId, toolName, toolArguments),
+                    ContentBlocks.toolResult(callId, toolName, toolResult),
+                )
+            ),
+            parentId = null,
+        )
+        val saved = chatMessageRepository.save(entity)
+        recomputeWindow(conversationId)
+        return saved.toMessage()
     }
 
     @Transactional
@@ -312,7 +339,7 @@ class ConversationHistoryImpl(
             val rootSel = conversation.activeRootMessageId
             if (rootSel != null && rootSel !in activeIds) {
                 conversation.activeRootMessageId =
-                    rows.filter { it.parentId == null }.maxByOrNull { it.createdAt }?.resourceId
+                    visibleRootCandidates(rows).maxByOrNull { it.createdAt }?.resourceId
                 conversationRepository.save(conversation)
             }
         }
@@ -326,9 +353,17 @@ class ConversationHistoryImpl(
         conversationId: String,
         rows: List<ChatMessageEntity> = chatMessageRepository.findAllByConversation(conversationId),
     ) {
-        val pathIds = activePath(conversationId, rows).map { it.resourceId }.toSet()
+        val pathIds = (activePath(conversationId, rows) + pinnedPrefix(rows))
+            .map { it.resourceId }
+            .toSet()
         chatMessageRepository.setWindow(conversationId, pathIds)
     }
+
+    private fun pinnedPrefix(rows: List<ChatMessageEntity>): List<ChatMessageEntity> =
+        rows.filter { InternalContextBlocks.isContextSnapshot(it.toMessage()) }
+
+    private fun visibleRootCandidates(rows: List<ChatMessageEntity>): List<ChatMessageEntity> =
+        rows.filter { it.parentId == null && !InternalContextBlocks.isContextSnapshot(it.toMessage()) }
 
     private inline fun updateMessage(
         rows: List<ChatMessageEntity>,

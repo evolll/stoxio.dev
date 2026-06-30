@@ -31,12 +31,12 @@ class ScheduleTaskTool(
 ) : AdvisorTool {
 
     @Tool(
-        "Create one scheduled task for the user. Use task.trigger to say when it fires and " +
-                "task.action to say what it does. Examples: CronScheduleTrigger + StaticNotifyScheduleAction for a recurring " +
-                "reminder, CronScheduleTrigger + AgentRunScheduleAction for a daily brief, and " +
-                "PriceAlertScheduleTrigger + StaticNotifyScheduleAction for a price alert.",
+        name = "schedule_create_task",
+        value = [
+            "Create one scheduled task for the user. Use task.trigger to say when it fires and task.action to say what it does. Examples: CronScheduleTrigger + StaticNotifyScheduleAction for a recurring reminder, CronScheduleTrigger + AgentRunScheduleAction for a daily brief, and PriceAlertScheduleTrigger + StaticNotifyScheduleAction for a price alert.",
+        ],
     )
-    fun scheduleTask(
+    fun createTask(
         @ToolMemoryId conversationId: String,
         @P(
             name = "task",
@@ -68,7 +68,12 @@ class ScheduleTaskTool(
         return ToolCallResult.ok(brief(created))
     }
 
-    @Tool("List the user's scheduled tasks (reminders, agent tasks, price alerts).")
+    @Tool(
+        name = "schedule_list_tasks",
+        value = [
+            "List the user's scheduled tasks, including reminders, agent tasks, and price alerts.",
+        ],
+    )
     fun listTasks(
         @ToolMemoryId conversationId: String,
     ): ToolCallResult<List<ScheduledTaskBrief>> {
@@ -77,7 +82,12 @@ class ScheduleTaskTool(
         return ToolCallResult.ok(scheduledTaskService.listForUser(userId).map { brief(it) })
     }
 
-    @Tool("Cancel one of the user's scheduled tasks by its id (from listTasks).")
+    @Tool(
+        name = "schedule_cancel_task",
+        value = [
+            "Cancel one of the user's scheduled tasks by its id from schedule_list_tasks.",
+        ],
+    )
     fun cancelTask(
         @ToolMemoryId conversationId: String,
         @P(name = "taskId", description = "The task id to cancel") taskId: String,

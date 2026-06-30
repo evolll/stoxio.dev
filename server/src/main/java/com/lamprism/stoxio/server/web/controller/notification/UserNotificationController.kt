@@ -25,7 +25,7 @@ import com.lamprism.stoxio.server.web.controller.notification.model.UserNotifica
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 
 /**
  * The caller's personal notification feed: messages addressed to one user (scheduled-task fires,
@@ -65,19 +65,19 @@ class UserNotificationController(
     /**
      * Marks a single notification read by the caller.
      */
-    @PostMapping("/notifications/{id}/read")
+    @PutMapping("/notifications/{notificationId}/read")
     fun markRead(
-        @PathVariable id: String,
+        @PathVariable notificationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        userNotificationProvider.markRead(user.userId, id)
+        userNotificationProvider.markRead(user.userId, notificationId)
         return HttpResponse.success(null)
     }
 
     /**
      * Marks every notification read by the caller.
      */
-    @PostMapping("/notifications/read-all")
+    @PutMapping("/notifications/read")
     fun markAllRead(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {

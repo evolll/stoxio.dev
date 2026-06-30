@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 
 /**
- * The caller's scheduled tasks, a RESTful resource under `/scheduled-tasks`. Each task is owned by the
+ * The caller's scheduled tasks, a RESTful resource under `/user/tasks`. Each task is owned by the
  * authenticated user; ownership is enforced as not-found so one user cannot probe another's tasks.
  *
  * @author RollW
@@ -49,7 +49,7 @@ class ScheduledTaskController(
     /**
      * Lists the caller's scheduled tasks.
      */
-    @GetMapping("/scheduled-tasks")
+    @GetMapping("/user/tasks")
     fun list(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<ScheduledTaskView>> {
@@ -60,7 +60,7 @@ class ScheduledTaskController(
     /**
      * Creates a scheduled task for the caller.
      */
-    @PostMapping("/scheduled-tasks")
+    @PostMapping("/user/tasks")
     fun create(
         @Valid @RequestBody request: ScheduledTaskRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
@@ -82,12 +82,12 @@ class ScheduledTaskController(
     /**
      * Returns one of the caller's tasks, or 404 if it does not exist or is not theirs.
      */
-    @GetMapping("/scheduled-tasks/{id}")
+    @GetMapping("/user/tasks/{taskId}")
     fun get(
-        @PathVariable id: String,
+        @PathVariable taskId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): ResponseEntity<HttpResponse<ScheduledTaskView>> {
-        val task = scheduledTaskService.get(user.userId, id)
+        val task = scheduledTaskService.get(user.userId, taskId)
             ?: return ResponseEntity.notFound().build()
         return ResponseEntity.ok(HttpResponse.success(ScheduledTaskView.from(task)))
     }
@@ -95,13 +95,13 @@ class ScheduledTaskController(
     /**
      * Enables or disables a task (a sub-resource so the toggle is its own idempotent PUT).
      */
-    @PutMapping("/scheduled-tasks/{id}/enabled")
+    @PutMapping("/user/tasks/{taskId}/enabled")
     fun setEnabled(
-        @PathVariable id: String,
+        @PathVariable taskId: String,
         @RequestBody request: ScheduledTaskEnabledRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): ResponseEntity<HttpResponse<ScheduledTaskView>> {
-        val updated = scheduledTaskService.setEnabled(user.userId, id, request.enabled)
+        val updated = scheduledTaskService.setEnabled(user.userId, taskId, request.enabled)
             ?: return ResponseEntity.notFound().build()
         return ResponseEntity.ok(HttpResponse.success(ScheduledTaskView.from(updated)))
     }
@@ -109,12 +109,12 @@ class ScheduledTaskController(
     /**
      * Cancels (logically removes) one of the caller's tasks.
      */
-    @DeleteMapping("/scheduled-tasks/{id}")
+    @DeleteMapping("/user/tasks/{taskId}")
     fun delete(
-        @PathVariable id: String,
+        @PathVariable taskId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        scheduledTaskService.cancel(user.userId, id)
+        scheduledTaskService.cancel(user.userId, taskId)
         return HttpResponse.success(null)
     }
 }

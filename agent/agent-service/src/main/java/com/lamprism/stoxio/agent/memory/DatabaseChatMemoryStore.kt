@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.memory
 
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlockType
@@ -72,12 +73,15 @@ class DatabaseChatMemoryStore(
         if (anchorIndex < 0) {
             return expandAll(window)
         }
-        val prefixIds = window.subList(0, anchorIndex + 1).map { it.resourceId }
+        val prefix = window.subList(0, anchorIndex + 1)
+        val prefixIds = prefix.map { it.resourceId }
         if (pathHash(prefixIds) != summary.coveredPathHash) {
             return expandAll(window)
         }
+        val pinned = prefix.takeWhile { InternalContextBlocks.isContextSnapshot(it.content) }
         val tail = window.subList(anchorIndex + 1, window.size)
         val messages = mutableListOf<ChatMessage>()
+        messages.addAll(expandAll(pinned))
         messages.add(UserMessage.from(renderSummary(summary.summaryText)))
         messages.addAll(expandAll(tail))
         return messages

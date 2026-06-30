@@ -160,9 +160,11 @@ async function loadMarketDetails(token: number) {
 
   const [quotes, candlesResults] = await Promise.all([
     quoteSymbols.length
-      ? Promise.all(quoteSymbols.map((symbol) => marketApi.quote(symbol, prefs.displayCurrency).catch(() => null)))
+      ? marketApi.quotes(quoteSymbols, prefs.displayCurrency).catch(() => [])
       : Promise.resolve([]),
-    Promise.all(candleSymbols.map((symbol) => marketApi.candles(symbol, 30).catch(() => []))),
+    candleSymbols.length
+      ? marketApi.candlesForInstruments(candleSymbols, 30).catch(() => [])
+      : Promise.resolve([]),
   ])
 
   if (token !== loadToken || request !== marketDetailsRequest) {
@@ -170,15 +172,13 @@ async function loadMarketDetails(token: number) {
   }
 
   const qMap = new Map<string, Quote>()
-  quotes.forEach((quote, index) => {
-    if (quote) {
-      qMap.set(quoteSymbols[index], quote)
-    }
+  quotes.forEach((quote) => {
+    qMap.set(quote.instrumentId, quote)
   })
 
   const cMap = new Map<string, Candle[]>()
-  candleSymbols.forEach((symbol, index) => {
-    cMap.set(symbol, candlesResults[index] ?? [])
+  candlesResults.forEach((entry) => {
+    cMap.set(entry.instrumentId, entry.candles ?? [])
   })
 
   watchlistQuotes.value = qMap
@@ -214,10 +214,10 @@ const INDICES = [
 ]
 
 async function loadIndexQuotes(): Promise<IndexQuote[]> {
-  const quotes = await Promise.all(
-    INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
-  )
-  return INDICES.map((idx, i) => ({ id: idx.id, label: idx.labelKey, quote: quotes[i] }))
+  const ids = INDICES.map((idx) => idx.id)
+  const quotes = await marketApi.quotes(ids, prefs.displayCurrency).catch(() => [])
+  const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
+  return INDICES.map((idx) => ({ id: idx.id, label: idx.labelKey, quote: quoteMap.get(idx.id) ?? null }))
 }
 
 function openSymbol(instrumentId: string) {

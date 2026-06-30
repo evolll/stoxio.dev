@@ -25,6 +25,14 @@ class SnapshotAwareConversationHistory(
     override fun startConversation(userId: Long, title: String): ConversationSummary =
         delegate.startConversation(userId, title)
 
+    override fun appendInternalToolResult(
+        conversationId: String,
+        toolName: String,
+        toolArguments: String,
+        toolResult: String,
+    ): ChatMessage =
+        delegate.appendInternalToolResult(conversationId, toolName, toolArguments, toolResult)
+
     override fun appendUser(
         conversationId: String,
         text: String,

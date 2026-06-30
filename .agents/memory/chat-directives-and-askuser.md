@@ -1,7 +1,7 @@
-# Chat Directives & askUser (interactive feedback)
+# Chat Directives & user_ask (interactive feedback)
 
 Added 2026-06-20. Two capability families on top of the existing chat: richer display directives, and
-a model-driven question tool (`askUser`).
+a model-driven question tool (`user_ask`, legacy stored name: `askUser`).
 
 ## Display directives: two families + a markdown path
 
@@ -37,9 +37,9 @@ documents each type for the model.
 layout styling. Frontend owns colors, badge-like tag labels, node styling, layout, and rounded elbow
 SVG paths. `diagram` has no backend interaction and is not captured by directive snapshots.
 
-## askUser: model-driven, non-blocking, cross-turn resume
+## user_ask: model-driven, non-blocking, cross-turn resume
 
-The model asks the user a structured multiple-choice question via the `askUser` `@Tool`. This is the
+The model asks the user a structured multiple-choice question via the `user_ask` `@Tool`. This is the
 Claude Code "human-as-tool" pattern adapted to a no-persistent-process web backend (equivalent to its
 `defer` path): pause -> persist -> resume from history.
 
@@ -47,7 +47,7 @@ Key decisions (each one was a deliberate correction during design):
 
 - **Engineering interrupt, not model self-restraint.** langchain4j 1.16.2 `DefaultToolExecutor`
   defaults `propagateToolExecutionExceptions=false`, so an exception thrown *inside* a `@Tool` body is
-  swallowed into a tool result and fed back to the model. So `AskUserTool.askUser`'s body never runs;
+  swallowed into a tool result and fed back to the model. So `AskUserTool.ask`'s body never runs;
   the call is intercepted in `AdvisoryService`'s `beforeToolExecution` (the same proven checkpoint as
   `GenerationCancelledException`), which emits the question and throws `AskUserInterruptException` to
   unwind the tool loop. The model is cut off before it can continue - deterministic, not "please stop".
@@ -58,8 +58,8 @@ Key decisions (each one was a deliberate correction during design):
 
 - **LLM tool-pairing contract + append-only, reconciled.** Every `tool_call` must be answered by a
   `tool_result` before the next message. The asking turn persists ACTIVE with a trailing
-  `tool_call(askUser)` and NO result (written once, never modified). `DatabaseChatMemoryStore`'s
-  `expandAssistantBlocks` synthesizes a placeholder `tool_result` for the dangling askUser call when
+  `tool_call(user_ask)` and NO result (written once, never modified). `DatabaseChatMemoryStore`'s
+  `expandAssistantBlocks` synthesizes a placeholder `tool_result` for the dangling user_ask call when
   rebuilding the window, so the API sees a valid pair. Note: `tool_call -> tool_result -> user_message`
   is legal; only a dangling `tool_call -> user_message` is not.
 
@@ -67,8 +67,8 @@ Key decisions (each one was a deliberate correction during design):
   *requires* and always appends a UserMessage. So the answer is fed as the continuation turn's user
   message (the selected labels joined), via `POST /advisor/conversations/{id}/answer`. It lands right
   after the asking turn on the active path, so `expandAll` rebuilds
-  `AiMessage(askUser) -> synthetic tool_result -> UserMessage(answer) -> continuation`. No row is ever
-  rewritten. "Awaiting answer" is a derived state (active-path tail is an unanswered askUser tool_call),
+  `AiMessage(user_ask) -> synthetic tool_result -> UserMessage(answer) -> continuation`. No row is ever
+  rewritten. "Awaiting answer" is a derived state (active-path tail is an unanswered user_ask tool_call),
   not a stored flag.
 
 - **No-block, survives long waits.** The interrupt frees the thread; resume state lives entirely in DB
@@ -85,7 +85,8 @@ Backend: `AskUserTool` / `AskInputType` / `AskOption` (agent tools), `AskUserInt
 
 Frontend: `AskForm.vue` (single/multi, read-only when answered), `AgentChatView` (`AskMessage` in the
 `ResponseMessage` union; `groupResponse` flushes it as its own segment so it is NOT folded into the
-process group like a tool chip; `mapAssistantBlocks` parses `toolName==='askUser'`; `submitAnswer`
+process group like a tool chip; `mapAssistantBlocks` parses `toolName==='user_ask'` and legacy
+`toolName==='askUser'`; `submitAnswer`
 calls `advisorApi.answer`), `advisor.service.ts` (`ask` SSE case + `answer` method). Disconnect/refresh
 resume is free: the `ask` event is buffered with a seq in `GenerationSession`, replayed by the existing
 `resumeStream`.

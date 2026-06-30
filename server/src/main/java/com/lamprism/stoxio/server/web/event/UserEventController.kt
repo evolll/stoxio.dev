@@ -21,7 +21,7 @@ class UserEventController(
     private val generatingStatusPublisher: GeneratingStatusPublisher,
 ) {
 
-    @GetMapping("/events/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    @GetMapping("/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun stream(@AuthenticationPrincipal user: PrivilegedUser): SseEmitter {
         val emitter = userEventBus.subscribe(user.userId)
         // Push the current generating snapshot right after subscribing so a freshly opened tab or

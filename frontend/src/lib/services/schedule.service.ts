@@ -2,19 +2,19 @@ import {apiDelete, apiGet, apiPost, apiPut} from '../api'
 import type {ScheduledTaskRequest, ScheduledTaskVo} from '../types'
 
 /**
- * The user's scheduled tasks. RESTful resource under /scheduled-tasks: list, create, fetch one,
+ * The user's scheduled tasks. RESTful resource under /user/tasks: list, create, fetch one,
  * toggle enabled (a sub-resource), and cancel.
  */
 export const scheduleApi = {
-  list: () => apiGet<ScheduledTaskVo[]>('/scheduled-tasks'),
+  list: () => apiGet<ScheduledTaskVo[]>('/user/tasks'),
 
-  get: (id: string) => apiGet<ScheduledTaskVo>(`/scheduled-tasks/${id}`),
+  get: (taskId: string) => apiGet<ScheduledTaskVo>(`/user/tasks/${taskId}`),
 
   create: (body: ScheduledTaskRequest) =>
-    apiPost<ScheduledTaskVo>('/scheduled-tasks', body),
+    apiPost<ScheduledTaskVo>('/user/tasks', body),
 
-  setEnabled: (id: string, enabled: boolean) =>
-    apiPut<ScheduledTaskVo>(`/scheduled-tasks/${id}/enabled`, {enabled}),
+  setEnabled: (taskId: string, enabled: boolean) =>
+    apiPut<ScheduledTaskVo>(`/user/tasks/${taskId}/enabled`, {enabled}),
 
-  remove: (id: string) => apiDelete<void>(`/scheduled-tasks/${id}`),
+  remove: (taskId: string) => apiDelete<void>(`/user/tasks/${taskId}`),
 }

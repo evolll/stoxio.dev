@@ -22,6 +22,11 @@ export interface Candle {
   currency: string
 }
 
+export interface InstrumentCandles {
+  instrumentId: string
+  candles: Candle[]
+}
+
 export type CandlePeriod =
   | 'MIN_1'
   | 'MIN_5'
@@ -113,4 +118,130 @@ export interface BoardMember {
   name: string | null
   last: Money | null
   changePercent: number | null
+}
+
+export type InstrumentProfileType = 'TRADE_CONSTRAINTS' | 'FEE_SCHEDULE' | 'CONTRACT_SPEC'
+
+export interface InstrumentProfile {
+  instrumentId: string
+  profileType: InstrumentProfileType
+  effectiveDate: string
+  collectedAt: string
+  payload: InstrumentProfilePayload
+}
+
+export type InstrumentProfilePayload =
+  | InstrumentTradeConstraintsProfile
+  | InstrumentFeeScheduleProfile
+  | InstrumentContractSpecProfile
+
+export interface InstrumentTradeConstraintsProfile {
+  profileType: 'TRADE_CONSTRAINTS'
+  constraints: InstrumentTradeConstraints
+}
+
+export type InstrumentTradeConstraints =
+  | TradeOpenConstraints
+  | TradeLargeLimitedConstraints
+  | TradeBuyClosedConstraints
+  | TradeClosedConstraints
+  | TradeUnknownConstraints
+
+export interface TradeOpenConstraints {
+  kind: 'OPEN'
+  minBuyAmount?: Money
+  minSellQuantity?: number
+  buyStepAmount?: Money
+  sellStepQuantity?: number
+  sellStatus: SellStatus
+}
+
+export interface TradeLargeLimitedConstraints {
+  kind: 'LARGE_LIMITED'
+  maxBuyAmount: Money
+  minBuyAmount?: Money
+  minSellQuantity?: number
+  buyStepAmount?: Money
+  sellStepQuantity?: number
+  sellStatus: SellStatus
+}
+
+export interface TradeBuyClosedConstraints {
+  kind: 'BUY_CLOSED'
+  reason?: ClosedReason
+  sellStatus: SellStatus
+}
+
+export interface TradeClosedConstraints {
+  kind: 'CLOSED'
+  reason?: ClosedReason
+}
+
+export interface TradeUnknownConstraints {
+  kind: 'UNKNOWN'
+}
+
+export type SellStatus = 'OPEN' | 'CLOSED' | 'UNKNOWN'
+
+export type ClosedReason = 'SUSPENDED' | 'PERIODIC_CLOSED' | 'NOT_YET_OPEN'
+
+export interface InstrumentFeeScheduleProfile {
+  profileType: 'FEE_SCHEDULE'
+  schedule: InstrumentFeeSchedule
+}
+
+export interface InstrumentFeeSchedule {
+  currency: string
+  rules: InstrumentFeeRule[]
+}
+
+export type InstrumentFeeRule = ByAmountFeeRule | ByHoldingDaysFeeRule | FixedFeeRule
+
+export type InstrumentFeeType =
+  | 'TOTAL'
+  | 'COMMISSION'
+  | 'STAMP_DUTY'
+  | 'TRANSFER_FEE'
+  | 'PLATFORM_FEE'
+  | 'SUBSCRIPTION_FEE'
+  | 'REDEMPTION_FEE'
+  | 'MANAGEMENT_FEE'
+  | 'CUSTODY_FEE'
+  | 'SALES_SERVICE_FEE'
+  | 'TAX'
+  | 'OTHER'
+
+export interface ByAmountFeeRule {
+  kind: 'BY_AMOUNT'
+  type: InstrumentFeeType
+  rate: number
+  minFeeAmount?: Money
+  maxFeeAmount?: Money
+  minApplicableAmount?: Money
+  maxApplicableAmount?: Money
+}
+
+export interface ByHoldingDaysFeeRule {
+  kind: 'BY_HOLDING_DAYS'
+  type: InstrumentFeeType
+  rate: number
+  minHoldingDays?: number
+  maxHoldingDays?: number
+}
+
+export interface FixedFeeRule {
+  kind: 'FIXED'
+  type: InstrumentFeeType
+  fixedAmount: Money
+}
+
+export interface InstrumentContractSpecProfile {
+  profileType: 'CONTRACT_SPEC'
+  spec: InstrumentContractSpec
+}
+
+export interface InstrumentContractSpec {
+  lotSize?: number
+  priceTick?: number
+  contractMultiplier?: number
 }

@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.agent.service
 
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.config.DynamicChatModel
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.TextContentBlock
@@ -160,7 +161,9 @@ open class ConversationCompactorImpl(
      */
     private fun chooseAnchorIndexByTokens(window: List<ChatMessageEntity>, keepTokens: Int): Int? {
         val assistantIndices = window.indices.filter {
-            window[it].role == ChatMessageRole.ASSISTANT && inputTokensAt(window, it) != null
+            window[it].role == ChatMessageRole.ASSISTANT &&
+                    inputTokensAt(window, it) != null &&
+                    !isPinnedPrefix(window[it])
         }
         if (assistantIndices.size < 2) {
             return null
@@ -204,7 +207,7 @@ open class ConversationCompactorImpl(
             return null
         }
         for (i in target downTo 0) {
-            if (window[i].role == ChatMessageRole.ASSISTANT) {
+            if (window[i].role == ChatMessageRole.ASSISTANT && !isPinnedPrefix(window[i])) {
                 return i
             }
         }
@@ -230,7 +233,7 @@ open class ConversationCompactorImpl(
 
     /** Renders covered rows as a plain User/Assistant transcript for the summarizer. */
     private fun renderTranscript(rows: List<ChatMessageEntity>): String =
-        rows.joinToString("\n\n") { row ->
+        rows.filterNot { isPinnedPrefix(it) }.joinToString("\n\n") { row ->
             val speaker = if (row.role == ChatMessageRole.USER) "User" else "Assistant"
             val text = row.content.blocks
                 .filterIsInstance<TextContentBlock>()
@@ -238,6 +241,9 @@ open class ConversationCompactorImpl(
                 .joinToString("") { it.text }
             "$speaker:\n$text"
         }
+
+    private fun isPinnedPrefix(row: ChatMessageEntity): Boolean =
+        InternalContextBlocks.isContextSnapshot(row.toMessage())
 
     /** Stable hash of the covered prefix's ordered ids, so a changed active path invalidates the summary. */
     private fun pathHash(ids: List<String>): String {

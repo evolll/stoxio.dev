@@ -317,7 +317,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
         case 'tool_call': {
           const next = blocks[index + 1]
           const preview = next?.type === 'tool_result' ? next.toolResult : undefined
-          if (block.toolName === 'askUser') {
+          if (isAskToolName(block.toolName)) {
             const ask = parseAskMessage(block.toolArgs, next?.type === 'tool_result' ? next.toolResult : undefined)
             if (ask) {
               result.push(ask)
@@ -370,6 +370,10 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     } catch {
       return null
     }
+  }
+
+  function isAskToolName(name: string | undefined): boolean {
+    return name === 'user_ask' || name === 'askUser'
   }
 
   function parseQuestions(rawQuestions: unknown[]): AskQuestion[] {

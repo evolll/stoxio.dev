@@ -9,7 +9,7 @@ package com.lamprism.stoxio.market
 interface WatchlistService {
 
     /**
-     * Returns all instruments currently in the watchlist.
+     * Returns all instruments currently watched for scheduled collection.
      */
     fun listAll(): List<Instrument>
 
@@ -35,7 +35,8 @@ interface WatchlistService {
     fun landDiscovered(instruments: List<Instrument>)
 
     /**
-     * Removes an instrument from the watchlist by canonical id. No-op if the instrument is not watched.
+     * Unwatches an instrument by canonical id while preserving its catalog row. No-op if the
+     * instrument is not watched.
      */
     fun remove(instrumentId: InstrumentId)
 }

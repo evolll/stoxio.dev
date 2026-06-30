@@ -10,4 +10,5 @@ dependencies {
     implementation(libs.caffeine)
     implementation(libs.guava)
     implementation(libs.jsoup)
+    implementation(libs.pdfbox)
 }

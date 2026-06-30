@@ -35,6 +35,7 @@ class InstrumentRepository(
 
     fun findAllInstruments(): List<InstrumentEntity> =
         findAll(Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE))
+            .filterPersistent()
 
     /**
      * Returns the instruments on a watchlist, which are the ones the scheduler collects. Rows that
@@ -44,7 +45,7 @@ class InstrumentRepository(
         findAll(
             { root, _, cb -> cb.isTrue(root.get(InstrumentEntity_.watched)) },
             Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
-        )
+        ).filterPersistent()
 
     /**
      * Returns all stored instruments of the given [type].
@@ -53,7 +54,7 @@ class InstrumentRepository(
         findAll(
             { root, _, cb -> cb.equal(root.get(InstrumentEntity_.type), type) },
             Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
-        )
+        ).filterPersistent()
 
     /**
      * Returns the watched instruments whose type is one of [types], which the per-type collectors
@@ -71,16 +72,20 @@ class InstrumentRepository(
                 )
             },
             Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
-        )
+        ).filterPersistent()
     }
 
     /**
      * Returns the instrument with the given canonical [code], or null if not found.
      */
-    fun findByCode(code: InstrumentId): InstrumentEntity? =
-        findAll(
+    fun findByCode(code: InstrumentId): InstrumentEntity? {
+        if (!MarketDataStoragePolicy.shouldPersist(code)) {
+            return null
+        }
+        return findAll(
             { root, _, cb -> cb.equal(root.get(InstrumentEntity_.code), code) },
         ).firstOrNull()
+    }
 
     /**
      * Seeds or name-upgrades the instrument row for [id] from a collected quote.
@@ -97,6 +102,9 @@ class InstrumentRepository(
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun upsertName(id: InstrumentId, name: String?) {
+        if (!MarketDataStoragePolicy.shouldPersist(id)) {
+            return
+        }
         val bareCode = id.code
         val realName = name?.takeIf { it.isNotBlank() }
         val existing = findByCode(id)
@@ -139,6 +147,14 @@ class InstrumentRepository(
                 )
             },
             PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)),
-        ).content
+        ).content.filterPersistent()
+    }
+
+    override fun shouldPersist(entity: InstrumentEntity): Boolean {
+        return MarketDataStoragePolicy.shouldPersist(entity.code)
+    }
+
+    private fun List<InstrumentEntity>.filterPersistent(): List<InstrumentEntity> {
+        return filter { shouldPersist(it) }
     }
 }

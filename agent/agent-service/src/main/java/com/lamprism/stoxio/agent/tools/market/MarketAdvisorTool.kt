@@ -21,7 +21,12 @@ class MarketAdvisorTool(
     private val instrumentRegistry: InstrumentRegistry,
 ) : HeadlessAdvisorTool {
 
-    @Tool("Resolve a free text query (name or code) to candidate instruments with optional type and region filters. Returns up to a page of matches; pass a higher 'offset' to page through more candidates when the first page does not contain the intended instrument.")
+    @Tool(
+        name = "market_resolve_instrument",
+        value = [
+            "Resolve a free-text query (name or code) to candidate instruments with optional type and region filters. Returns up to a page of matches; pass a higher offset to page through more candidates when the first page does not contain the intended instrument.",
+        ],
+    )
     fun resolveInstrument(
         @P(name = "query", description = "Free text query: stock name, ticker code, or keyword") query: String,
         @P(
@@ -69,8 +74,13 @@ class MarketAdvisorTool(
         return ToolCallResult.ok(matches)
     }
 
-    @Tool("Latest price snapshot for one instrument. Returns instrument id, name, last price and day change percent.")
-    fun quote(
+    @Tool(
+        name = "market_get_quote",
+        value = [
+            "Get the latest price snapshot for one instrument. Returns instrument id, name, last price, and day change percent.",
+        ],
+    )
+    fun getQuote(
         @P(
             name = "instrumentId",
             description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
@@ -91,8 +101,13 @@ class MarketAdvisorTool(
         return ToolCallResult.ok(brief)
     }
 
-    @Tool("Up to n recent daily closing prices for one instrument, oldest first. n is capped at 30.")
-    fun dailyCloses(
+    @Tool(
+        name = "market_get_daily_closes",
+        value = [
+            "Get up to n recent daily closing prices for one instrument, oldest first. n is capped at 30.",
+        ],
+    )
+    fun getDailyCloses(
         @P(
             name = "instrumentId",
             description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
@@ -111,8 +126,13 @@ class MarketAdvisorTool(
         return ToolCallResult.ok(candles.map { DailyClose(it.date.toString(), it.close.toCompactString()) })
     }
 
-    @Tool("Daily gain/loss calendar for the last n trading days of one instrument, oldest first. n is capped at 120. Returns date and change percent per day.")
-    fun gainLossCalendar(
+    @Tool(
+        name = "market_get_gain_loss_calendar",
+        value = [
+            "Get a daily gain/loss calendar for the last n trading days of one instrument, oldest first. n is capped at 120. Returns date and change percent per day.",
+        ],
+    )
+    fun getGainLossCalendar(
         @P(
             name = "instrumentId",
             description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",
@@ -128,8 +148,13 @@ class MarketAdvisorTool(
         return ToolCallResult.ok(calendar)
     }
 
-    @Tool("Closing price for an instrument on a specific date (yyyy-MM-dd). Returns the close, or an error when the date is malformed or no data exists.")
-    fun priceOnDate(
+    @Tool(
+        name = "market_get_close_on_date",
+        value = [
+            "Get the closing price for one instrument on a specific date (yyyy-MM-dd). Returns an error when the date is malformed or no data exists.",
+        ],
+    )
+    fun getCloseOnDate(
         @P(
             name = "instrumentId",
             description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'",

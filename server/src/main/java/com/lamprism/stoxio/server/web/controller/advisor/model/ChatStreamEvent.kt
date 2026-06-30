@@ -46,7 +46,7 @@ sealed interface ChatStreamEvent {
     ) : ChatStreamEvent
 
     /**
-     * Sent when the model calls the askUser tool: it pauses the turn and asks the user a structured
+     * Sent when the model calls the user_ask tool: it pauses the turn and asks the user a structured
      * question batch. The client renders the choices and posts answers back to the answer endpoint,
      * which resumes the conversation. [askId] ties this question to the stored tool_call and the
      * eventual answer.

@@ -28,7 +28,7 @@ class MacroController(
      * Returns the latest stored value for the given macro indicator in [region], or a not-found
      * envelope when none is stored.
      */
-    @GetMapping("/macro/{region}/indicator/{indicator}")
+    @GetMapping("/macro/{region}/indicators/{indicator}")
     fun latest(
         @PathVariable region: String,
         @PathVariable indicator: String,
@@ -42,7 +42,7 @@ class MacroController(
      * Returns up to [limit] most recent stored values for the given macro indicator in [region],
      * oldest first.
      */
-    @GetMapping("/macro/{region}/indicator/{indicator}/history")
+    @GetMapping("/macro/{region}/indicators/{indicator}/history")
     fun history(
         @PathVariable region: String,
         @PathVariable indicator: String,
@@ -57,7 +57,7 @@ class MacroController(
     /**
      * Returns the latest stored value for every macro indicator that has data in [region].
      */
-    @GetMapping("/macro/{region}/latest")
+    @GetMapping("/macro/{region}")
     fun allLatest(@PathVariable region: String): HttpResponse<List<MacroDataPointView>> =
         HttpResponse.success(macroQuery.allLatest(parseRegion(region)).map { MacroDataPointView.from(it) })
 

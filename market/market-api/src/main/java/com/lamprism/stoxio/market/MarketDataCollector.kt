@@ -26,9 +26,23 @@ interface MarketDataCollector {
     fun supportsQuote(type: InstrumentType, region: Region): Boolean
 
     /**
+     * Whether this collector can serve quotes for [id].
+     */
+    fun supportsQuote(id: InstrumentId): Boolean {
+        return supportsQuote(id.type, id.region)
+    }
+
+    /**
      * Whether this collector can serve candles for the given asset [type] in [region].
      */
     fun supportsCandles(type: InstrumentType, region: Region): Boolean
+
+    /**
+     * Whether this collector can serve candles for [id].
+     */
+    fun supportsCandles(id: InstrumentId): Boolean {
+        return supportsCandles(id.type, id.region)
+    }
 
     /**
      * Whether this collector can serve candles with the requested [adjustmentBasis].
@@ -39,6 +53,13 @@ interface MarketDataCollector {
         adjustmentBasis: CandleAdjustmentBasis,
     ): Boolean {
         return adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED && supportsCandles(type, region)
+    }
+
+    /**
+     * Whether this collector can serve candles for [id] with the requested [adjustmentBasis].
+     */
+    fun supportsCandles(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): Boolean {
+        return supportsCandles(id.type, id.region, adjustmentBasis) && supportsCandles(id)
     }
 
     /**

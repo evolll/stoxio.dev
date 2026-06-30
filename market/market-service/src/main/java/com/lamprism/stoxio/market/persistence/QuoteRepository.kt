@@ -26,22 +26,30 @@ class QuoteRepository(
     /**
      * Returns the most recent snapshot for [code], or null if none is stored.
      */
-    fun latestByCode(code: InstrumentId): QuoteEntity? =
-        findAll(
+    fun latestByCode(code: InstrumentId): QuoteEntity? {
+        if (!MarketDataStoragePolicy.shouldPersist(code)) {
+            return null
+        }
+        return findAll(
             { root, _, cb -> cb.equal(root.get(QuoteEntity_.code), code) },
             PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, QuoteEntity_.TRADE_DATE)),
         ).content.firstOrNull()
+    }
 
     /**
      * Returns the stored quote for [code] on the session [tradeDate], or null if none exists.
      */
-    fun findByCodeAndTradeDate(code: InstrumentId, tradeDate: LocalDate): QuoteEntity? =
-        findOne { root, _, cb ->
+    fun findByCodeAndTradeDate(code: InstrumentId, tradeDate: LocalDate): QuoteEntity? {
+        if (!MarketDataStoragePolicy.shouldPersist(code)) {
+            return null
+        }
+        return findOne { root, _, cb ->
             cb.and(
                 cb.equal(root.get(QuoteEntity_.code), code),
                 cb.equal(root.get(QuoteEntity_.tradeDate), tradeDate),
             )
         }.orElse(null)
+    }
 
     /**
      * Upserts a quote for its trade date: if a row for the same code and trade date already exists it
@@ -60,7 +68,10 @@ class QuoteRepository(
      * transaction, applying this snapshot onto the row the winner just wrote.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    fun saveQuote(entity: QuoteEntity): QuoteEntity {
+    fun saveQuote(entity: QuoteEntity): QuoteEntity? {
+        if (!MarketDataStoragePolicy.shouldPersist(entity.code)) {
+            return null
+        }
         val existing = findByCodeAndTradeDate(entity.code, entity.tradeDate)
         if (existing != null) {
             return save(copyInto(existing, entity))
@@ -78,6 +89,10 @@ class QuoteRepository(
     fun updateExisting(entity: QuoteEntity): QuoteEntity? {
         val existing = findByCodeAndTradeDate(entity.code, entity.tradeDate) ?: return null
         return save(copyInto(existing, entity))
+    }
+
+    override fun shouldPersist(entity: QuoteEntity): Boolean {
+        return MarketDataStoragePolicy.shouldPersist(entity.code)
     }
 
     private fun copyInto(target: QuoteEntity, source: QuoteEntity): QuoteEntity {

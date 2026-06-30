@@ -43,7 +43,7 @@ round-trip penetration.
   range-start daily change, the query window extends forward by `BASELINE_LOOKBACK_DAYS`=14d to
   pick a baseline trading day, then `filter { !it.date.isBefore(start) }` after `toDailyChanges`.
   Non-trading days naturally produce no upstream bars, so "no zero-placeholders for non-trading days"
-  is satisfied. Backend `GET /market/calendar/{symbol}?start&end` triggers this path; without
+  is satisfied. Backend `GET /instruments/{instrumentId}/calendar?start&end` triggers this path; without
   start/end it falls back to `dailyChanges(limit)`. Frontend `CalendarCard`/`InstrumentView`
   accumulate paginated results by date Map.
 
@@ -61,6 +61,10 @@ and more reliable than real-time fetching.
 
 ## Batch fetching (rate-reduction core) — Quote only
 
+- REST exposes batch reads as instrument sub-resource collection queries:
+  `GET /instruments/quotes?instrumentIds=...` and
+  `GET /instruments/candles?instrumentIds=...&limit=30`. They are collection reads, not RPC-style
+  batch actions.
 - Batch endpoint: `push2/api/qt/ulist.np/get?secids=1.600519,0.000001,...&fields=f43,f57,f58,f170,f12,f13`,
   returns `data.diff[]`, multiple instruments in one call (mixed markets OK). `f12`=code `f13`=market,
   used to back-map to secid.

@@ -9,7 +9,6 @@ import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
-import com.lamprism.stoxio.market.persistence.CandleStoragePolicy
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
@@ -76,7 +75,7 @@ class MarketCollectScheduler(
         instruments.forEach { id -> pending[id.canonical] = id }
         val collectors = quoteCollectorsFor(instruments)
         for (collector in collectors) {
-            val supported = pending.values.filter { id -> collector.supportsQuote(id.type, id.region) }
+            val supported = pending.values.filter { id -> collector.supportsQuote(id) }
             if (supported.isEmpty()) {
                 continue
             }
@@ -105,7 +104,7 @@ class MarketCollectScheduler(
     private fun quoteCollectorsFor(instruments: List<InstrumentId>): List<MarketDataCollector> {
         val collectors = LinkedHashMap<String, MarketDataCollector>()
         instruments.forEach { id ->
-            collectorRegistry.quoteCollectors(id.type, id.region).forEach { collector ->
+            collectorRegistry.quoteCollectors(id).forEach { collector ->
                 collectors.putIfAbsent(collector.sourceName, collector)
             }
         }
@@ -122,7 +121,7 @@ class MarketCollectScheduler(
             items = instruments,
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
-            val collectors = collectorRegistry.candleCollectors(id.type, id.region)
+            val collectors = collectorRegistry.candleCollectors(id)
             for (collector in collectors) {
                 val candles = runCatching {
                     collector.fetchDailyCandles(id, DAILY_CANDLE_LIMIT)
@@ -158,9 +157,6 @@ class MarketCollectScheduler(
     }
 
     private fun storeCandle(id: InstrumentId, candle: Candle) {
-        if (!CandleStoragePolicy.shouldPersist(candle.period)) {
-            return
-        }
         candleRepository.saveCandle(candle.toEntity(id))
     }
 

@@ -18,6 +18,7 @@ data class TradeRequest(
     val manualPrice: BigDecimal? = null,
     val quantity: BigDecimal? = null,
     val feeDetail: FeeDetail? = null,
+    val totalFee: Money? = null,
 ) {
     fun money(): Money {
         return Money.of(amount, currency)

@@ -39,9 +39,9 @@ folded into the indicator name. China is backed by EastMoney, the United States 
   persistence (collectors are pure fetchers) — generates resourceId + `saveMacroData` idempotent.
 
 ## API + agent (region REQUIRED, no default)
-- REST: `GET /macro/{region}/indicator/{indicator}`, `.../history`, `GET /macro/{region}/latest`.
+- REST: `GET /macro/{region}/indicators/{indicator}`, `.../history`, `GET /macro/{region}`.
   Bad region → `ERROR_ILLEGAL_ARGUMENT`. `MacroDataPointView` has `region`.
-- `MacroAdvisorTool.latestMacro/macroHistory` take a required `region` @P param ("CN or US").
+- `MacroAdvisorTool` tools `macro_get_latest` and `macro_get_history` take a required `region` @P param ("CN or US").
 - Frontend: `macroApi.latest(region)` etc.; `MacroDataPoint` type has `region`; Dashboard/Portfolio pass `'CN'`.
 
 ## Why this shape

@@ -1,11 +1,17 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.server.service.AdminService
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.CollectionStatusView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 
 /**
  * Admin endpoints for market data collection: a freshness view and a manual trigger.
@@ -15,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping
 @AdminApi
 class AdminCollectionController(
     private val adminService: AdminService,
+    private val watchlistService: WatchlistService,
 ) {
 
     /**
@@ -38,6 +45,32 @@ class AdminCollectionController(
     @PostMapping("/collection/trigger")
     fun trigger(): HttpResponse<Unit> {
         adminService.triggerCollection()
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Returns instruments explicitly watched by the collection scheduler.
+     */
+    @GetMapping("/collection/instruments")
+    fun instruments(): HttpResponse<List<InstrumentView>> =
+        HttpResponse.success(watchlistService.listAll().map { InstrumentView.from(it) })
+
+    /**
+     * Marks an instrument as collected by the scheduler.
+     */
+    @PutMapping("/collection/instruments/{instrumentId}")
+    fun watchInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
+        val id = InstrumentId.parse(instrumentId)
+        watchlistService.markWatched(id, id.code)
+        return HttpResponse.success(null)
+    }
+
+    /**
+     * Removes an instrument from scheduled collection while preserving catalog metadata.
+     */
+    @DeleteMapping("/collection/instruments/{instrumentId}")
+    fun unwatchInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
+        watchlistService.remove(InstrumentId.parse(instrumentId))
         return HttpResponse.success(null)
     }
 }

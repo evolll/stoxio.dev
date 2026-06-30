@@ -81,11 +81,11 @@ class AdminInvitationCodeController(
     /**
      * Lists the redemption records of a code, each joined to the user it registered.
      */
-    @GetMapping("/invitation-codes/{id}/usages")
+    @GetMapping("/invitation-codes/{invitationCodeId}/usages")
     fun usages(
-        @PathVariable id: Long,
+        @PathVariable invitationCodeId: Long,
     ): HttpResponse<List<InvitationCodeUsageView>> {
-        val usages = invitationCodeProvider.listUsages(id)
+        val usages = invitationCodeProvider.listUsages(invitationCodeId)
         val views = usages.map { usage ->
             val user = try {
                 userProvider.getUser(usage.userId)
@@ -100,23 +100,23 @@ class AdminInvitationCodeController(
     /**
      * Enables or disables an invitation code.
      */
-    @PutMapping("/invitation-codes/{id}/enabled")
+    @PutMapping("/invitation-codes/{invitationCodeId}/enabled")
     fun setEnabled(
-        @PathVariable id: Long,
+        @PathVariable invitationCodeId: Long,
         @RequestBody request: EnabledRequest,
     ): HttpResponse<InvitationCodeView> {
-        val code = invitationCodeProvider.setEnabled(id, request.enabled)
+        val code = invitationCodeProvider.setEnabled(invitationCodeId, request.enabled)
         return HttpResponse.success(InvitationCodeView.from(code))
     }
 
     /**
      * Deletes an invitation code. Existing usage rows are kept for audit.
      */
-    @DeleteMapping("/invitation-codes/{id}")
+    @DeleteMapping("/invitation-codes/{invitationCodeId}")
     fun delete(
-        @PathVariable id: Long,
+        @PathVariable invitationCodeId: Long,
     ): HttpResponse<Void> {
-        invitationCodeProvider.delete(id)
+        invitationCodeProvider.delete(invitationCodeId)
         return HttpResponse.success(null)
     }
 }

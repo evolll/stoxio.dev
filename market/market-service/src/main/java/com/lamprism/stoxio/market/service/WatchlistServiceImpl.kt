@@ -23,7 +23,7 @@ class WatchlistServiceImpl(
 ) : WatchlistService {
 
     override fun listAll(): List<Instrument> =
-        instrumentRepository.findAllInstruments().map { it.toInstrument() }
+        instrumentRepository.findWatched().map { it.toInstrument() }
 
     @Transactional
     override fun add(instrument: Instrument): Instrument {
@@ -69,6 +69,10 @@ class WatchlistServiceImpl(
     @Transactional
     override fun remove(instrumentId: InstrumentId) {
         val entity = instrumentRepository.findByCode(instrumentId) ?: return
-        instrumentRepository.delete(entity)
+        if (!entity.watched) {
+            return
+        }
+        entity.watched = false
+        instrumentRepository.save(entity)
     }
 }

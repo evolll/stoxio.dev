@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.agent.tools.memory
 
+import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.memory.MemoryEntryType
 import com.lamprism.stoxio.agent.memory.UserMemoryRepository
@@ -24,15 +25,31 @@ import org.springframework.stereotype.Component
 @Component
 class UserMemoryAdvisorTool(
     private val repository: UserMemoryRepository,
+    private val snapshotProvider: UserContextSnapshotProvider,
     private val conversationUserResolver: ConversationUserResolver,
 ) : HeadlessAdvisorTool {
 
     @Tool(
-        "Save or update a durable memory entry for the current user. The name is a stable slug " +
-                "(lowercase, kebab-case) like 'risk-tolerance'. The description is a one-line summary " +
-                "shown in the prompt's memory index. The content is the full text, recalled on demand.",
+        name = "memory_list",
+        value = [
+            "List the current user's latest durable memory index. Use it when the conversation bootstrap memory index may be stale, then call memory_recall only for relevant entries.",
+        ],
     )
-    fun saveMemory(
+    fun list(
+        @ToolMemoryId conversationId: String,
+    ): MemoryIndexValue {
+        val userId = conversationUserResolver.resolveUserId(conversationId)
+            ?: return MemoryIndexValue(emptyList())
+        return MemoryIndexValue(snapshotProvider.memoryIndex(userId))
+    }
+
+    @Tool(
+        name = "memory_save",
+        value = [
+            "Save or update a durable memory entry for the current user. The name is a stable slug (lowercase, kebab-case) like 'risk-tolerance'. The description is a one-line summary shown in the prompt's memory index. The content is the full text, recalled on demand.",
+        ],
+    )
+    fun save(
         @ToolMemoryId conversationId: String,
         @P(
             name = "name",
@@ -44,7 +61,7 @@ class UserMemoryAdvisorTool(
         ) description: String,
         @P(
             name = "content",
-            description = "Full memory text, stored as-is; retrieved via recallMemory"
+            description = "Full memory text, stored as-is; retrieved via memory_recall"
         ) content: String,
         @P(name = "type", description = "Kind of memory: PREFERENCE, FACT, WATCHLIST, or TRADE_STYLE") type: String,
     ): MemoryAck {
@@ -63,11 +80,12 @@ class UserMemoryAdvisorTool(
     }
 
     @Tool(
-        "Fetch the full content of a memory entry by its name (the slug shown in the index). " +
-                "Only call this when the entry's description line suggests it is relevant to the current " +
-                "question — do not eagerly fetch every entry.",
+        name = "memory_recall",
+        value = [
+            "Fetch the full content of a memory entry by its name (the slug shown in the index). Only call this when the entry's description line suggests it is relevant to the current question. Do not eagerly fetch every entry.",
+        ],
     )
-    fun recallMemory(
+    fun recall(
         @ToolMemoryId conversationId: String,
         @P(name = "name", description = "The name (slug) of the memory entry to fetch") name: String,
     ): MemoryValue {
@@ -78,8 +96,13 @@ class UserMemoryAdvisorTool(
         return MemoryValue(name, entry.content, type = entry.type.name)
     }
 
-    @Tool("Delete a memory entry by name (slug).")
-    fun deleteMemory(
+    @Tool(
+        name = "memory_delete",
+        value = [
+            "Delete a durable memory entry by name (slug).",
+        ],
+    )
+    fun delete(
         @ToolMemoryId conversationId: String,
         @P(name = "name", description = "The name (slug) to delete") name: String,
     ): MemoryAck {

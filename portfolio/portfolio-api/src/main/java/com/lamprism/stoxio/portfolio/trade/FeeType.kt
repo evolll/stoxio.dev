@@ -6,6 +6,7 @@ package com.lamprism.stoxio.portfolio.trade
  * @author RollW
  */
 enum class FeeType {
+    TOTAL,
     COMMISSION,
     STAMP_DUTY,
     TRANSFER_FEE,

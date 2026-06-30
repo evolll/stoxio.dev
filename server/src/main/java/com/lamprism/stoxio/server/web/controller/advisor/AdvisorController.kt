@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.advisor
 
+import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ContentBlockType
@@ -23,7 +24,6 @@ import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ContextUsageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.DirectiveSnapshotView
-import com.lamprism.stoxio.server.web.controller.advisor.model.GeneratingStatusView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.UpdateConversationRequest
@@ -88,23 +88,23 @@ class AdvisorController(
         )
 
     /**
-     * Answers a question batch the advisor asked via the askUser tool and resumes the paused
-     * conversation. The answers are appended as the askUser tool result, not as a user message.
+     * Answers a question batch the advisor asked via the user_ask tool and resumes the paused
+     * conversation. The answers are appended as the user_ask tool result, not as a user message.
      * Streams the continuation as SSE, the same protocol as [chat]. Ownership is enforced as not-found.
      */
-    @PostMapping("/advisor/conversations/{id}/answer", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    @PostMapping("/advisor/conversations/{conversationId}/answer", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun answer(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @Valid @RequestBody request: AnswerRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): ResponseEntity<SseEmitter> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return ResponseEntity.notFound().build()
         }
         return ResponseEntity.ok(
             streamAnswerInto(
                 user = user,
-                conversationId = id,
+                conversationId = conversationId,
                 request = request,
                 tier = parseTier(request.tier),
             ),
@@ -250,19 +250,19 @@ class AdvisorController(
      * 204 when no session exists (already finished and swept), so the client falls back to the
      * persisted transcript.
      */
-    @GetMapping("/advisor/conversations/{id}/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    @GetMapping("/advisor/conversations/{conversationId}/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun resume(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @RequestHeader(name = "Last-Event-ID", required = false) lastEventIdHeader: String?,
         @RequestParam(name = "lastEventId", required = false) lastEventIdParam: String?,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): ResponseEntity<SseEmitter> {
         // Ownership check first, same not-found-on-not-owned policy as messages(): the registry is
         // keyed only by conversation id, so this prevents resuming another user's active stream.
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return ResponseEntity.notFound().build()
         }
-        val session = generationRegistry.get(id)
+        val session = generationRegistry.get(conversationId)
             ?: return ResponseEntity.noContent().build()
         val afterSeq = (lastEventIdHeader ?: lastEventIdParam)?.toLongOrNull() ?: -1L
 
@@ -279,15 +279,15 @@ class AdvisorController(
      * generation thread unwinds at its next streaming checkpoint, the turn is rolled back (soft-marked
      * aborted, kept for audit), and the client rolls the turn back in the UI.
      */
-    @PostMapping("/advisor/conversations/{id}/stop")
+    @PostMapping("/advisor/conversations/{conversationId}/stop")
     fun stop(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        generationRegistry.cancel(id)
+        generationRegistry.cancel(conversationId)
         generatingStatusPublisher.publishFor(user.userId)
         return HttpResponse.success(null)
     }
@@ -312,29 +312,18 @@ class AdvisorController(
     }
 
     /**
-     * Returns the ids of the caller's conversations currently generating an answer. A polling
-     * fallback / first-paint source for clients; the live set is also pushed over the user event
-     * stream as a server event.
-     */
-    @GetMapping("/advisor/conversations/generating")
-    fun generating(
-        @AuthenticationPrincipal user: PrivilegedUser,
-    ): HttpResponse<GeneratingStatusView> =
-        HttpResponse.success(GeneratingStatusView(generationRegistry.runningConversationIds(user.userId)))
-
-    /**
      * Returns the current estimated context occupancy after applying any active compaction summary.
      */
-    @GetMapping("/advisor/conversations/{id}/context-usage")
+    @GetMapping("/advisor/conversations/{conversationId}/context-usage")
     fun contextUsage(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @RequestParam(required = false) tier: String?,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<ContextUsageView> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        return HttpResponse.success(contextUsageView(id, parseTier(tier)))
+        return HttpResponse.success(contextUsageView(conversationId, parseTier(tier)))
     }
 
     /**
@@ -352,17 +341,17 @@ class AdvisorController(
      * Updates a conversation's list-level attributes: rename (title) and/or pin (pinned). Only the
      * non-null fields of the request are applied. Ownership enforced as not-found on not-owned.
      */
-    @PutMapping("/advisor/conversations/{id}")
+    @PutMapping("/advisor/conversations/{conversationId}")
     fun updateConversation(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @RequestBody request: UpdateConversationRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        request.title?.let { conversationHistory.renameConversation(id, it) }
-        request.pinned?.let { conversationHistory.setPinned(id, it) }
+        request.title?.let { conversationHistory.renameConversation(conversationId, it) }
+        request.pinned?.let { conversationHistory.setPinned(conversationId, it) }
         return HttpResponse.success(null)
     }
 
@@ -370,15 +359,15 @@ class AdvisorController(
      * Logically deletes a conversation (hidden from the list, kept for audit). Ownership enforced as
      * not-found on not-owned.
      */
-    @DeleteMapping("/advisor/conversations/{id}")
+    @DeleteMapping("/advisor/conversations/{conversationId}")
     fun deleteConversation(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        conversationHistory.deleteConversation(id)
+        conversationHistory.deleteConversation(conversationId)
         return HttpResponse.success(null)
     }
 
@@ -389,19 +378,19 @@ class AdvisorController(
      * trusting an optimistic local switch. Rejected while a generation is running, since switching the
      * active path would change the window under the in-flight turn.
      */
-    @PostMapping("/advisor/conversations/{id}/branch")
+    @PostMapping("/advisor/conversations/{conversationId}/branch")
     fun switchBranch(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @Valid @RequestBody request: SwitchBranchRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<ChatMessageView>> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        if (generationRegistry.get(id)?.status == GenerationSession.Status.RUNNING) {
+        if (generationRegistry.get(conversationId)?.status == GenerationSession.Status.RUNNING) {
             return HttpResponse.of(StoxioErrorCode.ERROR_GENERATION_IN_PROGRESS)
         }
-        return HttpResponse.success(toTreeView(conversationHistory.switchBranch(id, request.messageId)))
+        return HttpResponse.success(toTreeView(conversationHistory.switchBranch(conversationId, request.messageId)))
     }
 
     /**
@@ -410,30 +399,30 @@ class AdvisorController(
      * enforced: a conversation the caller does not own is reported as not found, so the endpoint never
      * leaks another user's transcript and does not reveal whether the id exists.
      */
-    @GetMapping("/advisor/conversations/{id}/messages")
+    @GetMapping("/advisor/conversations/{conversationId}/messages")
     fun messages(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<ChatMessageView>> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        return HttpResponse.success(toTreeView(conversationHistory.listMessages(id)))
+        return HttpResponse.success(toTreeView(conversationHistory.listMessages(conversationId)))
     }
 
     /**
      * Returns captured directive snapshots for the caller's conversation as a flat list.
      */
-    @GetMapping("/advisor/conversations/{id}/snapshots")
+    @GetMapping("/advisor/conversations/{conversationId}/snapshots")
     fun snapshots(
-        @PathVariable id: String,
+        @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<DirectiveSnapshotView>> {
-        if (!conversationHistory.isOwner(id, user.userId)) {
+        if (!conversationHistory.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         return HttpResponse.success(
-            directiveSnapshotProvider.snapshots(id).map { DirectiveSnapshotView.from(it, objectMapper) },
+            directiveSnapshotProvider.snapshots(conversationId).map { DirectiveSnapshotView.from(it, objectMapper) },
         )
     }
 
@@ -442,20 +431,37 @@ class AdvisorController(
      * from the domain model, which derives it from the window flag the branch logic keeps equal to
      * "ACTIVE and on the active path".
      */
-    private fun toTreeView(messages: List<ChatMessage>): List<ChatMessageView> =
-        messages.map {
+    private fun toTreeView(messages: List<ChatMessage>): List<ChatMessageView> {
+        val internalIds = messages
+            .filter { InternalContextBlocks.isContextSnapshot(it) }
+            .map { it.id }
+            .toSet()
+        return messages
+            .filterNot { it.id in internalIds }
+            .map {
             ChatMessageView(
                 id = it.id,
                 conversationId = it.conversationId,
                 role = it.role,
                 content = visibleContent(it.content),
                 createdAt = it.createdAt,
-                parentId = it.parentId,
+                parentId = visibleParentId(it.parentId, internalIds),
                 activeChildId = it.activeChildId,
                 onActivePath = it.onActivePath,
                 usage = it.metadata,
             )
         }
+    }
+
+    private fun visibleParentId(parentId: String?, internalIds: Set<String>): String? {
+        if (parentId == null) {
+            return null
+        }
+        if (parentId in internalIds) {
+            return null
+        }
+        return parentId
+    }
 
     private fun visibleContent(content: ChatMessageContent): ChatMessageContent =
         ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })

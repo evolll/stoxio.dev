@@ -27,7 +27,9 @@ Registered in `settings.gradle.kts` and wired into server via `server/build.grad
   Announcements published at or before `read_until` are considered read.
 - Provider: `AnnouncementProvider` (interface in api, Impl in service) — explicit field parameters, no wrapper class
 - Admin endpoints: `@AdminApi` CRUD under `/api/v1/admin/announcements`
-- User endpoints: `@Api` under `/api/v1/announcements` (active/feed/unread-count/read/read-all)
+- User endpoints: `@Api` under `/api/v1/announcements` (active/feed/unread-count/read state) and
+  `/api/v1/notifications` (feed/unread-count/read state). Read-all uses `PUT /announcements/read`
+  and `PUT /notifications/read`.
 
 **Key design decisions:**
 - No `*Params` wrapper class — provider methods take explicit fields

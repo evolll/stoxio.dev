@@ -9,7 +9,6 @@ import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentRegistry
-import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.WatchlistService
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
@@ -26,9 +25,9 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import org.springframework.stereotype.Service
-import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Repository-backed trade provider.
@@ -45,7 +44,7 @@ class TradeProviderImpl(
     private val exchangeRateProvider: ExchangeRateProvider,
     private val dailyPnlRefresher: DailyPnlRefresher,
     private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
-    private val marketQuery: MarketQuery,
+    private val tradeFeeDetailResolver: TradeFeeDetailResolver,
     private val instrumentRegistry: InstrumentRegistry,
     private val watchlistService: WatchlistService,
     private val transactionTemplate: TransactionTemplate,
@@ -59,8 +58,18 @@ class TradeProviderImpl(
         manualPrice: BigDecimal?,
         quantity: BigDecimal?,
         feeDetail: FeeDetail?,
+        totalFee: Money?,
     ): Trade {
+        val tradeDate = tradeDateResolver.resolve(instrumentId, tradedAt)
+        val resolvedFeeDetail = tradeFeeDetailResolver.resolve(
+            instrumentId = instrumentId,
+            tradeDate = tradeDate,
+            tradeAmount = positiveMoney(amount),
+            feeDetail = feeDetail,
+            totalFee = totalFee,
+        )
         validateTrade(amount, manualPrice, quantity)
+        TradeFeeView.validateForInputAmount(amount, resolvedFeeDetail)
         requireHoldable(instrumentId)
         val side = sideOf(amount)
         val priceResolution = tradePriceResolver.resolveResolution(
@@ -70,12 +79,11 @@ class TradeProviderImpl(
         )
         if (priceResolution == null) {
             return transactionTemplate.execute {
-                savePendingTrade(userId, instrumentId, amount, tradedAt, feeDetail, side)
+                savePendingTrade(userId, instrumentId, amount, tradedAt, resolvedFeeDetail, side)
             }
         }
         requirePositivePrice(priceResolution)
         val nativeCurrency = nativeCurrencyOf(instrumentId)
-        val enteredAmount = positiveMoney(amount)
         val fxRate = resolveFxRate(amount.currency, nativeCurrency, priceResolution.priceDate)
         if (fxRate == null) {
             return transactionTemplate.execute {
@@ -84,24 +92,46 @@ class TradeProviderImpl(
                     instrumentId = instrumentId,
                     amount = amount,
                     tradedAt = tradedAt,
-                    feeDetail = feeDetail,
+                    feeDetail = resolvedFeeDetail,
                     side = side,
                     priceResolution = priceResolution,
                     nativeCurrency = nativeCurrency,
                 )
             }
         }
-        val nativeAmount = enteredAmount.amount.multiply(fxRate)
-        val tradeQuantity = quantity ?: nativeAmount.divide(priceResolution.price, QUANTITY_SCALE, RoundingMode.HALF_UP)
+        val feeView = TradeFeeView.resolve(
+            amount = amount,
+            feeDetail = resolvedFeeDetail,
+            nativeCurrency = nativeCurrency,
+            amountFxRate = fxRate,
+            rateDate = priceResolution.priceDate,
+            exchangeRateProvider = exchangeRateProvider,
+        )
+        if (feeView == null) {
+            return transactionTemplate.execute {
+                savePendingFxTrade(
+                    userId = userId,
+                    instrumentId = instrumentId,
+                    amount = amount,
+                    tradedAt = tradedAt,
+                    feeDetail = resolvedFeeDetail,
+                    side = side,
+                    priceResolution = priceResolution,
+                    nativeCurrency = nativeCurrency,
+                )
+            }
+        }
+        val tradeQuantity = quantity ?: deriveQuantity(side, feeView, priceResolution.price)
         val trade = transactionTemplate.execute {
             settleTrade(
                 userId = userId,
                 instrumentId = instrumentId,
                 amount = amount,
                 tradedAt = tradedAt,
-                feeDetail = feeDetail,
+                feeDetail = resolvedFeeDetail,
                 side = side,
                 quantity = tradeQuantity,
+                feeView = feeView,
                 priceResolution = priceResolution,
                 nativeCurrency = nativeCurrency,
                 fxRate = fxRate,
@@ -121,12 +151,13 @@ class TradeProviderImpl(
         feeDetail: FeeDetail?,
         side: TradeSide,
         quantity: BigDecimal,
+        feeView: TradeFeeView,
         priceResolution: TradePriceResolution,
         nativeCurrency: String,
         fxRate: BigDecimal,
     ): Trade {
         if (side == TradeSide.BUY) {
-            applyBuy(userId, instrumentId, quantity, priceResolution.price, nativeCurrency)
+            applyBuy(userId, instrumentId, quantity, feeView.holdingCost(), nativeCurrency)
         } else {
             applySell(userId, instrumentId, quantity)
         }
@@ -277,7 +308,7 @@ class TradeProviderImpl(
         userId: Long,
         instrumentId: InstrumentId,
         quantity: BigDecimal,
-        price: BigDecimal,
+        holdingCost: Money,
         currency: String,
     ) {
         val holding = holdingRepository.findByUserAndInstrumentForUpdate(userId, instrumentId)
@@ -286,14 +317,14 @@ class TradeProviderImpl(
                 this.userId = userId
                 this.instrumentId = instrumentId.canonical
                 this.quantity = quantity
-                costPrice = price
+                costPrice = holdingCost.amount.divide(quantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
                 this.currency = currency
             }
             holdingRepository.save(created)
             return
         }
         val currentCost = holding.quantity.multiply(holding.costPrice)
-        val addedCost = quantity.multiply(price)
+        val addedCost = holdingCost.amount
         val nextQuantity = holding.quantity.add(quantity)
         holding.quantity = nextQuantity
         holding.costPrice = currentCost.add(addedCost).divide(nextQuantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
@@ -356,6 +387,13 @@ class TradeProviderImpl(
             return TradeSide.BUY
         }
         return TradeSide.SELL
+    }
+
+    private fun deriveQuantity(side: TradeSide, feeView: TradeFeeView, price: BigDecimal): BigDecimal {
+        if (side == TradeSide.BUY) {
+            return feeView.deriveBuyQuantity(price, QUANTITY_SCALE)
+        }
+        return feeView.deriveSellQuantity(price, QUANTITY_SCALE)
     }
 
     private fun positiveMoney(amount: Money): Money {

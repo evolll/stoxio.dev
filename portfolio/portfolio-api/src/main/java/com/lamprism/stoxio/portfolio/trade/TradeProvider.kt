@@ -21,6 +21,7 @@ interface TradeProvider {
         manualPrice: BigDecimal? = null,
         quantity: BigDecimal? = null,
         feeDetail: FeeDetail? = null,
+        totalFee: Money? = null,
     ): Trade
 
     fun get(userId: Long, tradeId: String): Trade

@@ -60,41 +60,41 @@ class AdminAnnouncementController(
         return HttpResponse.success(announcements.map { AnnouncementView.from(it) })
     }
 
-    @GetMapping("/announcements/{id}")
+    @GetMapping("/announcements/{announcementId}")
     fun get(
-        @PathVariable id: String,
+        @PathVariable announcementId: String,
     ): HttpResponse<AnnouncementView> {
-        val announcement = announcementProvider.get(id)
+        val announcement = announcementProvider.get(announcementId)
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
 
-    @PutMapping("/announcements/{id}")
+    @PutMapping("/announcements/{announcementId}")
     fun update(
-        @PathVariable id: String,
+        @PathVariable announcementId: String,
         @Valid @RequestBody request: AnnouncementRequest,
     ): HttpResponse<AnnouncementView> {
         val announcement = announcementProvider.update(
-            id, request.type, request.title, request.content,
+            announcementId, request.type, request.title, request.content,
             request.visibility,
             request.publishedAt, request.expiresAt,
         )
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
 
-    @PutMapping("/announcements/{id}/visibility")
+    @PutMapping("/announcements/{announcementId}/visibility")
     fun setVisibility(
-        @PathVariable id: String,
+        @PathVariable announcementId: String,
         @RequestBody request: VisibilityRequest,
     ): HttpResponse<AnnouncementView> {
-        val announcement = announcementProvider.setVisibility(id, request.visibility)
+        val announcement = announcementProvider.setVisibility(announcementId, request.visibility)
         return HttpResponse.success(AnnouncementView.from(announcement))
     }
 
-    @DeleteMapping("/announcements/{id}")
+    @DeleteMapping("/announcements/{announcementId}")
     fun delete(
-        @PathVariable id: String,
+        @PathVariable announcementId: String,
     ): HttpResponse<Void> {
-        announcementProvider.delete(id)
+        announcementProvider.delete(announcementId)
         return HttpResponse.success(null)
     }
 }

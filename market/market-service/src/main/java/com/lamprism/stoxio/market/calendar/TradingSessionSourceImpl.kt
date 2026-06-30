@@ -26,7 +26,7 @@ class TradingSessionSourceImpl(
         if (hasUsableSeries(stored, limit)) {
             return stored.map { it.barAt.toLocalDate() }
         }
-        val fetched = collectorRegistry.candleCollectors(id.type, id.region)
+        val fetched = collectorRegistry.candleCollectors(id)
             .firstNotNullOfOrNull { collector ->
                 runCatching { collector.fetchDailyCandles(id, limit) }
                     .onFailure { cause ->

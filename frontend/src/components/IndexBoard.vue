@@ -48,10 +48,14 @@ async function load() {
   }
   loading.value = true
   try {
-    const quotes = await Promise.all(
-      INDICES.map((idx) => marketApi.quote(idx.id, prefs.displayCurrency).catch(() => null)),
-    )
-    items.value = INDICES.map((idx, i) => ({ id: idx.id, label: idx.label, quote: quotes[i] }))
+    const ids = INDICES.map((idx) => idx.id)
+    const quotes = await marketApi.quotes(ids, prefs.displayCurrency).catch(() => [])
+    const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
+    items.value = INDICES.map((idx) => ({
+      id: idx.id,
+      label: idx.label,
+      quote: quoteMap.get(idx.id) ?? null,
+    }))
   } finally {
     loading.value = false
   }

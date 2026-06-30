@@ -8,7 +8,7 @@
 | Build & run setup | [build-setup.md](build-setup.md) |
 | Project structure & patterns | [project-structure.md](project-structure.md) |
 | Agent design (memory index, model catalog, scheduling, tools) | [agent-design.md](agent-design.md) |
-| Chat directives & askUser (inline fenced blocks, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
+| Chat directives & user_ask (inline fenced blocks, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
 | Market module capabilities | [market-module.md](market-module.md) |
 | Market HTTP client & malformed Content-Type guard | [market-http-client.md](market-http-client.md) |
 | Lampray framework patterns | [lampray-patterns.md](lampray-patterns.md) |
@@ -35,14 +35,11 @@
 | Agent scheduling remaining (L3 credit, H hooks, S3 cadence) | `.workflow/active/2026-06-25-agent-scheduling-remaining/` |
 | Cross-currency PnL + transaction_record fix | `.workflow/active/2026-06-25-cross-currency-pnl-transaction-record/` |
 | Data source survey | `.workflow/active/2026-06-25-data-source-survey/` |
-| Entity ID unification | `.workflow/active/2026-06-25-entity-id-unification/` |
 | Financial agent enhancement phases | `.workflow/active/2026-06-25-financial-agent-enhancement-phases/` |
 | Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
-| Reduce API calls + RESTful redesign | `.workflow/active/2026-06-25-reduce-api-calls/` |
 | Service nullable cleanup | `.workflow/active/2026-06-25-service-nullable-cleanup/` |
 | Trade fee and instrument profile | `.workflow/active/2026-06-30-trade-fee-and-instrument-profile/` |
 | Directive snapshot system | `.workflow/active/2026-06-24-directive-snapshot-system/` |
-| News acquisition optimization | `.workflow/active/2026-06-26-news-acquisition-optimization/` |
 
 ## Reference checkouts
 

@@ -18,8 +18,13 @@ class MacroAdvisorTool(
     private val macroQuery: MacroQuery,
 ) : HeadlessAdvisorTool {
 
-    @Tool("Latest value for one macro economic indicator in one region. Region is required: CN for China, US for the United States.")
-    fun latestMacro(
+    @Tool(
+        name = "macro_get_latest",
+        value = [
+            "Get the latest value for one macroeconomic indicator in one region. Region is required: CN for China, US for the United States.",
+        ],
+    )
+    fun getLatest(
         @P(name = "region", description = "Region: CN (China) or US (United States)") region: String,
         @P(
             name = "indicator",
@@ -42,8 +47,13 @@ class MacroAdvisorTool(
         )
     }
 
-    @Tool("Recent historical values for one macro economic indicator in one region, oldest first. Region is required (CN or US). n is capped at 20.")
-    fun macroHistory(
+    @Tool(
+        name = "macro_get_history",
+        value = [
+            "Get recent historical values for one macroeconomic indicator in one region, oldest first. Region is required: CN or US. n is capped at 20.",
+        ],
+    )
+    fun getHistory(
         @P(name = "region", description = "Region: CN (China) or US (United States)") region: String,
         @P(
             name = "indicator",

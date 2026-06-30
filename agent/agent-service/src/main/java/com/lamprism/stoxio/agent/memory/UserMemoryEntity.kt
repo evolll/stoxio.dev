@@ -18,17 +18,16 @@ import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * A durable per-user memory entry recorded by the advisor. Think of it as the agent's notebook for
- * one user — preferences, facts, watch targets, and trading philosophy — persisted across
+ * one user: preferences, facts, watch targets, and trading philosophy, persisted across
  * conversations so the advisor can pick up where it left off.
  *
  * Two-tier loading, following the Claude-Code memory model:
- * - The system prompt receives only a lightweight **Memory Index** (one `name — description` line per
- *   entry), so a user with many entries still has a short prompt.
- * - The advisor fetches the full [content] on demand via a `recallMemory` tool.
+ * - A new conversation receives a lightweight Memory Index snapshot (one `name - description` line
+ *   per entry), so a user with many entries still has a short prompt prefix.
+ * - The advisor fetches the full [content] on demand via a `memory_recall` tool.
  *
- * Each entry is unique per user by [name] (a slug). Structured preferences such as risk tolerance or
- * display currency still flow through the typed `UserPreference` store and the `{{profile}}` section
- * of the prompt — they are not free-text memories.
+ * Each entry is unique per user by [name] (a slug). Structured preferences such as display currency
+ * still flow through the typed `UserPreference` store and the conversation context snapshot.
  *
  * @author RollW
  */
@@ -56,7 +55,7 @@ class UserMemoryEntity : DataEntity<Long> {
     var userId: Long = 0L
 
     /**
-     * Stable slug used as the key in the index and the handle for [recalMemory]. Must be unique per
+     * Stable slug used as the key in the index and the handle for `memory_recall`. Must be unique per
      * user. Lowercase, kebab-case by convention (e.g. "risk-tolerance", "favorite-sectors").
      */
     @Column(name = "name", nullable = false, length = 64)
@@ -70,7 +69,7 @@ class UserMemoryEntity : DataEntity<Long> {
     var description: String = ""
 
     /**
-     * Full content of the memory entry. Unbounded text — the model fetches this on demand only when
+     * Full content of the memory entry. The model fetches this on demand only when
      * the description hints it is relevant, so a long entry costs tokens only when recalled.
      */
     @Column(name = "content", columnDefinition = "text", nullable = false)
@@ -106,7 +105,7 @@ class UserMemoryEntity : DataEntity<Long> {
      * The one-line index summary sent in the system prompt. Keeps the prompt short while letting the
      * model know what it has stored.
      */
-    fun toIndexLine(): String = "$name — $description"
+    fun toIndexLine(): String = "$name - $description"
 
     /**
      * Maps this row to its domain model.

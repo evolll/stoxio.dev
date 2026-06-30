@@ -59,9 +59,20 @@
 
 ## API Design
 
-21. **Nested over flat**: when a response carries multiple perspectives of the same metric (e.g. today vs total P/L), nest them under named keys (`today: {profitLoss, percent}, total: {profitLoss, percent}`), not flat-prefixed fields.
-22. **instrumentId in path**: all portfolio/watchlist operations use canonical instrument id in the URL path. Internal lot/holding ids are never exposed to frontend or agent.
-23. **Unified trade**: `POST /portfolio/{instrumentId}/trade` with signed `amount` (positive=buy, negative=sell). No separate buy/sell endpoints.
+21. **RESTful HTTP APIs are mandatory**: controller endpoints must be resource-oriented REST APIs,
+    not RPC/action-style paths. Use nouns and resource hierarchy in paths, HTTP methods for state
+    transitions, query parameters for filtering/searching, and semantic path variables
+    (`{instrumentId}`, `{tradeId}`, `{taskId}`, `{conversationId}`) instead of generic `{id}`.
+21a. **No compatibility aliases by default**: when an API is redesigned, remove obsolete paths unless
+     the task explicitly requires backward compatibility.
+21b. **Action-like operations model state or sub-resources**: prefer `PUT /notifications/read`,
+     `PUT /announcements/{announcementId}/read`, or
+     `POST /user/portfolio/instruments/{instrumentId}/trades` over verb suffixes such as
+     `/read-all` or `/trade`.
+22. **Nested over flat**: when a response carries multiple perspectives of the same metric (e.g. today vs total P/L), nest them under named keys (`today: {profitLoss, percent}, total: {profitLoss, percent}`), not flat-prefixed fields.
+23. **instrumentId in path**: all portfolio/watchlist operations use canonical instrument id in the URL path. Internal lot/holding ids are never exposed to frontend or agent.
+23a. **Unified trade resource**: `POST /user/portfolio/instruments/{instrumentId}/trades` with
+     signed `amount` (positive=buy, negative=sell). No separate buy/sell endpoints.
 
 ## Frontend
 

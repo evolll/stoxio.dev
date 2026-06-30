@@ -40,21 +40,21 @@ class AdminUserDataController(
     /**
      * User profile plus aggregate counts and token usage.
      */
-    @GetMapping("/users/{id}")
+    @GetMapping("/users/{userId}")
     fun detail(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
     ): HttpResponse<UserDetailView> {
-        val user = userProvider.getUser(id)
-        val agentStats = agentAdminQuery.userAgentStats(id)
+        val user = userProvider.getUser(userId)
+        val agentStats = agentAdminQuery.userAgentStats(userId)
         val view = UserDetailView(
             user = UserView.from(user),
             counts = UserDataCountsView(
                 conversations = agentStats.conversationCount,
                 messages = agentStats.messageCount,
-                holdings = holdingProvider.listHoldings(id).size.toLong(),
-                watchlist = watchlistProvider.list(id).size.toLong(),
-                memory = userMemoryProvider.listForUser(id).size.toLong(),
-                invitationUsages = invitationCodeProvider.countUsagesByUser(id),
+                holdings = holdingProvider.listHoldings(userId).size.toLong(),
+                watchlist = watchlistProvider.list(userId).size.toLong(),
+                memory = userMemoryProvider.listForUser(userId).size.toLong(),
+                invitationUsages = invitationCodeProvider.countUsagesByUser(userId),
             ),
             tokenUsage = TokenUsageView(
                 inputTokens = agentStats.tokenUsage.inputTokens,
@@ -66,35 +66,35 @@ class AdminUserDataController(
         return HttpResponse.success(view)
     }
 
-    @GetMapping("/users/{id}/holdings")
+    @GetMapping("/users/{userId}/holdings")
     fun holdings(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
     ): HttpResponse<List<HoldingView>> {
-        val holdings = holdingProvider.listHoldings(id)
+        val holdings = holdingProvider.listHoldings(userId)
         return HttpResponse.success(holdings.map { HoldingView.from(it) })
     }
 
-    @GetMapping("/users/{id}/watchlist")
+    @GetMapping("/users/{userId}/watchlist")
     fun watchlist(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
     ): HttpResponse<List<WatchlistItemView>> {
-        val items = watchlistProvider.list(id)
+        val items = watchlistProvider.list(userId)
         return HttpResponse.success(items.map { WatchlistItemView.from(it) })
     }
 
-    @GetMapping("/users/{id}/memory")
+    @GetMapping("/users/{userId}/memory")
     fun memory(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
     ): HttpResponse<List<UserMemoryView>> {
-        val items = userMemoryProvider.listForUser(id)
+        val items = userMemoryProvider.listForUser(userId)
         return HttpResponse.success(items.map { UserMemoryView.from(it) })
     }
 
-    @GetMapping("/users/{id}/preferences")
+    @GetMapping("/users/{userId}/preferences")
     fun preferences(
-        @PathVariable id: Long,
+        @PathVariable userId: Long,
     ): HttpResponse<List<UserPreferenceView>> {
-        val map = userPreferenceProvider.getAll(id)
+        val map = userPreferenceProvider.getAll(userId)
         val views = map.map { UserPreferenceView(it.key, it.value) }
         return HttpResponse.success(views)
     }

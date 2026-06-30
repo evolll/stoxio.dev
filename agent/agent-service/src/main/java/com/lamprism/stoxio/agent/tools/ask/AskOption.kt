@@ -3,7 +3,7 @@ package com.lamprism.stoxio.agent.tools.ask
 import dev.langchain4j.model.output.structured.Description
 
 /**
- * One choice presented to the user by [AskUserTool.askUser]. The model fills these in; langchain4j
+ * One choice presented to the user by [AskUserTool]. The model fills these in; langchain4j
  * reflects the [Description] annotations into the tool's JSON schema, so the parameter is strongly
  * typed and the model never has to hand-write raw JSON.
  *
