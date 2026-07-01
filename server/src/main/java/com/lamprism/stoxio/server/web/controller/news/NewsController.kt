@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.news
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.news.MarketNewsQuery
@@ -29,13 +31,15 @@ class NewsController(
         @RequestParam(name = "q", required = false) keyword: String?,
         @RequestParam(required = false) instrumentId: String?,
         @RequestParam(required = false) category: String?,
-        @RequestParam(defaultValue = "10") limit: Int,
-    ): HttpResponse<List<MarketNewsView>> {
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int,
+    ): HttpResponse<Page<MarketNewsView>> {
+        val pageRequest = PageRequest(page, size)
         val news = when {
-            !keyword.isNullOrBlank() -> marketNewsQuery.searchNews(keyword, limit)
-            !instrumentId.isNullOrBlank() -> marketNewsQuery.recentForSymbol(instrumentId, limit)
-            !category.isNullOrBlank() -> marketNewsQuery.recentByCategory(parseCategory(category), limit)
-            else -> emptyList()
+            !keyword.isNullOrBlank() -> marketNewsQuery.searchNews(keyword, pageRequest)
+            !instrumentId.isNullOrBlank() -> marketNewsQuery.recentForSymbol(instrumentId, pageRequest)
+            !category.isNullOrBlank() -> marketNewsQuery.recentByCategory(parseCategory(category), pageRequest)
+            else -> Page(emptyList(), pageRequest.page, pageRequest.size, 0)
         }
         return HttpResponse.success(news.map { MarketNewsView.from(it) })
     }

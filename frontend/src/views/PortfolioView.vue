@@ -130,7 +130,7 @@ async function loadSupplemental(token: number) {
   secondaryLoading.value = true
   try {
     const [n, macro, td, ranking, ixQuotes] = await Promise.all([
-      newsApi.byCategory('general', 8).catch(() => []),
+      newsApi.byCategory('general', 0, 8).then((page) => page.content).catch(() => []),
       macroApi.latest('CN').catch(() => []),
       marketApi.tradingDay('CN').catch(() => null),
       marketApi.boardRanking(10, 'up').catch(() => []),
@@ -443,13 +443,17 @@ onMounted(load)
           </div>
         </div>
 
-        <!-- Recent trades -->
-        <div class="mb-8">
+        <!-- Recent trades + news -->
+        <div class="mb-8 grid gap-8 lg:grid-cols-2">
           <TradeHistoryPanel :title="t('tradeHistory.portfolioTitle')" />
+          <NewsList
+            :items="news"
+            :title="t('dashboard.latestNews')"
+            :more-to="{ name: 'news' }"
+            :more-label="t('common.viewMore')"
+            :empty-text="t('dashboard.noNews')"
+          />
         </div>
-
-        <!-- News -->
-        <NewsList v-if="news.length" :items="news" />
       </template>
     </main>
   </div>

@@ -14,7 +14,6 @@ import {RouterLink} from 'vue-router'
 import type {RouteLocationRaw} from 'vue-router'
 import {Newspaper, TrendingDown, TrendingUp, Wallet} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {NewsItem} from '@/lib/types'
 import {formatMoney, formatPercent} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 
@@ -94,8 +93,8 @@ async function load() {
 
   // Latest news headlines.
   try {
-    const news: NewsItem[] = (await newsApi.byCategory('general', 6)) ?? []
-    news.forEach((n) => {
+    const page = await newsApi.byCategory('general', 0, 6)
+    page.content.forEach((n) => {
       collected.push({ kind: 'news', label: n.title, newsId: n.id })
     })
   } catch { /* silent */ }

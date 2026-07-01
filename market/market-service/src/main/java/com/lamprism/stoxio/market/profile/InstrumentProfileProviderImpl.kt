@@ -33,6 +33,17 @@ class InstrumentProfileProviderImpl(
         return instrumentProfileRepository.findEffective(instrumentId, date).map { it.toProfile() }
     }
 
+    override fun findLatest(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+    ): InstrumentProfile? {
+        return instrumentProfileRepository.findLatest(instrumentId, type)?.toProfile()
+    }
+
+    override fun findLatest(instrumentId: InstrumentId): List<InstrumentProfile> {
+        return instrumentProfileRepository.findLatest(instrumentId).map { it.toProfile() }
+    }
+
     @Transactional
     override fun save(profile: InstrumentProfile): InstrumentProfile {
         require(isPayloadForType(profile.payload, profile.type)) {

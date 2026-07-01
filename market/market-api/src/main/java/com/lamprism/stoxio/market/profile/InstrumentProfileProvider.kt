@@ -20,5 +20,12 @@ interface InstrumentProfileProvider {
         date: LocalDate,
     ): List<InstrumentProfile>
 
+    fun findLatest(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+    ): InstrumentProfile?
+
+    fun findLatest(instrumentId: InstrumentId): List<InstrumentProfile>
+
     fun save(profile: InstrumentProfile): InstrumentProfile
 }

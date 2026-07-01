@@ -1,13 +1,17 @@
 <script setup lang="ts">
-// News list — click title to go to detail page, click chevron to expand summary.
 import {ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
+import type {RouteLocationRaw} from 'vue-router'
 import {ChevronDown, ExternalLink} from 'lucide-vue-next'
 import type {NewsItem} from '@/lib/types'
 
 const props = defineProps<{
   items: NewsItem[]
+  title?: string
+  moreTo?: RouteLocationRaw
+  moreLabel?: string
+  emptyText?: string
 }>()
 
 const { t } = useI18n()
@@ -25,9 +29,18 @@ function toggle(i: number) {
 <template>
   <div>
     <div class="mb-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {{ t('instrument.recentNews') }}
-      </span>
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {{ title ?? t('instrument.recentNews') }}
+        </span>
+        <RouterLink
+          v-if="moreTo"
+          :to="moreTo"
+          class="text-xs font-medium text-primary hover:underline"
+        >
+          {{ moreLabel ?? t('common.viewMore') }}
+        </RouterLink>
+      </div>
     </div>
     <div class="space-y-px">
       <div
@@ -36,9 +49,7 @@ function toggle(i: number) {
         class="rounded-lg transition-colors"
         :class="expanded.has(i) ? 'bg-accent' : 'row-hover'"
       >
-        <!-- Title row -->
         <div class="flex w-full items-start gap-2 px-2 py-2.5">
-          <!-- Title (clickable → detail page; a real link so it opens in a new tab) -->
           <component
             :is="n.id ? RouterLink : 'div'"
             :to="n.id ? { name: 'news-detail', params: { id: n.id } } : undefined"
@@ -51,7 +62,6 @@ function toggle(i: number) {
               <span>{{ n.publishedAt }}</span>
             </div>
           </component>
-          <!-- Expand chevron -->
           <button
             class="hover-surface mt-1 shrink-0 rounded p-0.5"
             @click="toggle(i)"
@@ -63,7 +73,6 @@ function toggle(i: number) {
           </button>
         </div>
 
-        <!-- Expanded summary -->
         <Transition name="expand">
           <div v-if="expanded.has(i)" class="px-2 pb-2.5">
             <p class="text-sm leading-relaxed text-muted-foreground">{{ n.summary }}</p>
@@ -83,13 +92,16 @@ function toggle(i: number) {
                 class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                 @click.stop
               >
-                Source
+                {{ t('news.source') }}
                 <ExternalLink class="size-3" />
               </a>
             </div>
           </div>
         </Transition>
       </div>
+      <p v-if="!items.length" class="py-6 text-center text-sm text-muted-foreground">
+        {{ emptyText ?? t('news.empty') }}
+      </p>
     </div>
   </div>
 </template>

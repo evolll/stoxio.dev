@@ -96,8 +96,11 @@ class MarketController(
     ): HttpResponse<InstrumentProfileView> {
         val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val lookupDate = date ?: LocalDate.now(clock)
-        val profile = instrumentProfileResolver.resolveEffective(id, profileType, lookupDate)
+        val profile = if (date == null) {
+            instrumentProfileResolver.resolveLatest(id, profileType)
+        } else {
+            instrumentProfileResolver.resolveEffective(id, profileType, date)
+        }
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(InstrumentProfileView.from(profile))
     }
@@ -109,12 +112,17 @@ class MarketController(
     ): HttpResponse<InstrumentProfilesView> {
         val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val lookupDate = date ?: LocalDate.now(clock)
+        val profiles = if (date == null) {
+            instrumentProfileResolver.resolveLatest(id)
+        } else {
+            instrumentProfileResolver.resolveEffective(id, date)
+        }
+        val responseDate = date ?: profiles.maxOfOrNull { profile -> profile.effectiveDate } ?: LocalDate.now(clock)
         return HttpResponse.success(
             InstrumentProfilesView.of(
                 instrumentId = id,
-                date = lookupDate,
-                profiles = instrumentProfileResolver.resolveEffective(id, lookupDate),
+                date = responseDate,
+                profiles = profiles,
             ),
         )
     }

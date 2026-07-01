@@ -1,13 +1,13 @@
 import {apiGet} from '../api'
-import type {NewsItem} from '../types'
+import type {NewsItem, Page} from '../types'
 
 export const newsApi = {
   byId: (newsId: string) =>
     apiGet<NewsItem>(`/news/${newsId}`),
-  bySymbol: (instrumentId: string, limit = 10) =>
-    apiGet<NewsItem[]>('/news', { instrumentId, limit }),
-  byCategory: (category: string, limit = 10) =>
-    apiGet<NewsItem[]>('/news', { category, limit }),
-  search: (keyword: string, limit = 10) =>
-    apiGet<NewsItem[]>('/news', { q: keyword, limit }),
+  bySymbol: (instrumentId: string, page = 0, size = 10) =>
+    apiGet<Page<NewsItem>>('/news', { instrumentId, page, size }),
+  byCategory: (category: string, page = 0, size = 10) =>
+    apiGet<Page<NewsItem>>('/news', { category, page, size }),
+  search: (keyword: string, page = 0, size = 10) =>
+    apiGet<Page<NewsItem>>('/news', { q: keyword, page, size }),
 }

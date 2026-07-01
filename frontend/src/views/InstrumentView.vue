@@ -169,7 +169,7 @@ async function loadInstrumentDetails(token: number) {
   try {
     const [c, n, b] = await Promise.all([
       marketApi.candles(props.instrumentId, 60).catch(() => []),
-      newsApi.bySymbol(props.instrumentId, 8).catch(() => []),
+      newsApi.bySymbol(props.instrumentId, 0, 8).then((page) => page.content).catch(() => []),
       marketApi.instrumentBoards(props.instrumentId).catch(() => []),
     ])
     if (token !== loadToken) {

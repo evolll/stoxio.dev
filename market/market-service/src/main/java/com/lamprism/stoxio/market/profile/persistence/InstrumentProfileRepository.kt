@@ -35,6 +35,21 @@ class InstrumentProfileRepository(
         ).content.firstOrNull()
     }
 
+    fun findLatest(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+    ): InstrumentProfileEntity? {
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(InstrumentProfileEntity_.instrumentId), instrumentId.canonical),
+                    cb.equal(root.get(InstrumentProfileEntity_.profileType), type),
+                )
+            },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, InstrumentProfileEntity_.EFFECTIVE_DATE)),
+        ).content.firstOrNull()
+    }
+
     fun findEffective(
         instrumentId: InstrumentId,
         date: LocalDate,
@@ -58,6 +73,25 @@ class InstrumentProfileRepository(
             effectiveRows.putIfAbsent(row.profileType, row)
         }
         return effectiveRows.values.toList()
+    }
+
+    fun findLatest(instrumentId: InstrumentId): List<InstrumentProfileEntity> {
+        val rows = findAll(
+            { root, _, cb ->
+                cb.equal(root.get(InstrumentProfileEntity_.instrumentId), instrumentId.canonical)
+            },
+            Sort.by(
+                Sort.Direction.ASC,
+                InstrumentProfileEntity_.PROFILE_TYPE,
+            ).and(
+                Sort.by(Sort.Direction.DESC, InstrumentProfileEntity_.EFFECTIVE_DATE),
+            ),
+        )
+        val latestRows = LinkedHashMap<InstrumentProfileType, InstrumentProfileEntity>()
+        for (row in rows) {
+            latestRows.putIfAbsent(row.profileType, row)
+        }
+        return latestRows.values.toList()
     }
 
     fun findExact(

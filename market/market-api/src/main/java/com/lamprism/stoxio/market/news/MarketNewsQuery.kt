@@ -1,5 +1,8 @@
 package com.lamprism.stoxio.market.news
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
+
 /**
  * Read-side news API consumed by the REST layer and the agent tools.
  *
@@ -16,18 +19,18 @@ interface MarketNewsQuery {
     fun findById(id: String): MarketNews?
 
     /**
-     * Returns up to [limit] most recent stored news items about [symbol], newest first.
+     * Returns stored news items about [symbol], newest first.
      */
-    fun recentForSymbol(symbol: String, limit: Int): List<MarketNews>
+    fun recentForSymbol(symbol: String, pageRequest: PageRequest): Page<MarketNews>
 
     /**
-     * Returns up to [limit] most recent stored news items for [category], newest first.
+     * Returns stored news items for [category], newest first.
      */
-    fun recentByCategory(category: NewsCategory, limit: Int): List<MarketNews>
+    fun recentByCategory(category: NewsCategory, pageRequest: PageRequest): Page<MarketNews>
 
     /**
-     * Returns up to [limit] stored news items matching [keyword] (case-insensitive, across title and
+     * Returns stored news items matching [keyword] (case-insensitive, across title and
      * summary), ranked by relevance and recency. Delegates to the configured search provider.
      */
-    fun searchNews(keyword: String, limit: Int): List<MarketNews>
+    fun searchNews(keyword: String, pageRequest: PageRequest): Page<MarketNews>
 }

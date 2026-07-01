@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {ChevronDown, Loader2} from 'lucide-vue-next'
+import {ChevronDown, Info, Loader2} from 'lucide-vue-next'
 import {portfolioApi} from '@/lib/services'
 import {formatMoney, formatNumber} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
@@ -9,6 +9,7 @@ import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Dialog, DialogContent, DialogHeader, DialogTitle,} from '@/components/ui/dialog'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import DateTimePicker from '@/components/DateTimePicker.vue'
 import type {FeeInclusion, TradeView} from '@/lib/types'
 
@@ -269,7 +270,19 @@ watch(() => props.open, (open) => {
               <Input v-model="totalFee" type="number" :placeholder="t('trade.totalFeePlaceholder')" min="0" step="any" />
             </div>
             <div>
-              <label class="mb-1.5 block text-xs font-medium">{{ t('trade.feeInclusion') }}</label>
+              <label class="mb-1.5 flex items-center gap-1 text-xs font-medium">
+                <span>{{ t('trade.feeInclusion') }}</span>
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <button type="button" class="inline-flex text-muted-foreground hover:text-foreground" :aria-label="t('trade.feeInclusionHelp')">
+                      <Info class="size-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent class="max-w-56 text-xs leading-relaxed">
+                    {{ t('trade.feeInclusionHelp') }}
+                  </TooltipContent>
+                </Tooltip>
+              </label>
               <Select v-model="feeStatement">
                 <SelectTrigger class="h-9">
                   <SelectValue />

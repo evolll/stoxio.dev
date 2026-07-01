@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
     JsonSubTypes.Type(value = ByAmountFeeRule::class, name = "BY_AMOUNT"),
     JsonSubTypes.Type(value = ByHoldingDaysFeeRule::class, name = "BY_HOLDING_DAYS"),
     JsonSubTypes.Type(value = FixedFeeRule::class, name = "FIXED"),
+    JsonSubTypes.Type(value = AnnualRateFeeRule::class, name = "ANNUAL_RATE"),
 )
 sealed interface InstrumentFeeRule {
     val type: InstrumentFeeType

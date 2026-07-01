@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.tools.news
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
@@ -39,7 +40,7 @@ class NewsAdvisorTool(
         if (symbol.isBlank()) {
             return ToolCallResult.fail("instrumentId is required and must not be blank.")
         }
-        val stored = marketNewsQuery.recentForSymbol(symbol, limit)
+        val stored = marketNewsQuery.recentForSymbol(symbol, PageRequest(size = limit)).content
         val items = stored.ifEmpty {
             newsCollection.collectStock(symbol, limit)
         }
@@ -62,7 +63,7 @@ class NewsAdvisorTool(
         val limit = ToolArguments.coerceLimit(n, 15)
         val parsed = parseCategory(category)
             ?: return ToolCallResult.fail(unknownCategoryMessage(category))
-        val stored = marketNewsQuery.recentByCategory(parsed, limit)
+        val stored = marketNewsQuery.recentByCategory(parsed, PageRequest(size = limit)).content
         val items = stored.ifEmpty {
             newsCollection.collectCategory(parsed, limit)
         }
@@ -80,7 +81,7 @@ class NewsAdvisorTool(
         @P(name = "n", description = "Number of news items to return, max 15") n: Int,
     ): ToolCallResult<List<NewsBrief>> {
         val limit = ToolArguments.coerceLimit(n, 15)
-        val stored = marketNewsQuery.searchNews(keyword, limit)
+        val stored = marketNewsQuery.searchNews(keyword, PageRequest(size = limit)).content
         if (stored.size >= limit) {
             return ToolCallResult.ok(stored.map { it.toBrief() })
         }

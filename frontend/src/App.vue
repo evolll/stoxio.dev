@@ -8,7 +8,7 @@ import {useAuthStore} from '@/stores/auth'
 import {useChatStore} from '@/stores/chat'
 import {marketApi} from '@/lib/services'
 import type {Instrument} from '@/lib/types'
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentRegionKey, instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
 import {Toaster} from '@/components/ui/sonner'
 import {Badge} from '@/components/ui/badge'
@@ -567,23 +567,27 @@ function handleKeydown(e: KeyboardEvent) {
         <div class="grid gap-2 border-b border-border/60 px-4 py-3 sm:grid-cols-2">
           <Select v-model="searchTypeFilter" @update:model-value="onSearchFilterChange">
             <SelectTrigger class="h-9">
-              <SelectValue :placeholder="t('market.filters.allTypes')" />
+              <SelectValue :placeholder="t('market.filters.allTypes')">
+                {{ searchTypeFilter === ALL_SEARCH_FILTERS ? t('market.filters.allTypes') : t(instrumentTypeKey(searchTypeFilter)) }}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem :value="ALL_SEARCH_FILTERS">{{ t('market.filters.allTypes') }}</SelectItem>
               <SelectItem v-for="option in SEARCH_TYPE_OPTIONS" :key="option" :value="option">
-                {{ option }}
+                {{ t(instrumentTypeKey(option)) }}
               </SelectItem>
             </SelectContent>
           </Select>
           <Select v-model="searchRegionFilter" @update:model-value="onSearchFilterChange">
             <SelectTrigger class="h-9">
-              <SelectValue :placeholder="t('market.filters.allRegions')" />
+              <SelectValue :placeholder="t('market.filters.allRegions')">
+                {{ searchRegionFilter === ALL_SEARCH_FILTERS ? t('market.filters.allRegions') : t(instrumentRegionKey(searchRegionFilter)) }}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem :value="ALL_SEARCH_FILTERS">{{ t('market.filters.allRegions') }}</SelectItem>
               <SelectItem v-for="option in SEARCH_REGION_OPTIONS" :key="option" :value="option">
-                {{ option }}
+                {{ t(instrumentRegionKey(option)) }}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -601,8 +605,8 @@ function handleKeydown(e: KeyboardEvent) {
               <div class="truncate text-xs text-muted-foreground">{{ r.name }}</div>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-              <Badge variant="secondary" class="text-[10px]">{{ r.type }}</Badge>
-              <Badge variant="outline" class="text-[10px]">{{ r.region }}</Badge>
+              <Badge variant="secondary" class="text-[10px]">{{ t(instrumentTypeKey(r.type)) }}</Badge>
+              <Badge variant="outline" class="text-[10px]">{{ t(instrumentRegionKey(r.region)) }}</Badge>
             </div>
           </RouterLink>
           <!-- Infinite-scroll sentinel: loads the next page when it scrolls into view. -->

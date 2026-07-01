@@ -19,4 +19,11 @@ interface InstrumentProfileResolver {
         instrumentId: InstrumentId,
         date: LocalDate,
     ): List<InstrumentProfile>
+
+    fun resolveLatest(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+    ): InstrumentProfile?
+
+    fun resolveLatest(instrumentId: InstrumentId): List<InstrumentProfile>
 }

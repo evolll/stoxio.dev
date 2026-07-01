@@ -50,6 +50,25 @@ class InstrumentProfileResolverImpl(
         return instrumentProfileProvider.findEffective(instrumentId, date)
     }
 
+    override fun resolveLatest(
+        instrumentId: InstrumentId,
+        type: InstrumentProfileType,
+    ): InstrumentProfile? {
+        val stored = instrumentProfileProvider.findLatest(instrumentId, type)
+        if (stored != null) {
+            return stored
+        }
+        collect(instrumentId, type)
+        return instrumentProfileProvider.findLatest(instrumentId, type)
+    }
+
+    override fun resolveLatest(instrumentId: InstrumentId): List<InstrumentProfile> {
+        for (type in InstrumentProfileType.values()) {
+            resolveLatest(instrumentId, type)
+        }
+        return instrumentProfileProvider.findLatest(instrumentId)
+    }
+
     private fun collect(instrumentId: InstrumentId, type: InstrumentProfileType) {
         val collectors = collectorRegistry.collectors(instrumentId, type)
         if (collectors.isEmpty()) {

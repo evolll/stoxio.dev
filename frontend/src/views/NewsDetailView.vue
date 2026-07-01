@@ -33,6 +33,13 @@ function openSymbol(symbol: string) {
   router.push({ name: 'instrument', params: { instrumentId: symbol } })
 }
 
+function categoryText(category?: string): string {
+  if (!category) {
+    return ''
+  }
+  return t(`news.category.${category}`)
+}
+
 watch(() => props.id, load)
 onMounted(load)
 </script>
@@ -69,12 +76,12 @@ onMounted(load)
               {{ news.symbol }}
             </button>
             <span v-if="news.category">·</span>
-            <span v-if="news.category" class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ news.category }}</span>
+            <span v-if="news.category" class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ categoryText(news.category) }}</span>
           </div>
         </div>
 
         <!-- Summary -->
-        <div v-if="news.summary" class="mb-6 rounded-xl bg-muted/40 px-5 py-4 text-base leading-relaxed text-foreground">
+        <div v-if="news.summary" class="mb-6 border-y border-border/60 py-4 text-base leading-relaxed text-foreground">
           {{ news.summary }}
         </div>
 
@@ -101,4 +108,3 @@ onMounted(load)
     </main>
   </div>
 </template>
-

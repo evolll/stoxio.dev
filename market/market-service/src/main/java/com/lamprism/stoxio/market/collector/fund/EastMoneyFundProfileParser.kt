@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.collector.fund
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.market.profile.AnnualRateFeeRule
 import com.lamprism.stoxio.market.profile.ByAmountFeeRule
 import com.lamprism.stoxio.market.profile.ByHoldingDaysFeeRule
 import com.lamprism.stoxio.market.profile.ClosedReason
@@ -45,6 +46,9 @@ class EastMoneyFundProfileParser {
         val rules = mutableListOf<InstrumentFeeRule>()
         parseByAmountRules(document, SUBSCRIPTION_FEE_TITLE, InstrumentFeeType.SUBSCRIPTION_FEE, rules)
         parseByHoldingDaysRules(document, REDEMPTION_FEE_TITLE, InstrumentFeeType.REDEMPTION_FEE, rules)
+        parseAnnualRateRule(document, MANAGEMENT_FEE_TITLE, InstrumentFeeType.MANAGEMENT_FEE, rules)
+        parseAnnualRateRule(document, CUSTODY_FEE_TITLE, InstrumentFeeType.CUSTODY_FEE, rules)
+        parseAnnualRateRule(document, SALES_SERVICE_FEE_TITLE, InstrumentFeeType.SALES_SERVICE_FEE, rules)
         if (rules.isEmpty()) {
             return null
         }
@@ -178,6 +182,16 @@ class EastMoneyFundProfileParser {
         }
     }
 
+    private fun parseAnnualRateRule(
+        document: Document,
+        label: String,
+        type: InstrumentFeeType,
+        rules: MutableList<InstrumentFeeRule>,
+    ) {
+        val rate = annualRate(document, label) ?: return
+        rules.add(AnnualRateFeeRule(type, rate))
+    }
+
     private fun byAmountRule(type: InstrumentFeeType, amountText: String, feeText: String): InstrumentFeeRule? {
         val range = amountRange(amountText) ?: anyAmountRange(amountText) ?: return null
         val fixedFee = fixedFee(feeText)
@@ -288,6 +302,18 @@ class EastMoneyFundProfileParser {
         return Money.of(value, CNY)
     }
 
+    private fun annualRate(document: Document, label: String): BigDecimal? {
+        val cells = document.select("td").map { cell -> cell.text().trim() }
+        val index = cells.indexOfFirst { cell -> cell.contains(label) }
+        if (index < 0) {
+            return null
+        }
+        for (candidate in cells.drop(index + 1).take(ANNUAL_RATE_LOOKAHEAD)) {
+            percentRate(candidate)?.let { rate -> return rate }
+        }
+        return null
+    }
+
     private fun moneyAfter(cells: List<String>, label: String): Money? {
         val value = valueAfter(cells, label) ?: return null
         val amount = moneyAmount(value) ?: return null
@@ -388,6 +414,9 @@ class EastMoneyFundProfileParser {
         private const val TRADE_AMOUNT_TITLE = "申购与赎回金额"
         private const val SUBSCRIPTION_FEE_TITLE = "申购费率"
         private const val REDEMPTION_FEE_TITLE = "赎回费率"
+        private const val MANAGEMENT_FEE_TITLE = "管理费率"
+        private const val CUSTODY_FEE_TITLE = "托管费率"
+        private const val SALES_SERVICE_FEE_TITLE = "销售服务费率"
         private const val BUY_STATUS_LABEL = "申购状态"
         private const val SELL_STATUS_LABEL = "赎回状态"
         private const val BUY_START_LABEL = "申购起点"
@@ -420,6 +449,7 @@ class EastMoneyFundProfileParser {
         private const val QUANTITY_UNIT_TEXT = "份"
         private const val PERCENT_TEXT = "%"
         private const val TWO_COLUMNS = 2
+        private const val ANNUAL_RATE_LOOKAHEAD = 4
         private val TEN_THOUSAND = BigDecimal("10000")
         private val HUNDRED = BigDecimal("100")
         private val DAYS_PER_MONTH = BigDecimal("30")

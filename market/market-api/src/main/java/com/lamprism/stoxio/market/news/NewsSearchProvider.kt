@@ -1,5 +1,8 @@
 package com.lamprism.stoxio.market.news
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
+
 /**
  * Service provider interface for ranked free-text search over stored news.
  *
@@ -13,11 +16,11 @@ package com.lamprism.stoxio.market.news
 interface NewsSearchProvider {
 
     /**
-     * Returns up to [limit] stored news items matching [keyword], best match first.
+     * Returns stored news items matching [keyword], best match first.
      *
      * @param keyword the free-text query matched against title and summary
      * @param filter optional narrowing constraints applied before ranking
-     * @param limit the maximum number of items to return
+     * @param pageRequest zero-indexed pagination
      */
-    fun search(keyword: String, filter: NewsSearchFilter, limit: Int): List<MarketNews>
+    fun search(keyword: String, filter: NewsSearchFilter, pageRequest: PageRequest): Page<MarketNews>
 }

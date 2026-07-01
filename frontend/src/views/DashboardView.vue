@@ -39,7 +39,7 @@ async function load() {
       portfolioApi.positions(),
       portfolioApi.watchlist(),
       macroApi.latest('CN').catch(() => []),
-      newsApi.byCategory('general', 6).catch(() => []),
+      newsApi.byCategory('general', 0, 6).then((page) => page.content).catch(() => []),
     ])
     summary.value = s
     positions.value = p ?? []

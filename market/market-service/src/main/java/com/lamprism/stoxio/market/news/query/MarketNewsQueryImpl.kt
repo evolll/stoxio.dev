@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.news.query
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
 import com.lamprism.stoxio.market.news.NewsCategory
@@ -32,25 +34,26 @@ class MarketNewsQueryImpl(
     override fun findById(id: String): MarketNews? =
         marketNewsRepository.findByResourceId(id)?.toMarketNews()
 
-    override fun recentForSymbol(symbol: String, limit: Int): List<MarketNews> {
+    override fun recentForSymbol(symbol: String, pageRequest: PageRequest): Page<MarketNews> {
         val ids = marketNewsSymbolRepository.newsResourceIdsFor(symbol)
-        val stored = marketNewsRepository.recentForSymbol(symbol, ids, limit)
-        if (stored.isNotEmpty()) {
+        val stored = marketNewsRepository.recentForSymbol(ids, pageRequest)
+        if (stored.total > 0 || pageRequest.page > 0) {
             return stored.map { it.toMarketNews(symbol) }
         }
-        return fetchStockNewsFallback(symbol, limit)
+        return pageOf(fetchStockNewsFallback(symbol, pageRequest.size), pageRequest)
     }
 
-    override fun recentByCategory(category: NewsCategory, limit: Int): List<MarketNews> {
-        val stored = marketNewsRepository.recentByCategory(category, limit)
-        if (stored.isNotEmpty()) {
+    override fun recentByCategory(category: NewsCategory, pageRequest: PageRequest): Page<MarketNews> {
+        val stored = marketNewsRepository.recentByCategory(category, pageRequest)
+        if (stored.total > 0 || pageRequest.page > 0) {
             return stored.map { it.toMarketNews() }
         }
-        return fetchCategoryNewsFallback(category, limit)
+        return pageOf(fetchCategoryNewsFallback(category, pageRequest.size), pageRequest)
     }
 
-    override fun searchNews(keyword: String, limit: Int): List<MarketNews> =
-        newsSearchProvider.search(keyword, NewsSearchFilter(), limit)
+    override fun searchNews(keyword: String, pageRequest: PageRequest): Page<MarketNews> {
+        return newsSearchProvider.search(keyword, NewsSearchFilter(), pageRequest)
+    }
 
     private fun fetchStockNewsFallback(symbol: String, limit: Int): List<MarketNews> {
         val news = newsAggregator.collectStock(symbol, limit)
@@ -95,6 +98,10 @@ class MarketNewsQueryImpl(
             .onFailure { e ->
                 logger.debug("News symbol link {}::{} already present: {}", newsResourceId, symbol, e.message)
             }
+    }
+
+    private fun pageOf(news: List<MarketNews>, pageRequest: PageRequest): Page<MarketNews> {
+        return Page(news, pageRequest.page, pageRequest.size, news.size.toLong())
     }
 
     companion object {

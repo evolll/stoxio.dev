@@ -200,7 +200,7 @@ export interface InstrumentFeeSchedule {
   rules: InstrumentFeeRule[]
 }
 
-export type InstrumentFeeRule = ByAmountFeeRule | ByHoldingDaysFeeRule | FixedFeeRule
+export type InstrumentFeeRule = ByAmountFeeRule | ByHoldingDaysFeeRule | FixedFeeRule | AnnualRateFeeRule
 
 export type InstrumentFeeType =
   | 'TOTAL'
@@ -238,6 +238,12 @@ export interface FixedFeeRule {
   kind: 'FIXED'
   type: InstrumentFeeType
   fixedAmount: Money
+}
+
+export interface AnnualRateFeeRule {
+  kind: 'ANNUAL_RATE'
+  type: InstrumentFeeType
+  rate: number
 }
 
 export interface InstrumentContractSpecProfile {

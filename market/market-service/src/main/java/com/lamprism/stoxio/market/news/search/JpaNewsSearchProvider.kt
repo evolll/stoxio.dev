@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.news.search
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsSearchFilter
@@ -38,24 +40,29 @@ class JpaNewsSearchProvider(
     private val marketNewsSymbolRepository: MarketNewsSymbolRepository,
 ) : NewsSearchProvider {
 
-    override fun search(keyword: String, filter: NewsSearchFilter, limit: Int): List<MarketNews> {
-        val safeLimit = limit.coerceIn(0, MAX_LIMIT)
-        if (safeLimit == 0 || keyword.isBlank()) {
-            return emptyList()
+    override fun search(keyword: String, filter: NewsSearchFilter, pageRequest: PageRequest): Page<MarketNews> {
+        if (keyword.isBlank()) {
+            return Page(emptyList(), pageRequest.page, pageRequest.size, 0)
         }
         val normalizedKeyword = keyword.trim()
+        val candidateLimit = candidateLimit(pageRequest)
         val candidates = marketNewsRepository.searchCandidates(
             keyword = normalizedKeyword,
             extraPredicate = filterSpecification(filter),
-            limit = CANDIDATE_LIMIT,
+            limit = candidateLimit,
         )
         val terms = splitTerms(normalizedKeyword.lowercase(Locale.ROOT))
         val now = OffsetDateTime.now()
-        return candidates
+        val ranked = candidates
             .map { entity -> entity to score(entity, terms, now) }
             .sortedByDescending { it.second }
-            .take(safeLimit)
             .map { it.first.toMarketNews(filter.symbol) }
+        return Page(
+            content = pageSlice(ranked, pageRequest),
+            page = pageRequest.page,
+            size = pageRequest.size,
+            total = ranked.size.toLong(),
+        )
     }
 
     /**
@@ -150,9 +157,26 @@ class JpaNewsSearchProvider(
         current.clear()
     }
 
+    private fun candidateLimit(pageRequest: PageRequest): Int {
+        val required = pageRequest.offset() + pageRequest.size
+        return required.coerceAtLeast(DEFAULT_CANDIDATE_LIMIT.toLong())
+            .coerceAtMost(MAX_CANDIDATE_LIMIT.toLong())
+            .toInt()
+    }
+
+    private fun pageSlice(items: List<MarketNews>, pageRequest: PageRequest): List<MarketNews> {
+        val start = pageRequest.offset()
+        if (start >= items.size) {
+            return emptyList()
+        }
+        val from = start.toInt()
+        val to = (start + pageRequest.size).coerceAtMost(items.size.toLong()).toInt()
+        return items.subList(from, to)
+    }
+
     companion object {
-        private const val MAX_LIMIT = 100
-        private const val CANDIDATE_LIMIT = 200
+        private const val DEFAULT_CANDIDATE_LIMIT = 200
+        private const val MAX_CANDIDATE_LIMIT = 1000
         private const val TITLE_WEIGHT = 3.0
         private const val SUMMARY_WEIGHT = 1.0
         private const val HALF_LIFE_HOURS = 48.0

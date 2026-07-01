@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {RouterLink} from 'vue-router'
 import {TrendingDown, TrendingUp} from 'lucide-vue-next'
 import {Badge} from '@/components/ui/badge'
 import {formatMoney, formatNumber} from '@/lib/format'
@@ -78,10 +79,10 @@ function tradeTime(trade: TradeView): string {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-lg border border-border/60">
+  <div class="overflow-hidden rounded-lg border border-border/60">
     <div
-      class="grid min-w-[38rem] items-center gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
-      :class="showInstrument ? 'grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
+      class="hidden items-center gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid"
+      :class="showInstrument ? 'md:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'md:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
     >
       <span v-if="showInstrument">{{ t('tradeHistory.instrument') }}</span>
       <span v-else>{{ t('tradeHistory.direction') }}</span>
@@ -98,12 +99,17 @@ function tradeTime(trade: TradeView): string {
       <div
         v-for="trade in sortedTrades"
         :key="trade.id"
-        class="grid min-w-[38rem] items-center gap-4 border-b border-border/40 px-3 py-2 last:border-b-0"
-        :class="showInstrument ? 'grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
+        class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-border/40 px-3 py-2 last:border-b-0 md:items-center md:gap-4"
+        :class="showInstrument ? 'md:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'md:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
       >
-        <div v-if="showInstrument" class="min-w-0">
+        <div v-if="showInstrument" class="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
           <div class="flex items-center gap-2">
-            <span class="truncate text-sm font-medium text-foreground">{{ instrumentLabel(trade.instrumentId) }}</span>
+            <RouterLink
+              :to="{ name: 'instrument', params: { instrumentId: trade.instrumentId } }"
+              class="truncate text-sm font-medium text-foreground hover:underline"
+            >
+              {{ instrumentLabel(trade.instrumentId) }}
+            </RouterLink>
             <Badge v-if="instrumentType(trade.instrumentId)" variant="secondary" class="text-[10px]">
               {{ t(instrumentTypeKey(instrumentType(trade.instrumentId))) }}
             </Badge>
@@ -116,7 +122,7 @@ function tradeTime(trade: TradeView): string {
             </span>
           </div>
         </div>
-        <div v-else class="min-w-0">
+        <div v-else class="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
           <div class="flex items-center gap-1 text-sm font-semibold" :class="directionClass(trade)">
             <TrendingUp v-if="trade.direction === 'BUY'" class="size-4" />
             <TrendingDown v-else class="size-4" />
@@ -125,13 +131,16 @@ function tradeTime(trade: TradeView): string {
           <div class="text-xs text-muted-foreground">{{ statusText(trade) }}</div>
         </div>
 
-        <div class="min-w-0 text-left">
+        <div class="col-span-2 row-start-2 min-w-0 text-left md:col-auto md:row-auto">
           <div class="truncate text-sm tabular-nums text-foreground">{{ tradeTime(trade) }}</div>
           <div class="text-xs tabular-nums text-muted-foreground">{{ tradePrice(trade) }}</div>
         </div>
 
-        <span class="truncate text-right text-sm tabular-nums text-foreground">{{ tradeQuantity(trade) }}</span>
-        <span class="truncate text-right text-sm font-semibold tabular-nums text-foreground">{{ tradeAmount(trade) }}</span>
+        <span class="hidden truncate text-right text-sm tabular-nums text-foreground md:block">{{ tradeQuantity(trade) }}</span>
+        <span class="col-start-2 row-start-1 truncate text-right text-sm font-semibold tabular-nums text-foreground md:col-auto md:row-auto">{{ tradeAmount(trade) }}</span>
+        <span class="col-span-2 row-start-3 text-xs tabular-nums text-muted-foreground md:hidden">
+          {{ t('tradeHistory.quantity') }}: {{ tradeQuantity(trade) }}
+        </span>
       </div>
     </template>
 
