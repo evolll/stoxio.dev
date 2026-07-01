@@ -26,6 +26,7 @@ import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
 import com.lamprism.stoxio.server.web.controller.market.model.FundHoldingView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfilesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import com.lamprism.stoxio.server.web.controller.market.model.QuoteView
@@ -99,6 +100,23 @@ class MarketController(
         val profile = instrumentProfileResolver.resolveEffective(id, profileType, lookupDate)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(InstrumentProfileView.from(profile))
+    }
+
+    @GetMapping("/instruments/{instrumentId}/profiles")
+    fun profiles(
+        @PathVariable instrumentId: String,
+        @RequestParam(required = false) date: LocalDate?,
+    ): HttpResponse<InstrumentProfilesView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        val lookupDate = date ?: LocalDate.now(clock)
+        return HttpResponse.success(
+            InstrumentProfilesView.of(
+                instrumentId = id,
+                date = lookupDate,
+                profiles = instrumentProfileResolver.resolveEffective(id, lookupDate),
+            ),
+        )
     }
 
     /**
@@ -183,7 +201,7 @@ class MarketController(
         @RequestParam region: Region,
         @RequestParam(required = false) date: LocalDate?,
     ): HttpResponse<TradingDayView> {
-        val target = date ?: LocalDate.now()
+        val target = date ?: LocalDate.now(clock)
         return HttpResponse.success(
             TradingDayView(
                 date = target,
@@ -294,6 +312,21 @@ class MarketController(
     }
 
     /**
+     * Returns stored metadata for multiple instruments. Unknown ids are omitted so callers can render
+     * code/type fallbacks without failing a whole page.
+     */
+    @GetMapping("/instruments")
+    fun instruments(@RequestParam instrumentIds: List<String>): HttpResponse<List<InstrumentView>> {
+        val ids = resolveInstrumentIds(instrumentIds, INSTRUMENT_INFO_MAX_INSTRUMENTS)
+        return HttpResponse.success(
+            ids.mapNotNull { id ->
+                val instrument = instrumentRegistry.register(id) ?: return@mapNotNull null
+                InstrumentView.from(instrument)
+            },
+        )
+    }
+
+    /**
      * Returns the stored metadata for a single instrument (id, code, name, type, currency). Quotes no
      * longer carry a name, so the instrument detail view resolves the name and other metadata here.
      */
@@ -308,6 +341,7 @@ class MarketController(
 
     private companion object {
         private const val INSTRUMENT_SEARCH_MAX_LIMIT = 100
+        private const val INSTRUMENT_INFO_MAX_INSTRUMENTS = 100
         private const val QUOTES_MAX_INSTRUMENTS = 100
         private const val CANDLES_MAX_INSTRUMENTS = 30
     }

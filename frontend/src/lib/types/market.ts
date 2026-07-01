@@ -126,8 +126,13 @@ export interface InstrumentProfile {
   instrumentId: string
   profileType: InstrumentProfileType
   effectiveDate: string
-  collectedAt: string
   payload: InstrumentProfilePayload
+}
+
+export interface InstrumentProfiles {
+  instrumentId: string
+  date: string
+  profiles: InstrumentProfile[]
 }
 
 export type InstrumentProfilePayload =

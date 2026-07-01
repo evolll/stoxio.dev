@@ -175,8 +175,26 @@ export default {
     askAbout: 'Ask about {symbol}',
     boards: 'Boards',
     noBoards: 'No board data yet.',
+    type: {
+      STOCK: 'Stock',
+      FUND: 'Fund',
+      ETF: 'ETF',
+      INDEX: 'Index',
+      BOND: 'Bond',
+      FUTURES: 'Futures',
+      CURRENCY: 'FX',
+      CRYPTO: 'Crypto',
+      UNKNOWN: 'Unknown',
+    },
+    region: {
+      CN: 'China',
+      US: 'United States',
+      HK: 'Hong Kong',
+      GLOBAL: 'Global',
+      UNKNOWN: 'Unknown',
+    },
     profile: {
-      title: 'Instrument profile',
+      title: 'Instrument information',
       trade: 'Trading',
       buy: 'Buy',
       sell: 'Sell',
@@ -205,6 +223,13 @@ export default {
       daysRange: '{min} - {max} days',
       daysAtLeast: 'From {min} days',
       daysBelow: 'Under {max} days',
+      kind: {
+        OPEN: 'Open',
+        LARGE_LIMITED: 'Large buy limited',
+        BUY_CLOSED: 'Buy closed',
+        CLOSED: 'Closed',
+        UNKNOWN: 'Unknown',
+      },
       feeType: {
         TOTAL: 'Total',
         COMMISSION: 'Commission',
@@ -241,6 +266,11 @@ export default {
     members: 'Member stocks',
     noTrend: 'No trend data yet',
     noMembers: 'No member stocks yet',
+    type: {
+      GENERAL: 'General',
+      INDUSTRY: 'Industry',
+      CONCEPT: 'Concept',
+    },
   },
   portfolio: {
     displayCurrency: 'Display currency',
@@ -407,6 +437,12 @@ export default {
     confirmBuy: 'Confirm buy',
     confirmSell: 'Confirm sell',
     failed: 'Trade failed, please retry',
+    status: {
+      PENDING_PRICE: 'Waiting for price',
+      PENDING_FX: 'Waiting for FX',
+      SETTLED: 'Settled',
+      CANCELLED: 'Cancelled',
+    },
   },
   notification: {
     title: 'Notifications',

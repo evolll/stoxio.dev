@@ -29,7 +29,7 @@ class FundHoldingCollectScheduler(
 
     private val logger = LoggerFactory.getLogger(FundHoldingCollectScheduler::class.java)
 
-    @Scheduled(cron = "\${market.fund.holding.collect.cron:0 0 7 * * ?}")
+    @Scheduled(cron = "\${market.fund.holding.collect.cron:0 0 7 * * ?}", zone = "Asia/Shanghai")
     fun collect() {
         val funds = instrumentRepository.findWatchedByTypes(FUND_TYPES)
         if (funds.isEmpty()) {

@@ -53,7 +53,7 @@ class MarketCollectScheduler(
      * the whole run would stay open for its entire duration. Each repository save commits on its own
      * (Spring Data default), so the network work stays outside any transaction.
      */
-    @Scheduled(cron = "0 0 9 * * ?")
+    @Scheduled(cron = "0 0 9 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         val instruments = instrumentRepository.findWatched()
             .map { it.code }

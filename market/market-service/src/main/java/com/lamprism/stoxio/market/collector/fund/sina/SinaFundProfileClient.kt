@@ -7,4 +7,6 @@ package com.lamprism.stoxio.market.collector.fund.sina
  */
 interface SinaFundProfileClient {
     fun getProfilePage(code: String): String
+
+    fun getDealRule(code: String): String
 }

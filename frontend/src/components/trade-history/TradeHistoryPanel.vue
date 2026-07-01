@@ -4,8 +4,8 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import TradeHistoryList from '@/components/trade-history/TradeHistoryList.vue'
 import {Button} from '@/components/ui/button'
-import {portfolioApi} from '@/lib/services'
-import type {TradeView} from '@/lib/types'
+import {marketApi, portfolioApi} from '@/lib/services'
+import type {Instrument, TradeView} from '@/lib/types'
 
 const props = withDefaults(defineProps<{
   instrumentId?: string
@@ -21,8 +21,10 @@ const { t } = useI18n()
 const router = useRouter()
 
 const previewTrades = ref<TradeView[]>([])
+const instrumentMap = ref<Record<string, Instrument>>({})
 const loadingPreview = ref(false)
 const loadFailed = ref(false)
+let loadToken = 0
 
 const panelTitle = computed(() => props.title ?? t('tradeHistory.title'))
 const emptyText = computed(() => props.instrumentId ? t('tradeHistory.emptyForInstrument') : t('tradeHistory.empty'))
@@ -30,6 +32,7 @@ const showInstrument = computed(() => !props.instrumentId)
 const canViewAll = computed(() => previewTrades.value.length > 0)
 
 async function loadPreview() {
+  const token = ++loadToken
   loadingPreview.value = true
   loadFailed.value = false
   try {
@@ -38,13 +41,33 @@ async function loadPreview() {
       page: 0,
       size: props.previewLimit,
     })
+    if (token !== loadToken) {
+      return
+    }
     previewTrades.value = result.content
+    const instruments = await loadInstruments(result.content)
+    if (token !== loadToken) {
+      return
+    }
+    instrumentMap.value = instruments
   } catch {
+    if (token !== loadToken) {
+      return
+    }
     previewTrades.value = []
+    instrumentMap.value = {}
     loadFailed.value = true
   } finally {
-    loadingPreview.value = false
+    if (token === loadToken) {
+      loadingPreview.value = false
+    }
   }
+}
+
+async function loadInstruments(trades: TradeView[]): Promise<Record<string, Instrument>> {
+  const instrumentIds = Array.from(new Set(trades.map((trade) => trade.instrumentId)))
+  const instruments = await marketApi.instruments(instrumentIds).catch(() => [])
+  return Object.fromEntries(instruments.map((instrument) => [instrument.id, instrument]))
 }
 
 function openAll() {
@@ -74,6 +97,7 @@ onMounted(loadPreview)
       :loading="loadingPreview"
       :empty-text="loadFailed ? t('tradeHistory.loadFailed') : emptyText"
       :show-instrument="showInstrument"
+      :instrument-map="instrumentMap"
     />
 
     <div class="mt-3 flex justify-end">

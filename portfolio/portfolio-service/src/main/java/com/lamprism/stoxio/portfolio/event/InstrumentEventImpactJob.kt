@@ -18,7 +18,7 @@ class InstrumentEventImpactJob(
     private val clock: Clock,
 ) {
 
-    @Scheduled(cron = "0 20 7 * * ?")
+    @Scheduled(cron = "0 20 7 * * ?", zone = "Asia/Shanghai")
     fun recordDueImpacts() {
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         val events = instrumentEventRepository.findDueOnOrBefore(today).map { it.toInstrumentEvent() }

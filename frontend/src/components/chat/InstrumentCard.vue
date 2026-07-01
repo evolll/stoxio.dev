@@ -5,7 +5,7 @@ import {RouterLink} from 'vue-router'
 import {marketApi, newsApi} from '@/lib/services'
 import type {Candle, NewsItem, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import {Card, CardContent} from '@/components/ui/card'
@@ -64,7 +64,9 @@ watch(() => props.instrumentId, load, { immediate: true })
               class="flex items-center gap-1.5 text-lg font-bold hover:underline"
             >
               {{ split.code }}
-              <Badge v-if="split.type" variant="secondary" class="text-[10px]">{{ split.type }}</Badge>
+              <Badge v-if="split.type" variant="secondary" class="text-[10px]">
+                {{ t(instrumentTypeKey(split.type)) }}
+              </Badge>
             </RouterLink>
             <div class="text-sm text-muted-foreground">{{ instrumentName ?? '—' }}</div>
           </div>

@@ -3,6 +3,8 @@ package com.lamprism.stoxio.market.profile
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.profile.collection.InstrumentProfileChangeDetector
+import com.lamprism.stoxio.market.profile.collection.CollectedInstrumentProfile
+import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCandidateQuality
 import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollectorRegistry
 import java.time.Clock
 import java.time.Instant
@@ -38,12 +40,23 @@ class InstrumentProfileResolverImpl(
         return instrumentProfileProvider.findEffective(instrumentId, type, date)
     }
 
+    override fun resolveEffective(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+    ): List<InstrumentProfile> {
+        for (type in InstrumentProfileType.values()) {
+            resolveEffective(instrumentId, type, date)
+        }
+        return instrumentProfileProvider.findEffective(instrumentId, date)
+    }
+
     private fun collect(instrumentId: InstrumentId, type: InstrumentProfileType) {
         val collectors = collectorRegistry.collectors(instrumentId, type)
         if (collectors.isEmpty()) {
             return
         }
         val collectedDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
+        var fallback: CollectedInstrumentProfile? = null
         for (collector in collectors) {
             val candidate = runCatching {
                 collector.collect(instrumentId, type, collectedDate)
@@ -59,8 +72,13 @@ class InstrumentProfileResolverImpl(
             if (candidate == null) {
                 continue
             }
+            if (!InstrumentProfileCandidateQuality.isActionable(candidate)) {
+                fallback = candidate
+                continue
+            }
             changeDetector.saveIfChanged(instrumentId, candidate)
             return
         }
+        fallback?.let { candidate -> changeDetector.saveIfChanged(instrumentId, candidate) }
     }
 }

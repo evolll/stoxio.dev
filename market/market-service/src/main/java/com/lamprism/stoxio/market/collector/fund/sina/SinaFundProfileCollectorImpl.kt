@@ -43,8 +43,10 @@ class SinaFundProfileCollectorImpl(
         profileType: InstrumentProfileType,
         collectedDate: LocalDate,
     ): CollectedInstrumentProfile? {
-        val body = client.getProfilePage(instrumentId.code)
-        val payload = parser.parseTradeConstraints(body) ?: return null
+        val dealRule = client.getDealRule(instrumentId.code)
+        val payload = parser.parseDealRule(dealRule)
+            ?: parser.parseTradeConstraints(client.getProfilePage(instrumentId.code))
+            ?: return null
         return CollectedInstrumentProfile(
             type = profileType,
             effectiveDate = collectedDate,

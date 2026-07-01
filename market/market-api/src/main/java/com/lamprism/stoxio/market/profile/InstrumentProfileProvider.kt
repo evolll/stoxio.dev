@@ -15,5 +15,10 @@ interface InstrumentProfileProvider {
         date: LocalDate,
     ): InstrumentProfile?
 
+    fun findEffective(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+    ): List<InstrumentProfile>
+
     fun save(profile: InstrumentProfile): InstrumentProfile
 }

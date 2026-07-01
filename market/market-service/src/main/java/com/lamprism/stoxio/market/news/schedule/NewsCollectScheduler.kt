@@ -23,7 +23,7 @@ class NewsCollectScheduler(
 
     private val logger = LoggerFactory.getLogger(NewsCollectScheduler::class.java)
 
-    @Scheduled(cron = "0 0 */2 * * ?")
+    @Scheduled(cron = "0 0 */2 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         IsolatedCollection.forEachIsolated(
             logger = logger,

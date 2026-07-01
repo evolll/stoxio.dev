@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.profile.InstrumentTradeConstraintsProfile
 import com.lamprism.stoxio.market.profile.SellStatus
 import com.lamprism.stoxio.market.profile.TradeBuyClosedConstraints
 import com.lamprism.stoxio.market.profile.TradeClosedConstraints
+import com.lamprism.stoxio.market.profile.TradeLargeLimitedConstraints
 import com.lamprism.stoxio.market.profile.TradeOpenConstraints
 import com.lamprism.stoxio.market.profile.TradeUnknownConstraints
 import java.math.BigDecimal
@@ -37,6 +38,14 @@ class HowbuyFundProfileParser(
         val buyOpen = isAllowed(data, ALLOW_SUBSCRIPTION_FIELD) || isAllowed(data, ALLOW_PURCHASE_FIELD)
         val sellStatus = sellStatusOf(data)
         if (buyOpen) {
+            val maxBuyAmount = maxBuyAmount(data)
+            if (maxBuyAmount != null) {
+                return TradeLargeLimitedConstraints(
+                    maxBuyAmount = maxBuyAmount,
+                    minBuyAmount = minBuyAmount(data),
+                    sellStatus = sellStatus,
+                )
+            }
             return TradeOpenConstraints(
                 minBuyAmount = minBuyAmount(data),
                 sellStatus = sellStatus,
@@ -65,6 +74,14 @@ class HowbuyFundProfileParser(
     private fun minBuyAmount(data: JsonNode): Money? {
         val amount = data.path(MIN_BUY_AMOUNT_FIELD).asString("").trim().toBigDecimalOrNull() ?: return null
         if (amount <= BigDecimal.ZERO) {
+            return null
+        }
+        return Money.of(amount, CNY)
+    }
+
+    private fun maxBuyAmount(data: JsonNode): Money? {
+        val amount = data.path(MAX_BUY_AMOUNT_FIELD).asString("").trim().toBigDecimalOrNull() ?: return null
+        if (amount <= BigDecimal.ZERO || amount >= UNBOUNDED_MAX_BUY_AMOUNT) {
             return null
         }
         return Money.of(amount, CNY)
@@ -106,5 +123,7 @@ class HowbuyFundProfileParser(
         private const val ALLOW_SUBSCRIPTION_FIELD = "allowSg"
         private const val ALLOW_REDEMPTION_FIELD = "allowSh"
         private const val MIN_BUY_AMOUNT_FIELD = "minAppAmt"
+        private const val MAX_BUY_AMOUNT_FIELD = "maxSumAmt"
+        private val UNBOUNDED_MAX_BUY_AMOUNT = BigDecimal("999999999")
     }
 }

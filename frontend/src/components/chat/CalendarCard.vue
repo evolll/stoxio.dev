@@ -3,7 +3,7 @@ import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {marketApi} from '@/lib/services'
 import type {CalendarPoint} from '@/lib/types'
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import {Card, CardContent} from '@/components/ui/card'
 import {Badge} from '@/components/ui/badge'
@@ -52,8 +52,10 @@ async function onNavigate({ start, end }: { start: string; end: string }) {
         <button class="text-base font-bold hover:underline" @click="emit('open', instrumentId)">
           {{ split.code }}
         </button>
-        <Badge v-if="split.type" variant="outline" class="text-[10px]">{{ split.type }}</Badge>
-        <span class="text-xs text-muted-foreground">{{ t('market.calendar') }}</span>
+        <Badge v-if="split.type" variant="outline" class="text-[10px]">
+          {{ t(instrumentTypeKey(split.type)) }}
+        </Badge>
+        <span class="text-xs text-muted-foreground">{{ t('portfolio.calendar') }}</span>
       </div>
       <GainLossCalendar :entries="entries" :currency="currency" @navigate="onNavigate" />
     </CardContent>

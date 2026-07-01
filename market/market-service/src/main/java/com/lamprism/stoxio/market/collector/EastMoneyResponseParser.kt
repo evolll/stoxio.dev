@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.Candle
 import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -108,7 +109,7 @@ class EastMoneyResponseParser(
         body: String,
         currency: String = DEFAULT_CURRENCY,
         period: CandlePeriod = CandlePeriod.DAILY,
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        zoneId: ZoneId = MarketRegion.CN.zoneId,
     ): List<Candle> {
         val klines = readData(body)?.path("klines") ?: return emptyList()
         if (!klines.isArray) {

@@ -12,6 +12,7 @@ import type {
   InstrumentCandles,
   Instrument,
   InstrumentProfile,
+  InstrumentProfiles,
   InstrumentProfileType,
   Quote,
   TradingDay,
@@ -39,6 +40,22 @@ export interface SearchQuery {
   offset?: number
   /** Page size. */
   limit?: number
+}
+
+const instrumentInfoCache = new Map<string, Instrument>()
+
+function rememberInstrument(instrument: Instrument): Instrument {
+  instrumentInfoCache.set(instrument.id, instrument)
+  return instrument
+}
+
+function rememberInstruments(instruments: Instrument[]): Instrument[] {
+  instruments.forEach(rememberInstrument)
+  return instruments
+}
+
+function missingInstrumentIds(instrumentIds: string[]): string[] {
+  return Array.from(new Set(instrumentIds)).filter((instrumentId) => !instrumentInfoCache.has(instrumentId))
 }
 
 export const marketApi = {
@@ -81,13 +98,31 @@ export const marketApi = {
     }),
   search: (keyword: string, query: SearchQuery = {}) => {
     const params: Record<string, unknown> = {keyword, ...query}
-    return apiGet<Instrument[]>('/instruments/search', params)
+    return apiGet<Instrument[]>('/instruments/search', params).then(rememberInstruments)
   },
   instrument: (instrumentId: string) =>
-    apiGet<Instrument>(`/instruments/${encodeURIComponent(instrumentId)}`),
+    instrumentInfoCache.get(instrumentId)
+      ? Promise.resolve(instrumentInfoCache.get(instrumentId) as Instrument)
+      : apiGet<Instrument>(`/instruments/${encodeURIComponent(instrumentId)}`).then(rememberInstrument),
+  instruments: async (instrumentIds: string[]) => {
+    const missing = missingInstrumentIds(instrumentIds)
+    if (missing.length > 0) {
+      await apiGet<Instrument[]>('/instruments', {
+        instrumentIds: missing.join(','),
+      }).then(rememberInstruments)
+    }
+    return Array.from(new Set(instrumentIds))
+      .map((instrumentId) => instrumentInfoCache.get(instrumentId))
+      .filter((instrument): instrument is Instrument => instrument != null)
+  },
   profile: (instrumentId: string, profileType: InstrumentProfileType, date?: string) =>
     apiGet<InstrumentProfile>(
       `/instruments/${encodeURIComponent(instrumentId)}/profiles/${encodeURIComponent(profileType)}`,
+      date ? {date} : undefined,
+    ),
+  profiles: (instrumentId: string, date?: string) =>
+    apiGet<InstrumentProfiles>(
+      `/instruments/${encodeURIComponent(instrumentId)}/profiles`,
       date ? {date} : undefined,
     ),
   tradingDay: (region: string, date?: string) =>

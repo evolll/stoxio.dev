@@ -115,7 +115,7 @@ public abstract class AbstractJwtAuthorizationTokenProvider implements Authoriza
     }
 
     private OffsetDateTime getExpirationDateFromNow(Duration duration) {
-        return OffsetDateTime.now().plus(duration);
+        return OffsetDateTime.now(ZoneOffset.UTC).plus(duration);
     }
 
     @SuppressWarnings("UnstableApiUsage")

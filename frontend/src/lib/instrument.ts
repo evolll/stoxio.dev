@@ -30,3 +30,11 @@ export function splitInstrumentId(instrumentId: string): SplitInstrumentId {
     code: instrumentId.slice(second + 1),
   }
 }
+
+export function instrumentTypeKey(type: string): string {
+  return `instrument.type.${type || 'UNKNOWN'}`
+}
+
+export function instrumentRegionKey(region: string): string {
+  return `instrument.region.${region || 'UNKNOWN'}`
+}

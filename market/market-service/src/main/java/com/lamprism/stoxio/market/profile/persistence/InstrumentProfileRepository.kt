@@ -35,6 +35,31 @@ class InstrumentProfileRepository(
         ).content.firstOrNull()
     }
 
+    fun findEffective(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+    ): List<InstrumentProfileEntity> {
+        val rows = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(InstrumentProfileEntity_.instrumentId), instrumentId.canonical),
+                    cb.lessThanOrEqualTo(root.get(InstrumentProfileEntity_.effectiveDate), date),
+                )
+            },
+            Sort.by(
+                Sort.Direction.ASC,
+                InstrumentProfileEntity_.PROFILE_TYPE,
+            ).and(
+                Sort.by(Sort.Direction.DESC, InstrumentProfileEntity_.EFFECTIVE_DATE),
+            ),
+        )
+        val effectiveRows = LinkedHashMap<InstrumentProfileType, InstrumentProfileEntity>()
+        for (row in rows) {
+            effectiveRows.putIfAbsent(row.profileType, row)
+        }
+        return effectiveRows.values.toList()
+    }
+
     fun findExact(
         instrumentId: InstrumentId,
         type: InstrumentProfileType,

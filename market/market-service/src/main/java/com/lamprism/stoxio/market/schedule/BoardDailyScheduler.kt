@@ -2,10 +2,13 @@ package com.lamprism.stoxio.market.schedule
 
 import com.lamprism.stoxio.market.board.collect.BoardDailyClose
 import com.lamprism.stoxio.market.board.collect.BoardDailyCloseSource
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.persistence.BoardEntity
 import com.lamprism.stoxio.market.persistence.BoardRepository
+import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
@@ -32,13 +35,13 @@ class BoardDailyScheduler(
 
     private val logger = LoggerFactory.getLogger(BoardDailyScheduler::class.java)
 
-    @Scheduled(cron = "\${market.board.collect.cron:0 30 15 * * ?}")
+    @Scheduled(cron = "\${market.board.collect.cron:0 30 15 * * ?}", zone = "Asia/Shanghai")
     fun collect() {
         val boards = boardRepository.findAllBoards()
         if (boards.isEmpty()) {
             return
         }
-        val today = LocalDate.now()
+        val today = MarketRegion.tradeDateOf(Region.CN, Instant.now())
         IsolatedCollection.forEachIsolated(
             logger = logger,
             items = boards,

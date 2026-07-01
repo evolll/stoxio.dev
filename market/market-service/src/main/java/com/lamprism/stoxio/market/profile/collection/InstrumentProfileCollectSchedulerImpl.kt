@@ -27,7 +27,7 @@ class InstrumentProfileCollectSchedulerImpl(
 
     private val logger = LoggerFactory.getLogger(InstrumentProfileCollectSchedulerImpl::class.java)
 
-    @Scheduled(cron = "0 30 9 * * ?")
+    @Scheduled(cron = "0 30 9 * * ?", zone = "Asia/Shanghai")
     override fun collect() {
         val instruments = instrumentRepository.findWatched()
             .map { entity -> entity.code }
@@ -55,6 +55,7 @@ class InstrumentProfileCollectSchedulerImpl(
             return
         }
         val collectedDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
+        var fallback: CollectedInstrumentProfile? = null
         for (collector in collectors) {
             val profile = runCatching {
                 collector.collect(instrumentId, profileType, collectedDate)
@@ -70,6 +71,10 @@ class InstrumentProfileCollectSchedulerImpl(
             if (profile == null) {
                 continue
             }
+            if (!InstrumentProfileCandidateQuality.isActionable(profile)) {
+                fallback = profile
+                continue
+            }
             val saved = changeDetector.saveIfChanged(instrumentId, profile)
             if (saved != null) {
                 logger.info(
@@ -81,6 +86,16 @@ class InstrumentProfileCollectSchedulerImpl(
                 )
             }
             return
+        }
+        fallback?.let { profile ->
+            changeDetector.saveIfChanged(instrumentId, profile)?.let { saved ->
+                logger.info(
+                    "Stored fallback {} profile for {} effective {}",
+                    profileType,
+                    instrumentId.canonical,
+                    saved.effectiveDate,
+                )
+            }
         }
     }
 

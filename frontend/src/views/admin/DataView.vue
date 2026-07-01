@@ -6,6 +6,7 @@ import type {DataInstrumentVo, DataQuoteVo, DataNewsVo, DataMacroVo, Page} from 
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {ChevronLeft, ChevronRight, Loader2} from 'lucide-vue-next'
+import {instrumentRegionKey, instrumentTypeKey} from '@/lib/instrument'
 
 const { t } = useI18n()
 const PAGE_SIZE = 25
@@ -111,8 +112,8 @@ onMounted(load)
       <div v-for="item in instruments" :key="item.code" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <code class="text-sm font-medium">{{ item.code }}</code>
         <span class="text-sm">{{ item.name }}</span>
-        <Badge variant="secondary" class="text-[10px]">{{ item.type }}</Badge>
-        <Badge variant="outline" class="text-[10px]">{{ item.region }}</Badge>
+        <Badge variant="secondary" class="text-[10px]">{{ t(instrumentTypeKey(item.type)) }}</Badge>
+        <Badge variant="outline" class="text-[10px]">{{ t(instrumentRegionKey(item.region)) }}</Badge>
         <Badge v-if="item.watched" variant="secondary" class="ml-auto text-[10px]">watched</Badge>
       </div>
     </div>
@@ -143,7 +144,7 @@ onMounted(load)
       <div v-for="item in macroData" :key="`${item.indicator}-${item.dataDate}`" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
         <code class="text-sm font-medium">{{ item.indicator }}</code>
         <span class="text-sm tabular-nums">{{ item.value }}</span>
-        <Badge variant="outline" class="text-[10px]">{{ item.region }}</Badge>
+        <Badge variant="outline" class="text-[10px]">{{ t(instrumentRegionKey(item.region)) }}</Badge>
         <span class="ml-auto text-xs text-muted-foreground">{{ item.dataDate }}</span>
       </div>
     </div>

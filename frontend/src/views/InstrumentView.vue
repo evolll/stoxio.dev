@@ -19,7 +19,7 @@ import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
 
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 
 const props = defineProps<{ instrumentId: string }>()
 const router = useRouter()
@@ -302,7 +302,9 @@ onMounted(load)
             >
               <Star class="size-5" :class="{ 'fill-primary text-primary': watchSaved }" />
             </button>
-            <Badge v-if="splitInstrumentId(instrumentId).type" variant="secondary" class="text-xs">{{ splitInstrumentId(instrumentId).type }}</Badge>
+            <Badge v-if="splitInstrumentId(instrumentId).type" variant="secondary" class="text-xs">
+              {{ t(instrumentTypeKey(splitInstrumentId(instrumentId).type)) }}
+            </Badge>
           </div>
           <p class="mt-1 text-base text-muted-foreground">{{ displayName }}</p>
           <div class="mt-4 flex items-baseline justify-center gap-3">

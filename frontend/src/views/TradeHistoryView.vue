@@ -8,9 +8,9 @@ import TradeHistoryList from '@/components/trade-history/TradeHistoryList.vue'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
-import {portfolioApi} from '@/lib/services'
-import {splitInstrumentId} from '@/lib/instrument'
-import type {TradeDirection, TradeStatus, TradeView} from '@/lib/types'
+import {marketApi, portfolioApi} from '@/lib/services'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import type {Instrument, TradeDirection, TradeStatus, TradeView} from '@/lib/types'
 
 const PAGE_SIZE = 25
 const ALL_FILTERS = 'ALL'
@@ -22,6 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const trades = ref<TradeView[]>([])
+const instrumentMap = ref<Record<string, Instrument>>({})
 const loading = shallowRef(false)
 const error = shallowRef('')
 const total = shallowRef(0)
@@ -69,6 +70,14 @@ function parseDirection(value: string | undefined): TradeDirection | undefined {
 
 function parseStatus(value: string | undefined): TradeStatus | undefined {
   return STATUS_OPTIONS.find((option) => option === value)
+}
+
+function directionText(direction: TradeDirection): string {
+  return t(direction === 'BUY' ? 'trade.buy' : 'trade.sell')
+}
+
+function statusText(status: TradeStatus): string {
+  return t(`trade.status.${status}`)
 }
 
 function syncFiltersFromRoute() {
@@ -133,11 +142,17 @@ async function load() {
     trades.value = result.content
     total.value = result.total
     totalPages.value = result.totalPages ?? Math.ceil(result.total / result.size)
+    const instruments = await loadInstruments(result.content)
+    if (token !== loadToken) {
+      return
+    }
+    instrumentMap.value = instruments
   } catch (e) {
     if (token !== loadToken) {
       return
     }
     trades.value = []
+    instrumentMap.value = {}
     total.value = 0
     totalPages.value = 0
     error.value = e instanceof Error ? e.message : t('tradeHistory.loadFailed')
@@ -146,6 +161,12 @@ async function load() {
       loading.value = false
     }
   }
+}
+
+async function loadInstruments(trades: TradeView[]): Promise<Record<string, Instrument>> {
+  const instrumentIds = Array.from(new Set(trades.map((trade) => trade.instrumentId)))
+  const instruments = await marketApi.instruments(instrumentIds).catch(() => [])
+  return Object.fromEntries(instruments.map((instrument) => [instrument.id, instrument]))
 }
 
 function goBack() {
@@ -192,7 +213,7 @@ watch(
             <div v-if="splitInstrument" class="mt-2 flex items-center gap-2">
               <span class="text-base font-medium text-foreground">{{ splitInstrument.code }}</span>
               <Badge v-if="splitInstrument.type" variant="secondary" class="text-[10px]">
-                {{ splitInstrument.type }}
+                {{ t(instrumentTypeKey(splitInstrument.type)) }}
               </Badge>
             </div>
           </div>
@@ -210,7 +231,7 @@ watch(
             <SelectContent>
               <SelectItem :value="ALL_FILTERS">{{ t('tradeHistory.allDirections') }}</SelectItem>
               <SelectItem v-for="option in DIRECTION_OPTIONS" :key="option" :value="option">
-                {{ option }}
+                {{ directionText(option) }}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -221,7 +242,7 @@ watch(
             <SelectContent>
               <SelectItem :value="ALL_FILTERS">{{ t('tradeHistory.allStatuses') }}</SelectItem>
               <SelectItem v-for="option in STATUS_OPTIONS" :key="option" :value="option">
-                {{ option }}
+                {{ statusText(option) }}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -250,6 +271,7 @@ watch(
           :trades="trades"
           :empty-text="emptyText"
           :show-instrument="showInstrument"
+          :instrument-map="instrumentMap"
         />
 
         <div v-if="total > PAGE_SIZE" class="mt-3 flex items-center justify-between">

@@ -374,7 +374,7 @@ onMounted(load)
             >
               <div class="min-w-0">
                 <div class="truncate text-base font-medium text-foreground">{{ b.name }}</div>
-                <div class="text-xs text-muted-foreground">{{ b.type }}</div>
+                <div class="text-xs text-muted-foreground">{{ t(`board.type.${b.type}`) }}</div>
               </div>
               <span class="text-sm font-semibold tabular-nums" :class="trendClass(b.changePercent)">
                 {{ formatPercent(b.changePercent) }}

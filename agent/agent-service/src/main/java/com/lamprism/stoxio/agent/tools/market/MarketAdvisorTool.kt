@@ -7,8 +7,12 @@ import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
+import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
+import java.time.Clock
+import java.time.LocalDate
 import kotlin.math.round
 import org.springframework.stereotype.Component
 
@@ -19,6 +23,8 @@ import org.springframework.stereotype.Component
 class MarketAdvisorTool(
     private val marketQuery: MarketQuery,
     private val instrumentRegistry: InstrumentRegistry,
+    private val instrumentProfileResolver: InstrumentProfileResolver,
+    private val clock: Clock,
 ) : HeadlessAdvisorTool {
 
     @Tool(
@@ -171,6 +177,48 @@ class MarketAdvisorTool(
         return ToolCallResult.ok(price.toPlainString())
     }
 
+    @Tool(
+        name = "market_get_instrument_profile",
+        value = [
+            "Get an effective instrument profile for a date. Use TRADE_CONSTRAINTS before assessing or recording fund trades, and FEE_SCHEDULE when fees matter.",
+        ],
+    )
+    fun getInstrumentProfile(
+        @P(
+            name = "instrumentId",
+            description = "Instrument canonical id, e.g. 'FUND.CN.161226' or 'STOCK.US.AAPL'",
+        ) instrumentId: String,
+        @P(
+            name = "profileType",
+            description = "Profile type: TRADE_CONSTRAINTS, FEE_SCHEDULE, or CONTRACT_SPEC",
+        ) profileType: String,
+        @P(
+            name = "date",
+            description = "Effective date in yyyy-MM-dd format. Leave empty to use today's date.",
+            defaultValue = "",
+        ) date: String,
+    ): ToolCallResult<InstrumentProfileBrief> {
+        val resolution = ToolArguments.requireInstrument(instrumentId)
+        val instrument = resolution.instrumentId
+            ?: return ToolCallResult.fail(resolution.error.orEmpty())
+        val type = parseProfileType(profileType)
+            ?: return ToolCallResult.fail(
+                "Invalid profileType '$profileType'. Expected TRADE_CONSTRAINTS, FEE_SCHEDULE, or CONTRACT_SPEC.",
+            )
+        val effectiveDate = parseEffectiveDate(date)
+            ?: return ToolCallResult.fail("Invalid date '$date'. Expected format ${ToolArguments.dateFormat()} or empty.")
+        val profile = instrumentProfileResolver.resolveEffective(instrument, type, effectiveDate)
+            ?: return ToolCallResult.fail("No ${type.name} profile for ${instrument.canonical} effective on $effectiveDate.")
+        return ToolCallResult.ok(
+            InstrumentProfileBrief(
+                instrumentId = profile.instrumentId.canonical,
+                profileType = profile.type.name,
+                effectiveDate = profile.effectiveDate.toString(),
+                payload = profile.payload,
+            ),
+        )
+    }
+
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0
 
     private fun parseType(value: String): InstrumentType? {
@@ -187,6 +235,21 @@ class MarketAdvisorTool(
             return null
         }
         return runCatching { Region.valueOf(trimmed.uppercase()) }.getOrNull()
+    }
+
+    private fun parseProfileType(value: String): InstrumentProfileType? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) {
+            return null
+        }
+        return runCatching { InstrumentProfileType.valueOf(trimmed.uppercase()) }.getOrNull()
+    }
+
+    private fun parseEffectiveDate(value: String): LocalDate? {
+        if (value.isBlank()) {
+            return LocalDate.now(clock)
+        }
+        return ToolArguments.requireDate(value)
     }
 
     companion object {

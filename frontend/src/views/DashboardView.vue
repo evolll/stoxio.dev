@@ -15,7 +15,7 @@ import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from '@/components/ui/table'
 import {Badge} from '@/components/ui/badge'
 
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -174,7 +174,9 @@ onMounted(load)
                       <TableCell>
                         <div class="flex items-center gap-1.5">
                           <span class="font-medium">{{ splitInstrumentId(pos.instrumentId).code }}</span>
-                          <Badge v-if="splitInstrumentId(pos.instrumentId).type" variant="secondary" class="text-[10px]">{{ splitInstrumentId(pos.instrumentId).type }}</Badge>
+                          <Badge v-if="splitInstrumentId(pos.instrumentId).type" variant="secondary" class="text-[10px]">
+                            {{ t(instrumentTypeKey(splitInstrumentId(pos.instrumentId).type)) }}
+                          </Badge>
                         </div>
                         <div class="text-sm text-muted-foreground">{{ pos.name }}</div>
                       </TableCell>
@@ -223,7 +225,9 @@ onMounted(load)
                       <TableCell>
                         <div class="flex items-center gap-1.5">
                           <span class="font-medium">{{ splitInstrumentId(item.instrumentId).code }}</span>
-                          <Badge v-if="splitInstrumentId(item.instrumentId).type" variant="secondary" class="text-[10px]">{{ splitInstrumentId(item.instrumentId).type }}</Badge>
+                          <Badge v-if="splitInstrumentId(item.instrumentId).type" variant="secondary" class="text-[10px]">
+                            {{ t(instrumentTypeKey(splitInstrumentId(item.instrumentId).type)) }}
+                          </Badge>
                         </div>
                       </TableCell>
                       <TableCell class="text-muted-foreground">

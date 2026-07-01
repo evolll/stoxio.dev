@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // App shell: global Ask bar + global Search overlay.
-import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue'
 import {RouterView, RouterLink, useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {ArrowLeft, FileBarChart, Loader2, MessageSquare, Search, Send, Square, X} from 'lucide-vue-next'
@@ -128,9 +128,12 @@ watch(isMobileViewport, (mobile) => {
 // -- Ask bar --
 const askInput = ref('')
 const inputFocused = ref(false)
+const askComposing = shallowRef(false)
 // The Ask bar is a multi-line textarea that grows with its content up to a cap, then scrolls.
 const askInputEl = ref<HTMLTextAreaElement | null>(null)
 const ASK_INPUT_MAX_HEIGHT = 140
+const ASK_COMPOSITION_GUARD_MS = 120
+let askCompositionEndedAt = 0
 
 const showAskBar = computed(() => {
   if (!auth.ready) {
@@ -171,6 +174,23 @@ async function submitAsk() {
   await nextTick()
   resizeAskInput()
   dispatchQuestion(q)
+}
+
+function submitAskFromKeyboard(event: KeyboardEvent) {
+  if (event.isComposing || askComposing.value || event.keyCode === 229 || recentlyEndedAskComposition()) {
+    return
+  }
+  event.preventDefault()
+  submitAsk()
+}
+
+function finishAskComposition() {
+  askComposing.value = false
+  askCompositionEndedAt = window.performance.now()
+}
+
+function recentlyEndedAskComposition(): boolean {
+  return window.performance.now() - askCompositionEndedAt < ASK_COMPOSITION_GUARD_MS
 }
 
 // Shared by the Ask bar submit and the preset buttons. The mounted ChatPanel consumes the pending
@@ -412,7 +432,9 @@ function handleKeydown(e: KeyboardEvent) {
             @focus="inputFocused = true"
             @blur="inputFocused = false"
             @input="resizeAskInput"
-            @keydown.enter.exact.prevent="submitAsk"
+            @compositionstart="askComposing = true"
+            @compositionend="finishAskComposition"
+            @keydown.enter.exact="submitAskFromKeyboard"
           />
           <!-- Context usage ring -->
           <ContextUsageBar

@@ -14,4 +14,9 @@ interface InstrumentProfileResolver {
         type: InstrumentProfileType,
         date: LocalDate,
     ): InstrumentProfile?
+
+    fun resolveEffective(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+    ): List<InstrumentProfile>
 }

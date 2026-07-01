@@ -30,7 +30,7 @@ class MacroCollectScheduler(
     // Deliberately NOT @Transactional: it makes blocking upstream calls (collector.fetch) for every
     // region/indicator pair, so one transaction around the whole run would pin a JDBC connection for
     // its entire duration. Each store() save commits on its own. Mirrors MarketCollectScheduler.
-    @Scheduled(cron = "0 0 6 * * ?")
+    @Scheduled(cron = "0 0 6 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         val pairs = DEFAULT_REGIONS.flatMap { region ->
             DEFAULT_INDICATORS.map { region to it }

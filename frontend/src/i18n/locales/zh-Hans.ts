@@ -175,8 +175,26 @@ export default {
     askAbout: '询问 {symbol}',
     boards: '所属板块',
     noBoards: '暂无板块数据。',
+    type: {
+      STOCK: '股票',
+      FUND: '基金',
+      ETF: 'ETF',
+      INDEX: '指数',
+      BOND: '债券',
+      FUTURES: '期货',
+      CURRENCY: '外汇',
+      CRYPTO: '加密货币',
+      UNKNOWN: '未知',
+    },
+    region: {
+      CN: '中国',
+      US: '美国',
+      HK: '香港',
+      GLOBAL: '全球',
+      UNKNOWN: '未知',
+    },
     profile: {
-      title: '标的资料',
+      title: '标的信息',
       trade: '交易状态',
       buy: '买入',
       sell: '卖出',
@@ -205,6 +223,13 @@ export default {
       daysRange: '{min} - {max} 天',
       daysAtLeast: '{min} 天起',
       daysBelow: '{max} 天以内',
+      kind: {
+        OPEN: '开放',
+        LARGE_LIMITED: '大额限购',
+        BUY_CLOSED: '买入关闭',
+        CLOSED: '关闭',
+        UNKNOWN: '未知',
+      },
       feeType: {
         TOTAL: '总费用',
         COMMISSION: '佣金',
@@ -241,6 +266,11 @@ export default {
     members: '板块成分股',
     noTrend: '暂无走势数据',
     noMembers: '暂无成分股数据',
+    type: {
+      GENERAL: '综合',
+      INDUSTRY: '行业',
+      CONCEPT: '概念',
+    },
   },
   portfolio: {
     displayCurrency: '显示货币',
@@ -407,6 +437,12 @@ export default {
     confirmBuy: '确认买入',
     confirmSell: '确认卖出',
     failed: '交易失败，请重试',
+    status: {
+      PENDING_PRICE: '等待价格',
+      PENDING_FX: '等待汇率',
+      SETTLED: '已结算',
+      CANCELLED: '已取消',
+    },
   },
   notification: {
     title: '通知',

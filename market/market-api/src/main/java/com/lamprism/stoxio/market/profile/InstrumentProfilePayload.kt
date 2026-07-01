@@ -8,7 +8,12 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
  *
  * @author RollW
  */
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "profileType", visible = true)
+@JsonTypeInfo(
+    use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.EXISTING_PROPERTY,
+    property = "profileType",
+    visible = true,
+)
 @JsonSubTypes(
     JsonSubTypes.Type(value = InstrumentTradeConstraintsProfile::class, name = "TRADE_CONSTRAINTS"),
     JsonSubTypes.Type(value = InstrumentFeeScheduleProfile::class, name = "FEE_SCHEDULE"),

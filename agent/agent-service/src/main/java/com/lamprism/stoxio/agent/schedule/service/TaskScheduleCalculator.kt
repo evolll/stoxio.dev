@@ -50,7 +50,7 @@ class TaskScheduleCalculator {
         if (!CronExpression.isValidExpression(expression)) {
             return null
         }
-        val zone = trigger.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+        val zone = trigger.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: DEFAULT_CRON_ZONE
         val current = ZonedDateTime.ofInstant(from, zone)
         return CronExpression.parse(expression).next(current)?.toInstant()
     }
@@ -58,5 +58,6 @@ class TaskScheduleCalculator {
     companion object {
         /** A sensible default horizon for recurring tasks created without an explicit expiry. */
         val DEFAULT_RECURRING_HORIZON: Duration = Duration.ofDays(90)
+        private val DEFAULT_CRON_ZONE: ZoneId = ZoneId.of("Asia/Shanghai")
     }
 }

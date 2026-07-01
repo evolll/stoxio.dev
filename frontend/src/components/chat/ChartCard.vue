@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {Loader2} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
 import type {Candle, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
-import {splitInstrumentId} from '@/lib/instrument'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import {Card, CardContent} from '@/components/ui/card'
@@ -18,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [instrumentId: string] }>()
 
 const prefs = usePrefsStore()
+const { t } = useI18n()
 const candles = ref<Candle[]>([])
 const quote = ref<Quote | null>(null)
 const instrumentName = ref<string | null>(null)
@@ -66,7 +68,9 @@ watch(() => [props.instrumentId, props.period], fetchData, { immediate: true })
         >
           <span class="text-base font-bold">{{ split.code }}</span>
           <span v-if="instrumentName" class="truncate text-sm text-muted-foreground">{{ instrumentName }}</span>
-          <Badge v-if="split.type" variant="outline" class="shrink-0 text-[10px]">{{ split.type }}</Badge>
+          <Badge v-if="split.type" variant="outline" class="shrink-0 text-[10px]">
+            {{ t(instrumentTypeKey(split.type)) }}
+          </Badge>
         </button>
         <div class="flex shrink-0 items-center gap-2">
           <span
@@ -88,7 +92,7 @@ watch(() => [props.instrumentId, props.period], fetchData, { immediate: true })
           class="text-xs text-muted-foreground transition-colors hover:text-primary"
           @click="emit('open', instrumentId)"
         >
-          Open detail →
+          {{ t('chat.viewFullDetails') }} →
         </button>
       </div>
     </CardContent>

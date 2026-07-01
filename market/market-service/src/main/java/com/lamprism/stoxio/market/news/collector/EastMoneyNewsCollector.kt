@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.news.collector
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -128,7 +128,7 @@ class EastMoneyNewsCollector(
             return Instant.now()
         }
         return runCatching {
-            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atOffset(ZoneOffset.UTC).toInstant()
+            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atZone(MarketRegion.CN.zoneId).toInstant()
         }.getOrElse { Instant.now() }
     }
 

@@ -26,9 +26,16 @@ class InstrumentProfileProviderImpl(
         return instrumentProfileRepository.findEffective(instrumentId, type, date)?.toProfile()
     }
 
+    override fun findEffective(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+    ): List<InstrumentProfile> {
+        return instrumentProfileRepository.findEffective(instrumentId, date).map { it.toProfile() }
+    }
+
     @Transactional
     override fun save(profile: InstrumentProfile): InstrumentProfile {
-        require(profile.payload.profileType == profile.type) {
+        require(isPayloadForType(profile.payload, profile.type)) {
             "Profile payload type must match profile type"
         }
         requireValidPayload(profile.payload)
@@ -39,6 +46,14 @@ class InstrumentProfileProviderImpl(
         existing.payload = profile.payload
         existing.collectedAt = profile.collectedAt
         return instrumentProfileRepository.save(existing).toProfile()
+    }
+
+    private fun isPayloadForType(payload: InstrumentProfilePayload, type: InstrumentProfileType): Boolean {
+        return when (type) {
+            InstrumentProfileType.TRADE_CONSTRAINTS -> payload is InstrumentTradeConstraintsProfile
+            InstrumentProfileType.FEE_SCHEDULE -> payload is InstrumentFeeScheduleProfile
+            InstrumentProfileType.CONTRACT_SPEC -> payload is InstrumentContractSpecProfile
+        }
     }
 
     private fun requireValidPayload(payload: InstrumentProfilePayload) {

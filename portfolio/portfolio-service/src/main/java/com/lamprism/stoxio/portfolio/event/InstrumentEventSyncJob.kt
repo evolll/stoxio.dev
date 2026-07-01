@@ -33,7 +33,7 @@ class InstrumentEventSyncJob(
 
     private val log = LoggerFactory.getLogger(InstrumentEventSyncJob::class.java)
 
-    @Scheduled(cron = "0 5 7 * * ?")
+    @Scheduled(cron = "0 5 7 * * ?", zone = "Asia/Shanghai")
     fun syncPortfolioInstrumentEvents() {
         val instruments = portfolioInstruments()
         for (instrumentId in instruments) {

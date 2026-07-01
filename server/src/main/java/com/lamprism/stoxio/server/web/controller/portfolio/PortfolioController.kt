@@ -28,6 +28,7 @@ import com.lamprism.stoxio.server.web.controller.portfolio.model.TradeView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.WatchlistItemView
 import com.lamprism.stoxio.user.PreferenceKeys
 import com.lamprism.stoxio.user.UserPreferenceProvider
+import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -55,6 +56,7 @@ class PortfolioController(
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val instrumentRegistry: InstrumentRegistry,
+    private val clock: Clock,
 ) {
 
     /**
@@ -268,7 +270,7 @@ class PortfolioController(
         @RequestParam(required = false) end: LocalDate?,
         @RequestParam(defaultValue = "day") period: String,
     ): HttpResponse<List<PortfolioCalendarEntryView>> {
-        val endDate = end ?: LocalDate.now()
+        val endDate = end ?: LocalDate.now(clock)
         val startDate = start ?: endDate.minusDays(90)
         val entries = portfolioAnalyzer.calendar(user.userId, displayCurrencyOf(user.userId), startDate, endDate)
         val aggregated = PortfolioCalendarAggregator.aggregate(entries, period)

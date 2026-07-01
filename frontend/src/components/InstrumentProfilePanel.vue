@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {ArrowDownUp, ReceiptText} from 'lucide-vue-next'
 import {Badge} from '@/components/ui/badge'
 import {marketApi} from '@/lib/services'
 import {formatMoney, formatNumber} from '@/lib/format'
@@ -49,16 +50,17 @@ const hasProfile = computed(() => tradeConstraints.value !== null || feeSchedule
 async function load() {
   const token = ++loadToken
   loading.value = true
-  const [trade, fee] = await Promise.all([
-    marketApi.profile(props.instrumentId, 'TRADE_CONSTRAINTS').catch(() => null),
-    marketApi.profile(props.instrumentId, 'FEE_SCHEDULE').catch(() => null),
-  ])
+  const result = await marketApi.profiles(props.instrumentId).catch(() => null)
   if (token !== loadToken) {
     return
   }
-  tradeProfile.value = trade
-  feeProfile.value = fee
+  tradeProfile.value = profileOf(result?.profiles ?? [], 'TRADE_CONSTRAINTS')
+  feeProfile.value = profileOf(result?.profiles ?? [], 'FEE_SCHEDULE')
   loading.value = false
+}
+
+function profileOf(profiles: InstrumentProfile[], type: InstrumentProfile['profileType']): InstrumentProfile | null {
+  return profiles.find((profile) => profile.profileType === type) ?? null
 }
 
 function buyText(constraints: InstrumentTradeConstraints): string {
@@ -126,6 +128,10 @@ function feeRuleTitle(rule: InstrumentFeeRule): string {
   return t(`instrument.profile.feeType.${rule.type}`)
 }
 
+function tradeKindText(kind: InstrumentTradeConstraints['kind']): string {
+  return t(`instrument.profile.kind.${kind}`)
+}
+
 function feeRuleValue(rule: InstrumentFeeRule): string {
   if (rule.kind === 'FIXED') {
     return formatMoney((rule as FixedFeeRule).fixedAmount)
@@ -189,15 +195,18 @@ onMounted(load)
     </div>
 
     <div v-if="loading && !hasProfile" class="space-y-2">
-      <div class="skeleton h-14 rounded-lg" />
-      <div class="skeleton h-14 rounded-lg" />
+      <div class="skeleton h-12 rounded-lg" />
+      <div class="skeleton h-12 rounded-lg" />
     </div>
 
-    <div v-else-if="hasProfile" class="space-y-3">
-      <div v-if="tradeConstraints" class="rounded-lg border border-border/60 px-3 py-2.5">
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <span class="text-sm font-semibold text-foreground">{{ t('instrument.profile.trade') }}</span>
-          <Badge variant="secondary" class="text-[10px]">{{ tradeConstraints.kind }}</Badge>
+    <div v-else-if="hasProfile" class="divide-y divide-border/60 border-y border-border/60">
+      <div v-if="tradeConstraints" class="py-3">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="flex min-w-0 items-center gap-2">
+            <ArrowDownUp class="size-4 text-muted-foreground" />
+            <span class="text-sm font-semibold text-foreground">{{ t('instrument.profile.trade') }}</span>
+          </div>
+          <Badge variant="secondary" class="text-[10px]">{{ tradeKindText(tradeConstraints.kind) }}</Badge>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -227,9 +236,12 @@ onMounted(load)
         </div>
       </div>
 
-      <div v-if="feeSchedule" class="rounded-lg border border-border/60 px-3 py-2.5">
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <span class="text-sm font-semibold text-foreground">{{ t('instrument.profile.feeSchedule') }}</span>
+      <div v-if="feeSchedule" class="py-3">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="flex min-w-0 items-center gap-2">
+            <ReceiptText class="size-4 text-muted-foreground" />
+            <span class="text-sm font-semibold text-foreground">{{ t('instrument.profile.feeSchedule') }}</span>
+          </div>
           <Badge variant="secondary" class="text-[10px]">{{ feeSchedule.currency }}</Badge>
         </div>
         <div v-if="visibleFeeRules.length" class="divide-y divide-border/60">

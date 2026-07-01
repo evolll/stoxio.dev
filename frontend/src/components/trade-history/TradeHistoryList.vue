@@ -4,14 +4,15 @@ import {useI18n} from 'vue-i18n'
 import {TrendingDown, TrendingUp} from 'lucide-vue-next'
 import {Badge} from '@/components/ui/badge'
 import {formatMoney, formatNumber} from '@/lib/format'
-import {splitInstrumentId} from '@/lib/instrument'
-import type {TradeView} from '@/lib/types'
+import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import type {Instrument, TradeView} from '@/lib/types'
 
 const props = defineProps<{
   trades: TradeView[]
   loading?: boolean
   emptyText?: string
   showInstrument?: boolean
+  instrumentMap?: Record<string, Instrument>
 }>()
 
 const { t } = useI18n()
@@ -21,11 +22,19 @@ const sortedTrades = computed(() => {
 })
 
 function instrumentCode(instrumentId: string): string {
-  return splitInstrumentId(instrumentId).code
+  return props.instrumentMap?.[instrumentId]?.code ?? splitInstrumentId(instrumentId).code
 }
 
 function instrumentType(instrumentId: string): string {
-  return splitInstrumentId(instrumentId).type
+  return props.instrumentMap?.[instrumentId]?.type ?? splitInstrumentId(instrumentId).type
+}
+
+function instrumentName(instrumentId: string): string | null {
+  return props.instrumentMap?.[instrumentId]?.name ?? null
+}
+
+function instrumentLabel(instrumentId: string): string {
+  return instrumentName(instrumentId) ?? instrumentCode(instrumentId)
 }
 
 function tradeAmount(trade: TradeView): string {
@@ -41,7 +50,15 @@ function tradePrice(trade: TradeView): string {
 }
 
 function directionKey(trade: TradeView): string {
-  return trade.direction === 'BUY' ? 'trade.buy' : 'trade.sell'
+  return directionLabelKey(trade.direction)
+}
+
+function directionLabelKey(direction: TradeView['direction']): string {
+  return direction === 'BUY' ? 'trade.buy' : 'trade.sell'
+}
+
+function statusText(trade: TradeView): string {
+  return t(`trade.status.${trade.status}`)
 }
 
 function directionClass(trade: TradeView): string {
@@ -61,14 +78,14 @@ function tradeTime(trade: TradeView): string {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-border/60">
+  <div class="overflow-x-auto rounded-lg border border-border/60">
     <div
-      class="grid items-center gap-3 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
-      :class="showInstrument ? 'grid-cols-[1fr_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_auto]'"
+      class="grid min-w-[38rem] items-center gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
+      :class="showInstrument ? 'grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
     >
       <span v-if="showInstrument">{{ t('tradeHistory.instrument') }}</span>
       <span v-else>{{ t('tradeHistory.direction') }}</span>
-      <span>{{ t('tradeHistory.date') }}</span>
+      <span class="text-left">{{ t('tradeHistory.date') }}</span>
       <span class="text-right">{{ t('tradeHistory.quantity') }}</span>
       <span class="text-right">{{ t('tradeHistory.amount') }}</span>
     </div>
@@ -81,20 +98,22 @@ function tradeTime(trade: TradeView): string {
       <div
         v-for="trade in sortedTrades"
         :key="trade.id"
-        class="grid items-center gap-3 border-b border-border/40 px-3 py-2 last:border-b-0"
-        :class="showInstrument ? 'grid-cols-[1fr_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_auto]'"
+        class="grid min-w-[38rem] items-center gap-4 border-b border-border/40 px-3 py-2 last:border-b-0"
+        :class="showInstrument ? 'grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
       >
         <div v-if="showInstrument" class="min-w-0">
           <div class="flex items-center gap-2">
-            <span class="truncate text-sm font-medium text-foreground">{{ instrumentCode(trade.instrumentId) }}</span>
+            <span class="truncate text-sm font-medium text-foreground">{{ instrumentLabel(trade.instrumentId) }}</span>
             <Badge v-if="instrumentType(trade.instrumentId)" variant="secondary" class="text-[10px]">
-              {{ instrumentType(trade.instrumentId) }}
+              {{ t(instrumentTypeKey(instrumentType(trade.instrumentId))) }}
             </Badge>
           </div>
           <div class="flex items-center gap-1 text-xs font-medium tabular-nums" :class="directionClass(trade)">
             <TrendingUp v-if="trade.direction === 'BUY'" class="size-3" />
             <TrendingDown v-else class="size-3" />
-            <span>{{ t(directionKey(trade)) }} · {{ trade.status }}</span>
+            <span class="truncate">
+              {{ instrumentCode(trade.instrumentId) }} · {{ t(directionKey(trade)) }} · {{ statusText(trade) }}
+            </span>
           </div>
         </div>
         <div v-else class="min-w-0">
@@ -103,16 +122,16 @@ function tradeTime(trade: TradeView): string {
             <TrendingDown v-else class="size-4" />
             <span>{{ t(directionKey(trade)) }}</span>
           </div>
-          <div class="text-xs text-muted-foreground">{{ trade.status }}</div>
+          <div class="text-xs text-muted-foreground">{{ statusText(trade) }}</div>
         </div>
 
-        <div class="min-w-0">
-          <div class="text-sm tabular-nums text-foreground">{{ tradeTime(trade) }}</div>
+        <div class="min-w-0 text-left">
+          <div class="truncate text-sm tabular-nums text-foreground">{{ tradeTime(trade) }}</div>
           <div class="text-xs tabular-nums text-muted-foreground">{{ tradePrice(trade) }}</div>
         </div>
 
-        <span class="text-right text-sm tabular-nums text-foreground">{{ tradeQuantity(trade) }}</span>
-        <span class="text-right text-sm font-semibold tabular-nums text-foreground">{{ tradeAmount(trade) }}</span>
+        <span class="truncate text-right text-sm tabular-nums text-foreground">{{ tradeQuantity(trade) }}</span>
+        <span class="truncate text-right text-sm font-semibold tabular-nums text-foreground">{{ tradeAmount(trade) }}</span>
       </div>
     </template>
 

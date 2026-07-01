@@ -41,7 +41,7 @@ class RuntimeModelContextRenderer {
     }
 
     companion object {
-        private val RUNTIME_ZONE: ZoneId = ZoneId.systemDefault()
+        private val RUNTIME_ZONE: ZoneId = ZoneId.of("Asia/Shanghai")
         private val REQUEST_TIME_FORMATTER: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd EEE HH:mm:ss VV", Locale.ENGLISH)
         private val UTC_OFFSET_FORMATTER: DateTimeFormatter =

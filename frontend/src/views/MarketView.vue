@@ -9,6 +9,7 @@ import type {Instrument, Money, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {usePrefsStore} from '@/stores/prefs'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
+import {instrumentRegionKey, instrumentTypeKey} from '@/lib/instrument'
 import {Input} from '@/components/ui/input'
 import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
@@ -149,7 +150,7 @@ onMounted(loadMovers)
         <SelectContent>
           <SelectItem :value="ALL_FILTERS">{{ t('market.filters.allTypes') }}</SelectItem>
           <SelectItem v-for="option in TYPE_OPTIONS" :key="option" :value="option">
-            {{ option }}
+            {{ t(instrumentTypeKey(option)) }}
           </SelectItem>
         </SelectContent>
       </Select>
@@ -160,7 +161,7 @@ onMounted(loadMovers)
         <SelectContent>
           <SelectItem :value="ALL_FILTERS">{{ t('market.filters.allRegions') }}</SelectItem>
           <SelectItem v-for="option in REGION_OPTIONS" :key="option" :value="option">
-            {{ option }}
+            {{ t(instrumentRegionKey(option)) }}
           </SelectItem>
         </SelectContent>
       </Select>
@@ -193,8 +194,8 @@ onMounted(loadMovers)
               <TableRow v-for="r in results" :key="r.id" class="cursor-pointer" @click="open(r.id)">
                 <TableCell class="font-medium">{{ r.code }}</TableCell>
                 <TableCell class="text-muted-foreground">{{ r.name }}</TableCell>
-                <TableCell><Badge variant="secondary">{{ r.type }}</Badge></TableCell>
-                <TableCell><Badge variant="outline">{{ r.region }}</Badge></TableCell>
+                <TableCell><Badge variant="secondary">{{ t(instrumentTypeKey(r.type)) }}</Badge></TableCell>
+                <TableCell><Badge variant="outline">{{ t(instrumentRegionKey(r.region)) }}</Badge></TableCell>
                 <TableCell class="text-right">
                   <Tooltip>
                     <TooltipTrigger as-child>

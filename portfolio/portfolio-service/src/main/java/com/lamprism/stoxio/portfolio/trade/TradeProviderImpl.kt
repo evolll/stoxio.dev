@@ -45,6 +45,7 @@ class TradeProviderImpl(
     private val dailyPnlRefresher: DailyPnlRefresher,
     private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
     private val tradeFeeDetailResolver: TradeFeeDetailResolver,
+    private val tradeConstraintsValidator: TradeConstraintsValidator,
     private val instrumentRegistry: InstrumentRegistry,
     private val watchlistService: WatchlistService,
     private val transactionTemplate: TransactionTemplate,
@@ -72,6 +73,13 @@ class TradeProviderImpl(
         TradeFeeView.validateForInputAmount(amount, resolvedFeeDetail)
         requireHoldable(instrumentId)
         val side = sideOf(amount)
+        tradeConstraintsValidator.validateBeforePricing(
+            instrumentId = instrumentId,
+            tradeDate = tradeDate,
+            amount = positiveMoney(amount),
+            side = side,
+            quantity = quantity,
+        )
         val priceResolution = tradePriceResolver.resolveResolution(
             instrumentId,
             tradedAt,
@@ -122,6 +130,12 @@ class TradeProviderImpl(
             }
         }
         val tradeQuantity = quantity ?: deriveQuantity(side, feeView, priceResolution.price)
+        tradeConstraintsValidator.validateQuantity(
+            instrumentId = instrumentId,
+            tradeDate = tradeDate,
+            side = side,
+            quantity = tradeQuantity,
+        )
         val trade = transactionTemplate.execute {
             settleTrade(
                 userId = userId,
