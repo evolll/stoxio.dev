@@ -14,6 +14,7 @@ import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -34,6 +35,7 @@ class CoinGeckoMarketCollector(
     private val objectMapper: ObjectMapper,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -114,7 +116,7 @@ class CoinGeckoMarketCollector(
         if (startDate == null) {
             return DEFAULT_DAYS
         }
-        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now()).toInt()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now(clock.withZone(ZoneOffset.UTC))).toInt()
         return when {
             days <= 1 -> 1
             days <= 7 -> 7

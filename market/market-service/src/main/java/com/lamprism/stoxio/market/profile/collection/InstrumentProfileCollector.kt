@@ -29,4 +29,10 @@ interface InstrumentProfileCollector {
     ): CollectedInstrumentProfile?
 
     val sourceName: String
+
+    companion object {
+        fun healthKeyOf(collector: InstrumentProfileCollector): String = "$HEALTH_SCOPE:${collector.sourceName}"
+
+        private const val HEALTH_SCOPE = "profile"
+    }
 }

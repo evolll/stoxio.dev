@@ -1,8 +1,10 @@
 package com.lamprism.stoxio.market.news.collector.sina
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
@@ -39,9 +41,20 @@ class SinaNewsCollector(
             return emptyList()
         }
         val body = runCatching { client.fetchRoll(safeLimit) }
-            .onFailure { e -> logger.warn("Sina news feed failed: {}", e.message) }
-            .getOrNull() ?: return emptyList()
+            .getOrElse { cause -> unavailable(cause) }
+        if (body.isBlank()) {
+            logger.warn("Sina news feed returned an empty response")
+            unavailable()
+        }
         return parser.parse(body, category).take(safeLimit)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
+    }
+
+    private fun unavailable(cause: Throwable): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE, cause)
     }
 
     companion object {

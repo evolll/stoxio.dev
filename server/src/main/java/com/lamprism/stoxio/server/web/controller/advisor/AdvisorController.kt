@@ -422,7 +422,7 @@ class AdvisorController(
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         return HttpResponse.success(
-            directiveSnapshotProvider.snapshots(conversationId).map { DirectiveSnapshotView.from(it, objectMapper) },
+            directiveSnapshotProvider.snapshots(conversationId).map { DirectiveSnapshotView.from(it) },
         )
     }
 

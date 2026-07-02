@@ -39,7 +39,6 @@
 | Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
 | Service nullable cleanup | `.workflow/active/2026-06-25-service-nullable-cleanup/` |
 | Trade fee and instrument profile | `.workflow/active/2026-06-30-trade-fee-and-instrument-profile/` |
-| Directive snapshot system | `.workflow/active/2026-06-24-directive-snapshot-system/` |
 
 ## Reference checkouts
 

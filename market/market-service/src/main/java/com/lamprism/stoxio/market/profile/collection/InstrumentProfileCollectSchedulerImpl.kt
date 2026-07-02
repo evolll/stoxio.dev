@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.profile.collection
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
@@ -23,6 +24,7 @@ class InstrumentProfileCollectSchedulerImpl(
     private val historyCollectorRegistry: InstrumentProfileHistoryCollectorRegistry,
     private val changeDetector: InstrumentProfileChangeDetector,
     private val clock: Clock,
+    private val healthMonitor: SourceHealthMonitor,
 ) : InstrumentProfileCollectScheduler {
 
     private val logger = LoggerFactory.getLogger(InstrumentProfileCollectSchedulerImpl::class.java)
@@ -57,9 +59,11 @@ class InstrumentProfileCollectSchedulerImpl(
         val collectedDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
         var fallback: CollectedInstrumentProfile? = null
         for (collector in collectors) {
+            val healthKey = InstrumentProfileCollector.healthKeyOf(collector)
             val profile = runCatching {
                 collector.collect(instrumentId, profileType, collectedDate)
             }.onFailure { cause ->
+                healthMonitor.recordFailure(healthKey)
                 logger.info(
                     "Profile source {} skipped for {} {}: {}",
                     collector.sourceName,
@@ -69,8 +73,10 @@ class InstrumentProfileCollectSchedulerImpl(
                 )
             }.getOrNull()
             if (profile == null) {
+                healthMonitor.recordFailure(healthKey)
                 continue
             }
+            healthMonitor.recordSuccess(healthKey)
             if (!InstrumentProfileCandidateQuality.isActionable(profile)) {
                 fallback = profile
                 continue
@@ -117,9 +123,11 @@ class InstrumentProfileCollectSchedulerImpl(
         val endDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
         val startDate = endDate.minusDays(HISTORY_LOOKBACK_DAYS)
         for (collector in collectors) {
+            val healthKey = InstrumentProfileHistoryCollector.healthKeyOf(collector)
             val profiles = runCatching {
                 collector.collect(instrumentId, profileType, startDate, endDate)
             }.onFailure { cause ->
+                healthMonitor.recordFailure(healthKey)
                 logger.info(
                     "Profile history source {} skipped for {} {}: {}",
                     collector.sourceName,
@@ -129,8 +137,10 @@ class InstrumentProfileCollectSchedulerImpl(
                 )
             }.getOrNull()
             if (profiles.isNullOrEmpty()) {
+                healthMonitor.recordFailure(healthKey)
                 continue
             }
+            healthMonitor.recordSuccess(healthKey)
             val saved = changeDetector.saveAllChanged(instrumentId, profiles)
             if (saved.isNotEmpty()) {
                 logger.info(

@@ -1,7 +1,9 @@
 package com.lamprism.stoxio.market.news.pipeline
 
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
+import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.collector.NewsCollectorRegistry
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component
 @Order(10)
 class NewsCollectorStage(
     private val newsCollectorRegistry: NewsCollectorRegistry,
+    private val healthMonitor: SourceHealthMonitor,
 ) : NewsPipelineStage {
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
@@ -30,22 +33,33 @@ class NewsCollectorStage(
 
     private fun collectCategory(category: NewsCategory, limit: Int): List<MarketNews> {
         return newsCollectorRegistry.collectorsFor(category).flatMap { collector ->
-            runCatching { collector.fetchCategoryNews(category, limit) }
-                .onFailure { e ->
-                    logger.warn("News source {} failed for {}: {}", collector.sourceName, category, e.message)
-                }
-                .getOrDefault(emptyList())
+            collectFrom(collector, "category $category") {
+                collector.fetchCategoryNews(category, limit)
+            }
         }
     }
 
     private fun collectStock(symbol: String, limit: Int): List<MarketNews> {
         return newsCollectorRegistry.collectorsFor(NewsCategory.STOCK).flatMap { collector ->
-            runCatching { collector.fetchStockNews(symbol, limit) }
-                .onFailure { e ->
-                    logger.warn("News source {} failed for symbol {}: {}", collector.sourceName, symbol, e.message)
-                }
-                .getOrDefault(emptyList())
+            collectFrom(collector, "symbol $symbol") {
+                collector.fetchStockNews(symbol, limit)
+            }
         }
+    }
+
+    private fun collectFrom(
+        collector: NewsCollector,
+        target: String,
+        action: () -> List<MarketNews>,
+    ): List<MarketNews> {
+        val healthKey = NewsCollectorRegistry.healthKeyOf(collector)
+        return runCatching { action() }
+            .onSuccess { healthMonitor.recordSuccess(healthKey) }
+            .onFailure { e ->
+                healthMonitor.recordFailure(healthKey)
+                logger.warn("News source {} failed for {}: {}", collector.sourceName, target, e.message)
+            }
+            .getOrDefault(emptyList())
     }
 
     companion object {

@@ -10,6 +10,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -29,16 +30,17 @@ class TencentMarketCollector(
     private val quoteParser: TencentQuoteParser,
     private val klineClient: TencentKlineClient,
     private val klineParser: TencentResponseParser,
+    private val healthMonitor: SourceHealthMonitor,
 ) : MarketDataCollector {
 
-    override val sourceName: String get() = "tencent"
+    override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return supports(type, region)
+        return supports(type, region) && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return supports(type, region)
+        return supports(type, region) && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
@@ -46,10 +48,11 @@ class TencentMarketCollector(
         val body = runCatching {
             quoteClient.getQuote(tencentSymbol)
         }.getOrElse { cause ->
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(cause)
         }
-        return quoteParser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region))
-            ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val quote = quoteParser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region)) ?: fail()
+        healthMonitor.recordSuccess(SOURCE_NAME)
+        return quote
     }
 
     override fun fetchCandles(
@@ -65,9 +68,10 @@ class TencentMarketCollector(
         val body = runCatching {
             klineClient.getDailyKline(tencentSymbol, DAILY_LIMIT)
         }.getOrElse { cause ->
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(cause)
         }
         val candles = klineParser.parseDailyKline(body, tencentSymbol, InstrumentCurrency.of(id.type, id.region))
+        healthMonitor.recordSuccess(SOURCE_NAME)
         if (startDate == null && endDate == null) {
             return candles
         }
@@ -87,7 +91,18 @@ class TencentMarketCollector(
         }
     }
 
+    private fun fail(): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    }
+
+    private fun fail(cause: Throwable): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
     companion object {
+        private const val SOURCE_NAME = "tencent"
         private const val DAILY_LIMIT = 120
     }
 }

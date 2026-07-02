@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.macro.FredClient
 import com.lamprism.stoxio.market.macro.MacroCollector
@@ -43,11 +45,11 @@ class FredMacroCollector(
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
         val series = SERIES[indicator] ?: return emptyList()
         val apiKey = apiKey() ?: return emptyList()
-        val body = client.getObservations(series.id, apiKey) ?: return emptyList()
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
+        val body = client.getObservations(series.id, apiKey) ?: unavailable()
+        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         val observations = root.path("observations")
         if (!observations.isArray) {
-            return emptyList()
+            unavailable()
         }
         return MacroRecentWindow.filter(
             observations.mapNotNull { node -> parseObservation(node, indicator, series.unit) },
@@ -81,6 +83,10 @@ class FredMacroCollector(
     private fun apiKey(): String? {
         return configProvider[MarketSourceConfigKeys.FRED_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE)
     }
 
     /**

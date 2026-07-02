@@ -2,14 +2,16 @@
 import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {marketApi} from '@/lib/services'
-import type {CalendarPoint} from '@/lib/types'
+import type {CalendarPoint, DirectiveSnapshot} from '@/lib/types'
 import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import {temporalSnapshot} from '@/lib/directiveSnapshots'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import {Card, CardContent} from '@/components/ui/card'
 import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
@@ -21,6 +23,7 @@ const split = computed(() => splitInstrumentId(props.instrumentId))
 const entryMap = ref<Map<string, CalendarPoint>>(new Map())
 const entries = computed(() => Array.from(entryMap.value.values()))
 const currency = ref<string | undefined>(undefined)
+const temporal = computed(() => temporalSnapshot(props.snapshot))
 
 function mergePoints(points: CalendarPoint[]) {
   const next = new Map(entryMap.value)
@@ -57,7 +60,13 @@ async function onNavigate({ start, end }: { start: string; end: string }) {
         </Badge>
         <span class="text-xs text-muted-foreground">{{ t('portfolio.calendar') }}</span>
       </div>
-      <GainLossCalendar :entries="entries" :currency="currency" @navigate="onNavigate" />
+      <GainLossCalendar
+        :entries="entries"
+        :currency="currency"
+        :initial-date="temporal?.asOfDate"
+        :latest-date="temporal?.asOfDate"
+        @navigate="onNavigate"
+      />
     </CardContent>
   </Card>
 </template>

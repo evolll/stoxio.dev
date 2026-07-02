@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component
 @Component
 class MacroCollectorRegistry(
     private val collectors: List<MacroCollector>,
+    private val healthMonitor: SourceHealthMonitor,
 ) {
 
     /**
@@ -24,5 +26,11 @@ class MacroCollectorRegistry(
      * none does (for example PMI in the US, which FRED does not provide here).
      */
     fun collectorFor(region: MacroRegion, indicator: MacroIndicator): MacroCollector? =
-        collectors.firstOrNull { it.supports(region, indicator) }
+        collectors.firstOrNull { it.supports(region, indicator) && healthMonitor.isHealthy(healthKeyOf(it)) }
+
+    companion object {
+        fun healthKeyOf(collector: MacroCollector): String = "$HEALTH_SCOPE:${collector.sourceName}"
+
+        private const val HEALTH_SCOPE = "macro"
+    }
 }

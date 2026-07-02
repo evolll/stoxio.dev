@@ -17,6 +17,7 @@ import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.collector.forex.ForexPair
 import com.lamprism.stoxio.market.collector.forex.ForexPairParser
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
@@ -37,6 +38,7 @@ class FrankfurterForexCollector(
     private val objectMapper: ObjectMapper,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -59,7 +61,7 @@ class FrankfurterForexCollector(
         val pair = pairParser.parse(id.code) ?: fail()
         val body = client.getLatest(pair.base, pair.quote) ?: fail()
         val root = parseRoot(body)
-        val date = parseDate(root.path("date").asString("")) ?: LocalDate.now()
+        val date = parseDate(root.path("date").asString("")) ?: todayUtc()
         val rate = decimalOf(root.path("rates").path(pair.quote)) ?: fail()
         healthMonitor.recordSuccess(SOURCE_NAME)
         return CollectedQuote(
@@ -83,7 +85,7 @@ class FrankfurterForexCollector(
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
         val pair = pairParser.parse(id.code) ?: fail()
-        val end = endDate ?: LocalDate.now()
+        val end = endDate ?: todayUtc()
         val start = startDate ?: end.minusYears(DEFAULT_HISTORY_YEARS)
         val body = client.getHistory(pair.base, pair.quote, start, end) ?: fail()
         val root = parseRoot(body)
@@ -136,6 +138,10 @@ class FrankfurterForexCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun todayUtc(): LocalDate {
+        return LocalDate.now(clock.withZone(ZoneOffset.UTC))
     }
 
     private fun fail(): Nothing {

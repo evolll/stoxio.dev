@@ -20,10 +20,10 @@ const loading = ref(true)
 
 async function load() {
   loading.value = true
-  const snap = snapshotRecord(props.snapshot)
-  if (snap) {
-    summary.value = objectOf<PortfolioSummary>(snap.summary)
-    positions.value = arrayOf<Position>(snap.positions)
+  const payload = props.snapshot?.data
+  if (payload?.mode === 'PORTFOLIO') {
+    summary.value = payload.summary
+    positions.value = payload.positions
     loading.value = false
     return
   }
@@ -39,22 +39,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-function snapshotRecord(snapshot: DirectiveSnapshot | undefined): Record<string, unknown> | null {
-  return isRecord(snapshot?.data) ? snapshot.data : null
-}
-
-function objectOf<T>(value: unknown): T | null {
-  return isRecord(value) ? value as T : null
-}
-
-function arrayOf<T>(value: unknown): T[] {
-  return Array.isArray(value) ? value.filter(isRecord) as T[] : []
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 watch(() => props.snapshot, load, { immediate: true })

@@ -67,10 +67,15 @@ const hasBoardConcept = computed(() => {
 const hasInstrumentContent = computed(() => instrument.value !== null || quote.value !== null)
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
+  if (calendarPeriod.value === p) {
+    return
+  }
   calendarPeriod.value = p
   // Different granularity can't share the day-keyed accumulation; start fresh on switch.
   calendarMap.value = new Map()
-  loadCalendar()
+  if (p === 'month' || p === 'year') {
+    loadCalendar()
+  }
 }
 
 const error = ref('')
@@ -237,11 +242,19 @@ async function loadCalendar(start?: string, end?: string) {
     calendarMap.value = next
     return
   }
+  if (calendarPeriod.value === 'week' && start && end) {
+    const points = await marketApi.calendar(props.instrumentId, 120, 'week', start, end).catch(() => [])
+    calendarMap.value = new Map(points.map((p) => [p.date, p]))
+    return
+  }
   const points = await marketApi.calendar(props.instrumentId, 120, calendarPeriod.value).catch(() => [])
   calendarMap.value = new Map(points.map((p) => [p.date, p]))
 }
 
 function onCalendarNavigate(payload: { start: string; end: string }) {
+  if (calendarPeriod.value === 'month' || calendarPeriod.value === 'year') {
+    return
+  }
   loadCalendar(payload.start, payload.end)
 }
 
@@ -519,7 +532,7 @@ onMounted(load)
 
           <!-- Right: Profiles + News -->
           <div class="space-y-6">
-            <InstrumentProfilePanel :instrument-id="instrumentId" />
+            <InstrumentProfilePanel :instrument-id="instrumentId" :fallback-currency="quoteCurrency" />
             <NewsList v-if="news.length" :items="news" />
           </div>
         </div>

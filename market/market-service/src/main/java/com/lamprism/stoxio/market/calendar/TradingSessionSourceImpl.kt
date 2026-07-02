@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.collector.CollectorRegistry
 import com.lamprism.stoxio.market.persistence.CandleEntity
 import com.lamprism.stoxio.market.persistence.CandleRepository
+import java.time.Clock
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -17,13 +18,14 @@ import org.springframework.stereotype.Component
 class TradingSessionSourceImpl(
     private val candleRepository: CandleRepository,
     private val collectorRegistry: CollectorRegistry,
+    private val clock: Clock,
 ) : TradingSessionSource {
 
     private val log = LoggerFactory.getLogger(TradingSessionSourceImpl::class.java)
 
     override fun recentSessions(id: InstrumentId, limit: Int): List<LocalDate> {
         val stored = candleRepository.recentByCode(id, limit)
-        if (hasUsableSeries(stored, limit)) {
+        if (hasUsableSeries(id, stored, limit)) {
             return stored.map { it.barAt.toLocalDate() }
         }
         val fetched = collectorRegistry.candleCollectors(id)
@@ -47,12 +49,13 @@ class TradingSessionSourceImpl(
         return stored.map { it.barAt.toLocalDate() }
     }
 
-    private fun hasUsableSeries(stored: List<CandleEntity>, limit: Int): Boolean {
+    private fun hasUsableSeries(id: InstrumentId, stored: List<CandleEntity>, limit: Int): Boolean {
         if (stored.isEmpty()) {
             return false
         }
         val newest = stored.last().barAt.toLocalDate()
-        if (newest.isBefore(LocalDate.now().minusDays(STALE_SESSION_DAYS))) {
+        val staleBefore = MarketRegion.tradeDateOf(id.region, clock.instant()).minusDays(STALE_SESSION_DAYS)
+        if (newest.isBefore(staleBefore)) {
             return false
         }
         return stored.size >= minOf(limit, MIN_SESSION_BARS)

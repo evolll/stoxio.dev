@@ -3,9 +3,10 @@ import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
 import {marketApi, newsApi} from '@/lib/services'
-import type {Candle, NewsItem, Quote} from '@/lib/types'
+import type {Candle, DirectiveSnapshot, NewsItem, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import {dateWindowEndingAt, temporalSnapshot} from '@/lib/directiveSnapshots'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import {Card, CardContent} from '@/components/ui/card'
@@ -13,6 +14,7 @@ import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
   instrumentId: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const { t } = useI18n()
@@ -23,13 +25,15 @@ const instrumentName = ref<string | null>(null)
 const candles = ref<Candle[]>([])
 const news = ref<NewsItem[]>([])
 const loading = ref(true)
+const temporal = computed(() => temporalSnapshot(props.snapshot))
 
 async function load() {
   loading.value = true
+  const window = dateWindowEndingAt(temporal.value?.asOfDate, 30)
   try {
     const [q, c, n, inst] = await Promise.all([
-      marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
-      marketApi.candles(props.instrumentId, 30).catch(() => []),
+      marketApi.quote(props.instrumentId, prefs.displayCurrency, temporal.value?.asOfDate).catch(() => null),
+      marketApi.candles(props.instrumentId, window ?? 30).catch(() => []),
       newsApi.bySymbol(props.instrumentId, 0, 4).then((page) => page.content).catch(() => []),
       marketApi.instrument(props.instrumentId).catch(() => null),
     ])
@@ -44,7 +48,7 @@ async function load() {
   }
 }
 
-watch(() => props.instrumentId, load, { immediate: true })
+watch(() => [props.instrumentId, temporal.value?.asOfDate, prefs.displayCurrency], load, { immediate: true })
 </script>
 
 <template>

@@ -7,6 +7,7 @@
 // keep full control of when to load.
 import {computed} from 'vue'
 import {ChevronLeft, ChevronRight} from 'lucide-vue-next'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
 type ViewMode = 'days' | 'months' | 'years'
 
@@ -15,14 +16,20 @@ const props = withDefaults(defineProps<{
   month: number
   viewMode: ViewMode
   earliestYear?: number
+  latestYear?: number
+  latestMonth?: number
   selectedDate?: string
   collapsibleAtYears?: boolean
   dayCellClass?: (date: string) => string
+  dayCellTooltip?: (date: string) => string | null | undefined
 }>(), {
   earliestYear: 2010,
+  latestYear: undefined,
+  latestMonth: undefined,
   selectedDate: undefined,
   collapsibleAtYears: false,
   dayCellClass: undefined,
+  dayCellTooltip: undefined,
 })
 
 const emit = defineEmits<{
@@ -78,7 +85,7 @@ const dayCells = computed((): DayCell[] => {
 // ── Month / year picker cells ──
 
 const monthCells = computed(() =>
-  Array.from({ length: 12 }, (_, m) => ({ month: m, label: `${m + 1}月` })),
+  Array.from({ length: 12 }, (_, m) => ({ month: m, label: `${m + 1}月`, disabled: isFutureMonth(props.year, m) })),
 )
 
 const yearRangeStart = computed(() => props.year - (props.year % 12))
@@ -90,6 +97,8 @@ const yearPickerCells = computed(() =>
 // ── Navigation (prev/next + title drill) ──
 
 const now = new Date()
+const latestYear = computed(() => props.latestYear ?? now.getFullYear())
+const latestMonth = computed(() => props.latestMonth ?? now.getMonth())
 
 const canGoBack = computed(() => {
   if (props.viewMode === 'years') {
@@ -103,13 +112,13 @@ const canGoBack = computed(() => {
 
 const canGoForward = computed(() => {
   if (props.viewMode === 'years') {
-    return yearRangeStart.value + 12 <= now.getFullYear()
+    return yearRangeStart.value + 12 <= latestYear.value
   }
   if (props.viewMode === 'months') {
-    return props.year < now.getFullYear()
+    return props.year < latestYear.value
   }
-  return props.year < now.getFullYear() ||
-    (props.year === now.getFullYear() && props.month < now.getMonth())
+  return props.year < latestYear.value ||
+    (props.year === latestYear.value && props.month < latestMonth.value)
 })
 
 function navigateBack() {
@@ -187,13 +196,16 @@ function onDayClick(cell: DayCell) {
 }
 
 function onMonthClick(m: number) {
+  if (isFutureMonth(props.year, m)) {
+    return
+  }
   emit('update:month', m)
   emit('update:viewMode', 'days')
   emit('monthSelect', m)
 }
 
 function onYearClick(y: number) {
-  if (y > now.getFullYear()) {
+  if (y > latestYear.value) {
     return
   }
   emit('update:year', y)
@@ -206,6 +218,17 @@ function formatIso(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
+}
+
+function isFutureMonth(year: number, month: number): boolean {
+  return year > latestYear.value || (year === latestYear.value && month > latestMonth.value)
+}
+
+function tooltipOf(cell: DayCell): string | null {
+  if (!cell.inMonth || !props.dayCellTooltip) {
+    return null
+  }
+  return props.dayCellTooltip(cell.date) ?? null
 }
 </script>
 
@@ -243,22 +266,30 @@ function formatIso(d: Date): string {
         </span>
       </div>
       <div class="grid grid-cols-7 gap-1">
-        <button
+        <Tooltip
           v-for="cell in dayCells"
           :key="cell.date"
-          type="button"
-          class="cell-hover relative flex flex-col items-center justify-center rounded-md px-0.5 py-2"
-          :class="[
-            cell.inMonth ? (dayCellClass ? dayCellClass(cell.date) : '') : 'opacity-30 pointer-events-none',
-            selectedDate === cell.date ? 'bg-primary/80 text-primary-foreground [&_span]:text-primary-foreground' : '',
-          ]"
-          :disabled="!cell.inMonth"
-          @click="onDayClick(cell)"
         >
-          <slot name="day-cell" :date="cell.date" :day="cell.day" :in-month="cell.inMonth" :is-selected="selectedDate === cell.date">
-            <span class="text-[11px] tabular-nums text-foreground">{{ cell.day }}</span>
-          </slot>
-        </button>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="cell-hover relative flex flex-col items-center justify-center rounded-md px-0.5 py-2"
+              :class="[
+                cell.inMonth ? (dayCellClass ? dayCellClass(cell.date) : '') : 'opacity-30 pointer-events-none',
+                selectedDate === cell.date ? 'bg-primary/80 text-primary-foreground [&_span]:text-primary-foreground' : '',
+              ]"
+              :disabled="!cell.inMonth"
+              @click="onDayClick(cell)"
+            >
+              <slot name="day-cell" :date="cell.date" :day="cell.day" :in-month="cell.inMonth" :is-selected="selectedDate === cell.date">
+                <span class="text-[11px] tabular-nums text-foreground">{{ cell.day }}</span>
+              </slot>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent v-if="tooltipOf(cell)" class="tabular-nums">
+            {{ tooltipOf(cell) }}
+          </TooltipContent>
+        </Tooltip>
       </div>
     </template>
 
@@ -270,7 +301,11 @@ function formatIso(d: Date): string {
           :key="mc.month"
           type="button"
           class="cell-hover flex flex-col items-center justify-center rounded-lg px-3 py-3 text-center text-sm font-medium"
-          :class="mc.month === month ? 'bg-accent text-accent-foreground font-semibold' : ''"
+          :class="[
+            mc.month === month ? 'bg-accent text-accent-foreground font-semibold' : '',
+            mc.disabled ? 'opacity-30 pointer-events-none' : '',
+          ]"
+          :disabled="mc.disabled"
           @click="onMonthClick(mc.month)"
         >
           <slot name="month-cell" :month="mc.month" :label="mc.label">
@@ -290,12 +325,12 @@ function formatIso(d: Date): string {
           class="cell-hover flex flex-col items-center justify-center rounded-lg px-3 py-3 text-center text-sm font-medium"
           :class="[
             y === year ? 'bg-accent text-accent-foreground font-semibold' : '',
-            y > now.getFullYear() ? 'opacity-30 pointer-events-none' : '',
+            y > latestYear ? 'opacity-30 pointer-events-none' : '',
           ]"
-          :disabled="y > now.getFullYear()"
+          :disabled="y > latestYear"
           @click="onYearClick(y)"
         >
-          <slot name="year-cell" :year="y" :is-future="y > now.getFullYear()">
+          <slot name="year-cell" :year="y" :is-future="y > latestYear">
             <span>{{ y }}</span>
           </slot>
         </button>

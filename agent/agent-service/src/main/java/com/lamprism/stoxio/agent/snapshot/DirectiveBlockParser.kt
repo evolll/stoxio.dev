@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.snapshot
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import org.springframework.stereotype.Component
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -52,28 +52,25 @@ class DirectiveBlockParser(
         if (!trimmed.startsWith("{")) {
             return null
         }
-        val node = runCatching { objectMapper.readTree(trimmed) }.getOrNull()
+        val header = runCatching { objectMapper.readValue(trimmed, DirectiveHeader::class.java) }.getOrNull()
             ?: return null
-        if (!node.isObject) {
-            return null
-        }
-        val type = cardType(node) ?: return null
+        val type = cardType(header) ?: return null
         return DirectiveOccurrence(
             directiveIndex = index,
             cardType = type,
-            directive = node,
             source = sourceStart + "\n" + body + "\n" + FENCE_CLOSING,
         )
     }
 
-    private fun cardType(node: JsonNode): String? {
-        val type = node.path("type")
-        if (!type.isString) {
-            return null
-        }
-        val value = type.asString().trim()
+    private fun cardType(header: DirectiveHeader): String? {
+        val value = header.type.trim()
         return value.ifEmpty { null }
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private data class DirectiveHeader(
+        val type: String = "",
+    )
 
     companion object {
         private const val DIRECTIVE_OPENING = "```directive"

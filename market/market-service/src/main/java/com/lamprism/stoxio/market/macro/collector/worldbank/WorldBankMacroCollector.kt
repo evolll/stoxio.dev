@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.market.macro.collector.worldbank
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.macro.worldbank.WorldBankClient
 import com.lamprism.stoxio.market.macro.MacroCollector
@@ -9,7 +11,9 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -26,6 +30,7 @@ class WorldBankMacroCollector(
     private val client: WorldBankClient,
     private val objectMapper: ObjectMapper,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : MacroCollector {
 
     override val sourceName: String get() = "worldbank"
@@ -37,9 +42,10 @@ class WorldBankMacroCollector(
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
         val countryCode = COUNTRY_CODES[region] ?: return emptyList()
         val series = SERIES[indicator] ?: return emptyList()
-        val currentYear = LocalDate.now().year
-        val startYear = MacroRecentWindow.earliestDate(indicator).year
-        val body = client.getIndicator(countryCode, series.id, startYear, currentYear) ?: return emptyList()
+        val today = LocalDate.now(clock.withZone(ZoneOffset.UTC))
+        val currentYear = today.year
+        val startYear = MacroRecentWindow.earliestDate(indicator, today).year
+        val body = client.getIndicator(countryCode, series.id, startYear, currentYear) ?: unavailable()
         return MacroRecentWindow.filter(parse(body, region, indicator, series.unit), indicator)
     }
 
@@ -49,13 +55,13 @@ class WorldBankMacroCollector(
         indicator: MacroIndicator,
         unit: String,
     ): List<MacroDataPoint> {
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
+        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         if (!root.isArray || root.size() < RESPONSE_DATA_INDEX + 1) {
-            return emptyList()
+            unavailable()
         }
         val rows = root.path(RESPONSE_DATA_INDEX)
         if (!rows.isArray) {
-            return emptyList()
+            unavailable()
         }
         return rows.mapNotNull { node -> parseRow(node, region, indicator, unit) }
     }
@@ -83,6 +89,10 @@ class WorldBankMacroCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE)
     }
 
     private data class Series(

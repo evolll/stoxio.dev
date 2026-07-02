@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.market.news.collector.xinhua
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -36,7 +38,7 @@ class XinhuaNewsCollector(
         val html = client.fetchChannelPage(channelUrl)
         if (html.isNullOrEmpty()) {
             logger.warn("Xinhua channel page empty for {}", category)
-            return emptyList()
+            unavailable()
         }
         val links = client.parseChannelLinks(html, channelUrl)
         return links.take(limit).map { (url, title) -> buildArticle(url, title, category) }
@@ -76,6 +78,10 @@ class XinhuaNewsCollector(
             return runCatching { LocalDate.of(year, month, day) }.getOrNull() ?: continue
         }
         return null
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

@@ -1,11 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.rss
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -24,8 +26,9 @@ import org.springframework.stereotype.Service
  * for the final selected items. The collector stands down when the overseas master switch is off; it
  * needs no API key.
  *
- * Parsing is defensive: an item without a title or link is skipped, and an unreadable feed yields an
- * empty list rather than an exception, so one bad feed never aborts the run.
+ * Parsing is defensive: an item without a title or link is skipped. If every configured feed for a
+ * category is unreadable, the source reports an upstream failure so source health can fail over
+ * cleanly; one bad feed does not abort the run when other feeds are readable.
  *
  * @author RollW
  */
@@ -51,14 +54,22 @@ class RssNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        return RssFeedRegistry.feedsFor(category)
-            .flatMap { feed -> fetchFeed(feed, category) }
+        val feeds = RssFeedRegistry.feedsFor(category)
+        if (feeds.isEmpty()) {
+            return emptyList()
+        }
+        val fetched = feeds.mapNotNull { feed -> fetchFeed(feed, category) }
+        if (fetched.isEmpty()) {
+            unavailable()
+        }
+        return fetched
+            .flatten()
             .sortedByDescending { it.publishedAt }
             .take(safeLimit)
     }
 
-    private fun fetchFeed(feed: RssFeedRegistry.Feed, category: NewsCategory): List<MarketNews> {
-        val document = client.fetchFeed(feed.url) ?: return emptyList()
+    private fun fetchFeed(feed: RssFeedRegistry.Feed, category: NewsCategory): List<MarketNews>? {
+        val document = client.fetchFeed(feed.url) ?: return null
         return document.select("item").mapNotNull { item -> parseItem(item, feed, category) }
     }
 
@@ -94,6 +105,10 @@ class RssNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

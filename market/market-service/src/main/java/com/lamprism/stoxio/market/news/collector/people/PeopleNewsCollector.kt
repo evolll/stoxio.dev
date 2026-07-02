@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.market.news.collector.people
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -37,7 +39,7 @@ class PeopleNewsCollector(
         val html = client.fetchChannelPage(config.pageUrl)
         if (html.isNullOrEmpty()) {
             logger.warn("People.cn channel page empty for {}", category)
-            return emptyList()
+            unavailable()
         }
         val links = client.parseChannelLinks(html, config.pageUrl)
         val filtered = if (config.subdomainFilter != null) {
@@ -87,6 +89,10 @@ class PeopleNewsCollector(
             return null
         }
         return substring(startIndex, endIndex)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     private data class ChannelConfig(

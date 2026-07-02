@@ -1,13 +1,15 @@
 package com.lamprism.stoxio.market.news.collector
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
-import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -24,7 +26,8 @@ import tools.jackson.databind.ObjectMapper
  * same endpoint.
  *
  * Parsing is defensive: the EastMoney news payload shape is not contractually stable, so a missing
- * or malformed field yields a skipped item. One bad upstream payload must not abort collection.
+ * or malformed item field yields a skipped item. A missing source response is reported as an
+ * upstream failure so source health can fail over cleanly.
  *
  * @author RollW
  */
@@ -55,16 +58,16 @@ class EastMoneyNewsCollector(
         }
         val body = runCatching {
             client.searchNews(keyword, safeLimit)
-        }.onFailure { e ->
-            logger.warn("EastMoney news API failed for keyword '{}': {}", keyword, e.message)
-        }.getOrNull() ?: return emptyList()
+        }.getOrElse { cause ->
+            unavailable(cause)
+        }
         val items = parse(body, category, symbol).take(safeLimit)
         logger.info("EastMoney news parsed for keyword '{}': {} items", keyword, items.size)
         return items
     }
 
     private fun parse(body: String, category: NewsCategory, symbol: String?): List<MarketNews> {
-        val items = readItems(body) ?: return emptyList()
+        val items = readItems(body) ?: unavailable()
         return items.mapNotNull { node -> parseItem(node, category, symbol) }
     }
 
@@ -128,7 +131,7 @@ class EastMoneyNewsCollector(
             return Instant.now()
         }
         return runCatching {
-            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atZone(MarketRegion.CN.zoneId).toInstant()
+            LocalDateTime.parse(raw, TIMESTAMP_FORMAT).atOffset(EASTMONEY_OFFSET).toInstant()
         }.getOrElse { Instant.now() }
     }
 
@@ -146,9 +149,18 @@ class EastMoneyNewsCollector(
      */
     private fun keywordFor(category: NewsCategory): String = category.name.lowercase()
 
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
+    }
+
+    private fun unavailable(cause: Throwable): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE, cause)
+    }
+
     companion object {
         private val logger = LoggerFactory.getLogger(EastMoneyNewsCollector::class.java)
         private const val MAX_ITEMS = 100
+        private val EASTMONEY_OFFSET: ZoneOffset = ZoneOffset.ofHours(8)
         private val TIMESTAMP_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 

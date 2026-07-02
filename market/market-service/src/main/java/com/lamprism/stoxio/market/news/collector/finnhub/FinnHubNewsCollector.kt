@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.finnhub
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
@@ -7,8 +8,11 @@ import com.lamprism.stoxio.market.collector.finnhub.FinnHubClient
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -23,8 +27,8 @@ import tools.jackson.databind.ObjectMapper
  * article-body fetch: the summary is the stored content. The collector stands down when no API key is
  * configured or the overseas switch is off.
  *
- * Parsing is defensive: a missing field skips that item and an unreadable body yields an empty list,
- * so one bad upstream payload never aborts collection.
+ * Parsing is defensive: a missing item field skips that item. An unreadable source response is
+ * reported as an upstream failure so source health can fail over cleanly.
  *
  * @author RollW
  */
@@ -34,6 +38,7 @@ class FinnHubNewsCollector(
     private val objectMapper: ObjectMapper,
     private val identifierGenerator: IdentifierGenerator,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : NewsCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -47,10 +52,10 @@ class FinnHubNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val to = LocalDate.now()
+        val to = LocalDate.now(clock.withZone(ZoneOffset.UTC))
         val from = to.minusDays(COMPANY_NEWS_WINDOW_DAYS)
         val body = client.getCompanyNews(symbol, from.format(DATE_FORMAT), to.format(DATE_FORMAT), apiKey)
-            ?: return emptyList()
+            ?: unavailable()
         return parse(body, NewsCategory.STOCK, symbol).take(safeLimit)
     }
 
@@ -60,14 +65,14 @@ class FinnHubNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val body = client.getMarketNews(FINNHUB_CATEGORY_GENERAL, apiKey) ?: return emptyList()
+        val body = client.getMarketNews(FINNHUB_CATEGORY_GENERAL, apiKey) ?: unavailable()
         return parse(body, category, null).take(safeLimit)
     }
 
     private fun parse(body: String, category: NewsCategory, symbol: String?): List<MarketNews> {
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
+        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         if (!root.isArray) {
-            return emptyList()
+            unavailable()
         }
         return root.mapNotNull { node -> parseItem(node, category, symbol) }
     }
@@ -108,6 +113,10 @@ class FinnHubNewsCollector(
     private fun apiKey(): String? {
         return configProvider[MarketSourceConfigKeys.FINNHUB_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

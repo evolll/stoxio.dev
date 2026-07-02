@@ -11,6 +11,7 @@ import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Quote
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
@@ -26,12 +27,15 @@ import org.springframework.stereotype.Service
 class EastMoneyFundDailyNavCollector(
     private val fundClient: EastMoneyFundClient,
     private val fundParser: EastMoneyFundParser,
+    private val healthMonitor: SourceHealthMonitor,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return (type == InstrumentType.FUND || type == InstrumentType.ETF) && region == Region.CN
+        return (type == InstrumentType.FUND || type == InstrumentType.ETF) &&
+                region == Region.CN &&
+                healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
@@ -39,9 +43,11 @@ class EastMoneyFundDailyNavCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
-        val body = runCatching { fundClient.getDailyNav(id.code, DAILY_NAV_ROWS) }.getOrNull() ?: fail()
+        val body = runCatching { fundClient.getDailyNav(id.code, DAILY_NAV_ROWS) }.getOrElse { cause ->
+            fail(cause)
+        } ?: fail()
         val nav = fundParser.parseDailyNav(body) ?: fail()
-        return CollectedQuote(
+        val quote = CollectedQuote(
             quote = Quote(
                 instrumentId = id.canonical,
                 last = Money.of(nav.nav, CNY),
@@ -50,6 +56,8 @@ class EastMoneyFundDailyNavCollector(
             ),
             name = id.code,
         )
+        healthMonitor.recordSuccess(SOURCE_NAME)
+        return quote
     }
 
     override fun fetchCandles(
@@ -62,7 +70,13 @@ class EastMoneyFundDailyNavCollector(
     }
 
     private fun fail(): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    }
+
+    private fun fail(cause: Throwable): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
     }
 
     companion object {

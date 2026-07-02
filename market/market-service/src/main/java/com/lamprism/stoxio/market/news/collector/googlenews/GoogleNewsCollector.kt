@@ -1,10 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import org.springframework.stereotype.Service
 
 /**
@@ -49,7 +51,7 @@ class GoogleNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val document = client.searchFeed(query) ?: return emptyList()
+        val document = client.searchFeed(query) ?: unavailable()
         return parser.parse(document, category, symbol).take(safeLimit)
     }
 
@@ -67,6 +69,10 @@ class GoogleNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

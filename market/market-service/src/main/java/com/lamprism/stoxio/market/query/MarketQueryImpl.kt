@@ -23,6 +23,7 @@ import com.lamprism.stoxio.market.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
 import com.lamprism.stoxio.market.persistence.QuoteRepository
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -52,6 +53,7 @@ class MarketQueryImpl(
     private val instrumentRegistry: InstrumentRegistry,
     private val collectorRegistry: CollectorRegistry,
     private val instrumentDiscovery: InstrumentDiscovery,
+    private val clock: Clock,
 ) : MarketQuery {
 
     /**
@@ -108,6 +110,30 @@ class MarketQueryImpl(
             return stored.toQuote().also { quoteCache.put(id.canonical, it) }
         }
         return null
+    }
+
+    override fun quoteOnDate(id: InstrumentId, date: LocalDate): Quote? {
+        val start = date.minusDays(BASELINE_LOOKBACK_DAYS)
+        val candles = candles(id, CandlePeriod.DAILY, start, date)
+        val target = candles.lastOrNull { !it.date.isAfter(date) } ?: return null
+        val previous = candles.lastOrNull { it.date.isBefore(target.date) }
+        val changePercent = if (previous != null && previous.close.amount.signum() != 0) {
+            val current = target.close.amount.toDouble()
+            val baseline = previous.close.amount.toDouble()
+            (current - baseline) / baseline * 100
+        } else {
+            0.0
+        }
+        return Quote(
+            instrumentId = id.canonical,
+            last = target.close,
+            changePercent = changePercent,
+            timestamp = target.barAt.toInstant(),
+            open = target.open,
+            high = target.high,
+            low = target.low,
+            volume = target.volume,
+        )
     }
 
     override fun latestQuotes(ids: List<InstrumentId>): Map<String, Quote> {
@@ -170,7 +196,7 @@ class MarketQueryImpl(
         val cacheKey = "${id.canonical}#$limit#$adjustmentBasis"
         dailyCandlesCache.getIfPresent(cacheKey)?.let { return it }
         val stored = candleRepository.recentByCode(id, limit, adjustmentBasis)
-        if (hasUsableSeries(stored, limit)) {
+        if (hasUsableSeries(id, stored, limit)) {
             return stored.map { it.toCandle() }.also { dailyCandlesCache.put(cacheKey, it) }
         }
         return fetchAndStoreDailyCandles(id, limit, adjustmentBasis)
@@ -251,13 +277,13 @@ class MarketQueryImpl(
         if (period == CandlePeriod.DAILY && start == null && end == null) {
             candleSeriesCache.getIfPresent(id.canonical)?.let { return it }
             val stored = candleRepository.recentByCode(id, DEFAULT_RANGE_LIMIT)
-            if (hasUsableSeries(stored, DEFAULT_RANGE_LIMIT)) {
+            if (hasUsableSeries(id, stored, DEFAULT_RANGE_LIMIT)) {
                 return stored.map { it.toCandle() }.also { candleSeriesCache.put(id.canonical, it) }
             }
             return fetchAndStoreDailyCandles(id, DEFAULT_RANGE_LIMIT, CandleAdjustmentBasis.FORWARD_ADJUSTED)
                 .also { if (it.isNotEmpty()) candleSeriesCache.put(id.canonical, it) }
         }
-        val effectiveEnd = end ?: LocalDate.now()
+        val effectiveEnd = end ?: todayFor(id)
         val effectiveStart = start ?: effectiveEnd.minusDays(DEFAULT_RANGE_DAYS)
         if (period == CandlePeriod.DAILY && (start != null || end != null)) {
             val stored = candleRepository.findByCodeAndDateRange(id, effectiveStart, effectiveEnd)
@@ -637,17 +663,20 @@ class MarketQueryImpl(
      * minimum count and a recent newest bar makes a sparse backfill miss the cache and trigger a full
      * fetch.
      */
-    private fun hasUsableSeries(stored: List<*>, limit: Int): Boolean {
+    private fun hasUsableSeries(id: InstrumentId, stored: List<*>, limit: Int): Boolean {
         if (stored.isEmpty()) {
             return false
         }
         val newest = (stored.last() as? CandleEntity)?.barAt?.toLocalDate()
-        if (newest != null && newest.isBefore(LocalDate.now().minusDays(STALE_CANDLE_DAYS))) {
+        if (newest != null && newest.isBefore(todayFor(id).minusDays(STALE_CANDLE_DAYS))) {
             return false
         }
         // A request for many bars that returns only a handful is a sparse backfill, not the series.
         return stored.size >= minOf(limit, MIN_SERIES_BARS)
     }
+
+    private fun todayFor(id: InstrumentId): LocalDate =
+        MarketRegion.tradeDateOf(id.region, clock.instant())
 
     /**
      * Whether a stored quote timestamp is recent enough to serve without refetching. Quotes move

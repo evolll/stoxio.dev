@@ -1,11 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.yahoo
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -23,8 +25,8 @@ import org.springframework.stereotype.Service
  * switch. The feed description is kept as a candidate snippet; the shared news pipeline fetches and
  * cleans full article bodies for final selected items.
  *
- * Parsing is defensive: an item without a title or link is skipped, and an unreadable feed yields an
- * empty list rather than an exception.
+ * Parsing is defensive: an item without a title or link is skipped. An unreadable feed is reported
+ * as an upstream failure so source health can fail over cleanly.
  *
  * @author RollW
  */
@@ -51,7 +53,7 @@ class YahooNewsCollector(
         val document = client.headlineFeed(symbol)
         if (document == null) {
             logger.warn("Yahoo news feed failed for symbol '{}'", symbol)
-            return emptyList()
+            unavailable()
         }
         return document.select("item")
             .mapNotNull { item -> parseItem(item, symbol) }
@@ -92,6 +94,10 @@ class YahooNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

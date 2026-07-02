@@ -12,6 +12,6 @@ data class DirectiveSnapshot(
     val directiveIndex: Int,
     val cardType: String,
     val schemaVersion: Int,
-    val data: String,
+    val payload: DirectiveSnapshotPayload,
     val createdAt: Instant,
 )

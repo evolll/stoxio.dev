@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.market.news.collector.cninfo
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -35,15 +37,15 @@ class CninfoAnnouncementCollector(
             return emptyList()
         }
         val stockParameter = CninfoStockFormat.stockParameter(symbol) ?: return emptyList()
-        val endDate = LocalDate.now()
+        val endDate = LocalDate.now(CN_ZONE)
         val startDate = endDate.minusDays(LOOKBACK_DAYS)
-        val body = client.searchStockAnnouncements(stockParameter, startDate, endDate, safeLimit) ?: return emptyList()
+        val body = client.searchStockAnnouncements(stockParameter, startDate, endDate, safeLimit) ?: unavailable()
         val announcements = runCatching { objectMapper.readTree(body) }
             .getOrNull()
             ?.path("announcements")
-            ?: return emptyList()
+            ?: unavailable()
         if (!announcements.isArray) {
-            return emptyList()
+            unavailable()
         }
         return announcements.mapNotNull { node -> parseAnnouncement(node, symbol) }.take(safeLimit)
     }
@@ -86,7 +88,11 @@ class CninfoAnnouncementCollector(
         if (epochMillis > 0L) {
             return Instant.ofEpochMilli(epochMillis)
         }
-        return LocalDate.now().atStartOfDay(CN_ZONE).toInstant()
+        return LocalDate.now(CN_ZONE).atStartOfDay(CN_ZONE).toInstant()
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

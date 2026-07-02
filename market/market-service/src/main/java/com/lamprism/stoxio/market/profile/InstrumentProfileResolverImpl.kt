@@ -2,9 +2,11 @@ package com.lamprism.stoxio.market.profile
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.profile.collection.InstrumentProfileChangeDetector
 import com.lamprism.stoxio.market.profile.collection.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCandidateQuality
+import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollector
 import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollectorRegistry
 import java.time.Clock
 import java.time.Instant
@@ -23,6 +25,7 @@ class InstrumentProfileResolverImpl(
     private val collectorRegistry: InstrumentProfileCollectorRegistry,
     private val changeDetector: InstrumentProfileChangeDetector,
     private val clock: Clock,
+    private val healthMonitor: SourceHealthMonitor,
 ) : InstrumentProfileResolver {
 
     private val logger = LoggerFactory.getLogger(InstrumentProfileResolverImpl::class.java)
@@ -77,9 +80,11 @@ class InstrumentProfileResolverImpl(
         val collectedDate = MarketRegion.tradeDateOf(instrumentId.region, Instant.now(clock))
         var fallback: CollectedInstrumentProfile? = null
         for (collector in collectors) {
+            val healthKey = InstrumentProfileCollector.healthKeyOf(collector)
             val candidate = runCatching {
                 collector.collect(instrumentId, type, collectedDate)
             }.onFailure { cause ->
+                healthMonitor.recordFailure(healthKey)
                 logger.info(
                     "On-demand profile source {} skipped for {} {}: {}",
                     collector.sourceName,
@@ -89,8 +94,10 @@ class InstrumentProfileResolverImpl(
                 )
             }.getOrNull()
             if (candidate == null) {
+                healthMonitor.recordFailure(healthKey)
                 continue
             }
+            healthMonitor.recordSuccess(healthKey)
             if (!InstrumentProfileCandidateQuality.isActionable(candidate)) {
                 fallback = candidate
                 continue

@@ -12,7 +12,9 @@ import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 
@@ -28,6 +30,7 @@ class YahooFallbackMarketCollector(
     private val parser: YahooChartParser,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -100,7 +103,7 @@ class YahooFallbackMarketCollector(
         if (startDate == null) {
             return RANGE_DEFAULT
         }
-        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now())
+        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now(clock.withZone(ZoneOffset.UTC)))
         return when {
             days <= 5 -> "5d"
             days <= 30 -> "1mo"

@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -33,28 +34,30 @@ import org.springframework.stereotype.Service
 class EastMoneyFundCollector(
     private val client: EastMoneyFundClient,
     private val parser: EastMoneyFundParser,
+    private val healthMonitor: SourceHealthMonitor,
 ) : MarketDataCollector {
 
-    override val sourceName: String get() = "eastmoney-fund"
+    override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.FUND && region == Region.CN
+        return type == InstrumentType.FUND && region == Region.CN && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.FUND && region == Region.CN
+        return type == InstrumentType.FUND && region == Region.CN && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val body = runCatching {
             client.getEstimate(id.code)
         }.getOrElse { cause ->
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(cause)
         }
         val quote = parser.parseQuote(id.code, body)
         if (quote.quote.last.amount.signum() == 0) {
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+            fail()
         }
+        healthMonitor.recordSuccess(SOURCE_NAME)
         return quote
     }
 
@@ -69,15 +72,30 @@ class EastMoneyFundCollector(
         val body = runCatching {
             client.getNavHistory(id.code)
         }.getOrElse { cause ->
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(cause)
         }
         val candles = parser.parseNavHistory(body)
+        healthMonitor.recordSuccess(SOURCE_NAME)
         if (startDate == null && endDate == null) {
             return candles
         }
         return candles.filter { candle ->
             (startDate == null || !candle.date.isBefore(startDate)) &&
-                    (endDate == null || !candle.date.isAfter(endDate))
+            (endDate == null || !candle.date.isAfter(endDate))
         }
+    }
+
+    private fun fail(): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    }
+
+    private fun fail(cause: Throwable): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    companion object {
+        private const val SOURCE_NAME = "eastmoney-fund"
     }
 }

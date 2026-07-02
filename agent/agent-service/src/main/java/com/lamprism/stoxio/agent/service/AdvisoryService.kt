@@ -134,7 +134,7 @@ class AdvisoryService(
         onError: (Throwable) -> Unit,
     ) {
         onConversationReady(conversationId)
-        val toolResult = objectMapper.writeValueAsString(mapOf("answers" to answers))
+        val toolResult = objectMapper.writeValueAsString(AskUserToolResult(answers))
         if (!appendAskResult(conversationId, askId, toolResult)) {
             onError(IllegalStateException("No pending user_ask tool call was found for this conversation."))
             return

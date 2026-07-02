@@ -1,11 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.gdelt
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -23,8 +25,9 @@ import tools.jackson.databind.ObjectMapper
  * only a headline, URL and source domain; full article extraction is handled by the shared news
  * pipeline after deduplication and final limiting.
  *
- * Parsing is defensive: an article without a title or URL is skipped, and an unreadable body yields
- * an empty list. The collector stands down when the overseas master switch is off.
+ * Parsing is defensive: an article without a title or URL is skipped. An unreadable source response
+ * is reported as an upstream failure so source health can fail over cleanly. The collector stands
+ * down when the overseas master switch is off.
  *
  * @author RollW
  */
@@ -57,11 +60,11 @@ class GdeltNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val body = client.searchArticles(query) ?: return emptyList()
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
+        val body = client.searchArticles(query) ?: unavailable()
+        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         val articles = root.path("articles")
         if (!articles.isArray) {
-            return emptyList()
+            unavailable()
         }
         return articles.mapNotNull { node -> parseArticle(node, category, symbol) }.take(safeLimit)
     }
@@ -109,6 +112,10 @@ class GdeltNewsCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

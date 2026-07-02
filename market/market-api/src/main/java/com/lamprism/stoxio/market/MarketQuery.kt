@@ -32,6 +32,11 @@ interface MarketQuery {
     fun latestQuote(id: InstrumentId): Quote?
 
     /**
+     * Returns a daily close-derived quote for [id] on [date], or null if no historical bar exists.
+     */
+    fun quoteOnDate(id: InstrumentId, date: LocalDate): Quote?
+
+    /**
      * Returns the latest available quotes for [ids], keyed by each canonical instrument id. Missing
      * or unavailable quotes are omitted from the result.
      */

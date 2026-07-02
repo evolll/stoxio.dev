@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -23,12 +24,13 @@ import org.springframework.stereotype.Service
 class ThsFundCollector(
     private val client: ThsFundClient,
     private val parser: ThsFundParser,
+    private val healthMonitor: SourceHealthMonitor,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return type == InstrumentType.FUND && region == Region.CN
+        return type == InstrumentType.FUND && region == Region.CN && healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
@@ -37,7 +39,9 @@ class ThsFundCollector(
 
     override fun fetchQuote(id: InstrumentId): CollectedQuote {
         val body = client.getFund(id.code) ?: fail()
-        return parser.parseQuote(id.code, body) ?: fail()
+        val quote = parser.parseQuote(id.code, body) ?: fail()
+        healthMonitor.recordSuccess(SOURCE_NAME)
+        return quote
     }
 
     override fun fetchCandles(
@@ -50,6 +54,7 @@ class ThsFundCollector(
     }
 
     private fun fail(): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

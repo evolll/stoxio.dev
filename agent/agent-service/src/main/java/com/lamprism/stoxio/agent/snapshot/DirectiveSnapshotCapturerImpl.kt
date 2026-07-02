@@ -26,7 +26,9 @@ class DirectiveSnapshotCapturerImpl(
     override fun capture(message: ChatMessage) {
         val userId = conversationUserResolver.resolveUserId(message.conversationId) ?: return
         val text = assistantText(message)
-        val fetcherByType = fetchers.associateBy { it.cardType }
+        val fetcherByType = fetchers.flatMap { fetcher ->
+            fetcher.cardTypes.map { type -> type to fetcher }
+        }.toMap()
         val snapshots = parser.parse(text).mapNotNull { occurrence ->
             val fetcher = fetcherByType[occurrence.cardType] ?: return@mapNotNull null
             val snapshot = fetcher.fetch(userId, occurrence) ?: return@mapNotNull null
@@ -35,7 +37,7 @@ class DirectiveSnapshotCapturerImpl(
                 directiveIndex = occurrence.directiveIndex,
                 cardType = occurrence.cardType,
                 directiveHash = hash(occurrence.source),
-                data = snapshot.data,
+                data = snapshot.payload,
                 schemaVersion = snapshot.schemaVersion,
             )
         }

@@ -18,6 +18,7 @@ import com.lamprism.stoxio.market.collector.forex.ForexPair
 import com.lamprism.stoxio.market.collector.forex.ForexPairParser
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
@@ -35,6 +36,7 @@ class EcbForexCollector(
     private val pairParser: ForexPairParser,
     private val healthMonitor: SourceHealthMonitor,
     private val configProvider: ConfigProvider,
+    private val clock: Clock,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
@@ -159,7 +161,7 @@ class EcbForexCollector(
         if (startDate == null) {
             return DEFAULT_HISTORY_OBSERVATIONS
         }
-        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now()).toInt()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now(clock.withZone(ZoneOffset.UTC))).toInt()
         return days.coerceIn(MIN_HISTORY_OBSERVATIONS, MAX_HISTORY_OBSERVATIONS)
     }
 

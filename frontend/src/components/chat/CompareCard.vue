@@ -16,13 +16,15 @@ import {
     type Time,
 } from 'lightweight-charts'
 import {marketApi} from '@/lib/services'
-import type {Candle} from '@/lib/types'
+import type {Candle, DirectiveSnapshot} from '@/lib/types'
 import {splitInstrumentId} from '@/lib/instrument'
+import {dateWindowEndingAt, daysForPeriod, temporalSnapshot} from '@/lib/directiveSnapshots'
 import {Card, CardContent} from '@/components/ui/card'
 
 const props = defineProps<{
   instrumentIds: string[]
   period: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
@@ -42,23 +44,13 @@ interface SeriesInfo {
 const legend = ref<SeriesInfo[]>([])
 const loading = ref(true)
 const hasData = computed(() => legend.value.length > 0)
+const temporal = computed(() => temporalSnapshot(props.snapshot))
 
 const chartEl = ref<HTMLDivElement | null>(null)
 const chart = shallowRef<IChartApi | null>(null)
 const series = shallowRef<ISeriesApi<'Line'>[]>([])
 let resizeObserver: ResizeObserver | null = null
 let themeObserver: MutationObserver | null = null
-
-function periodToLimit(period: string): number {
-  switch ((period || '').toLowerCase()) {
-    case '1w': case 'week': return 7
-    case '1m': case 'month': return 30
-    case '3m': return 90
-    case '6m': return 180
-    case '1y': case 'year': return 250
-    default: return 90
-  }
-}
 
 function cssVar(name: string, fallback: string): string {
   const el = chartEl.value ?? document.documentElement
@@ -109,10 +101,11 @@ function applyTheme() {
 async function load() {
   loading.value = true
   destroyChart()
-  const limit = periodToLimit(props.period)
+  const days = daysForPeriod(props.period, 90)
+  const window = dateWindowEndingAt(temporal.value?.asOfDate, days)
   const ids = props.instrumentIds.slice(0, PALETTE.length)
   try {
-    const results = await marketApi.candlesForInstruments(ids, limit).catch(() => [])
+    const results = await marketApi.candlesForInstruments(ids, window ?? days).catch(() => [])
     const candleMap = new Map(results.map((entry) => [entry.instrumentId, entry.candles]))
     const all = ids.map((id) => candleMap.get(id) ?? [])
     buildChart(ids, all)
@@ -200,7 +193,7 @@ function destroyChart() {
 }
 
 onMounted(load)
-watch(() => [props.instrumentIds, props.period], load)
+watch(() => [props.instrumentIds, props.period, temporal.value?.asOfDate], load)
 onBeforeUnmount(destroyChart)
 </script>
 

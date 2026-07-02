@@ -3,9 +3,10 @@ import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Loader2} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
-import type {Candle, Quote} from '@/lib/types'
+import type {Candle, DirectiveSnapshot, Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
 import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import {dateWindowEndingAt, daysForPeriod, temporalSnapshot} from '@/lib/directiveSnapshots'
 import {usePrefsStore} from '@/stores/prefs'
 import PriceChart from '@/components/PriceChart.vue'
 import {Card, CardContent} from '@/components/ui/card'
@@ -14,6 +15,7 @@ import {Badge} from '@/components/ui/badge'
 const props = defineProps<{
   instrumentId: string
   period: string
+  snapshot?: DirectiveSnapshot
 }>()
 
 const emit = defineEmits<{ open: [instrumentId: string] }>()
@@ -26,14 +28,16 @@ const instrumentName = ref<string | null>(null)
 const loading = ref(true)
 
 const split = computed(() => splitInstrumentId(props.instrumentId))
+const temporal = computed(() => temporalSnapshot(props.snapshot))
 
 async function fetchData() {
   loading.value = true
-  const limit = periodToLimit(props.period)
+  const days = daysForPeriod(props.period)
+  const window = dateWindowEndingAt(temporal.value?.asOfDate, days)
   try {
     const [c, q, inst] = await Promise.all([
-      marketApi.candles(props.instrumentId, limit).catch(() => [] as Candle[]),
-      marketApi.quote(props.instrumentId, prefs.displayCurrency).catch(() => null),
+      marketApi.candles(props.instrumentId, window ?? days).catch(() => [] as Candle[]),
+      marketApi.quote(props.instrumentId, prefs.displayCurrency, temporal.value?.asOfDate).catch(() => null),
       marketApi.instrument(props.instrumentId).catch(() => null),
     ])
     candles.value = c ?? []
@@ -44,18 +48,7 @@ async function fetchData() {
   }
 }
 
-function periodToLimit(period: string): number {
-  switch ((period || '').toLowerCase()) {
-    case '1w': case 'week': return 7
-    case '1m': case 'month': return 30
-    case '3m': return 90
-    case '6m': return 180
-    case '1y': case 'year': return 250
-    default: return 30
-  }
-}
-
-watch(() => [props.instrumentId, props.period], fetchData, { immediate: true })
+watch(() => [props.instrumentId, props.period, temporal.value?.asOfDate, prefs.displayCurrency], fetchData, { immediate: true })
 </script>
 
 <template>

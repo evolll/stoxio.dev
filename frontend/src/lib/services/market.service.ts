@@ -68,10 +68,10 @@ export const marketApi = {
       currency,
     })
   },
-  quote: (instrumentId: string, currency?: string) =>
+  quote: (instrumentId: string, currency?: string, date?: string) =>
     apiGet<Quote>(
       `/instruments/${encodeURIComponent(instrumentId)}/quote`,
-      currency ? {currency} : undefined,
+      queryOf({currency, date}),
     ),
   candlesForInstruments: (instrumentIds: string[], query: number | CandlesQuery = 30) => {
     if (instrumentIds.length === 0) {
@@ -139,4 +139,9 @@ export const marketApi = {
     apiGet<BoardDailyPoint[]>(`/boards/${encodeURIComponent(boardId)}/daily`, {limit}),
   boardMembers: (boardId: string) =>
     apiGet<BoardMember[]>(`/boards/${encodeURIComponent(boardId)}/members`),
+}
+
+function queryOf(params: Record<string, unknown>): Record<string, unknown> | undefined {
+  const entries = Object.entries(params).filter(([, value]) => value != null && value !== '')
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }

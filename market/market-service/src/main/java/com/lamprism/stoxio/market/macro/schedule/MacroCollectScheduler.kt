@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.macro.schedule
 
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service
 class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
+    private val healthMonitor: SourceHealthMonitor,
 ) {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
@@ -46,7 +48,13 @@ class MacroCollectScheduler(
 
     private fun collectPair(region: MacroRegion, indicator: MacroIndicator) {
         val collector = macroCollectorRegistry.collectorFor(region, indicator) ?: return
-        val points = collector.fetch(region, indicator)
+        val healthKey = MacroCollectorRegistry.healthKeyOf(collector)
+        val points = runCatching { collector.fetch(region, indicator) }
+            .onSuccess { healthMonitor.recordSuccess(healthKey) }
+            .getOrElse { cause ->
+                healthMonitor.recordFailure(healthKey)
+                throw cause
+            }
         points.forEach { store(it) }
     }
 

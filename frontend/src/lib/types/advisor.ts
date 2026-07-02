@@ -1,3 +1,5 @@
+import type {PortfolioSummary, Position} from './portfolio'
+
 /**
  * An inline directive embedded in an assistant message via a ```directive fenced JSON block.
  * The model places it in its prose; the frontend renders the matching widget in that position.
@@ -106,8 +108,24 @@ export interface DirectiveSnapshot {
   directiveIndex: number
   cardType: string
   schemaVersion: number
-  data: unknown
+  data: DirectiveSnapshotData
   createdAt: string
+}
+
+export type DirectiveSnapshotData =
+  | TemporalDirectiveSnapshotData
+  | PortfolioDirectiveSnapshotData
+
+export interface TemporalDirectiveSnapshotData {
+  mode: 'AS_OF'
+  asOf: string
+  asOfDate: string
+}
+
+export interface PortfolioDirectiveSnapshotData {
+  mode: 'PORTFOLIO'
+  summary: PortfolioSummary
+  positions: Position[]
 }
 
 // Active model name and its context window in tokens, for the context usage display.

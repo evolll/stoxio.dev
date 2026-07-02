@@ -30,4 +30,11 @@ interface InstrumentProfileHistoryCollector {
     ): List<CollectedInstrumentProfile>
 
     val sourceName: String
+
+    companion object {
+        fun healthKeyOf(collector: InstrumentProfileHistoryCollector): String =
+            "$HEALTH_SCOPE:${collector.sourceName}"
+
+        private const val HEALTH_SCOPE = "profile-history"
+    }
 }

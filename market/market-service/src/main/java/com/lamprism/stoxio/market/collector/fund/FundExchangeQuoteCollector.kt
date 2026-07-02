@@ -10,6 +10,7 @@ import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.collector.EastMoneyResponseParser
+import com.lamprism.stoxio.market.collector.SourceHealthMonitor
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -24,12 +25,15 @@ import org.springframework.stereotype.Service
 class FundExchangeQuoteCollector(
     private val exchangeQuoteClient: FundExchangeQuoteClient,
     private val quoteParser: EastMoneyResponseParser,
+    private val healthMonitor: SourceHealthMonitor,
 ) : MarketDataCollector {
 
     override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(type: InstrumentType, region: Region): Boolean {
-        return (type == InstrumentType.FUND || type == InstrumentType.ETF) && region == Region.CN
+        return (type == InstrumentType.FUND || type == InstrumentType.ETF) &&
+                region == Region.CN &&
+                healthMonitor.isHealthy(SOURCE_NAME)
     }
 
     override fun supportsCandles(type: InstrumentType, region: Region): Boolean {
@@ -42,6 +46,7 @@ class FundExchangeQuoteCollector(
         if (quote.quote.last.amount.signum() == 0) {
             fail()
         }
+        healthMonitor.recordSuccess(SOURCE_NAME)
         return quote
     }
 
@@ -55,6 +60,7 @@ class FundExchangeQuoteCollector(
     }
 
     private fun fail(): Nothing {
+        healthMonitor.recordFailure(SOURCE_NAME)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

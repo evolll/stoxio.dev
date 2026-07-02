@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.agent.snapshot
 
 /**
- * Produces stable by-value card data for one directive type.
+ * Produces stable snapshot data for one or more directive types.
  *
  * @author RollW
  */
 interface DirectiveSnapshotFetcher {
 
-    val cardType: String
+    val cardTypes: Set<String>
 
     val schemaVersion: Int
 

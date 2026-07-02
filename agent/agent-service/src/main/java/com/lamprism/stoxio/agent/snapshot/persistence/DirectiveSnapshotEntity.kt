@@ -2,7 +2,10 @@ package com.lamprism.stoxio.agent.snapshot.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshot
+import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshotPayload
+import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshotPayloadConverter
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
@@ -51,8 +54,9 @@ class DirectiveSnapshotEntity : DataEntity<Long> {
     @Column(name = "directive_hash", nullable = false, length = 64)
     var directiveHash: String = ""
 
+    @Convert(converter = DirectiveSnapshotPayloadConverter::class)
     @Column(name = "data", columnDefinition = "text", nullable = false)
-    var data: String = "{}"
+    var data: DirectiveSnapshotPayload = DirectiveSnapshotPayloadConverter.fallbackPayload()
 
     @Column(name = "schema_version", nullable = false)
     var schemaVersion: Int = 1
@@ -77,7 +81,7 @@ class DirectiveSnapshotEntity : DataEntity<Long> {
         directiveIndex = directiveIndex,
         cardType = cardType,
         schemaVersion = schemaVersion,
-        data = data,
+        payload = data,
         createdAt = createdAt,
     )
 
@@ -87,7 +91,7 @@ class DirectiveSnapshotEntity : DataEntity<Long> {
             directiveIndex: Int,
             cardType: String,
             directiveHash: String,
-            data: String,
+            data: DirectiveSnapshotPayload,
             schemaVersion: Int,
         ): DirectiveSnapshotEntity = DirectiveSnapshotEntity().apply {
             this.messageId = messageId

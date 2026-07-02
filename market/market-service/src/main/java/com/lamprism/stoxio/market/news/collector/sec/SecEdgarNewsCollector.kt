@@ -1,11 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.sec
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
+import com.lamprism.stoxio.market.news.NewsErrorCode
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -51,7 +53,7 @@ class SecEdgarNewsCollector(
         val document = client.fetchFilingsFeed(company.cik10, FORM_TYPE, safeLimit, userAgent)
         if (document == null) {
             logger.warn("SEC filings feed failed for {} (CIK {})", symbol, company.cik10)
-            return emptyList()
+            unavailable()
         }
         return document.select("entry")
             .mapNotNull { entry -> parseEntry(entry, symbol, company.title) }
@@ -109,6 +111,10 @@ class SecEdgarNewsCollector(
     private fun userAgent(): String? {
         return configProvider[MarketSourceConfigKeys.SEC_USER_AGENT, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(NewsErrorCode.ERROR_NEWS_SOURCE_UNAVAILABLE)
     }
 
     companion object {

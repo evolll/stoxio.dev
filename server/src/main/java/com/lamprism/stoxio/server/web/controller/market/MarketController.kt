@@ -26,13 +26,14 @@ import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
 import com.lamprism.stoxio.server.web.controller.market.model.FundHoldingView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
-import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfilesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfilesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import com.lamprism.stoxio.server.web.controller.market.model.QuoteView
 import com.lamprism.stoxio.server.web.controller.market.model.TradingDayView
 import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
@@ -80,12 +81,16 @@ class MarketController(
     fun quote(
         @PathVariable instrumentId: String,
         @RequestParam(required = false) currency: String?,
+        @RequestParam(required = false) date: LocalDate?,
     ): HttpResponse<QuoteView> {
         val id = marketQuery.resolveInstrument(instrumentId)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        val quote = marketQuery.latestQuote(id)
-            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        return HttpResponse.success(QuoteView.from(convertQuote(id, quote, currency)))
+        val quote = if (date == null) {
+            marketQuery.latestQuote(id)
+        } else {
+            marketQuery.quoteOnDate(id, date)
+        } ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        return HttpResponse.success(QuoteView.from(convertQuote(id, quote, currency, date)))
     }
 
     @GetMapping("/instruments/{instrumentId}/profiles/{profileType}")
@@ -369,15 +374,17 @@ class MarketController(
         id: InstrumentId,
         quote: Quote,
         currency: String?,
+        date: LocalDate? = null,
     ): Quote {
         if (currency == null || id.type == InstrumentType.INDEX || quote.last.currency == currency) {
             return quote
         }
+        val time = date?.atStartOfDay()?.atOffset(ZoneOffset.UTC)
         return quote.copy(
-            last = exchangeRateProvider.convert(quote.last, currency),
-            open = quote.open?.let { exchangeRateProvider.convert(it, currency) },
-            high = quote.high?.let { exchangeRateProvider.convert(it, currency) },
-            low = quote.low?.let { exchangeRateProvider.convert(it, currency) },
+            last = exchangeRateProvider.convert(quote.last, currency, time),
+            open = quote.open?.let { exchangeRateProvider.convert(it, currency, time) },
+            high = quote.high?.let { exchangeRateProvider.convert(it, currency, time) },
+            low = quote.low?.let { exchangeRateProvider.convert(it, currency, time) },
         )
     }
 
