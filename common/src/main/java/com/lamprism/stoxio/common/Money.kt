@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.common
 
 import com.fasterxml.jackson.annotation.JsonCreator
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -40,8 +41,10 @@ class Money private constructor(
 
     fun negate(): Money = Money(amount.negate(), currency)
 
+    @JsonIgnore
     fun isZero(): Boolean = amount.signum() == 0
 
+    @JsonIgnore
     fun isPositive(): Boolean = amount.signum() > 0
 
     fun setScale(scale: Int): Money =
