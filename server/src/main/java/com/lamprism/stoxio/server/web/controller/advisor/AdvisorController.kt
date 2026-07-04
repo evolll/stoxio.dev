@@ -21,8 +21,8 @@ import com.lamprism.stoxio.server.web.controller.advisor.model.AnswerRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatMessageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
-import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ContextUsageView
+import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.DirectiveSnapshotView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
@@ -329,7 +329,7 @@ class AdvisorController(
     /**
      * Returns the active tier and context window, so the client can render the context usage display
      * (usage percentage = context tokens / context window). The tier is the user-facing label; the
-     * actual backing model is an admin detail.
+     * actual backing model is an operations-only detail.
      */
     @GetMapping("/advisor/models")
     fun models(): HttpResponse<List<ModelTierView>> {

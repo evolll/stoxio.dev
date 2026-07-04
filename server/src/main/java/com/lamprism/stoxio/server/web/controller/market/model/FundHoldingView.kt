@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.DisclosureLevel
-import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.fund.DisclosureLevel
+import com.lamprism.stoxio.market.fund.FundHolding
 import java.math.BigDecimal
 import java.time.LocalDate
 

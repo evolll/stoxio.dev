@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
-import com.lamprism.stoxio.market.DailyChange
+import com.lamprism.stoxio.market.candle.DailyChange
 import java.time.LocalDate
 
 /**

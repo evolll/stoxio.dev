@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity
+import com.lamprism.stoxio.market.browse.CollectedNewsArticle
 import java.time.Instant
 
 data class DataNewsView(
@@ -11,11 +11,11 @@ data class DataNewsView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: MarketNewsEntity): DataNewsView = DataNewsView(
-            title = entity.title,
-            category = entity.category.name,
-            source = entity.source,
-            publishedAt = entity.publishedAt,
+        fun from(article: CollectedNewsArticle): DataNewsView = DataNewsView(
+            title = article.title,
+            category = article.category.name,
+            source = article.source,
+            publishedAt = article.publishedAt,
         )
     }
 }

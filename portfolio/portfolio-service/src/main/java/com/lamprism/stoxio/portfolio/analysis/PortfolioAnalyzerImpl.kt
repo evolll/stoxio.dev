@@ -3,9 +3,8 @@ package com.lamprism.stoxio.portfolio.analysis
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.MultiCurrencyMoney
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentRegistry
 import com.lamprism.stoxio.market.MarketQuery
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.analysis.fx.FxConversionStatus
 import com.lamprism.stoxio.portfolio.analysis.fx.FxProjection
 import com.lamprism.stoxio.portfolio.analysis.fx.PortfolioFxValuator
@@ -55,7 +54,7 @@ class PortfolioAnalyzerImpl(
         if (quantity.signum() == 0) {
             return null
         }
-        val quote = marketQuery.latestQuote(id)
+        val quote = runCatching { marketQuery.quote(id) }.getOrNull()
         val nativeCurrency = quote?.last?.currency?.uppercase() ?: snapshots.first().currency.uppercase()
         val cost = weightedCost(snapshots, quantity)
         if (quote == null) {

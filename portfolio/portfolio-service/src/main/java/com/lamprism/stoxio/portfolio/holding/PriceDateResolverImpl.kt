@@ -3,7 +3,7 @@ package com.lamprism.stoxio.portfolio.holding
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.TradingCalendar
+import com.lamprism.stoxio.market.calendar.TradingCalendar
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import java.time.LocalDate
 import java.time.LocalTime

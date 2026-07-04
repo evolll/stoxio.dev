@@ -3,7 +3,7 @@ package com.lamprism.stoxio.market.news.collector.sec
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.config.ConfigProvider
-import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
+import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector

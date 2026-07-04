@@ -7,7 +7,7 @@ import com.lamprism.stoxio.agent.tools.ToolCallResult
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentCurrency
+import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeProvider
 import com.lamprism.stoxio.portfolio.trade.TradeSide

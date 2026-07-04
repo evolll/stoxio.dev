@@ -1,14 +1,14 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.market.collector.RateLimiter
 import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
 import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
+import com.lamprism.stoxio.market.config.RateLimiter
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.processor.NewsContentExtractor
 import java.net.URI
-import org.springframework.http.HttpHeaders
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
+import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 

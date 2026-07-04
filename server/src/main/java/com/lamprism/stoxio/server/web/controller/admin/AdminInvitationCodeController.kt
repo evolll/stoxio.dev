@@ -17,8 +17,8 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeEntity
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
+import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeRules
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.EnabledRequest
@@ -60,7 +60,7 @@ class AdminInvitationCodeController(
         val codes = invitationCodeProvider.batchGenerate(
             count = request.count,
             maxUses = request.maxUses,
-            expiresAt = request.expiresAt ?: InvitationCodeEntity.NEVER_EXPIRES,
+            expiresAt = request.expiresAt ?: InvitationCodeRules.NEVER_EXPIRES,
             operatorId = user.userId,
             metadata = request.toMetadata(),
         )

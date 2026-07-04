@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.quote.Quote
 import java.time.Instant
 
 /**

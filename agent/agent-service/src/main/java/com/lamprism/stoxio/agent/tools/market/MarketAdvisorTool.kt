@@ -3,10 +3,15 @@ package com.lamprism.stoxio.agent.tools.market
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
-import com.lamprism.stoxio.market.InstrumentRegistry
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.candle.DailyChange
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import dev.langchain4j.agent.tool.P
@@ -93,11 +98,7 @@ class MarketAdvisorTool(
         val resolution = ToolArguments.requireInstrument(instrumentId)
         val instrument = resolution.instrumentId
             ?: return ToolCallResult.fail(resolution.error.orEmpty())
-        val quote = if (instrument.region == Region.CN) {
-            marketQuery.latestQuote(instrument)
-        } else {
-            marketQuery.fetchQuoteOnDemand(instrument)
-        }
+        val quote = runCatching { marketQuery.quote(instrument) }.getOrNull()
         val brief = quote?.let {
             val name = instrumentRegistry.register(instrument)?.name ?: instrument.code
             QuoteBrief(it.instrumentId, name, it.last.toCompactString(), round2(it.changePercent))
@@ -122,11 +123,7 @@ class MarketAdvisorTool(
         val instrument = resolution.instrumentId
             ?: return ToolCallResult.fail(resolution.error.orEmpty())
         val limit = ToolArguments.coerceLimit(n, 30)
-        val candles = if (instrument.region == Region.CN) {
-            marketQuery.dailyCandles(instrument, limit)
-        } else {
-            marketQuery.fetchDailyCandlesOnDemand(instrument, limit)
-        }
+        val candles = recentDailyCandles(instrument, limit)
         return ToolCallResult.ok(candles.map { DailyClose(it.date.toString(), it.close.toCompactString()) })
     }
 
@@ -147,7 +144,7 @@ class MarketAdvisorTool(
         val instrument = resolution.instrumentId
             ?: return ToolCallResult.fail(resolution.error.orEmpty())
         val limit = ToolArguments.coerceLimit(n, 120)
-        val calendar = marketQuery.dailyChanges(instrument, limit)
+        val calendar = recentDailyChanges(instrument, limit)
             .map { CalendarDay(it.date.toString(), round2(it.changePercent)) }
         return ToolCallResult.ok(calendar)
     }
@@ -170,7 +167,7 @@ class MarketAdvisorTool(
             ?: return ToolCallResult.fail(resolution.error.orEmpty())
         val localDate = ToolArguments.requireDate(date)
             ?: return ToolCallResult.fail("Invalid date '$date'. Expected format ${ToolArguments.dateFormat()}.")
-        val price = marketQuery.closePriceOnDate(instrument, localDate)
+        val price = runCatching { marketQuery.quote(instrument, localDate).last.amount }.getOrNull()
             ?: return ToolCallResult.fail("No price for ${instrument.code} on $date.")
         return ToolCallResult.ok(price.toPlainString())
     }
@@ -225,6 +222,46 @@ class MarketAdvisorTool(
         )
     }
 
+    private fun recentDailyCandles(instrument: InstrumentId, limit: Int): List<Candle> {
+        val endDate = LocalDate.now()
+        val startDate = endDate.minusDays(calendarSpanFor(limit))
+        return runCatching {
+            marketQuery.candles(
+                instrument,
+                CandlePeriod.DAILY,
+                startDate,
+                endDate,
+                CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            )
+        }.getOrDefault(emptyList()).takeLast(limit)
+    }
+
+    private fun recentDailyChanges(instrument: InstrumentId, limit: Int): List<DailyChange> {
+        val candles = recentDailyCandles(instrument, limit + 1)
+        return toDailyChanges(candles).takeLast(limit)
+    }
+
+    private fun toDailyChanges(candles: List<Candle>): List<DailyChange> =
+        candles.mapIndexed { index, candle ->
+            val previousClose = if (index > 0) {
+                candles[index - 1].close.amount.toDouble()
+            } else {
+                0.0
+            }
+            val close = candle.close.amount.toDouble()
+            val changePercent = if (previousClose != 0.0) {
+                (close - previousClose) / previousClose * 100
+            } else {
+                0.0
+            }
+            DailyChange(candle.date, candle.close, changePercent)
+        }
+
+    private fun calendarSpanFor(limit: Int): Long {
+        val safeLimit = limit.coerceAtLeast(1).toLong()
+        return safeLimit * CALENDAR_DAYS_PER_TRADING_WEEK / TRADING_DAYS_PER_WEEK + BASELINE_LOOKBACK_DAYS
+    }
+
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0
 
     private fun parseType(value: String): InstrumentType? {
@@ -264,5 +301,8 @@ class MarketAdvisorTool(
 
     companion object {
         private const val RESOLVE_LIMIT = 5
+        private const val BASELINE_LOOKBACK_DAYS = 14L
+        private const val CALENDAR_DAYS_PER_TRADING_WEEK = 7L
+        private const val TRADING_DAYS_PER_WEEK = 5L
     }
 }

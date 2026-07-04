@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.market.calendar
 
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.collector.CollectorRegistry
-import com.lamprism.stoxio.market.persistence.CandleEntity
-import com.lamprism.stoxio.market.persistence.CandleRepository
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.candle.persistence.CandleEntity
+import com.lamprism.stoxio.market.candle.persistence.CandleRepository
+import com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry
 import java.time.Clock
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -17,7 +19,7 @@ import org.springframework.stereotype.Component
 @Component
 class TradingSessionSourceImpl(
     private val candleRepository: CandleRepository,
-    private val collectorRegistry: CollectorRegistry,
+    private val priceDataCollectorRegistry: PriceDataCollectorRegistry,
     private val clock: Clock,
 ) : TradingSessionSource {
 
@@ -28,9 +30,19 @@ class TradingSessionSourceImpl(
         if (hasUsableSeries(id, stored, limit)) {
             return stored.map { it.barAt.toLocalDate() }
         }
-        val fetched = collectorRegistry.candleCollectors(id)
+        val endDate = MarketRegion.tradeDateOf(id.region, clock.instant())
+        val startDate = endDate.minusDays(lookbackDays(limit))
+        val fetched = priceDataCollectorRegistry.candleCollectors(id, CandleAdjustmentBasis.FORWARD_ADJUSTED)
             .firstNotNullOfOrNull { collector ->
-                runCatching { collector.fetchDailyCandles(id, limit) }
+                runCatching {
+                    collector.fetchCandles(
+                        id,
+                        CandlePeriod.DAILY,
+                        startDate,
+                        endDate,
+                        CandleAdjustmentBasis.FORWARD_ADJUSTED,
+                    )
+                }
                     .onFailure { cause ->
                         log.debug(
                             "Trading session inference skipped for {} via {}: {}",
@@ -61,8 +73,15 @@ class TradingSessionSourceImpl(
         return stored.size >= minOf(limit, MIN_SESSION_BARS)
     }
 
+    private fun lookbackDays(limit: Int): Long {
+        return limit.toLong() * CALENDAR_DAYS_PER_TRADING_WEEK / TRADING_DAYS_PER_WEEK + CALENDAR_DAYS_BUFFER
+    }
+
     companion object {
         private const val STALE_SESSION_DAYS = 5L
         private const val MIN_SESSION_BARS = 5
+        private const val TRADING_DAYS_PER_WEEK = 5L
+        private const val CALENDAR_DAYS_PER_TRADING_WEEK = 7L
+        private const val CALENDAR_DAYS_BUFFER = 14L
     }
 }

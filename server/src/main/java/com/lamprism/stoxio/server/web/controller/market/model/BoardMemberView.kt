@@ -2,7 +2,7 @@ package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.quote.Quote
 
 /**
  * One stock that belongs to a board, with its live quote when available. [instrumentId] is the

@@ -39,7 +39,7 @@ class InvitationCodeProviderImpl(
         expiresAt: Instant,
         operatorId: Long,
         metadata: InvitationCodeMetadata?,
-    ): List<InvitationCodeEntity> {
+    ): List<InvitationCode> {
         require(count in 1..MAX_BATCH_SIZE) {
             "count must be in 1..$MAX_BATCH_SIZE, but was $count"
         }
@@ -62,10 +62,10 @@ class InvitationCodeProviderImpl(
                 this.metadata = metadata
             }
         }
-        return invitationCodeRepository.saveAll(entities)
+        return invitationCodeRepository.saveAll(entities).map { it.toInvitationCode() }
     }
 
-    override fun validate(code: String): InvitationCodeEntity {
+    override fun validate(code: String) {
         val entity = invitationCodeRepository.findByCode(code)
             .orElseThrow {
                 AuthenticationException(AuthErrorCode.ERROR_INVALID_TOKEN, "Invitation code does not exist")
@@ -73,7 +73,6 @@ class InvitationCodeProviderImpl(
         if (!entity.isUsable()) {
             throw AuthenticationException(AuthErrorCode.ERROR_INVALID_TOKEN, "Invitation code is no longer usable")
         }
-        return entity
     }
 
     @Transactional
@@ -92,15 +91,16 @@ class InvitationCodeProviderImpl(
         invitationCodeRepository.save(entity)
     }
 
-    override fun list(createdBy: Long?): List<InvitationCodeEntity> {
+    override fun list(createdBy: Long?): List<InvitationCode> {
         if (createdBy != null) {
-            return invitationCodeRepository.findAllByCreatedBy(createdBy)
+            return invitationCodeRepository.findAllByCreatedBy(createdBy).map { it.toInvitationCode() }
         }
-        return invitationCodeRepository.findAll()
+        return invitationCodeRepository.findAll().map { it.toInvitationCode() }
     }
 
-    override fun listUsages(invitationCodeId: Long): List<InvitationCodeUsageEntity> {
+    override fun listUsages(invitationCodeId: Long): List<InvitationCodeUsage> {
         return invitationCodeUsageRepository.findAllByInvitationCodeId(invitationCodeId)
+            .map { it.toInvitationCodeUsage() }
     }
 
     override fun countUsagesByUser(userId: Long): Long {
@@ -108,13 +108,13 @@ class InvitationCodeProviderImpl(
     }
 
     @Transactional
-    override fun setEnabled(id: Long, enabled: Boolean): InvitationCodeEntity {
+    override fun setEnabled(id: Long, enabled: Boolean): InvitationCode {
         val entity = invitationCodeRepository.findById(id)
             .orElseThrow {
                 AuthenticationException(AuthErrorCode.ERROR_INVALID_TOKEN, "Invitation code does not exist")
             }
         entity.enabled = enabled
-        return invitationCodeRepository.save(entity)
+        return invitationCodeRepository.save(entity).toInvitationCode()
     }
 
     @Transactional
@@ -124,6 +124,31 @@ class InvitationCodeProviderImpl(
 
     private fun generateCode(): String {
         return RandomStringUtils.secure().next(CODE_LENGTH, CODE_ALPHABET)
+    }
+
+    private fun InvitationCodeEntity.toInvitationCode(): InvitationCode {
+        return InvitationCode(
+            id = requireNotNull(id),
+            code = code,
+            maxUses = maxUses,
+            usedCount = usedCount,
+            expiresAt = expiresAt,
+            createdBy = createdBy,
+            enabled = enabled,
+            metadata = metadata,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
+    }
+
+    private fun InvitationCodeUsageEntity.toInvitationCodeUsage(): InvitationCodeUsage {
+        return InvitationCodeUsage(
+            id = requireNotNull(id),
+            invitationCodeId = invitationCodeId,
+            code = code,
+            userId = userId,
+            registeredAt = createdAt,
+        )
     }
 
     companion object {

@@ -2,7 +2,7 @@ package com.lamprism.stoxio.portfolio.trade
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.market.ExchangeRateProvider
+import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import java.math.BigDecimal
 import java.math.RoundingMode

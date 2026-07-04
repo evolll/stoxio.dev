@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market
 
+import com.lamprism.stoxio.market.currency.InstrumentCurrency
+
 /**
  * A unified financial instrument model.
  *

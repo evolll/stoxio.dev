@@ -23,7 +23,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Manages system announcements and the per-user read state. Admin operations cover the full
+ * Manages system announcements and the per-user read state. Operations management covers the full
  * lifecycle (create, list, update, toggle, delete); the user-facing operations expose the active
  * banner set, the personal notification feed, and read acknowledgements. Announcements are addressed
  * by their stable {@code resourceId}, never the internal primary key.
@@ -59,7 +59,7 @@ public interface AnnouncementProvider {
     Announcement get(@NonNull String resourceId);
 
     /**
-     * Lists every announcement, newest first. For admin management.
+     * Lists every announcement, newest first. For operations management.
      */
     @NonNull
     List<Announcement> list();

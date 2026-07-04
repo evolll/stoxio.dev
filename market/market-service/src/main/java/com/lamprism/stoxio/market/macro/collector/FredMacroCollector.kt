@@ -3,8 +3,7 @@ package com.lamprism.stoxio.market.macro.collector
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.collector.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.collector.macro.FredClient
+import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator

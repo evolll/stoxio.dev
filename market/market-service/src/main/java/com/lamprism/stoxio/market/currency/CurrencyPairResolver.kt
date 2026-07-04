@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.currency
 
-import com.lamprism.stoxio.market.collector.forex.ForexMarketMap
+import com.lamprism.stoxio.market.forex.collector.ForexMarketMap
 
 /**
  * Resolves a forex pair code for a pair of display currencies.

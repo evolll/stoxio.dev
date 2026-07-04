@@ -2,8 +2,8 @@ package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.WatchlistService
-import com.lamprism.stoxio.server.service.AdminService
+import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
+import com.lamprism.stoxio.server.service.SystemOperationsFacade
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.CollectionStatusView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.PutMapping
  */
 @AdminApi
 class AdminCollectionController(
-    private val adminService: AdminService,
-    private val watchlistService: WatchlistService,
+    private val systemOperations: SystemOperationsFacade,
+    private val instrumentWatchlist: InstrumentWatchlist,
 ) {
 
     /**
@@ -29,7 +29,7 @@ class AdminCollectionController(
      */
     @GetMapping("/collection/status")
     fun status(): HttpResponse<CollectionStatusView> {
-        val status = adminService.collectionStatus()
+        val status = systemOperations.collectionStatus()
         return HttpResponse.success(
             CollectionStatusView(
                 lastQuoteTime = status.lastQuoteTime,
@@ -44,7 +44,7 @@ class AdminCollectionController(
      */
     @PostMapping("/collection/trigger")
     fun trigger(): HttpResponse<Unit> {
-        adminService.triggerCollection()
+        systemOperations.triggerCollection()
         return HttpResponse.success(null)
     }
 
@@ -53,7 +53,7 @@ class AdminCollectionController(
      */
     @GetMapping("/collection/instruments")
     fun instruments(): HttpResponse<List<InstrumentView>> =
-        HttpResponse.success(watchlistService.listAll().map { InstrumentView.from(it) })
+        HttpResponse.success(instrumentWatchlist.listAll().map { InstrumentView.from(it) })
 
     /**
      * Marks an instrument as collected by the scheduler.
@@ -61,7 +61,7 @@ class AdminCollectionController(
     @PutMapping("/collection/instruments/{instrumentId}")
     fun watchInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
         val id = InstrumentId.parse(instrumentId)
-        watchlistService.markWatched(id, id.code)
+        instrumentWatchlist.markWatched(id, id.code)
         return HttpResponse.success(null)
     }
 
@@ -70,7 +70,7 @@ class AdminCollectionController(
      */
     @DeleteMapping("/collection/instruments/{instrumentId}")
     fun unwatchInstrument(@PathVariable instrumentId: String): HttpResponse<Unit> {
-        watchlistService.remove(InstrumentId.parse(instrumentId))
+        instrumentWatchlist.remove(InstrumentId.parse(instrumentId))
         return HttpResponse.success(null)
     }
 }

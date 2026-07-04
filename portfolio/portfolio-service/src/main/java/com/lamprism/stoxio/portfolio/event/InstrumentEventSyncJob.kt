@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.portfolio.event
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.CorporateAction
-import com.lamprism.stoxio.market.CorporateActionFeed
-import com.lamprism.stoxio.market.CorporateActionType
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.corporate.CorporateAction
+import com.lamprism.stoxio.market.corporate.CorporateActionFeed
+import com.lamprism.stoxio.market.corporate.CorporateActionType
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
 import com.lamprism.stoxio.portfolio.holding.persistence.HoldingRepository
 import com.lamprism.stoxio.portfolio.trade.Trade

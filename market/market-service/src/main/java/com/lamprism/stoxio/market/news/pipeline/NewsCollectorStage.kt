@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.SourceHealthMonitor
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector

@@ -2,14 +2,13 @@ package com.lamprism.stoxio.market.macro.collector
 
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.MarketErrorCode
-import com.lamprism.stoxio.market.collector.macro.EastMoneyMacroClient
-import com.lamprism.stoxio.market.collector.macro.EastMoneyMacroParser
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Collects Chinese macroeconomic data from EastMoney's datacenter API.
@@ -20,15 +19,17 @@ import org.springframework.stereotype.Service
  * (for example the US-only TREASURY_10Y/UNEMPLOYMENT) are simply unsupported.
  *
  * The collector is a pure fetcher: it returns data points and never persists, so the scheduler owns
- * storage. Mirrors the MarketDataCollector/NewsCollector seam.
+ * storage. Mirrors the PriceDataCollector/NewsCollector seam.
  *
  * @author RollW
  */
 @Service
 class EastMoneyMacroCollector(
     private val client: EastMoneyMacroClient,
-    private val parser: EastMoneyMacroParser,
+    objectMapper: ObjectMapper,
 ) : MacroCollector {
+
+    private val parser = EastMoneyMacroParser(objectMapper)
 
     override val sourceName: String get() = "eastmoney"
 

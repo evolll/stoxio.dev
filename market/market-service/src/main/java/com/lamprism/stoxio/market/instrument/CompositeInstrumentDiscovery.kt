@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.instrument
 
 import com.lamprism.stoxio.market.Instrument
-import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import org.springframework.beans.factory.annotation.Qualifier

@@ -6,12 +6,6 @@ import com.lamprism.stoxio.market.news.NewsCategory
  * Static registry of the RSS feeds the platform pulls, each tagged with the publisher name and the
  * news category it serves.
  *
- * Keeping the feed list as data (rather than scattering URLs through the collector) means adding or
- * retiring a feed is a one-line edit here. Feed URLs were verified reachable (HTTP 200, valid XML)
- * in 2026-06; see `.agents/memory/data-source-reachability.md` for the verification notes and the
- * gotchas (CNBC id-based feeds work though the index page is Akamai-blocked; MarketWatch uses the
- * Dow Jones host).
- *
  * @author RollW
  */
 object RssFeedRegistry {
@@ -40,10 +34,14 @@ object RssFeedRegistry {
     /**
      * The set of categories at least one feed serves.
      */
-    val SUPPORTED_CATEGORIES: Set<NewsCategory> = FEEDS.map { it.category }.toSet()
+    val SUPPORTED_CATEGORIES: Set<NewsCategory> = FEEDS.map {
+        it.category
+    }.toSet()
 
     /**
      * Returns every feed serving [category].
      */
-    fun feedsFor(category: NewsCategory): List<Feed> = FEEDS.filter { it.category == category }
+    fun feedsFor(category: NewsCategory): List<Feed> = FEEDS.filter {
+        it.category == category
+    }
 }

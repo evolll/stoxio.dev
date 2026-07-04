@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.portfolio.holding
 
 /**
- * Aggregated holding statistics for administrative reporting.
+ * Aggregated holding statistics.
  *
  * @author RollW
  */

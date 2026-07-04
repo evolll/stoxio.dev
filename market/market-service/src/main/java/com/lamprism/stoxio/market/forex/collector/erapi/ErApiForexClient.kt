@@ -1,0 +1,40 @@
+package com.lamprism.stoxio.market.forex.collector.erapi
+
+import com.lamprism.stoxio.market.config.RateLimiter
+import java.net.URI
+import java.net.URLEncoder
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+
+/**
+ * REST client for open.er-api.com free exchange-rate snapshots.
+ *
+ * @author RollW
+ */
+@Service
+class ErApiForexClient(
+    private val restClient: RestClient,
+) {
+
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    fun getLatest(base: String): String? {
+        val uri = URI("$BASE_URL/${encode(base)}")
+        return rateLimiter.throttled {
+            runCatching {
+                restClient.get()
+                    .uri(uri)
+                    .retrieve()
+                    .body(String::class.java)
+            }.getOrNull()
+        }
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
+
+    companion object {
+        private const val BASE_URL = "https://open.er-api.com/v6/latest"
+        private const val MIN_REQUEST_INTERVAL_MS = 1000L
+        private const val REQUEST_JITTER_MS = 200L
+    }
+}

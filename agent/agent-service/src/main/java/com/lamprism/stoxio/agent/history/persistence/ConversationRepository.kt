@@ -52,7 +52,7 @@ class ConversationRepository(
         )
 
     /**
-     * Lists conversations across all users, newest first. For the admin console; soft-deleted rows
+     * Lists conversations across all users, newest first. Soft-deleted rows
      * are excluded the same way the per-user listing excludes them.
      */
     fun findAllPaged(pageRequest: PageRequest): Page<ConversationEntity> {
@@ -75,7 +75,7 @@ class ConversationRepository(
 
     /**
      * Returns the total number of stored conversations. Exposes the protected base count so the
-     * admin overview can report it without reaching into persistence internals.
+     * system overview can report it without reaching into persistence internals.
      */
     fun countAll(): Long = count()
 

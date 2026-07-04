@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.rss
 
-import com.lamprism.stoxio.market.collector.RateLimiter
+import com.lamprism.stoxio.market.config.RateLimiter
 import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document

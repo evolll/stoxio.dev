@@ -192,11 +192,11 @@
 
 #### D — Dependency Inversion（违反）
 
-| 类 | 模块 | 位置 | 问题 |
-|-----|------|------|------|
-| `MarketCollectScheduler` | market | :34-39 | 调度器直接注入 `QuoteRepository` / `CandleRepository` / `InstrumentRepository`（JPA），混调度策略与持久化 |
-| `InstrumentEventSyncJob` | portfolio | :26-32 | Job 直接注入 `TradeRepository` / `HoldingRepository` / `PortfolioEventRepository` |
-| `InstrumentEventImpactJob` | portfolio | :15-18 | 直接注入 `InstrumentEventRepository` |
+| 类                          | 模块        | 位置     | 问题                                                                                                     |
+|----------------------------|-----------|--------|--------------------------------------------------------------------------------------------------------|
+| `MarketCollectScheduler`   | market    | ✅ 已修复  | 调度器改为依赖 `WatchedInstrumentQuery`、`CollectedQuoteWriter`、`CollectedCandleWriter`，仓储访问回到各 owning feature |
+| `InstrumentEventSyncJob`   | portfolio | :26-32 | Job 直接注入 `TradeRepository` / `HoldingRepository` / `PortfolioEventRepository`                          |
+| `InstrumentEventImpactJob` | portfolio | :15-18 | 直接注入 `InstrumentEventRepository`                                                                       |
 
 #### 15e: Encapsulate business rules
 ✅ **通过**
@@ -445,36 +445,36 @@ portfolio/                         market/
 
 ### 目标包结构（完整对应关系）
 
-| 当前路径 | 当前文件 | 目标路径 | 理由 |
-|---------|---------|---------|------|
-| `collector/eastmoney/*` | EastMoneyMarketCollector, EastMoneyClient 等 | `quote/collector/eastmoney/` | 行情专属 |
-| `collector/sina/*` | SinaMarketCollector, SinaStockClient 等 | `quote/collector/sina/` | 行情专属 |
-| `collector/tencent/*` | TencentMarketCollector 等 | `quote/collector/tencent/` | 行情专属 |
-| `collector/yahoo/*` | YahooMarketCollector 等 | `quote/collector/yahoo/` | 行情专属 |
-| `collector/coingecko/*` | CoinGeckoMarketCollector 等 | `quote/collector/coingecko/` | 行情专属 |
-| `collector/stooq/*` | StooqMarketCollector 等 | `quote/collector/stooq/` | 行情专属 |
-| `collector/finnhub/*` | FinnHubMarketCollector 等 | `quote/collector/finnhub/` | 行情专属 |
-| `collector/cash/*` | CashMarketCollector 等 | `quote/collector/cash/` | 行情专属 |
-| `collector/futures/*` | FuturesExchangeResolver 等 | `quote/collector/futures/` | 期货行情 |
-| `collector/board/*` | EastMoneyBoardDailyCloseSource 等 | `board/collect/` | 已存在，移入 |
-| `collector/forex/*` | EastMoneyForexCollector 等 | `forex/collector/` | 新建领域包 |
-| `collector/fund/*` | EastMoneyFundCollector 等 | `fund/collect/` | 合并到已有 fund/collect/ |
-| `collector/corporate/*` | AlphaVantageCorporateActionCollector 等 | `corporate/collector/` | 新建领域包 |
-| `collector/macro/*` | EastMoneyMacroClient 等 | `macro/collector/` | 已存在，移入 |
-| `collector/eastmoney/captcha/*` | EastMoneyCaptchaSolver 等 | `share/eastmoney/captcha/` | 跨领域共享 |
-| `collector/eastmoney/ExchangeResolver.kt` | 东方财富 ID 解析 | `share/eastmoney/` | 跨领域共享 |
-| `collector/eastmoney/SecidResolver.kt` | secid 解析 | `share/eastmoney/` | 跨领域共享 |
-| `collector/eastmoney/EastMoneyInstrumentDiscovery.kt` | 工具发现 | `instrument/discovery/eastmoney/` | 工具领域 |
-| `collector/eastmoney/EastMoneyDiscoveryClient.kt` | 发现 HTTP 客户端 | `instrument/discovery/eastmoney/` | 工具领域 |
-| `collector/sina/SinaFuturesClient.kt` | 新浪期货客户端 | `quote/collector/futures/` 或 Sina 系列留存 | 期货行情 |
-| `collector/sina/SinaHkClient.kt` | 新浪港股客户端 | `quote/collector/sina/` | 行情 |
-| `profile/collection/*` | InstrumentProfileCollector 等 | `profile/collector/` | 修复拼写 |
-| `collector/CnExchangeSymbol.kt` | 中国交易所符号 | `share/` | 跨领域共享 |
-| `collector/CollectorRegistry.kt` | 行情 Collector 注册表 | `quote/` | 行情专属 |
-| `collector/RateLimiter.kt` | 速率限制 | `config/` | 跨领域共享 |
-| `collector/SourceHealthMonitor.kt` | 源健康监控 | `config/` | 跨领域共享 |
-| `collector/MarketSourceConfigKeys.kt` | 配置键 | `config/` | 跨领域共享 |
-| `persistence/*` | Quote/Candle/Board/Instrument Entity | 按领域分发 | Rule 15f 隔离 |
+| 当前路径                                                  | 当前文件                                        | 目标路径                              | 理由                                                 |
+|-------------------------------------------------------|---------------------------------------------|-----------------------------------|----------------------------------------------------|
+| `collector/eastmoney/*`                               | EastMoneyMarketCollector, EastMoneyClient 等 | `quote/collector/eastmoney/`      | 行情专属                                               |
+| `collector/sina/*`                                    | SinaMarketCollector, SinaStockClient 等      | `quote/collector/sina/`           | 行情专属                                               |
+| `collector/tencent/*`                                 | TencentMarketCollector 等                    | `quote/collector/tencent/`        | 行情专属                                               |
+| `collector/yahoo/*`                                   | YahooMarketCollector 等                      | `quote/collector/yahoo/`          | 行情专属                                               |
+| `collector/coingecko/*`                               | CoinGeckoMarketCollector 等                  | `quote/collector/coingecko/`      | 行情专属                                               |
+| `collector/stooq/*`                                   | StooqMarketCollector 等                      | `quote/collector/stooq/`          | 行情专属                                               |
+| `collector/finnhub/*`                                 | FinnHubMarketCollector 等                    | `quote/collector/finnhub/`        | 行情专属                                               |
+| `collector/cash/*`                                    | CashMarketCollector 等                       | `quote/collector/cash/`           | 行情专属                                               |
+| `collector/futures/*`                                 | FuturesExchangeResolver 等                   | `upstream/eastmoney/futures/`     | 东方财富期货市场 ID 规则，供多个采集场景复用                           |
+| `collector/board/*`                                   | EastMoneyBoardDailyCloseSource 等            | `board/collect/`                  | 已存在，移入                                             |
+| `collector/forex/*`                                   | EastMoneyForexCollector 等                   | `forex/collector/`                | 新建领域包                                              |
+| `collector/fund/*`                                    | EastMoneyFundCollector 等                    | `fund/collect/`                   | 合并到已有 fund/collect/                                |
+| `collector/corporate/*`                               | AlphaVantageCorporateActionCollector 等      | `corporate/collector/`            | 新建领域包                                              |
+| `collector/macro/*`                                   | EastMoneyMacroClient 等                      | `macro/collector/`                | 已存在，移入                                             |
+| `collector/eastmoney/captcha/*`                       | EastMoneyCaptchaSolver 等                    | `upstream/eastmoney/captcha/`     | 东方财富 provider 边界内的跨领域共享                            |
+| `collector/eastmoney/ExchangeResolver.kt`             | 东方财富 ID 解析                                  | `upstream/eastmoney/`             | 东方财富 provider 边界内的跨领域共享                            |
+| `collector/eastmoney/SecidResolver.kt`                | secid 解析                                    | `upstream/eastmoney/`             | 东方财富 provider 边界内的跨领域共享                            |
+| `collector/eastmoney/EastMoneyInstrumentDiscovery.kt` | 工具发现                                        | `instrument/discovery/eastmoney/` | 工具领域                                               |
+| `collector/eastmoney/EastMoneyDiscoveryClient.kt`     | 发现 HTTP 客户端                                 | `upstream/eastmoney/`             | 共享东方财富 HTTP client，Discovery 只编排工具发现               |
+| `collector/sina/SinaFuturesClient.kt`                 | 新浪期货客户端                                     | `quote/collector/sina/`           | 新浪 provider 下的行情 client，与 Sina price collector 同边界 |
+| `collector/sina/SinaHkClient.kt`                      | 新浪港股客户端                                     | `quote/collector/sina/`           | 行情                                                 |
+| `profile/collection/*`                                | InstrumentProfileCollector 等                | `profile/collector/`              | 修复拼写                                               |
+| `collector/CnExchangeSymbol.kt`                       | 中国交易所符号                                     | `exchange/cn/`                    | 中国交易所符号规则，不属于单一 provider                           |
+| `collector/CollectorRegistry.kt`                      | 行情 Collector 注册表                            | `quote/`                          | 行情专属                                               |
+| `collector/RateLimiter.kt`                            | 速率限制                                        | `config/`                         | 跨领域共享                                              |
+| `collector/SourceHealthMonitor.kt`                    | 源健康监控                                       | `config/`                         | 跨领域共享                                              |
+| `collector/MarketSourceConfigKeys.kt`                 | 配置键                                         | `config/`                         | 跨领域共享                                              |
+| `persistence/*`                                       | Quote/Candle/Board/Instrument Entity        | 按领域分发                             | Rule 15f 隔离                                        |
 
 ### Parser 去 bean 化
 
@@ -599,24 +599,26 @@ Admin 模块位于 `server/` 下，含 11 个 Controller + 1 个 Service (`Admin
 
 ## 十、优先级
 
-| 优先级 | 事项 | 模块 |
-|--------|------|------|
-| **P0** | Market 模块架构统一：Parser 去 bean + 12 项 *Source→*Collector 命名 + 按领域分包 + persistence 隔离 + compenent typo | market |
-| **P0** | TradeProviderImpl 拆解：12 deps → SettledTradeQuery + TradedInstrumentQuery。移除多余持仓写入。settleTrade 11 参数保留平铺（用户裁定：禁止为减参数量新建无行为对象） | portfolio |
-| **P0** | ConversationHistory 拆分：16 methods → ConversationWriter(9) + ConversationReader(7)。装饰器内联 | agent |
-| **P0** | 修复 3× DirectiveSnapshotFetcher 桩 + UnavailableTaskAgentRunner | agent |
-| **P1** | OCP 违反整改：portfolio 事件全链路 11 处 type-dispatch → 策略对象。agent 3 处 + market 4 处 | agent/market/portfolio |
-| **P1** | DIP 违反：MarketCollectScheduler 注入 Repository → MarketDataStore 接口 | market |
-| **P1** | DIP 违反：InstrumentEventSyncJob/ImpactJob 注入 Repository → query 接口 | portfolio |
-| **P1** | ISP 违反：MarketQuery 14 方法 → 按领域拆分 | market |
-| **P1** | LSP 违反：SnapshotAwareConversationHistory 13/16 透传 → 内联 | agent |
-| **P1** | Portfolio 跨 feature persistence 隔离（15f） | portfolio |
-| **P2** | 业务语义 null → sealed class / Optional | market |
-| **P2** | 非 ASCII 字符清理（agent 10 文件）+ impl 大小写 | agent/market |
-| **P2** | WatchlistServiceImpl → InstrumentWatchlist、SinaMarketCollector → SinaQuoteCollector 等 | market |
-| **P2** | AdminDataController + AdminAiModelController Repository 注入消除 | server |
-| **P2** | AdminConfigController.parse() 逻辑下沉到 ConfigProvider | server |
-| **P2** | AdminUserDataController detail() → UserDetailAssembler 抽取 | server |
-| **P3** | 测试覆盖从 2/19 模块扩展 | all |
+| 优先级    | 事项                                                                                                                           | 模块                     |
+|--------|------------------------------------------------------------------------------------------------------------------------------|------------------------|
+| **P0** | Market 模块架构统一：Parser 去 bean + 12 项 *Source→*Collector 命名 + 按领域分包 + persistence 隔离 + compenent typo                           | market                 |
+| **P0** | TradeProviderImpl 拆解：12 deps → SettledTradeQuery + TradedInstrumentQuery。移除多余持仓写入。settleTrade 11 参数保留平铺（用户裁定：禁止为减参数量新建无行为对象） | portfolio              |
+| **P0** | ConversationHistory 拆分：16 methods → ConversationWriter(9) + ConversationReader(7)。装饰器内联                                      | agent                  |
+| **P0** | 修复 3× DirectiveSnapshotFetcher 桩 + UnavailableTaskAgentRunner                                                                | agent                  |
+| **P1** | OCP 违反整改：portfolio 事件全链路 11 处 type-dispatch → 策略对象。agent 3 处 + market 4 处                                                    | agent/market/portfolio |
+| **P1** | MarketCollectScheduler 持久化边界 → 已以 `WatchedInstrumentQuery` + `CollectedQuoteWriter` + `CollectedCandleWriter` 修复             | market                 |
+| **P1** | FundQueryImpl provider 依赖 → 已以 `FundNavReader` 隔离，EastMoney 细节留在 `EastMoneyFundNavReader`                                    | market                 |
+| **P1** | market-api 根包平铺 → 已保留基础语言/入口，其余 API 类型按 feature 分包                                                                           | market                 |
+| **P1** | DIP 违反：InstrumentEventSyncJob/ImpactJob 注入 Repository → query 接口                                                             | portfolio              |
+| **P1** | ISP 违反：MarketQuery 14 方法 → 按领域拆分                                                                                             | market                 |
+| **P1** | LSP 违反：SnapshotAwareConversationHistory 13/16 透传 → 内联                                                                        | agent                  |
+| **P1** | Portfolio 跨 feature persistence 隔离（15f）                                                                                      | portfolio              |
+| **P2** | 业务语义 null → sealed class / Optional                                                                                          | market                 |
+| **P2** | 非 ASCII 字符清理（agent 10 文件）+ impl 大小写                                                                                          | agent/market           |
+| **P2** | WatchlistServiceImpl → InstrumentWatchlist、SinaMarketCollector → SinaQuoteCollector 等                                        | market                 |
+| **P2** | AdminDataController + AdminAiModelController Repository 注入消除                                                                 | server                 |
+| **P2** | AdminConfigController.parse() 逻辑下沉到 ConfigProvider                                                                           | server                 |
+| **P2** | AdminUserDataController detail() → UserDetailAssembler 抽取                                                                    | server                 |
+| **P3** | 测试覆盖从 2/19 模块扩展                                                                                                              | all                    |
 
 ---

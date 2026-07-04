@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.portfolio.watchlist
 
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.WatchlistService
+import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.portfolio.watchlist.persistence.WatchlistItemEntity
 import com.lamprism.stoxio.portfolio.watchlist.persistence.WatchlistRepository
 import java.time.Instant
@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class PortfolioWatchlistProviderImpl(
     private val watchlistRepository: WatchlistRepository,
-    private val watchlistService: WatchlistService,
+    private val instrumentWatchlist: InstrumentWatchlist,
 ) : PortfolioWatchlistProvider {
 
     @Transactional
@@ -47,6 +47,6 @@ class PortfolioWatchlistProviderImpl(
         watchlistRepository.findByUser(userId).map { it.toWatchlistItem() }
 
     private fun ensureCollected(instrumentId: InstrumentId) {
-        watchlistService.markWatched(instrumentId, instrumentId.code)
+        instrumentWatchlist.markWatched(instrumentId, instrumentId.code)
     }
 }

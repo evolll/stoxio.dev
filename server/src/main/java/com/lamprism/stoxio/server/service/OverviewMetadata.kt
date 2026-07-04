@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.service
 
 /**
- * Composed admin dashboard data: aggregate counts across the system.
+ * Aggregate counts across the system.
  *
  * @author RollW
  */

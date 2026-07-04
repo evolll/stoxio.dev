@@ -1,11 +1,11 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.FundValuation
+import com.lamprism.stoxio.market.fund.FundValuation
 import java.time.LocalDate
 
 /**
- * A fund's valuation shown two ways: EastMoney's official last NAV and intraday estimate, plus a
+ * A fund's valuation shown two ways: upstream published NAV and intraday estimate, plus a
  * self-computed constituent-weighted estimate. [constituentCoverage] tells the user how much of the
  * fund's net value the self estimate is based on.
  *
@@ -13,9 +13,9 @@ import java.time.LocalDate
  */
 data class FundValuationView(
     val navDate: LocalDate?,
-    val officialNav: Money,
-    val officialEstimate: Money?,
-    val officialEstimatePercent: Double?,
+    val publishedNav: Money,
+    val upstreamEstimate: Money?,
+    val upstreamEstimatePercent: Double?,
     val selfEstimate: Money?,
     val selfEstimatePercent: Double?,
     val constituentCoverage: Double,
@@ -25,9 +25,9 @@ data class FundValuationView(
         @JvmStatic
         fun from(valuation: FundValuation): FundValuationView = FundValuationView(
             navDate = valuation.navDate,
-            officialNav = valuation.officialNav,
-            officialEstimate = valuation.officialEstimate,
-            officialEstimatePercent = valuation.officialEstimatePercent,
+            publishedNav = valuation.publishedNav,
+            upstreamEstimate = valuation.upstreamEstimate,
+            upstreamEstimatePercent = valuation.upstreamEstimatePercent,
             selfEstimate = valuation.selfEstimate,
             selfEstimatePercent = valuation.selfEstimatePercent,
             constituentCoverage = valuation.constituentCoverage,

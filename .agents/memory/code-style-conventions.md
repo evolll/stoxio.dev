@@ -24,7 +24,9 @@
 
 12. **Avoid `Service`/`Manager` suffixes**: prefer role-revealing names (e.g. `CurrencyConverter`, `HoldingProvider`, `CollectorRegistry`). Only fall back to `Service`/`Manager` when nothing more specific fits.
 13. **Spring bean interfaces**: interface + `*Impl` pattern. The role name applies to the interface.
-14. **Instrument ID**: canonical format is `TYPE.code` (e.g. `STOCK_CN.600519`). `Instrument.id` is the computed canonical string, `Instrument.code` is the bare market code. Never use `symbol` for the canonical id or `market` as an alias for `type`.
+14. **Instrument ID**: canonical format is `TYPE.REGION.code` (e.g. `STOCK.CN.600519`). `Instrument.id` is the computed
+    canonical string, `Instrument.code` is the bare market code. Never use `symbol` for the canonical id or `market` as
+    an alias for `type`.
 15. **Agent tool parameters**: use `@P` annotation with descriptive name and description. Single `instrumentId` parameter (canonical id) instead of separate `symbol` + `market`.
 
 ## Clean Code & Object-Oriented Design

@@ -1,16 +1,16 @@
 package com.lamprism.stoxio.market.fund.collect
 
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.fund.FundHolding
 
 /**
- * Collects disclosed fund holdings into the fund_holding table.
+ * Ordered upstream collector for disclosed fund holdings.
  *
  * @author RollW
  */
 interface FundHoldingCollector {
 
-    /**
-     * Stores available holding disclosures for the fund [id].
-     */
-    fun collect(id: InstrumentId)
+    val sourceName: String
+
+    fun collect(id: InstrumentId): List<FundHolding>
 }

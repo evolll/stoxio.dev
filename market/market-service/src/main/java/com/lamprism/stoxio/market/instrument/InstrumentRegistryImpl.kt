@@ -1,10 +1,8 @@
 package com.lamprism.stoxio.market.instrument
 
 import com.lamprism.stoxio.market.Instrument
-import com.lamprism.stoxio.market.InstrumentDiscovery
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentRegistry
-import com.lamprism.stoxio.market.persistence.InstrumentRepository
+import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 

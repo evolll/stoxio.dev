@@ -1,11 +1,11 @@
 package com.lamprism.stoxio.market.fund.persistence
 
 import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.market.DisclosureLevel
-import com.lamprism.stoxio.market.FundHolding
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.fund.DisclosureLevel
+import com.lamprism.stoxio.market.fund.FundHolding
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType

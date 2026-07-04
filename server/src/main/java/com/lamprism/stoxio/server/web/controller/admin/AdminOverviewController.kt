@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
-import com.lamprism.stoxio.server.service.AdminService
+import com.lamprism.stoxio.server.service.SystemOperationsFacade
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.OverviewView
 import org.springframework.web.bind.annotation.GetMapping
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping
  */
 @AdminApi
 class AdminOverviewController(
-    private val adminService: AdminService,
+    private val systemOperations: SystemOperationsFacade,
 ) {
 
     /**
@@ -21,7 +21,7 @@ class AdminOverviewController(
      */
     @GetMapping("/overview")
     fun overview(): HttpResponse<OverviewView> {
-        val meta = adminService.overview()
+        val meta = systemOperations.overview()
         return HttpResponse.success(
             OverviewView(
                 userCount = meta.userCount,

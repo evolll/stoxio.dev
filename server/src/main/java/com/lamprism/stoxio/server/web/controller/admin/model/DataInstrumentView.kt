@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.market.persistence.InstrumentEntity
+import com.lamprism.stoxio.market.browse.CollectedInstrument
 
 data class DataInstrumentView(
     val code: String,
@@ -11,12 +11,12 @@ data class DataInstrumentView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: InstrumentEntity): DataInstrumentView = DataInstrumentView(
-            code = entity.code.toString(),
-            name = entity.name,
-            type = entity.type.name,
-            region = entity.region.name,
-            watched = entity.watched,
+        fun from(instrument: CollectedInstrument): DataInstrumentView = DataInstrumentView(
+            code = instrument.code,
+            name = instrument.name,
+            type = instrument.type.name,
+            region = instrument.region.name,
+            watched = instrument.watched,
         )
     }
 }

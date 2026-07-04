@@ -10,11 +10,11 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * Seeds the model catalog with one row per [AiModelTier] if the tier row is absent. Idempotent: skips
- * any tier that already has a catalog entry, so an admin-seeded or migrated catalog is never
+ * any tier that already has a catalog entry, so a manually seeded or migrated catalog is never
  * overwritten.
  *
- * Uses hardcoded defaults for the connection details (OpenAI endpoint, empty API key) — the admin
- * customizes each tier's backing model via the admin console after the first start.
+ * Uses hardcoded defaults for the connection details (OpenAI endpoint, empty API key). Operators
+ * customize each tier's backing model via the operations console after the first start.
  *
  * @author RollW
  */

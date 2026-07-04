@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
+import com.lamprism.stoxio.agent.model.AiModelCatalogEntry
 import com.lamprism.stoxio.agent.model.AiModelTier
-import com.lamprism.stoxio.agent.model.persistence.AiModelEntity
 
 /**
  * @author RollW
@@ -19,16 +19,16 @@ data class AiModelView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: AiModelEntity): AiModelView = AiModelView(
-            resourceId = entity.resourceId,
-            slug = entity.slug,
-            displayName = entity.displayName,
-            provider = entity.provider,
-            baseUrl = entity.baseUrl,
-            modelName = entity.modelName,
-            tier = entity.tier,
-            contextWindow = entity.contextWindow,
-            enabled = entity.enabled,
+        fun from(model: AiModelCatalogEntry): AiModelView = AiModelView(
+            resourceId = model.resourceId,
+            slug = model.slug,
+            displayName = model.displayName,
+            provider = model.provider,
+            baseUrl = model.baseUrl,
+            modelName = model.modelName,
+            tier = model.tier,
+            contextWindow = model.contextWindow,
+            enabled = model.enabled,
         )
     }
 }

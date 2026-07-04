@@ -2,7 +2,7 @@ package com.lamprism.stoxio.portfolio.analysis.fx
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.MultiCurrencyMoney
-import com.lamprism.stoxio.market.ExchangeRateProvider
+import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.springframework.stereotype.Service

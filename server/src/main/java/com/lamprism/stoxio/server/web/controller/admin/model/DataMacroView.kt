@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.market.macro.persistence.MacroDataEntity
+import com.lamprism.stoxio.market.browse.CollectedMacroData
 import java.time.LocalDate
 
 data class DataMacroView(
@@ -11,11 +11,11 @@ data class DataMacroView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: MacroDataEntity): DataMacroView = DataMacroView(
-            indicator = entity.indicator.name,
-            region = entity.region.name,
-            value = entity.value.toPlainString(),
-            dataDate = entity.dataDate,
+        fun from(data: CollectedMacroData): DataMacroView = DataMacroView(
+            indicator = data.indicator.name,
+            region = data.region.name,
+            value = data.value.toPlainString(),
+            dataDate = data.dataDate,
         )
     }
 }

@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.news.collector
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.SourceHealthMonitor
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode

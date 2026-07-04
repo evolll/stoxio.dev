@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
-import com.lamprism.stoxio.agent.history.AgentAdminQuery
+import com.lamprism.stoxio.agent.history.ConversationActivityStatsProvider
 import com.lamprism.stoxio.agent.memory.UserMemoryProvider
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.portfolio.holding.HoldingProvider
@@ -33,7 +33,7 @@ class AdminUserDataController(
     private val watchlistProvider: PortfolioWatchlistProvider,
     private val userMemoryProvider: UserMemoryProvider,
     private val userPreferenceProvider: UserPreferenceProvider,
-    private val agentAdminQuery: AgentAdminQuery,
+    private val conversationActivityStats: ConversationActivityStatsProvider,
     private val invitationCodeProvider: InvitationCodeProvider,
 ) {
 
@@ -45,7 +45,7 @@ class AdminUserDataController(
         @PathVariable userId: Long,
     ): HttpResponse<UserDetailView> {
         val user = userProvider.getUser(userId)
-        val agentStats = agentAdminQuery.userAgentStats(userId)
+        val agentStats = conversationActivityStats.userAgentStats(userId)
         val view = UserDetailView(
             user = UserView.from(user),
             counts = UserDataCountsView(

@@ -5,11 +5,11 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.id.IdentifierGenerator
-import com.lamprism.stoxio.market.ExchangeRateProvider
-import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.InstrumentRegistry
-import com.lamprism.stoxio.market.WatchlistService
+import com.lamprism.stoxio.market.currency.ExchangeRateProvider
+import com.lamprism.stoxio.market.currency.InstrumentCurrency
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
+import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
@@ -47,7 +47,7 @@ class TradeProviderImpl(
     private val tradeFeeDetailResolver: TradeFeeDetailResolver,
     private val tradeConstraintsValidator: TradeConstraintsValidator,
     private val instrumentRegistry: InstrumentRegistry,
-    private val watchlistService: WatchlistService,
+    private val instrumentWatchlist: InstrumentWatchlist,
     private val transactionTemplate: TransactionTemplate,
 ) : TradeProvider {
 
@@ -364,7 +364,7 @@ class TradeProviderImpl(
     private fun ensureCollected(instrumentId: InstrumentId) {
         runCatching {
             val name = instrumentRegistry.register(instrumentId)?.name?.takeIf { it.isNotBlank() } ?: instrumentId.code
-            watchlistService.markWatched(instrumentId, name)
+            instrumentWatchlist.markWatched(instrumentId, name)
         }
     }
 

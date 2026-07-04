@@ -56,13 +56,13 @@ class InvitationCodeEntity : DataEntity<Long> {
     var code: String = ""
 
     @Column(name = "max_uses", nullable = false)
-    var maxUses: Int = UNLIMITED_USES
+    var maxUses: Int = InvitationCodeRules.UNLIMITED_USES
 
     @Column(name = "used_count", nullable = false)
     var usedCount: Int = 0
 
     @Column(name = "expires_at", nullable = false)
-    var expiresAt: Instant = NEVER_EXPIRES
+    var expiresAt: Instant = InvitationCodeRules.NEVER_EXPIRES
 
     @Column(name = "created_by", nullable = false)
     var createdBy: Long = 0
@@ -85,11 +85,12 @@ class InvitationCodeEntity : DataEntity<Long> {
     override fun getSystemResourceKind(): SystemResourceKind = InvitationCodeResourceKind
 
     fun isExpired(): Boolean {
-        return expiresAt != NEVER_EXPIRES && Instant.now().isAfter(expiresAt)
+        return expiresAt != InvitationCodeRules.NEVER_EXPIRES && Instant.now().isAfter(expiresAt)
     }
 
     fun isUsable(): Boolean {
-        return enabled && !isExpired() && (maxUses == UNLIMITED_USES || usedCount < maxUses)
+        return enabled && !isExpired() &&
+                (maxUses == InvitationCodeRules.UNLIMITED_USES || usedCount < maxUses)
     }
 
     fun incrementUsedCount() {
@@ -109,7 +110,7 @@ class InvitationCodeEntity : DataEntity<Long> {
     }
 
     companion object {
-        const val UNLIMITED_USES = -1
-        val NEVER_EXPIRES: Instant = Instant.EPOCH
+        const val UNLIMITED_USES = InvitationCodeRules.UNLIMITED_USES
+        val NEVER_EXPIRES: Instant = InvitationCodeRules.NEVER_EXPIRES
     }
 }

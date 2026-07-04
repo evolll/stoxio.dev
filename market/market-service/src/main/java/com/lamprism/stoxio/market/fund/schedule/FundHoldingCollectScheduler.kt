@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.fund.schedule
 
 import com.lamprism.stoxio.market.InstrumentType
-import com.lamprism.stoxio.market.fund.collect.FundHoldingCollector
-import com.lamprism.stoxio.market.persistence.InstrumentRepository
+import com.lamprism.stoxio.market.fund.collect.FundHoldingCollectionService
+import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service
  * Refreshes the disclosed constituent holdings of watched funds into the fund_holding table.
  *
  * Delegates the per-fund two-disclosure collection (latest quarterly + latest interim/annual) to
- * [FundHoldingCollector]. Holdings change only on the disclosure cadence and the scrape is
+ * [FundHoldingCollectionService]. Holdings change only on the disclosure cadence and the scrape is
  * comparatively expensive, so reads serve from storage and this runs on a low cadence.
  *
  * Like the other market schedulers this is intentionally not @Transactional: it makes blocking
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service
 @Service
 class FundHoldingCollectScheduler(
     private val instrumentRepository: InstrumentRepository,
-    private val fundHoldingCollector: FundHoldingCollector,
+    private val fundHoldingCollectionService: FundHoldingCollectionService,
 ) {
 
     private val logger = LoggerFactory.getLogger(FundHoldingCollectScheduler::class.java)
@@ -41,7 +41,7 @@ class FundHoldingCollectScheduler(
             label = { fund -> "fund holdings for ${fund.code}" },
         ) { fund ->
             // Storage is keyed by the fund's canonical id, which is what instrument.code holds.
-            fundHoldingCollector.collect(fund.code)
+            fundHoldingCollectionService.collect(fund.code)
         }
     }
 

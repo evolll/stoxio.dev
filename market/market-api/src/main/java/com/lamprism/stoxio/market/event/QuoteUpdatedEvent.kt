@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.event
 
-import com.lamprism.stoxio.market.Quote
+import com.lamprism.stoxio.market.quote.Quote
 
 /**
  * Published when a fresh [Quote] has just been stored for an instrument. The only event source the

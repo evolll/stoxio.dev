@@ -4,7 +4,6 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.TradingCalendar
 import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeEntity
+import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCode
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeMetadata
 import java.time.Instant
 
@@ -23,17 +23,17 @@ data class InvitationCodeView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: InvitationCodeEntity): InvitationCodeView = InvitationCodeView(
-            id = entity.id!!,
-            code = entity.code,
-            maxUses = entity.maxUses,
-            usedCount = entity.usedCount,
-            expiresAt = entity.expiresAt,
-            createdBy = entity.createdBy,
-            enabled = entity.enabled,
-            metadata = entity.metadata,
-            createdAt = entity.createdAt,
-            updatedAt = entity.updatedAt,
+        fun from(code: InvitationCode): InvitationCodeView = InvitationCodeView(
+            id = code.id,
+            code = code.code,
+            maxUses = code.maxUses,
+            usedCount = code.usedCount,
+            expiresAt = code.expiresAt,
+            createdBy = code.createdBy,
+            enabled = code.enabled,
+            metadata = code.metadata,
+            createdAt = code.createdAt,
+            updatedAt = code.updatedAt,
         )
     }
 }

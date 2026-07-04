@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.portfolio.holding
 
-import com.lamprism.stoxio.market.CandlePeriod
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.portfolio.trade.TradePriceSource
 import java.math.BigDecimal
 import java.time.LocalTime
@@ -35,7 +36,9 @@ class TradePriceResolverImpl(
                 return TradePriceResolution(it, TradePriceSource.INTRADAY, priceDate)
             }
         }
-        return marketQuery.closePriceOnDate(instrumentId, priceDate)?.let {
+        return runCatching {
+            marketQuery.quote(instrumentId, priceDate).last.amount
+        }.getOrNull()?.let {
             TradePriceResolution(it, dailyPriceSource(instrumentId), priceDate)
         }
     }
@@ -43,7 +46,13 @@ class TradePriceResolverImpl(
     private fun intradayPrice(id: InstrumentId, time: OffsetDateTime): BigDecimal? {
         val date = priceDateResolver.resolve(id, time)
         val bars = runCatching {
-            marketQuery.candles(id, CandlePeriod.MIN_1, date, date)
+            marketQuery.candles(
+                id,
+                CandlePeriod.MIN_1,
+                date,
+                date,
+                CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            )
         }.getOrDefault(emptyList())
         if (bars.isEmpty()) {
             return null

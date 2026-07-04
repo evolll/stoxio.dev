@@ -1,12 +1,14 @@
 package com.lamprism.stoxio.market.news.collector.sina
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Collects market news from Sina Finance's public rolling news feed.
@@ -19,8 +21,11 @@ import org.springframework.stereotype.Service
 @Service
 class SinaNewsCollector(
     private val client: SinaNewsClient,
-    private val parser: SinaNewsParser,
+    objectMapper: ObjectMapper,
+    identifierGenerator: IdentifierGenerator,
 ) : NewsCollector {
+
+    private val parser = SinaNewsParser(objectMapper, identifierGenerator)
 
     override val sourceName: String get() = SinaNewsParser.SOURCE_NAME
 

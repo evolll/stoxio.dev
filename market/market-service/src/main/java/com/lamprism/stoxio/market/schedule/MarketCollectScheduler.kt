@@ -1,19 +1,21 @@
 package com.lamprism.stoxio.market.schedule
 
-import com.lamprism.stoxio.market.Candle
-import com.lamprism.stoxio.market.CollectedQuote
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.MarketDataCollector
 import com.lamprism.stoxio.market.calendar.MarketRegion
-import com.lamprism.stoxio.market.collector.CollectorRegistry
+import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.candle.CollectedCandleWriter
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
-import com.lamprism.stoxio.market.persistence.CandleEntity.Companion.toEntity
-import com.lamprism.stoxio.market.persistence.CandleRepository
-import com.lamprism.stoxio.market.persistence.InstrumentRepository
-import com.lamprism.stoxio.market.persistence.QuoteEntity.Companion.toEntity
-import com.lamprism.stoxio.market.persistence.QuoteRepository
+import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
+import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
+import com.lamprism.stoxio.market.quote.PriceDataCollector
+import com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry
+import com.lamprism.stoxio.market.quote.Quote
+import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
@@ -32,11 +34,12 @@ import org.springframework.stereotype.Service
  */
 @Service
 class MarketCollectScheduler(
-    private val collectorRegistry: CollectorRegistry,
-    private val instrumentRepository: InstrumentRepository,
-    private val quoteRepository: QuoteRepository,
-    private val candleRepository: CandleRepository,
+    private val priceDataCollectorRegistry: PriceDataCollectorRegistry,
+    private val watchedInstrumentQuery: WatchedInstrumentQuery,
+    private val collectedQuoteWriter: CollectedQuoteWriter,
+    private val collectedCandleWriter: CollectedCandleWriter,
     private val eventPublisher: ApplicationEventPublisher,
+    private val clock: Clock,
 ) {
 
     private val logger = LoggerFactory.getLogger(MarketCollectScheduler::class.java)
@@ -55,13 +58,19 @@ class MarketCollectScheduler(
      */
     @Scheduled(cron = "0 0 9 * * ?", zone = "Asia/Shanghai")
     fun collect() {
-        val instruments = instrumentRepository.findWatched()
-            .map { it.code }
-        if (instruments.isEmpty()) {
-            return
+        var pageNumber = 0
+        while (true) {
+            val page = watchedInstrumentQuery.watchedIds(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
+            val instruments = page.content
+            if (instruments.isNotEmpty()) {
+                collectQuotesBatched(instruments)
+                collectCandles(instruments)
+            }
+            if (!page.hasNext()) {
+                return
+            }
+            pageNumber++
         }
-        collectQuotesBatched(instruments)
-        collectCandles(instruments)
     }
 
     /**
@@ -84,12 +93,12 @@ class MarketCollectScheduler(
             }.onFailure { cause ->
                 logger.warn("Failed to collect quotes for {} instruments via {}", supported.size, collector.sourceName, cause)
             }.getOrDefault(emptyMap())
-            for ((canonical, result) in results) {
+            for ((canonical, quote) in results) {
                 val id = pending[canonical] ?: continue
-                if (result.quote.last.amount.signum() == 0) {
+                if (quote.last.amount.signum() == 0) {
                     continue
                 }
-                store(id, result)
+                store(id, quote)
                 pending.remove(canonical)
             }
             if (pending.isEmpty()) {
@@ -101,10 +110,10 @@ class MarketCollectScheduler(
         }
     }
 
-    private fun quoteCollectorsFor(instruments: List<InstrumentId>): List<MarketDataCollector> {
-        val collectors = LinkedHashMap<String, MarketDataCollector>()
+    private fun quoteCollectorsFor(instruments: List<InstrumentId>): List<PriceDataCollector> {
+        val collectors = LinkedHashMap<String, PriceDataCollector>()
         instruments.forEach { id ->
-            collectorRegistry.quoteCollectors(id).forEach { collector ->
+            priceDataCollectorRegistry.quoteCollectors(id).forEach { collector ->
                 collectors.putIfAbsent(collector.sourceName, collector)
             }
         }
@@ -121,10 +130,18 @@ class MarketCollectScheduler(
             items = instruments,
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
-            val collectors = collectorRegistry.candleCollectors(id)
+            val endDate = MarketRegion.tradeDateOf(id.region, clock.instant())
+            val startDate = endDate.minusDays(DAILY_CANDLE_LOOKBACK_DAYS)
+            val collectors = priceDataCollectorRegistry.candleCollectors(id, CandleAdjustmentBasis.FORWARD_ADJUSTED)
             for (collector in collectors) {
                 val candles = runCatching {
-                    collector.fetchDailyCandles(id, DAILY_CANDLE_LIMIT)
+                    collector.fetchCandles(
+                        id,
+                        CandlePeriod.DAILY,
+                        startDate,
+                        endDate,
+                        CandleAdjustmentBasis.FORWARD_ADJUSTED,
+                    )
                 }.onFailure { cause ->
                     logger.info(
                         "Daily candle source {} skipped for {}: {}",
@@ -142,25 +159,18 @@ class MarketCollectScheduler(
         }
     }
 
-    private fun store(id: InstrumentId, result: CollectedQuote) {
-        val quote = result.quote
-        val tradeDate = MarketRegion.tradeDateOf(id.region, quote.timestamp)
-        quoteRepository.saveQuote(quote.toEntity(id, tradeDate))
-        // The quote table stores no name; seed/upgrade the instrument's name from the parsed result so
-        // the watchlist's instruments carry a real name rather than their bare code.
-        instrumentRepository.upsertName(id, result.name)
-        // Announce the fresh quote so price-cross alert tasks can evaluate their predicate for just
-        // this instrument (no polling). Best effort: a listener failure must not break collection, and
-        // the save above has already committed, so the event reflects stored state.
+    private fun store(id: InstrumentId, quote: Quote) {
+        collectedQuoteWriter.save(id, quote)
         runCatching { eventPublisher.publishEvent(QuoteUpdatedEvent(id.canonical, quote)) }
             .onFailure { logger.warn("Failed to publish quote update event for {}", id.canonical, it) }
     }
 
     private fun storeCandle(id: InstrumentId, candle: Candle) {
-        candleRepository.saveCandle(candle.toEntity(id))
+        collectedCandleWriter.save(id, candle)
     }
 
     companion object {
-        private const val DAILY_CANDLE_LIMIT = 120
+        private const val COLLECTION_BATCH_SIZE = 200
+        private const val DAILY_CANDLE_LOOKBACK_DAYS = 180L
     }
 }

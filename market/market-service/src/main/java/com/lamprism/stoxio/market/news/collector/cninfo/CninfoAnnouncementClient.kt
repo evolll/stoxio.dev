@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.cninfo
 
-import com.lamprism.stoxio.market.collector.RateLimiter
+import com.lamprism.stoxio.market.config.RateLimiter
 import java.net.URI
 import java.time.LocalDate
 import org.springframework.http.MediaType

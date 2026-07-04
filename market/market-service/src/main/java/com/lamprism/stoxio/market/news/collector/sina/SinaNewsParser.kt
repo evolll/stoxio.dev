@@ -4,7 +4,6 @@ import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import java.time.Instant
-import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -18,7 +17,6 @@ import tools.jackson.databind.ObjectMapper
  *
  * @author RollW
  */
-@Component
 class SinaNewsParser(
     private val objectMapper: ObjectMapper,
     private val identifierGenerator: IdentifierGenerator,

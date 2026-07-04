@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.portfolio.holding
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.InstrumentCurrency
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.portfolio.event.CorrectionPayload
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
 import com.lamprism.stoxio.portfolio.event.PortfolioEventPayload

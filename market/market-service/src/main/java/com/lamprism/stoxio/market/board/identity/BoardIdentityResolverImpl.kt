@@ -3,8 +3,8 @@ package com.lamprism.stoxio.market.board.identity
 import com.lamprism.stoxio.market.board.BoardId
 import com.lamprism.stoxio.market.board.BoardType
 import com.lamprism.stoxio.market.board.collect.RawBoardMembership
-import com.lamprism.stoxio.market.persistence.BoardEntity
-import com.lamprism.stoxio.market.persistence.BoardRepository
+import com.lamprism.stoxio.market.board.persistence.BoardEntity
+import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import org.springframework.stereotype.Component
 
 /**

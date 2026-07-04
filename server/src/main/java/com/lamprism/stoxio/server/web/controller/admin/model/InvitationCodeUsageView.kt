@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeUsageEntity
+import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeUsage
 import com.lamprism.stoxio.user.AttributedUser
 import java.time.Instant
 
@@ -23,16 +23,16 @@ data class InvitationCodeUsageView(
     companion object {
         @JvmStatic
         fun from(
-            entity: InvitationCodeUsageEntity,
+            usage: InvitationCodeUsage,
             user: AttributedUser?,
         ): InvitationCodeUsageView = InvitationCodeUsageView(
-            id = entity.id!!,
-            invitationCodeId = entity.invitationCodeId,
-            code = entity.code,
-            userId = entity.userId,
+            id = usage.id,
+            invitationCodeId = usage.invitationCodeId,
+            code = usage.code,
+            userId = usage.userId,
             username = user?.username,
             email = user?.email,
-            registeredAt = entity.createdAt,
+            registeredAt = usage.registeredAt,
         )
     }
 }

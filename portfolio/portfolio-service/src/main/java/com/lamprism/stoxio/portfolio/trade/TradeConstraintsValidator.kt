@@ -2,8 +2,8 @@ package com.lamprism.stoxio.portfolio.trade
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.market.profile.BuyClosedStatus
 import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType

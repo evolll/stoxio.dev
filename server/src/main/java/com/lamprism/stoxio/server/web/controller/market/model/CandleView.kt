@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
-import com.lamprism.stoxio.market.Candle
-import com.lamprism.stoxio.market.CandlePeriod
+import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandlePeriod
 import java.time.LocalDate
 import java.time.OffsetDateTime
 

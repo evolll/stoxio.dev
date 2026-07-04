@@ -2,11 +2,12 @@ package com.lamprism.stoxio.market.currency
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -130,11 +131,11 @@ class ExchangeRateProviderImpl(
     private fun directLatestRate(from: String, to: String): BigDecimal? {
         val pair = CurrencyPairResolver.directPair(from, to) ?: return null
         val id = idOf(pair.code)
-        val quote = marketQuery.latestQuote(id)
+        val quote = runCatching { marketQuery.quote(id) }.getOrNull()
         if (quote != null && quote.last.amount.signum() != 0) {
             return orient(quote.last.amount, pair.invert)
         }
-        val recentCandles = marketQuery.dailyCandles(id, STALE_FALLBACK_DAYS.toInt())
+        val recentCandles = recentCandles(id)
         val lastCandle = recentCandles.lastOrNull()
         if (lastCandle != null && lastCandle.close.amount.signum() != 0) {
             return orient(lastCandle.close.amount, pair.invert)
@@ -144,12 +145,26 @@ class ExchangeRateProviderImpl(
 
     private fun directRateOnDate(from: String, to: String, date: LocalDate): BigDecimal? {
         val pair = CurrencyPairResolver.directPair(from, to) ?: return null
-        val close = marketQuery.closePriceOnDate(idOf(pair.code), date) ?: return null
+        val close = runCatching { marketQuery.quote(idOf(pair.code), date).last.amount }.getOrNull()
+            ?: return null
         if (close.signum() == 0) {
             return null
         }
         return orient(close, pair.invert)
     }
+
+    private fun recentCandles(id: InstrumentId) =
+        runCatching {
+            val endDate = LocalDate.now()
+            val startDate = endDate.minusDays(STALE_FALLBACK_DAYS)
+            marketQuery.candles(
+                id,
+                CandlePeriod.DAILY,
+                startDate,
+                endDate,
+                CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            )
+        }.getOrDefault(emptyList())
 
     /**
      * Returns the rate in the requested direction, inverting the stored pair price when needed.

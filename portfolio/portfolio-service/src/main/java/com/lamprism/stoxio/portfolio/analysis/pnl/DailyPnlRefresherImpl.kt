@@ -1,11 +1,12 @@
 package com.lamprism.stoxio.portfolio.analysis.pnl
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.Candle
-import com.lamprism.stoxio.market.CandleAdjustmentBasis
-import com.lamprism.stoxio.market.ExchangeRateProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.portfolio.event.CashAdjustmentPayload
 import com.lamprism.stoxio.portfolio.event.CorrectionPayload
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
@@ -179,8 +180,13 @@ class DailyPnlRefresherImpl(
     }
 
     private fun candlesSince(instrumentId: InstrumentId, firstDate: LocalDate, today: LocalDate): List<Candle> {
-        val dayCount = (today.toEpochDay() - firstDate.toEpochDay() + 2).toInt().coerceAtMost(MAX_CANDLE_FETCH)
-        return marketQuery.dailyCandles(instrumentId, dayCount, CandleAdjustmentBasis.RAW)
+        return marketQuery.candles(
+            instrumentId,
+            CandlePeriod.DAILY,
+            firstDate,
+            today,
+            CandleAdjustmentBasis.RAW,
+        )
     }
 
     private fun nextQuantity(
@@ -299,9 +305,5 @@ class DailyPnlRefresherImpl(
         fun hasCash(date: LocalDate): Boolean {
             return cashByDate.containsKey(date)
         }
-    }
-
-    companion object {
-        private const val MAX_CANDLE_FETCH = 2500
     }
 }

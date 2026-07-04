@@ -9,7 +9,6 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.jsoup.nodes.Document
-import org.springframework.stereotype.Component
 
 /**
  * Parses a Google News RSS [Document] into [MarketNews] items.
@@ -22,7 +21,6 @@ import org.springframework.stereotype.Component
  *
  * @author RollW
  */
-@Component
 class GoogleNewsParser(
     private val identifierGenerator: IdentifierGenerator,
 ) {

@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.market.persistence.QuoteEntity
+import com.lamprism.stoxio.market.browse.CollectedQuoteSnapshot
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -13,12 +13,12 @@ data class DataQuoteView(
 ) {
     companion object {
         @JvmStatic
-        fun from(entity: QuoteEntity): DataQuoteView = DataQuoteView(
-            code = entity.code.toString(),
-            tradeDate = entity.tradeDate,
-            last = entity.last,
-            changePercent = entity.changePercent,
-            currency = entity.currency,
+        fun from(snapshot: CollectedQuoteSnapshot): DataQuoteView = DataQuoteView(
+            code = snapshot.code,
+            tradeDate = snapshot.tradeDate,
+            last = snapshot.last,
+            changePercent = snapshot.changePercent,
+            currency = snapshot.currency,
         )
     }
 }

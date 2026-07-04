@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.macro.schedule
 
-import com.lamprism.stoxio.market.collector.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.SourceHealthMonitor
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion

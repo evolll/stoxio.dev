@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.gdelt
 
-import com.lamprism.stoxio.market.collector.RateLimiter
+import com.lamprism.stoxio.market.config.RateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service

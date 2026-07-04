@@ -1,18 +1,17 @@
 package com.lamprism.stoxio.market.schedule
 
-import com.lamprism.stoxio.market.board.collect.BoardDailyClose
-import com.lamprism.stoxio.market.board.collect.BoardDailyCloseSource
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.board.collect.BoardDailyClose
+import com.lamprism.stoxio.market.board.collect.BoardDailyCloseCollector
+import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
+import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
+import com.lamprism.stoxio.market.board.persistence.BoardEntity
+import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.calendar.MarketRegion
-import com.lamprism.stoxio.market.persistence.BoardDailyEntity
-import com.lamprism.stoxio.market.persistence.BoardDailyRepository
-import com.lamprism.stoxio.market.persistence.BoardEntity
-import com.lamprism.stoxio.market.persistence.BoardRepository
 import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
-import org.springframework.stereotype.Service
 
 /**
  * Stores one end-of-day close row per board per day after the close.
@@ -30,7 +29,7 @@ import org.springframework.stereotype.Service
 class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
-    private val dailyCloseSources: List<BoardDailyCloseSource>,
+    private val dailyCloseCollectors: List<BoardDailyCloseCollector>,
 ) {
 
     private val logger = LoggerFactory.getLogger(BoardDailyScheduler::class.java)
@@ -52,12 +51,12 @@ class BoardDailyScheduler(
     }
 
     private fun storeClose(board: BoardEntity, date: LocalDate) {
-        for (source in dailyCloseSources) {
-            val close = runCatching { source.fetch(board, date) }
+        for (collector in dailyCloseCollectors) {
+            val close = runCatching { collector.fetch(board, date) }
                 .onFailure { exception ->
                     logger.info(
-                        "Board daily source {} skipped for {}: {}",
-                        source.sourceName,
+                        "Board daily collector {} skipped for {}: {}",
+                        collector.sourceName,
                         board.id,
                         exception.message,
                     )

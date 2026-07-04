@@ -2,12 +2,12 @@ package com.lamprism.stoxio.market.profile
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
-import com.lamprism.stoxio.market.collector.SourceHealthMonitor
-import com.lamprism.stoxio.market.profile.collection.InstrumentProfileChangeDetector
-import com.lamprism.stoxio.market.profile.collection.CollectedInstrumentProfile
-import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCandidateQuality
-import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollector
-import com.lamprism.stoxio.market.profile.collection.InstrumentProfileCollectorRegistry
+import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
+import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCandidateQuality
+import com.lamprism.stoxio.market.profile.collector.InstrumentProfileChangeDetector
+import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollector
+import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollectorRegistry
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
