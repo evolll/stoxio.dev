@@ -294,7 +294,7 @@ export default {
     fund: {
       valuation: 'NAV estimate',
       nav: 'Unit NAV',
-      officialEstimate: 'Official estimate',
+        upstreamEstimate: 'Upstream estimate',
       selfEstimate: 'Self estimate',
       coverage: 'Based on disclosed constituents, ~{percent}% of net value',
       holdings: 'Fund holdings',

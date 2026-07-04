@@ -45,7 +45,6 @@ async function load() {
 function startEdit(model: AdminAiModelVo) {
   editing.value = model.tier
   editForm.value = {
-    tier: model.tier,
     slug: model.slug,
     displayName: model.displayName,
     provider: model.provider,
@@ -80,10 +79,10 @@ async function save() {
   if (!tier) {
     return
   }
-  const body: AdminAiModelRequest = {
-    ...editForm.value,
-    tier: tier as AdminAiModelVo['tier'],
-  } as AdminAiModelRequest
+    const body: AdminAiModelRequest = {...editForm.value}
+    if (!body.apiKey?.trim()) {
+        delete body.apiKey
+    }
   try {
     const updated = await adminApi.updateModel(tier, body)
     const idx = models.value.findIndex((m) => m.tier === tier)

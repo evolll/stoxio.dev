@@ -37,7 +37,7 @@ function mergePoints(points: CalendarPoint[]) {
 // flows through here as date ranges — no separate initial load.
 async function onNavigate({ start, end }: { start: string; end: string }) {
   try {
-    const points = (await marketApi.calendar(props.instrumentId, 120, 'day', start, end)) ?? []
+      const points = (await marketApi.calendar(props.instrumentId, 'day', {start, end})) ?? []
     if (!currency.value) {
       currency.value = points[0]?.currency
     }

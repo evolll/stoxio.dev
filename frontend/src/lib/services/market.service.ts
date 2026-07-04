@@ -5,7 +5,6 @@ import type {
   BoardMember,
   BoardRankingItem,
   CalendarPoint,
-  Candle,
   CandlePeriod,
   FundHolding,
   FundValuation,
@@ -18,16 +17,14 @@ import type {
   TradingDay,
 } from '../types'
 
-/** Optional query for {@link marketApi.candles}. */
+/** Explicit query window for candle reads. */
 export interface CandlesQuery {
   /** Aggregation period; omit for the default daily series. */
   period?: CandlePeriod
-  /** Inclusive range start (YYYY-MM-DD). Requires `end` to take effect server-side. */
-  start?: string
+    /** Inclusive range start (YYYY-MM-DD). */
+    start: string
   /** Inclusive range end (YYYY-MM-DD). */
-  end?: string
-  /** Fallback count of most-recent candles when no range is given. */
-  limit?: number
+  end: string
 }
 
 /** Optional paging/filter query for {@link marketApi.search}. */
@@ -73,28 +70,22 @@ export const marketApi = {
       `/instruments/${encodeURIComponent(instrumentId)}/quote`,
       queryOf({currency, date}),
     ),
-  candlesForInstruments: (instrumentIds: string[], query: number | CandlesQuery = 30) => {
+    candlesForInstruments: (instrumentIds: string[], query: CandlesQuery) => {
     if (instrumentIds.length === 0) {
       return Promise.resolve([])
     }
-    const params: Record<string, unknown> =
-      typeof query === 'number' ? {limit: query} : {...query}
     return apiGet<InstrumentCandles[]>('/instruments/candles', {
       instrumentIds: instrumentIds.join(','),
-      ...params,
+        ...query,
     })
   },
-  candles: (instrumentId: string, query: number | CandlesQuery = 30) => {
-    const params: Record<string, unknown> =
-      typeof query === 'number' ? { limit: query } : { ...query }
-    return apiGet<Candle[]>(`/instruments/${encodeURIComponent(instrumentId)}/candles`, params)
-  },
-  calendar: (instrumentId: string, limit = 120, period = 'day', start?: string, end?: string) =>
+    candles: (instrumentId: string, query: CandlesQuery) =>
+        marketApi.candlesForInstruments([instrumentId], query)
+            .then((results) => results[0]?.candles ?? []),
+    calendar: (instrumentId: string, period: string, query: { start: string; end: string }) =>
     apiGet<CalendarPoint[]>(`/instruments/${encodeURIComponent(instrumentId)}/calendar`, {
-      limit,
       period,
-      // A start+end pair pages into a historical window; omit them for the recent-N-days default.
-      ...(start && end ? { start, end } : {}),
+        ...query,
     }),
   search: (keyword: string, query: SearchQuery = {}) => {
     const params: Record<string, unknown> = {keyword, ...query}

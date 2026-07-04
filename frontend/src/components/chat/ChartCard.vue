@@ -36,7 +36,7 @@ async function fetchData() {
   const window = dateWindowEndingAt(temporal.value?.asOfDate, days)
   try {
     const [c, q, inst] = await Promise.all([
-      marketApi.candles(props.instrumentId, window ?? days).catch(() => [] as Candle[]),
+        marketApi.candles(props.instrumentId, window).catch(() => [] as Candle[]),
       marketApi.quote(props.instrumentId, prefs.displayCurrency, temporal.value?.asOfDate).catch(() => null),
       marketApi.instrument(props.instrumentId).catch(() => null),
     ])

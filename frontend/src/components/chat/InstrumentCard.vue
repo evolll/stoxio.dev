@@ -33,7 +33,7 @@ async function load() {
   try {
     const [q, c, n, inst] = await Promise.all([
       marketApi.quote(props.instrumentId, prefs.displayCurrency, temporal.value?.asOfDate).catch(() => null),
-      marketApi.candles(props.instrumentId, window ?? 30).catch(() => []),
+        marketApi.candles(props.instrumentId, window).catch(() => []),
       newsApi.bySymbol(props.instrumentId, 0, 4).then((page) => page.content).catch(() => []),
       marketApi.instrument(props.instrumentId).catch(() => null),
     ])

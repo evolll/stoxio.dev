@@ -109,7 +109,6 @@ export interface AdminAiModelRequest {
   baseUrl?: string | null
   apiKey?: string | null
   modelName?: string | null
-  tier: AiModelTier
   contextWindow?: number | null
   enabled?: boolean | null
 }

@@ -294,7 +294,7 @@ export default {
     fund: {
       valuation: '净值估算',
       nav: '单位净值',
-      officialEstimate: '官方估值',
+        upstreamEstimate: '上游估值',
       selfEstimate: '自算估值',
       coverage: '基于已披露成分股，覆盖净值约 {percent}%',
       holdings: '基金持仓',

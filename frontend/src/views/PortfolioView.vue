@@ -20,6 +20,7 @@ import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/f
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
+import {dateRangeEndingToday} from '@/lib/dateRanges'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
@@ -30,6 +31,8 @@ import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 const router = useRouter()
 const { t } = useI18n()
 const prefs = usePrefsStore()
+
+const POSITION_CANDLE_DAYS = 30
 
 const summary = ref<PortfolioSummary | null>(null)
 const positions = ref<Position[]>([])
@@ -157,13 +160,14 @@ async function loadMarketDetails(token: number) {
   const posSymbols = positions.value.map((item) => item.instrumentId)
   const quoteSymbols = watchSymbols.filter((symbol) => !posSymbols.includes(symbol))
   const candleSymbols = Array.from(new Set([...posSymbols, ...watchSymbols]))
+    const candleRange = dateRangeEndingToday(POSITION_CANDLE_DAYS)
 
   const [quotes, candlesResults] = await Promise.all([
     quoteSymbols.length
       ? marketApi.quotes(quoteSymbols, prefs.displayCurrency).catch(() => [])
       : Promise.resolve([]),
     candleSymbols.length
-      ? marketApi.candlesForInstruments(candleSymbols, 30).catch(() => [])
+            ? marketApi.candlesForInstruments(candleSymbols, candleRange).catch(() => [])
       : Promise.resolve([]),
   ])
 

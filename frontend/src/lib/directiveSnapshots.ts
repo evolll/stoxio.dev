@@ -1,4 +1,5 @@
 import type {DirectiveSnapshot, TemporalDirectiveSnapshotData} from '@/lib/types'
+import {dateRangeEndingAt, formatLocalDate, type DateRange} from '@/lib/dateRanges'
 
 export function temporalSnapshot(snapshot: DirectiveSnapshot | undefined): TemporalDirectiveSnapshotData | null {
   const data = snapshot?.data
@@ -32,17 +33,8 @@ export function daysForPeriod(period: string, fallback = 30): number {
   }
 }
 
-export function dateWindowEndingAt(endDate: string | undefined, days: number): { start: string; end: string } | null {
-  const end = parseDate(endDate)
-  if (!end) {
-    return null
-  }
-  const start = new Date(end)
-  start.setDate(start.getDate() - days)
-  return {
-    start: formatDate(start),
-    end: formatDate(end),
-  }
+export function dateWindowEndingAt(endDate: string | undefined, days: number): DateRange {
+    return dateRangeEndingAt(endDate, days)
 }
 
 function dateOf(value: string): string {
@@ -57,38 +49,7 @@ function localDateOfInstant(value: string): string | null {
   if (Number.isNaN(date.getTime())) {
     return null
   }
-  return formatDate(date)
-}
-
-function parseDate(value: string | undefined): Date | null {
-  if (!value || value.length < DATE_LENGTH) {
-    return null
-  }
-  const parts = value.slice(0, DATE_LENGTH).split('-')
-  if (parts.length !== 3) {
-    return null
-  }
-  const year = Number(parts[0])
-  const month = Number(parts[1])
-  const day = Number(parts[2])
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return null
-  }
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return null
-  }
-  const date = new Date(year, month - 1, day)
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null
-  }
-  return date
-}
-
-function formatDate(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+    return formatLocalDate(date)
 }
 
 const DATE_LENGTH = 10

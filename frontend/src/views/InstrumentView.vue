@@ -9,6 +9,7 @@ import type {BoardItem, CalendarPoint, Candle, FundHolding, FundValuation, Instr
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
+import {dateRangeEndingToday} from '@/lib/dateRanges'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
@@ -25,6 +26,8 @@ const props = defineProps<{ instrumentId: string }>()
 const router = useRouter()
 const { t } = useI18n()
 const prefs = usePrefsStore()
+
+const STAT_CANDLE_DAYS = 60
 
 const quote = ref<Quote | null>(null)
 const instrument = ref<Instrument | null>(null)
@@ -173,7 +176,7 @@ async function loadInstrumentDetails(token: number) {
   secondaryLoading.value = true
   try {
     const [c, n, b] = await Promise.all([
-      marketApi.candles(props.instrumentId, 60).catch(() => []),
+        marketApi.candles(props.instrumentId, dateRangeEndingToday(STAT_CANDLE_DAYS)).catch(() => []),
       newsApi.bySymbol(props.instrumentId, 0, 8).then((page) => page.content).catch(() => []),
       marketApi.instrumentBoards(props.instrumentId).catch(() => []),
     ])
@@ -230,11 +233,12 @@ async function addWatch() {
   } catch { /* Non-fatal */ }
 }
 
-// Fetches one navigated window. For the day heatmap we page into history and accumulate by date;
-// for week/month/year the server aggregates the recent window, so we replace rather than merge.
+// Fetches one explicit window. Day view accumulates navigated months; aggregate periods replace
+// the current map with the selected window.
 async function loadCalendar(start?: string, end?: string) {
+    const range = start && end ? {start, end} : dateRangeEndingToday(120)
   if (calendarPeriod.value === 'day' && start && end) {
-    const points = await marketApi.calendar(props.instrumentId, 120, 'day', start, end).catch(() => [])
+      const points = await marketApi.calendar(props.instrumentId, 'day', range).catch(() => [])
     const next = new Map(calendarMap.value)
     for (const p of points) {
       next.set(p.date, p)
@@ -243,11 +247,11 @@ async function loadCalendar(start?: string, end?: string) {
     return
   }
   if (calendarPeriod.value === 'week' && start && end) {
-    const points = await marketApi.calendar(props.instrumentId, 120, 'week', start, end).catch(() => [])
+      const points = await marketApi.calendar(props.instrumentId, 'week', range).catch(() => [])
     calendarMap.value = new Map(points.map((p) => [p.date, p]))
     return
   }
-  const points = await marketApi.calendar(props.instrumentId, 120, calendarPeriod.value).catch(() => [])
+    const points = await marketApi.calendar(props.instrumentId, calendarPeriod.value, range).catch(() => [])
   calendarMap.value = new Map(points.map((p) => [p.date, p]))
 }
 
@@ -440,7 +444,7 @@ onMounted(load)
               <p v-else-if="!secondaryLoading" class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
             </div>
 
-            <!-- Fund valuation: official NAV/estimate vs self-computed constituent estimate -->
+              <!-- Fund valuation: published/upstream NAV vs self-computed constituent estimate -->
             <div v-if="isFund && fundValuation" class="mt-6">
               <div class="mb-2">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('instrument.fund.valuation') }}</span>
@@ -450,13 +454,19 @@ onMounted(load)
                   <span class="text-sm text-muted-foreground">
                     {{ t('instrument.fund.nav') }}<template v-if="fundValuation.navDate"> · {{ fundValuation.navDate }}</template>
                   </span>
-                  <span class="text-sm font-semibold tabular-nums text-foreground">{{ formatMoney(fundValuation.officialNav) }}</span>
+                    <span class="text-sm font-semibold tabular-nums text-foreground">{{
+                            formatMoney(fundValuation.publishedNav)
+                        }}</span>
                 </div>
-                <div v-if="fundValuation.officialEstimate" class="flex items-baseline justify-between">
-                  <span class="text-sm text-muted-foreground">{{ t('instrument.fund.officialEstimate') }}</span>
+                  <div v-if="fundValuation.upstreamEstimate" class="flex items-baseline justify-between">
+                      <span class="text-sm text-muted-foreground">{{ t('instrument.fund.upstreamEstimate') }}</span>
                   <div class="flex items-baseline gap-2">
-                    <span class="text-sm font-semibold tabular-nums text-foreground">{{ formatMoney(fundValuation.officialEstimate) }}</span>
-                    <span class="text-sm tabular-nums" :class="trendClass(fundValuation.officialEstimatePercent)">{{ formatPercent(fundValuation.officialEstimatePercent) }}</span>
+                      <span class="text-sm font-semibold tabular-nums text-foreground">{{
+                              formatMoney(fundValuation.upstreamEstimate)
+                          }}</span>
+                      <span class="text-sm tabular-nums" :class="trendClass(fundValuation.upstreamEstimatePercent)">{{
+                              formatPercent(fundValuation.upstreamEstimatePercent)
+                          }}</span>
                   </div>
                 </div>
                 <div v-if="fundValuation.selfEstimate" class="flex items-baseline justify-between">

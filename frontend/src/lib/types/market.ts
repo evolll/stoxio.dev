@@ -83,9 +83,9 @@ export interface FundHolding {
 
 export interface FundValuation {
   navDate: string | null
-  officialNav: Money
-  officialEstimate: Money | null
-  officialEstimatePercent: number | null
+    publishedNav: Money
+    upstreamEstimate: Money | null
+    upstreamEstimatePercent: number | null
   selfEstimate: Money | null
   selfEstimatePercent: number | null
   constituentCoverage: number

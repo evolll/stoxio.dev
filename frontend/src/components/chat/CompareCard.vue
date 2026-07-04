@@ -105,7 +105,7 @@ async function load() {
   const window = dateWindowEndingAt(temporal.value?.asOfDate, days)
   const ids = props.instrumentIds.slice(0, PALETTE.length)
   try {
-    const results = await marketApi.candlesForInstruments(ids, window ?? days).catch(() => [])
+      const results = await marketApi.candlesForInstruments(ids, window).catch(() => [])
     const candleMap = new Map(results.map((entry) => [entry.instrumentId, entry.candles]))
     const all = ids.map((id) => candleMap.get(id) ?? [])
     buildChart(ids, all)

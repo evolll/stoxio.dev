@@ -37,6 +37,7 @@ import {
 } from 'lightweight-charts'
 import {marketApi} from '@/lib/services'
 import type {Candle, CandlePeriod} from '@/lib/types'
+import {dateRangeEndingTodayByMonths, dateRangeStartingAt, type DateRange} from '@/lib/dateRanges'
 import {Card} from '@/components/ui/card'
 
 const props = withDefaults(
@@ -90,6 +91,8 @@ const CHART_TYPES: { key: ChartType; labelKey: string }[] = [
 ]
 const activeType = ref<ChartType>('line')
 
+const ALL_HISTORY_START_DATE = '1900-01-01'
+
 // ── Self-loaded data ──
 const loadedCandles = ref<Candle[]>([])
 const loading = ref(false)
@@ -110,15 +113,11 @@ const up = computed(() => {
   return data[data.length - 1].close >= data[0].close
 })
 
-function rangeDates(months: number | null): { start?: string; end?: string } {
+function rangeDates(months: number | null): DateRange {
   if (months == null) {
-      return {}
+      return dateRangeStartingAt(ALL_HISTORY_START_DATE)
   }
-  const end = new Date()
-  const start = new Date()
-  start.setMonth(start.getMonth() - months)
-  const iso = (d: Date) => d.toISOString().slice(0, 10)
-  return { start: iso(start), end: iso(end) }
+    return dateRangeEndingTodayByMonths(months)
 }
 
 async function reload() {
@@ -134,8 +133,6 @@ async function reload() {
         period: activePeriod.value,
         start,
         end,
-        // Generous fallback when the backend ignores the range (e.g. ALL).
-        limit: 500,
       })) ?? []
   } catch {
     loadedCandles.value = []
