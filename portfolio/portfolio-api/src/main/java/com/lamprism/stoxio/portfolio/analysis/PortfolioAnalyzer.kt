@@ -25,9 +25,9 @@ interface PortfolioAnalyzer {
     fun positions(userId: Long, displayCurrency: String): List<PortfolioPosition>
 
     /**
-     * Returns one position for [instrumentId], or null when the user has no active holding for it.
+     * Finds one position for [instrumentId], returning null when the user has no active holding for it.
      */
-    fun position(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition?
+    fun findPosition(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition?
 
     /**
      * Returns a rolled-up summary of [userId]'s portfolio in [displayCurrency]. Only positions with

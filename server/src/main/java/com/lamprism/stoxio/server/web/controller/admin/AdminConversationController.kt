@@ -5,7 +5,7 @@ import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ContentBlockType
 import com.lamprism.stoxio.agent.history.ConversationActivityStatsProvider
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationReader
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam
 
 /**
  * Admin endpoints to browse all conversations across users, and drill into individual transcripts.
- * Uses [ConversationActivityStatsProvider] for cross-user listing and [ConversationHistory] for the
+ * Uses [ConversationActivityStatsProvider] for cross-user listing and [ConversationReader] for the
  * per-conversation message tree.
  *
  * @author RollW
@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam
 @AdminApi
 class AdminConversationController(
     private val conversationActivityStats: ConversationActivityStatsProvider,
-    private val conversationHistory: ConversationHistory,
+    private val conversationReader: ConversationReader,
 ) {
 
     @GetMapping("/conversations")
@@ -48,7 +48,7 @@ class AdminConversationController(
     fun messages(
         @PathVariable conversationId: String,
     ): HttpResponse<List<ChatMessageView>> {
-        val messages = conversationHistory.listMessages(conversationId)
+        val messages = conversationReader.listMessages(conversationId)
         val internalIds = messages
             .filter { InternalContextBlocks.isContextSnapshot(it) }
             .map { it.id }

@@ -2,8 +2,10 @@ package com.lamprism.stoxio.market.currency
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
@@ -49,7 +51,11 @@ class ExchangeRateProviderImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build<String, Boolean>()
 
-    override fun latestRate(from: String, to: String): BigDecimal? {
+    override fun latestRate(from: String, to: String): BigDecimal {
+        return lookupLatestRate(from, to) ?: unavailable(from, to, null)
+    }
+
+    private fun lookupLatestRate(from: String, to: String): BigDecimal? {
         if (Strings.CI.equals(from, to)) {
             return BigDecimal.ONE
         }
@@ -67,7 +73,11 @@ class ExchangeRateProviderImpl(
         return rate
     }
 
-    override fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal? {
+    override fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal {
+        return lookupRateOnDate(from, to, date) ?: unavailable(from, to, date)
+    }
+
+    private fun lookupRateOnDate(from: String, to: String, date: LocalDate): BigDecimal? {
         if (Strings.CI.equals(from, to)) {
             return BigDecimal.ONE
         }
@@ -83,10 +93,6 @@ class ExchangeRateProviderImpl(
             latestRate(from.currency, toCurrency)
         } else {
             rateOnDate(from.currency, toCurrency, time.toLocalDate())
-        }
-        if (rate == null) {
-            logger.warn("No exchange rate for {} to {}, returning original", from.currency, toCurrency)
-            return from
         }
         return Money.of(from.amount.multiply(rate), toCurrency)
     }
@@ -178,6 +184,15 @@ class ExchangeRateProviderImpl(
 
     private fun idOf(forexCode: String): InstrumentId {
         return InstrumentId.of(InstrumentType.CURRENCY, Region.GLOBAL, forexCode)
+    }
+
+    private fun unavailable(from: String, to: String, date: LocalDate?): Nothing {
+        if (date == null) {
+            logger.warn("No exchange rate available for {} to {}", from, to)
+        } else {
+            logger.warn("No exchange rate available for {} to {} on {}", from, to, date)
+        }
+        throw StoxioException(MarketErrorCode.ERROR_MARKET_DATA_NOT_FOUND)
     }
 
     companion object {

@@ -1,14 +1,11 @@
 package com.lamprism.stoxio.portfolio.event
 
-import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
+import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradeSide
-import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import org.springframework.stereotype.Service
 
@@ -19,15 +16,13 @@ import org.springframework.stereotype.Service
  */
 @Service
 class InstrumentEventImpactRecorderImpl(
-    private val tradeRepository: TradeRepository,
-    private val portfolioEventRepository: PortfolioEventRepository,
+    private val settledTradeQuery: SettledTradeQuery,
+    private val portfolioEventLog: PortfolioEventLog,
     private val portfolioEventRecorder: PortfolioEventRecorder,
     private val tradeDateResolver: TradeDateResolver,
 ) : InstrumentEventImpactRecorder {
     override fun recordImpacts(source: InstrumentEvent) {
-        val tradesByUser = tradeRepository.findSettledByInstrument(source.instrumentId)
-            .map { it.toTrade() }
-            .groupBy { it.userId }
+        val tradesByUser = settledTradeQuery.byInstrument(source.instrumentId).groupBy { it.userId }
         for ((userId, trades) in tradesByUser) {
             val portfolioEvent = portfolioEventForUser(userId, source, trades) ?: continue
             portfolioEventRecorder.recordFromInstrumentEvent(userId, source, portfolioEvent)
@@ -46,7 +41,7 @@ class InstrumentEventImpactRecorderImpl(
         if (existsRecordedImpact(source.id, userId)) {
             return null
         }
-        return payloadFor(source.payload, quantity)
+        return source.payload.portfolioImpacts(quantity).firstOrNull()
     }
 
     private fun eligibleQuantityOn(
@@ -59,10 +54,9 @@ class InstrumentEventImpactRecorderImpl(
         for (trade in trades) {
             quantity = applyTradeQuantity(quantity, instrumentId, eligibilityDate, trade)
         }
-        val events = portfolioEventRepository.findByUserAndInstrumentOnOrBefore(userId, instrumentId, eligibilityDate)
-            .map { it.toPortfolioEvent() }
+        val events = portfolioEventLog.byUserAndInstrumentOnOrBefore(userId, instrumentId, eligibilityDate)
         for (event in events) {
-            quantity = applyPortfolioEventQuantity(quantity, event.payload)
+            quantity = quantity.add(event.payload.quantityChange())
         }
         return quantity
     }
@@ -84,68 +78,10 @@ class InstrumentEventImpactRecorderImpl(
         return current.add(quantity)
     }
 
-    private fun applyPortfolioEventQuantity(current: BigDecimal, payload: PortfolioEventPayload): BigDecimal {
-        if (payload is QuantityAdjustmentPayload) {
-            return current.add(payload.quantityDelta)
-        }
-        if (payload is CorrectionPayload && payload.quantityDelta != null) {
-            return current.add(payload.quantityDelta)
-        }
-        return current
-    }
-
-    private fun payloadFor(payload: InstrumentEventPayload, quantity: BigDecimal): PortfolioEventPayload? {
-        if (payload is CashDividendPayload) {
-            return cashAdjustment(payload.cash, quantity)
-        }
-        if (payload is SplitPayload) {
-            return quantityAdjustment(payload, quantity)
-        }
-        if (payload is InstrumentCorrectionPayload) {
-            return correction(payload, quantity)
-        }
-        return null
-    }
-
-    private fun cashAdjustment(cashPerUnit: Money, quantity: BigDecimal): PortfolioEventPayload? {
-        val totalCash = cashPerUnit.times(quantity)
-        if (totalCash.isZero()) {
-            return null
-        }
-        return CashAdjustmentPayload(cash = totalCash)
-    }
-
-    private fun quantityAdjustment(split: SplitPayload, quantity: BigDecimal): PortfolioEventPayload? {
-        val quantityDelta = splitQuantityDelta(split, quantity)
-        if (quantityDelta.signum() == 0) {
-            return null
-        }
-        return QuantityAdjustmentPayload(quantityDelta = quantityDelta)
-    }
-
-    private fun correction(correction: InstrumentCorrectionPayload, quantity: BigDecimal): PortfolioEventPayload? {
-        val cash = correction.cash?.times(quantity)?.takeUnless { it.isZero() }
-        val quantityDelta = correction.split?.let { splitQuantityDelta(it, quantity) }
-            ?.takeUnless { it.signum() == 0 }
-        if (cash == null && quantityDelta == null) {
-            return null
-        }
-        return CorrectionPayload(cash = cash, quantityDelta = quantityDelta)
-    }
-
-    private fun splitQuantityDelta(split: SplitPayload, quantity: BigDecimal): BigDecimal {
-        val factor = split.numerator.divide(split.denominator, CALC_SCALE, RoundingMode.HALF_UP)
-        return quantity.multiply(factor.subtract(BigDecimal.ONE))
-    }
-
     private fun existsRecordedImpact(
         sourceInstrumentEventId: String,
         userId: Long,
     ): Boolean {
-        return portfolioEventRepository.existsBySourceInstrumentEventAndUser(sourceInstrumentEventId, userId)
-    }
-
-    companion object {
-        private const val CALC_SCALE = 10
+        return portfolioEventLog.hasSourceImpact(sourceInstrumentEventId, userId)
     }
 }

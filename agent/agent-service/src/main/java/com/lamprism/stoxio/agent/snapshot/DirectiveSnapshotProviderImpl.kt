@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.agent.snapshot
 
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationReader
 import com.lamprism.stoxio.agent.snapshot.persistence.DirectiveSnapshotRepository
 import org.springframework.stereotype.Component
 
@@ -11,12 +11,12 @@ import org.springframework.stereotype.Component
  */
 @Component
 class DirectiveSnapshotProviderImpl(
-    private val conversationHistory: ConversationHistory,
+    private val conversationReader: ConversationReader,
     private val repository: DirectiveSnapshotRepository,
 ) : DirectiveSnapshotProvider {
 
     override fun snapshots(conversationId: String): List<DirectiveSnapshot> {
-        val messageIds = conversationHistory.listMessages(conversationId).map { it.id }
+        val messageIds = conversationReader.listMessages(conversationId).map { it.id }
         return repository.findByMessageIds(messageIds).map { it.toSnapshot() }
     }
 }

@@ -4,7 +4,7 @@ import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.context.InternalContextTool
 import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.runtime.AdvisorRunCallbacks
@@ -22,7 +22,7 @@ import tools.jackson.databind.ObjectMapper
 @Service
 class AdvisoryService(
     private val advisorRuntime: AdvisorRuntime,
-    private val conversationHistory: ConversationHistory,
+    private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val compactor: ConversationCompactor,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
@@ -60,7 +60,7 @@ class AdvisoryService(
         // branches off that parent and appendUser drops the old sibling subtree out of the window
         // BEFORE generation, so the model never sees the edited-away version. A null parent extends the
         // active path (a normal next turn). Keep the user row's id so an aborted turn can be rolled back.
-        val userMessageId = conversationHistory.appendUser(
+        val userMessageId = conversationWriter.appendUser(
             conversationId = conversation,
             text = question,
             parentMessageId = parentMessageId,
@@ -190,9 +190,9 @@ class AdvisoryService(
         conversationId ?: startConversationWithBootstrap(userId)
 
     private fun startConversationWithBootstrap(userId: Long): String {
-        val conversationId = conversationHistory.startConversation(userId, "").id
+        val conversationId = conversationWriter.startConversation(userId, "").id
         val snapshot = userContextSnapshotProvider.bootstrap(userId)
-        conversationHistory.appendInternalToolResult(
+        conversationWriter.appendInternalToolResult(
             conversationId = conversationId,
             toolName = InternalContextTool.CONTEXT_SNAPSHOT,
             toolArguments = InternalContextBlocks.bootstrapArguments(),
@@ -206,10 +206,10 @@ class AdvisoryService(
         askId: String?,
         toolResult: String,
     ): Boolean {
-        if (conversationHistory.appendToolResult(conversationId, AskUserTool.NAME, askId, toolResult)) {
+        if (conversationWriter.appendToolResult(conversationId, AskUserTool.NAME, askId, toolResult)) {
             return true
         }
-        return conversationHistory.appendToolResult(conversationId, AskUserTool.LEGACY_NAME, askId, toolResult)
+        return conversationWriter.appendToolResult(conversationId, AskUserTool.LEGACY_NAME, askId, toolResult)
     }
 
 }

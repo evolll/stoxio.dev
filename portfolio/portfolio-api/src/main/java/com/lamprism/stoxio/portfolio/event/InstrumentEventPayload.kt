@@ -1,7 +1,9 @@
 package com.lamprism.stoxio.portfolio.event
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import java.math.BigDecimal
 
 /**
  * Payload for a market-level instrument event.
@@ -17,4 +19,9 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
 )
 interface InstrumentEventPayload {
     val type: InstrumentEventType
+
+    @JsonIgnore
+    fun isValid(): Boolean = false
+
+    fun portfolioImpacts(quantity: BigDecimal): List<PortfolioEventPayload> = emptyList()
 }

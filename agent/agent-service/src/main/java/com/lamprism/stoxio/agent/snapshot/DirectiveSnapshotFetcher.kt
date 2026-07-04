@@ -11,5 +11,5 @@ interface DirectiveSnapshotFetcher {
 
     val schemaVersion: Int
 
-    fun fetch(userId: Long, occurrence: DirectiveOccurrence): DirectiveSnapshotData?
+    fun fetch(userId: Long, occurrence: DirectiveOccurrence): DirectiveSnapshotData
 }

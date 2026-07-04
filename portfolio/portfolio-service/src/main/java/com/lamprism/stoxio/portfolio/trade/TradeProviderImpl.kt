@@ -13,15 +13,13 @@ import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
+import com.lamprism.stoxio.portfolio.holding.HoldingAvailability
 import com.lamprism.stoxio.portfolio.holding.HoldingSnapshotRefresher
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolution
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolver
-import com.lamprism.stoxio.portfolio.holding.persistence.HoldingEntity
-import com.lamprism.stoxio.portfolio.holding.persistence.HoldingRepository
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeEntity
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import org.springframework.stereotype.Service
@@ -37,13 +35,13 @@ import org.springframework.transaction.support.TransactionTemplate
 @Service
 class TradeProviderImpl(
     private val tradeRepository: TradeRepository,
-    private val holdingRepository: HoldingRepository,
     private val identifierGenerator: IdentifierGenerator,
     private val tradePriceResolver: TradePriceResolver,
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
     private val dailyPnlRefresher: DailyPnlRefresher,
     private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
+    private val holdingAvailability: HoldingAvailability,
     private val tradeFeeDetailResolver: TradeFeeDetailResolver,
     private val tradeConstraintsValidator: TradeConstraintsValidator,
     private val instrumentRegistry: InstrumentRegistry,
@@ -145,7 +143,6 @@ class TradeProviderImpl(
                 feeDetail = resolvedFeeDetail,
                 side = side,
                 quantity = tradeQuantity,
-                feeView = feeView,
                 priceResolution = priceResolution,
                 nativeCurrency = nativeCurrency,
                 fxRate = fxRate,
@@ -165,16 +162,11 @@ class TradeProviderImpl(
         feeDetail: FeeDetail?,
         side: TradeSide,
         quantity: BigDecimal,
-        feeView: TradeFeeView,
         priceResolution: TradePriceResolution,
         nativeCurrency: String,
         fxRate: BigDecimal,
     ): Trade {
-        if (side == TradeSide.BUY) {
-            applyBuy(userId, instrumentId, quantity, feeView.holdingCost(), nativeCurrency)
-        } else {
-            applySell(userId, instrumentId, quantity)
-        }
+        requireSellable(userId, instrumentId, side, quantity)
         val trade = saveSettledTrade(
             userId = userId,
             instrumentId = instrumentId,
@@ -318,47 +310,16 @@ class TradeProviderImpl(
         return tradeRepository.save(entity).toTrade()
     }
 
-    private fun applyBuy(
+    private fun requireSellable(
         userId: Long,
         instrumentId: InstrumentId,
+        side: TradeSide,
         quantity: BigDecimal,
-        holdingCost: Money,
-        currency: String,
     ) {
-        val holding = holdingRepository.findByUserAndInstrumentForUpdate(userId, instrumentId)
-        if (holding == null) {
-            val created = HoldingEntity().apply {
-                this.userId = userId
-                this.instrumentId = instrumentId.canonical
-                this.quantity = quantity
-                costPrice = holdingCost.amount.divide(quantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
-                this.currency = currency
-            }
-            holdingRepository.save(created)
+        if (side != TradeSide.SELL) {
             return
         }
-        val currentCost = holding.quantity.multiply(holding.costPrice)
-        val addedCost = holdingCost.amount
-        val nextQuantity = holding.quantity.add(quantity)
-        holding.quantity = nextQuantity
-        holding.costPrice = currentCost.add(addedCost).divide(nextQuantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
-        holding.currency = currency
-        holdingRepository.save(holding)
-    }
-
-    private fun applySell(userId: Long, instrumentId: InstrumentId, quantity: BigDecimal) {
-        val holding = holdingRepository.findByUserAndInstrumentForUpdate(userId, instrumentId)
-            ?: throw StoxioException(PortfolioErrorCode.ERROR_HOLDING_NOT_FOUND)
-        if (holding.quantity < quantity) {
-            throw StoxioException(PortfolioErrorCode.ERROR_INSUFFICIENT_QUANTITY)
-        }
-        val nextQuantity = holding.quantity.subtract(quantity)
-        if (nextQuantity.signum() == 0) {
-            holdingRepository.delete(holding)
-            return
-        }
-        holding.quantity = nextQuantity
-        holdingRepository.save(holding)
+        holdingAvailability.requireSellable(userId, instrumentId, quantity)
     }
 
     private fun ensureCollected(instrumentId: InstrumentId) {
@@ -425,7 +386,7 @@ class TradeProviderImpl(
         if (from.equals(to, ignoreCase = true)) {
             return BigDecimal.ONE
         }
-        return exchangeRateProvider.rateOnDate(from, to, date)
+        return runCatching { exchangeRateProvider.rateOnDate(from, to, date) }.getOrNull()
     }
 
     private fun refreshDailyPnlAfterCommit(userId: Long) {
@@ -442,6 +403,5 @@ class TradeProviderImpl(
 
     companion object {
         private const val QUANTITY_SCALE = 4
-        private const val COST_PRICE_SCALE = 6
     }
 }

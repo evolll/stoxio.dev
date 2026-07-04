@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.portfolio.event
 
-import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventRepository
 import java.time.Clock
 import java.time.ZoneOffset
 import org.springframework.scheduling.annotation.Scheduled
@@ -13,7 +12,7 @@ import org.springframework.stereotype.Component
  */
 @Component
 class InstrumentEventImpactJob(
-    private val instrumentEventRepository: InstrumentEventRepository,
+    private val dueInstrumentEventQuery: DueInstrumentEventQuery,
     private val instrumentEventImpactRecorder: InstrumentEventImpactRecorder,
     private val clock: Clock,
 ) {
@@ -21,7 +20,7 @@ class InstrumentEventImpactJob(
     @Scheduled(cron = "0 20 7 * * ?", zone = "Asia/Shanghai")
     fun recordDueImpacts() {
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
-        val events = instrumentEventRepository.findDueOnOrBefore(today).map { it.toInstrumentEvent() }
+        val events = dueInstrumentEventQuery.dueOnOrBefore(today)
         for (event in events) {
             instrumentEventImpactRecorder.recordImpacts(event)
         }

@@ -1,7 +1,10 @@
 package com.lamprism.stoxio.portfolio.event
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import com.lamprism.stoxio.common.Money
+import java.math.BigDecimal
 
 /**
  * Payload for a user-specific portfolio event.
@@ -16,4 +19,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo
 )
 interface PortfolioEventPayload {
     val type: PortfolioEventType
+
+    @JsonIgnore
+    fun isValid(): Boolean = false
+
+    fun cashAdjustments(): List<Money> = emptyList()
+
+    fun quantityChange(): BigDecimal = BigDecimal.ZERO
 }

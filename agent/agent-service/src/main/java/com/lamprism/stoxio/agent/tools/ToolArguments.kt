@@ -2,11 +2,10 @@ package com.lamprism.stoxio.agent.tools
 
 import com.lamprism.stoxio.agent.tools.market.InstrumentResolution
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 import java.time.format.DateTimeFormatter
@@ -86,7 +85,7 @@ object ToolArguments {
             return it
         }
         return parseLocalDateTime(trimmed)
-            ?.atZone(zoneOf(instrumentId.region))
+            ?.atZone(MarketRegion.of(instrumentId.region).zoneId)
             ?.toOffsetDateTime()
     }
 
@@ -95,15 +94,6 @@ object ToolArguments {
             return it
         }
         return runCatching { LocalDateTime.parse(value) }.getOrNull()
-    }
-
-    private fun zoneOf(region: Region): ZoneId {
-        return when (region) {
-            Region.CN -> ZoneId.of("Asia/Shanghai")
-            Region.HK -> ZoneId.of("Asia/Hong_Kong")
-            Region.US -> ZoneId.of("America/New_York")
-            Region.GLOBAL -> ZoneId.of("UTC")
-        }
     }
 
     /**

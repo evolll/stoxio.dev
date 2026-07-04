@@ -40,7 +40,7 @@ class PortfolioAnalyzerImpl(
             .mapNotNull { (canonical, snapshots) -> positionOf(canonical, snapshots, target) }
     }
 
-    override fun position(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition? {
+    override fun findPosition(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition? {
         val snapshots = holdingBook.activeSnapshots(userId, instrumentId)
         if (snapshots.isEmpty()) {
             return null

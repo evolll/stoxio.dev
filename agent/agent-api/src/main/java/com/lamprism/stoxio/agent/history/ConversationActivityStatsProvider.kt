@@ -5,7 +5,7 @@ import com.lamprism.stoxio.common.data.PageRequest
 
 /**
  * Cross-user conversation activity and token statistics, kept separate from the user-scoped
- * [ConversationHistory] so global reads and per-user totals are not exposed on the per-user
+ * [ConversationReader] so global reads and per-user totals are not exposed on the per-user
  * interface. Returns domain models, never persistence entities.
  *
  * @author RollW

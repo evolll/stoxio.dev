@@ -2,7 +2,6 @@ package com.lamprism.stoxio.portfolio.event
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.springframework.stereotype.Service
@@ -14,7 +13,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class PortfolioEventProviderImpl(
-    private val portfolioEventRepository: PortfolioEventRepository,
+    private val portfolioEventLog: PortfolioEventLog,
     private val portfolioEventRecorder: PortfolioEventRecorder,
 ) : PortfolioEventProvider {
     override fun recordCashAdjustment(
@@ -46,9 +45,6 @@ class PortfolioEventProviderImpl(
     }
 
     override fun list(userId: Long, instrumentId: InstrumentId?): List<PortfolioEvent> {
-        return portfolioEventRepository.findByUser(userId, instrumentId)
-            .map {
-                it.toPortfolioEvent()
-            }
+        return portfolioEventLog.byUser(userId, instrumentId)
     }
 }

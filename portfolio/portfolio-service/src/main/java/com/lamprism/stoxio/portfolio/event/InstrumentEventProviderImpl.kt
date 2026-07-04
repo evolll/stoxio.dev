@@ -6,7 +6,6 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventEntity
 import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventRepository
-import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -59,46 +58,9 @@ class InstrumentEventProviderImpl(
     }
 
     private fun validate(type: InstrumentEventType, payload: InstrumentEventPayload) {
-        if (payload.type != type) {
+        if (payload.type != type || !payload.isValid()) {
             throw StoxioException(PortfolioErrorCode.ERROR_INVALID_PORTFOLIO_EVENT)
         }
-        when (type) {
-            InstrumentEventType.CASH_DIVIDEND -> validateCashDividend(payload)
-            InstrumentEventType.SPLIT,
-            InstrumentEventType.REVERSE_SPLIT -> validateSplit(payload)
-            InstrumentEventType.CORRECTION -> validateCorrection(payload)
-        }
-    }
-
-    private fun validateCashDividend(payload: InstrumentEventPayload) {
-        val dividend = payload as? CashDividendPayload ?: invalidEvent()
-        if (!dividend.cash.isPositive()) {
-            invalidEvent()
-        }
-    }
-
-    private fun validateSplit(payload: InstrumentEventPayload) {
-        val split = payload as? SplitPayload ?: invalidEvent()
-        validateSplitValues(split)
-    }
-
-    private fun validateCorrection(payload: InstrumentEventPayload) {
-        val correction = payload as? InstrumentCorrectionPayload ?: invalidEvent()
-        if (correction.cash == null && correction.split == null) {
-            invalidEvent()
-        }
-        correction.split?.let { validateSplitValues(it) }
-    }
-
-    private fun validateSplitValues(split: SplitPayload) {
-        if (split.numerator > BigDecimal.ZERO && split.denominator > BigDecimal.ZERO) {
-            return
-        }
-        invalidEvent()
-    }
-
-    private fun invalidEvent(): Nothing {
-        throw StoxioException(PortfolioErrorCode.ERROR_INVALID_PORTFOLIO_EVENT)
     }
 
     private fun recordImpactIfDue(event: InstrumentEvent) {

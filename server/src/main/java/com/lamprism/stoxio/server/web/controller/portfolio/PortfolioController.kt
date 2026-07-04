@@ -245,7 +245,7 @@ class PortfolioController(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<PortfolioPositionView> {
         val id = InstrumentId.parse(instrumentId)
-        val position = portfolioAnalyzer.position(user.userId, id, displayCurrencyOf(user.userId))
+        val position = portfolioAnalyzer.findPosition(user.userId, id, displayCurrencyOf(user.userId))
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(PortfolioPositionView.from(position))
     }

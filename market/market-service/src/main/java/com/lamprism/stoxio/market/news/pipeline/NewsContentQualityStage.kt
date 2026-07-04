@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component
  */
 @Component
 @Order(50)
-class NewsContentQualityStage : NewsPipelineStage {
+class NewsContentQualityStage(
+    private val sourceReputation: NewsSourceReputation,
+) : NewsPipelineStage {
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
         return items.filter { item -> isReadableNews(item) }
@@ -30,7 +32,7 @@ class NewsContentQualityStage : NewsPipelineStage {
         if (content.length >= MIN_FULL_BODY_LENGTH) {
             return hasEnoughCharacterVariety(content)
         }
-        if (trustedSummarySource(item) && content.length >= MIN_TRUSTED_SUMMARY_LENGTH) {
+        if (sourceReputation.acceptsShortSummary(item.source) && content.length >= MIN_TRUSTED_SUMMARY_LENGTH) {
             return hasEnoughCharacterVariety(content)
         }
         return false
@@ -43,13 +45,6 @@ class NewsContentQualityStage : NewsPipelineStage {
         }
         val callToActionCount = CALL_TO_ACTION_TERMS.count { term -> text.contains(term, ignoreCase = true) }
         return callToActionCount >= CALL_TO_ACTION_THRESHOLD
-    }
-
-    private fun trustedSummarySource(item: MarketNews): Boolean {
-        return when (item.source.substringBefore('/').lowercase()) {
-            "finnhub", "yahoo", "sec" -> true
-            else -> false
-        }
     }
 
     private fun hasEnoughCharacterVariety(content: String): Boolean {

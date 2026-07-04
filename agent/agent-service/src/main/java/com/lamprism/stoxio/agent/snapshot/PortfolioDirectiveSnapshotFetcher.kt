@@ -21,7 +21,7 @@ class PortfolioDirectiveSnapshotFetcher(
     override val cardTypes: Set<String> = setOf("portfolio")
 
     override val schemaVersion: Int = 1
-    override fun fetch(userId: Long, occurrence: DirectiveOccurrence): DirectiveSnapshotData? {
+    override fun fetch(userId: Long, occurrence: DirectiveOccurrence): DirectiveSnapshotData {
         val currency = userPreferenceProvider.get(userId, "currency", "CNY") ?: "CNY"
         val payload = PortfolioDirectiveSnapshotPayload(
             summary = summaryOf(analyzer.summary(userId, currency)),

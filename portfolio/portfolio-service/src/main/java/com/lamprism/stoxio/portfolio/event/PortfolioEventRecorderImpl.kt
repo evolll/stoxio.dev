@@ -10,9 +10,9 @@ import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventEntity
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
 import com.lamprism.stoxio.portfolio.holding.HoldingSnapshotRefresher
+import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradeSide
-import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
@@ -31,7 +31,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 class PortfolioEventRecorderImpl(
     private val portfolioEventRepository: PortfolioEventRepository,
-    private val tradeRepository: TradeRepository,
+    private val settledTradeQuery: SettledTradeQuery,
+    private val portfolioEventLog: PortfolioEventLog,
     private val identifierGenerator: IdentifierGenerator,
     private val dailyPnlRefresher: DailyPnlRefresher,
     private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
@@ -188,8 +189,7 @@ class PortfolioEventRecorderImpl(
     }
 
     private fun existingBySource(userId: Long, sourceInstrumentEventId: String): PortfolioEvent? {
-        return portfolioEventRepository.findBySourceInstrumentEventAndUser(sourceInstrumentEventId, userId)
-            ?.toPortfolioEvent()
+        return portfolioEventLog.bySourceImpact(sourceInstrumentEventId, userId).firstOrNull()
     }
 
     private fun validateManualEvent(
@@ -219,44 +219,9 @@ class PortfolioEventRecorderImpl(
     }
 
     private fun validate(type: PortfolioEventType, payload: PortfolioEventPayload) {
-        if (payload.type != type) {
+        if (payload.type != type || !payload.isValid()) {
             throw StoxioException(PortfolioErrorCode.ERROR_INVALID_PORTFOLIO_EVENT)
         }
-        when (type) {
-            PortfolioEventType.CASH_ADJUSTMENT -> validateCashAdjustment(payload)
-            PortfolioEventType.QUANTITY_ADJUSTMENT -> validateQuantityAdjustment(payload)
-            PortfolioEventType.CORRECTION -> validateCorrection(payload)
-        }
-    }
-
-    private fun validateCashAdjustment(payload: PortfolioEventPayload) {
-        val adjustment = payload as? CashAdjustmentPayload ?: invalidEvent()
-        if (adjustment.cash.isZero()) {
-            invalidEvent()
-        }
-    }
-
-    private fun validateQuantityAdjustment(payload: PortfolioEventPayload) {
-        val adjustment = payload as? QuantityAdjustmentPayload ?: invalidEvent()
-        if (adjustment.quantityDelta.compareTo(BigDecimal.ZERO) == 0) {
-            invalidEvent()
-        }
-    }
-
-    private fun validateCorrection(payload: PortfolioEventPayload) {
-        val correction = payload as? CorrectionPayload ?: invalidEvent()
-        if (hasCashEffect(correction.cash) || hasQuantityEffect(correction.quantityDelta)) {
-            return
-        }
-        invalidEvent()
-    }
-
-    private fun hasCashEffect(cash: Money?): Boolean {
-        return cash != null && !cash.isZero()
-    }
-
-    private fun hasQuantityEffect(quantityDelta: BigDecimal?): Boolean {
-        return quantityDelta != null && quantityDelta.compareTo(BigDecimal.ZERO) != 0
     }
 
     private fun validateQuantityTimeline(
@@ -265,7 +230,10 @@ class PortfolioEventRecorderImpl(
         eventDate: LocalDate,
         payload: PortfolioEventPayload,
     ) {
-        val quantityDelta = quantityDeltaOf(payload) ?: return
+        val quantityDelta = payload.quantityChange()
+        if (quantityDelta.signum() == 0) {
+            return
+        }
         val actions = quantityActions(userId, instrumentId)
         val newAction = QuantityAction(eventDate, EVENT_PRIORITY, quantityDelta)
         if (!remainsNonNegative(actions, newAction)) {
@@ -290,7 +258,7 @@ class PortfolioEventRecorderImpl(
 
     private fun quantityActions(userId: Long, instrumentId: InstrumentId): MutableList<QuantityAction> {
         val actions = ArrayList<QuantityAction>()
-        tradeRepository.findSettledByUserAndInstrument(userId, instrumentId)
+        settledTradeQuery.byUserAndInstrument(userId, instrumentId)
             .mapTo(actions) { trade ->
                 val quantity = trade.quantity ?: BigDecimal.ZERO
                 val signedQuantity = if (trade.side == TradeSide.SELL) {
@@ -300,22 +268,12 @@ class PortfolioEventRecorderImpl(
                 }
                 QuantityAction(tradeDateResolver.resolve(instrumentId, trade.tradedAt), TRADE_PRIORITY, signedQuantity)
             }
-        portfolioEventRepository.findByUser(userId, instrumentId)
+        portfolioEventLog.byUser(userId, instrumentId)
             .mapTo(actions) { event ->
-                val quantityDelta = quantityDeltaOf(event.payload ?: invalidEvent()) ?: BigDecimal.ZERO
+                val quantityDelta = event.payload.quantityChange()
                 QuantityAction(event.eventDate, EVENT_PRIORITY, quantityDelta)
             }
         return actions
-    }
-
-    private fun quantityDeltaOf(payload: PortfolioEventPayload): BigDecimal? {
-        if (payload is QuantityAdjustmentPayload) {
-            return payload.quantityDelta
-        }
-        if (payload is CorrectionPayload) {
-            return payload.quantityDelta
-        }
-        return null
     }
 
     private fun invalidEvent(): Nothing {

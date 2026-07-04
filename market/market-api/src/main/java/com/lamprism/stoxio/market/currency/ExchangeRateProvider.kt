@@ -17,33 +17,32 @@ import java.time.OffsetDateTime
 interface ExchangeRateProvider {
 
     /**
-     * Returns the latest rate to convert one unit of [from] into [to], or null when no rate is
-     * available. The rate for identical currencies is one.
+     * Returns the latest rate to convert one unit of [from] into [to]. The rate for identical
+     * currencies is one. Missing rates are reported as market data errors.
      */
-    fun latestRate(from: String, to: String): BigDecimal?
+    fun latestRate(from: String, to: String): BigDecimal
 
     /**
-     * Returns the rate to convert one unit of [from] into [to] on [date], or null when no rate is
-     * available for that date. The rate for identical currencies is one.
+     * Returns the rate to convert one unit of [from] into [to] on [date]. The rate for identical
+     * currencies is one. Missing rates are reported as market data errors.
      */
-    fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal?
+    fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal
 
     /**
      * Converts [from] into [toCurrency], optionally at a historical [time] (defaults to the latest
-     * rate). If the rate is unavailable, returns the original [from] unchanged so the caller always
-     * gets a usable value (in native currency rather than null).
+     * rate). Missing rates are reported as market data errors.
      *
      * @param from the money to convert
      * @param toCurrency ISO 4217 target currency code
      * @param time optional historical point in time for the rate; null means latest
-     * @return the converted money, or the original [from] when no rate is available
+     * @return the converted money
      */
     fun convert(from: Money, toCurrency: String, time: OffsetDateTime? = null): Money
 
     /**
      * Sums multiple [Money] values (possibly in different currencies) into a single [Money] in
-     * [toCurrency]. Each value is converted individually; values whose rate is unavailable are
-     * included at their native currency amount (best effort, avoids data loss).
+     * [toCurrency]. Each value is converted individually; missing rates are reported as market data
+     * errors.
      *
      * @param values the money values to sum, may be in mixed currencies
      * @param toCurrency ISO 4217 target currency code for the result

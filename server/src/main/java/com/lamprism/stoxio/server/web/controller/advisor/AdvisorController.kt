@@ -4,7 +4,9 @@ import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ContentBlockType
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationOrganizer
+import com.lamprism.stoxio.agent.history.ConversationReader
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.AdvisoryService
@@ -54,7 +56,9 @@ import tools.jackson.databind.ObjectMapper
 @Api
 class AdvisorController(
     private val advisoryService: AdvisoryService,
-    private val conversationHistory: ConversationHistory,
+    private val conversationReader: ConversationReader,
+    private val conversationWriter: ConversationWriter,
+    private val conversationOrganizer: ConversationOrganizer,
     private val generationRegistry: ActiveGenerationRegistry,
     private val generatingStatusPublisher: GeneratingStatusPublisher,
     private val aiModelProvider: AiModelProvider,
@@ -98,7 +102,7 @@ class AdvisorController(
         @Valid @RequestBody request: AnswerRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): ResponseEntity<SseEmitter> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return ResponseEntity.notFound().build()
         }
         return ResponseEntity.ok(
@@ -259,7 +263,7 @@ class AdvisorController(
     ): ResponseEntity<SseEmitter> {
         // Ownership check first, same not-found-on-not-owned policy as messages(): the registry is
         // keyed only by conversation id, so this prevents resuming another user's active stream.
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return ResponseEntity.notFound().build()
         }
         val session = generationRegistry.get(conversationId)
@@ -284,7 +288,7 @@ class AdvisorController(
         @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         generationRegistry.cancel(conversationId)
@@ -301,7 +305,7 @@ class AdvisorController(
         @RequestParam(defaultValue = "25") size: Int,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Page<ConversationView>> {
-        val result = conversationHistory.listConversations(user.userId, PageRequest(page, size))
+        val result = conversationReader.listConversations(user.userId, PageRequest(page, size))
         val viewPage = Page(
             result.content.map { ConversationView(it.id, it.title, it.createdAt, it.updatedAt, it.pinned) },
             result.page,
@@ -320,7 +324,7 @@ class AdvisorController(
         @RequestParam(required = false) tier: String?,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<ContextUsageView> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         return HttpResponse.success(contextUsageView(conversationId, parseTier(tier)))
@@ -347,11 +351,11 @@ class AdvisorController(
         @RequestBody request: UpdateConversationRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        request.title?.let { conversationHistory.renameConversation(conversationId, it) }
-        request.pinned?.let { conversationHistory.setPinned(conversationId, it) }
+        request.title?.let { conversationOrganizer.renameConversation(conversationId, it) }
+        request.pinned?.let { conversationOrganizer.setPinned(conversationId, it) }
         return HttpResponse.success(null)
     }
 
@@ -364,10 +368,10 @@ class AdvisorController(
         @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<Void> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        conversationHistory.deleteConversation(conversationId)
+        conversationOrganizer.deleteConversation(conversationId)
         return HttpResponse.success(null)
     }
 
@@ -384,13 +388,13 @@ class AdvisorController(
         @Valid @RequestBody request: SwitchBranchRequest,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<ChatMessageView>> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         if (generationRegistry.get(conversationId)?.status == GenerationSession.Status.RUNNING) {
             return HttpResponse.of(StoxioErrorCode.ERROR_GENERATION_IN_PROGRESS)
         }
-        return HttpResponse.success(toTreeView(conversationHistory.switchBranch(conversationId, request.messageId)))
+        return HttpResponse.success(toTreeView(conversationWriter.switchBranch(conversationId, request.messageId)))
     }
 
     /**
@@ -404,10 +408,10 @@ class AdvisorController(
         @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<ChatMessageView>> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        return HttpResponse.success(toTreeView(conversationHistory.listMessages(conversationId)))
+        return HttpResponse.success(toTreeView(conversationReader.listMessages(conversationId)))
     }
 
     /**
@@ -418,7 +422,7 @@ class AdvisorController(
         @PathVariable conversationId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<List<DirectiveSnapshotView>> {
-        if (!conversationHistory.isOwner(conversationId, user.userId)) {
+        if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
         return HttpResponse.success(

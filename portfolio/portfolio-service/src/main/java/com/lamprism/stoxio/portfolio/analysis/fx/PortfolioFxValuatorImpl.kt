@@ -56,9 +56,9 @@ class PortfolioFxValuatorImpl(
 
     private fun rateFor(from: String, to: String, date: LocalDate?): BigDecimal? {
         if (date == null) {
-            return exchangeRateProvider.latestRate(from, to)
+            return runCatching { exchangeRateProvider.latestRate(from, to) }.getOrNull()
         }
-        return exchangeRateProvider.rateOnDate(from, to, date)
+        return runCatching { exchangeRateProvider.rateOnDate(from, to, date) }.getOrNull()
     }
 
     private fun statusOf(convertedCount: Int, sameCurrencyCount: Int, missingCount: Int): FxConversionStatus {

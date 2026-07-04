@@ -13,7 +13,9 @@ import org.springframework.stereotype.Component
  */
 @Component
 @Order(20)
-class NewsDeduplicationStage : NewsPipelineStage {
+class NewsDeduplicationStage(
+    private val sourceReputation: NewsSourceReputation,
+) : NewsPipelineStage {
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
         val kept = mutableListOf<MarketNews>()
@@ -139,8 +141,8 @@ class NewsDeduplicationStage : NewsPipelineStage {
 
     private fun prefer(left: MarketNews, right: MarketNews): MarketNews {
         val selected = when {
-            sourcePriority(right) > sourcePriority(left) -> right
-            sourcePriority(right) < sourcePriority(left) -> left
+            sourceReputation.priorityOf(right.source) > sourceReputation.priorityOf(left.source) -> right
+            sourceReputation.priorityOf(right.source) < sourceReputation.priorityOf(left.source) -> left
             right.publishedAt.isAfter(left.publishedAt) -> right
             else -> left
         }
@@ -149,22 +151,6 @@ class NewsDeduplicationStage : NewsPipelineStage {
             return selected
         }
         return selected.copy(symbol = fallback.symbol)
-    }
-
-    private fun sourcePriority(item: MarketNews): Int {
-        return when (item.source.substringBefore('/').lowercase()) {
-            "xinhua" -> 100
-            "people" -> 90
-            "eastmoney" -> 80
-            "sina" -> 70
-            "rss" -> 60
-            "finnhub" -> 50
-            "googlenews" -> 40
-            "sec" -> 30
-            "gdelt" -> 20
-            "yahoo" -> 10
-            else -> 0
-        }
     }
 
     private fun jaroWinkler(left: String, right: String): Double {

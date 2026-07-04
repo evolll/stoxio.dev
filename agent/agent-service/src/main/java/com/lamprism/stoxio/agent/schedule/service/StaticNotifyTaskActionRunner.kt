@@ -1,0 +1,32 @@
+package com.lamprism.stoxio.agent.schedule.service
+
+import com.lamprism.stoxio.agent.schedule.TaskActionType
+import com.lamprism.stoxio.agent.schedule.TaskNotification
+import com.lamprism.stoxio.agent.schedule.TaskNotifier
+import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
+import org.springframework.stereotype.Component
+
+/**
+ * Sends the static notification stored on a scheduled task.
+ *
+ * @author RollW
+ */
+@Component
+class StaticNotifyTaskActionRunner(
+    private val notifier: TaskNotifier,
+) : ScheduledTaskActionRunner {
+    override val type: TaskActionType = TaskActionType.STATIC_NOTIFY
+
+    override fun run(task: ScheduledAgentTaskEntity) {
+        val action = task.action
+        notifier.notify(
+            TaskNotification(
+                userId = task.userId,
+                title = action.title.orEmpty().ifEmpty { task.title },
+                body = action.body.orEmpty(),
+                link = action.link,
+                channels = task.delivery.channels,
+            ),
+        )
+    }
+}

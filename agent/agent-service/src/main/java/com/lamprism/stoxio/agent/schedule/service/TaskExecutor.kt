@@ -1,12 +1,7 @@
 package com.lamprism.stoxio.agent.schedule.service
 
-import com.lamprism.stoxio.agent.history.ConversationHistory
-import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskStatus
-import com.lamprism.stoxio.agent.schedule.TaskActionType
-import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
-import com.lamprism.stoxio.agent.schedule.TaskNotification
-import com.lamprism.stoxio.agent.schedule.TaskNotifier
+import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRepository
 import java.time.Instant
@@ -29,12 +24,11 @@ import org.springframework.stereotype.Service
 class TaskExecutor(
     private val repository: ScheduledAgentTaskRepository,
     private val scheduleCalculator: TaskScheduleCalculator,
-    private val conversationHistory: ConversationHistory,
-    private val notifier: TaskNotifier,
-    private val agentRunner: TaskAgentRunner,
+    actionRunners: List<ScheduledTaskActionRunner>,
 ) {
 
     private val logger = LoggerFactory.getLogger(TaskExecutor::class.java)
+    private val actionRunnerByType = actionRunners.associateBy { it.type }
 
     /**
      * Fires [taskId] if it can be claimed. Safe to call from multiple paths concurrently: only the
@@ -56,60 +50,16 @@ class TaskExecutor(
         val ran = runCatching { runAction(task) }
         return settle(taskId, ran.isSuccess).also {
             ran.exceptionOrNull()?.let { error ->
-                logger.warn("Scheduled task {} action failed", taskId, error)
+                logActionFailure(taskId, error)
             }
         }
     }
 
-    /** Dispatches on the action type. Runs OUTSIDE any transaction — this is the slow part. */
+    /** Runs OUTSIDE any transaction — this is the slow part. */
     private fun runAction(task: ScheduledAgentTaskEntity) {
-        when (task.action.type) {
-            TaskActionType.STATIC_NOTIFY -> runStaticNotify(task)
-            TaskActionType.AGENT_RUN -> runAgent(task)
-        }
-    }
-
-    private fun runStaticNotify(task: ScheduledAgentTaskEntity) {
-        val action = task.action
-        notifier.notify(
-            TaskNotification(
-                userId = task.userId,
-                title = action.title.orEmpty().ifEmpty { task.title },
-                body = action.body.orEmpty(),
-                link = action.link,
-                channels = task.delivery.channels,
-            ),
-        )
-    }
-
-    private fun runAgent(task: ScheduledAgentTaskEntity) {
-        val action = task.action
-        val instruction = action.instruction.orEmpty()
-        if (instruction.isBlank()) {
-            logger.warn("AGENT_RUN task {} has no instruction; skipping", task.resourceId)
-            return
-        }
-        // One persistent thread per AGENT_RUN task: created lazily on first run, then reused so each
-        // run appends to the same conversation the user can open and continue.
-        val conversationId = ensureConversation(task)
-        val result = agentRunner.run(task.userId, conversationId, instruction, action.tier ?: AiModelTier.FREE)
-        notifier.notify(
-            TaskNotification(
-                userId = task.userId,
-                title = task.title,
-                body = result.summary,
-                conversationId = conversationId,
-                channels = task.delivery.channels,
-            ),
-        )
-    }
-
-    private fun ensureConversation(task: ScheduledAgentTaskEntity): String {
-        task.conversationId?.let { return it }
-        val conversationId = conversationHistory.startConversation(task.userId, task.title).id
-        // Persist the thread id back on the task so subsequent runs reuse it. Short transaction.
-        repository.settle(task.resourceId) { it.conversationId = conversationId }
-        return conversationId
+        val runner = actionRunnerByType[task.action.type]
+            ?: throw IllegalStateException("No scheduled task action runner registered for ${task.action.type}.")
+        runner.run(task)
     }
 
     /**
@@ -140,6 +90,14 @@ class TaskExecutor(
             }
         }
         return armAt
+    }
+
+    private fun logActionFailure(taskId: String, error: Throwable) {
+        if (error is TaskAgentUnavailableException) {
+            logger.warn("Scheduled task {} cannot run an agent action: {}", taskId, error.message)
+            return
+        }
+        logger.warn("Scheduled task {} action failed", taskId, error)
     }
 
     /**

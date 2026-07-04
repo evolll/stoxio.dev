@@ -9,7 +9,7 @@ import java.time.ZoneId
  * The trading-session region an instrument belongs to. The mainland China exchanges share one
  * published holiday calendar; the US and Hong Kong markets each have their own sessions inferred
  * from a representative index. Instruments that are not exchange-traded sessions (currency, crypto,
- * global futures — all [Region.GLOBAL]) are treated as continuous and never blocked as non-trading
+ * global futures, all [Region.GLOBAL]) are treated as continuous and never blocked as non-trading
  * days.
  *
  * @author RollW

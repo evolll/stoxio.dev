@@ -6,6 +6,7 @@ import com.lamprism.stoxio.agent.history.TextContentBlock
 import com.lamprism.stoxio.agent.snapshot.persistence.DirectiveSnapshotEntity
 import com.lamprism.stoxio.agent.snapshot.persistence.DirectiveSnapshotRepository
 import java.security.MessageDigest
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
@@ -22,6 +23,8 @@ class DirectiveSnapshotCapturerImpl(
     private val conversationUserResolver: ConversationUserResolver,
 ) : DirectiveSnapshotCapturer {
 
+    private val logger = LoggerFactory.getLogger(DirectiveSnapshotCapturerImpl::class.java)
+
     @Transactional
     override fun capture(message: ChatMessage) {
         val userId = conversationUserResolver.resolveUserId(message.conversationId) ?: return
@@ -31,7 +34,18 @@ class DirectiveSnapshotCapturerImpl(
         }.toMap()
         val snapshots = parser.parse(text).mapNotNull { occurrence ->
             val fetcher = fetcherByType[occurrence.cardType] ?: return@mapNotNull null
-            val snapshot = fetcher.fetch(userId, occurrence) ?: return@mapNotNull null
+            val snapshot = runCatching { fetcher.fetch(userId, occurrence) }
+                .onFailure { cause ->
+                    logger.warn(
+                        "Failed to capture directive snapshot for message {} index {} type {}",
+                        message.id,
+                        occurrence.directiveIndex,
+                        occurrence.cardType,
+                        cause,
+                    )
+                }
+                .getOrNull()
+                ?: return@mapNotNull null
             DirectiveSnapshotEntity.create(
                 messageId = message.id,
                 directiveIndex = occurrence.directiveIndex,

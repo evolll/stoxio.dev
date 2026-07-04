@@ -3,11 +3,12 @@ package com.lamprism.stoxio.agent.schedule.service
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ContentBlocks
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunResult
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
+import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
 import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.service.RuntimeModelContextRenderer
 import org.slf4j.LoggerFactory
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service
 @Service
 class HeadlessTaskAgentRunner(
     @param:Qualifier("headlessAdvisors") private val advisors: Map<AiModelTier, InvestmentAdvisor>,
-    private val conversationHistory: ConversationHistory,
+    private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
 ) : TaskAgentRunner {
@@ -44,16 +45,18 @@ class HeadlessTaskAgentRunner(
         instruction: String,
         tier: AiModelTier,
     ): TaskAgentRunResult {
-        val userMessageId = conversationHistory.appendUser(
+        val advisor = advisors[tier]
+            ?: throw TaskAgentUnavailableException("No headless advisor configured for tier $tier.")
+        val userMessageId = conversationWriter.appendUser(
             conversationId = conversationId,
             text = instruction,
             modelContext = runtimeModelContextRenderer.render(),
         ).id
         chatMemoryStore.evict(conversationId)
 
-        val answer = advisors[tier]!!.advise(conversationId, instruction)
+        val answer = advisor.advise(conversationId, instruction)
 
-        conversationHistory.appendAssistant(
+        conversationWriter.appendAssistant(
             conversationId,
             userMessageId,
             ChatMessageContent.assistantBlocks(listOf(ContentBlocks.text(answer))),

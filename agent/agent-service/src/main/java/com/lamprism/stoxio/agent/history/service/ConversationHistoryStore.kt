@@ -8,8 +8,10 @@ import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlocks
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationOrganizer
+import com.lamprism.stoxio.agent.history.ConversationReader
 import com.lamprism.stoxio.agent.history.ConversationSummary
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.history.ToolCallContentBlock
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageEntity
 import com.lamprism.stoxio.agent.history.persistence.ChatMessageRepository
@@ -36,13 +38,13 @@ import tools.jackson.databind.ObjectMapper
  * @author RollW
  */
 @Service
-class ConversationHistoryImpl(
+class ConversationHistoryStore(
     private val conversationRepository: ConversationRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val identifierGenerator: IdentifierGenerator,
     private val compactor: ConversationCompactor,
     private val objectMapper: ObjectMapper,
-) : ConversationHistory {
+) : ConversationReader, ConversationWriter, ConversationOrganizer {
 
     @Transactional
     override fun startConversation(userId: Long, title: String): ConversationSummary {
@@ -145,8 +147,9 @@ class ConversationHistoryImpl(
         conversationId: String,
         blocks: List<ContentBlock>,
         metadata: ChatMessageMetadata?,
-    ): ChatMessage? {
-        val row = activeAssistant(conversationId) ?: return null
+    ): ChatMessage {
+        val row = activeAssistant(conversationId)
+            ?: throw IllegalStateException("No active assistant message was found for this conversation.")
         if (blocks.isNotEmpty()) {
             row.content = ChatMessageContent.assistantBlocks(row.content.blocks + blocks)
         }

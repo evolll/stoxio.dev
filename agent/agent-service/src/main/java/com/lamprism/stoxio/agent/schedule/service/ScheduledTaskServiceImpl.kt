@@ -4,7 +4,6 @@ import com.lamprism.stoxio.agent.schedule.CreateScheduledTaskCommand
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskService
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskStatus
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskView
-import com.lamprism.stoxio.agent.schedule.TaskTriggerType
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRepository
 import com.lamprism.stoxio.common.id.IdentifierGenerator
@@ -37,14 +36,14 @@ class ScheduledTaskServiceImpl(
             enabled = command.enabled
             trigger = command.trigger
             triggerType = command.trigger.type
-            eventKey = eventKeyOf(command)
+            eventKey = scheduleCalculator.eventKey(command.trigger)
             action = command.action
             delivery = command.delivery
             status = ScheduledTaskStatus.PENDING
             // Time triggers get their first fire instant now; EVENT triggers have no timer (null).
             nextFireAt = scheduleCalculator.firstFire(command.trigger, now)
             maxRuns = command.maxRuns
-            expiresAt = resolveExpiry(command, now)
+            expiresAt = command.expiresAt ?: scheduleCalculator.defaultExpiry(command.trigger, now)
         }
         val saved = repository.save(entity)
         // A new time-driven task may be the earliest pending one; re-arm so it is honored at once.
@@ -77,31 +76,6 @@ class ScheduledTaskServiceImpl(
         task.nextFireAt = null
         repository.save(task)
         schedulerService.rearm()
-    }
-
-    /**
-     * EVENT triggers route by their instrumentId; time triggers have no routing key.
-     */
-    private fun eventKeyOf(command: CreateScheduledTaskCommand): String? =
-        if (command.trigger.type == TaskTriggerType.EVENT) {
-            command.trigger.instrumentId
-        } else {
-            null
-        }
-
-    /**
-     * Applies a default bounded horizon to a recurring task created without an explicit expiry, so a
-     * forgotten cron task cannot run forever. ONCE and EVENT tasks keep the caller's value (null = no
-     * expiry); an explicit [CreateScheduledTaskCommand.expiresAt] always wins.
-     */
-    private fun resolveExpiry(command: CreateScheduledTaskCommand, now: Instant): Instant? {
-        command.expiresAt?.let { return it }
-        return when (command.trigger.type) {
-            TaskTriggerType.CRON, TaskTriggerType.INTERVAL ->
-                now.plus(TaskScheduleCalculator.DEFAULT_RECURRING_HORIZON)
-
-            else -> null
-        }
     }
 
     private fun ScheduledAgentTaskEntity.toView(): ScheduledTaskView = ScheduledTaskView(

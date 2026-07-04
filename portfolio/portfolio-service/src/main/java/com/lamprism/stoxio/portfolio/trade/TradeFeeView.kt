@@ -117,7 +117,7 @@ class TradeFeeView private constructor(
             if (from.equals(to, ignoreCase = true)) {
                 return BigDecimal.ONE
             }
-            return exchangeRateProvider.rateOnDate(from, to, date)
+            return runCatching { exchangeRateProvider.rateOnDate(from, to, date) }.getOrNull()
         }
     }
 }

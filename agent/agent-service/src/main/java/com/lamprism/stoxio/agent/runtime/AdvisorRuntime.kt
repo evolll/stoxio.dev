@@ -6,7 +6,7 @@ import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
 import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlocks
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.GenerationCancelledException
@@ -40,7 +40,7 @@ class AdvisorRuntime(
     private val streamingChatModels: Map<AiModelTier, StreamingChatModel>,
     private val toolRegistry: AdvisorToolRegistry,
     pauseHandlers: List<ToolPauseHandler>,
-    private val conversationHistory: ConversationHistory,
+    private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val systemPromptProvider: SystemPromptProvider,
 ) {
@@ -350,7 +350,7 @@ class AdvisorRuntime(
         if (!state.assistantStarted) {
             val parentId = state.parentUserMessageId
                 ?: throw IllegalStateException("Cannot create an assistant message without a parent user message.")
-            conversationHistory.appendAssistant(
+            conversationWriter.appendAssistant(
                 conversationId,
                 parentId,
                 ChatMessageContent.assistantBlocks(blocks),
@@ -359,9 +359,7 @@ class AdvisorRuntime(
             state.assistantStarted = true
             return
         }
-        if (conversationHistory.appendAssistantBlocks(conversationId, blocks, metadata) == null) {
-            throw IllegalStateException("No active assistant message was found for this conversation.")
-        }
+        conversationWriter.appendAssistantBlocks(conversationId, blocks, metadata)
     }
 
     private fun handleCancellation(
@@ -373,7 +371,7 @@ class AdvisorRuntime(
         val parentUserMessageId = state.parentUserMessageId
         if (!state.assistantStarted && parentUserMessageId != null) {
             if (partialBlocks.isNotEmpty()) {
-                conversationHistory.appendAssistant(
+                conversationWriter.appendAssistant(
                     conversationId,
                     parentUserMessageId,
                     ChatMessageContent.assistantBlocks(partialBlocks),
@@ -381,9 +379,9 @@ class AdvisorRuntime(
                     ChatMessageStatus.ABORTED,
                 )
             }
-            conversationHistory.markAborted(listOf(parentUserMessageId))
+            conversationWriter.markAborted(listOf(parentUserMessageId))
         } else if (partialBlocks.isNotEmpty()) {
-            conversationHistory.appendAssistantBlocks(
+            conversationWriter.appendAssistantBlocks(
                 conversationId,
                 partialBlocks,
                 ChatMessageMetadata(incomplete = true),
@@ -402,7 +400,7 @@ class AdvisorRuntime(
     ) {
         if (partialBlocks.isNotEmpty()) {
             if (!state.assistantStarted && state.parentUserMessageId != null) {
-                conversationHistory.appendAssistant(
+                conversationWriter.appendAssistant(
                     conversationId,
                     state.parentUserMessageId,
                     ChatMessageContent.assistantBlocks(partialBlocks),
@@ -410,7 +408,7 @@ class AdvisorRuntime(
                 )
                 state.assistantStarted = true
             } else if (state.assistantStarted) {
-                conversationHistory.appendAssistantBlocks(
+                conversationWriter.appendAssistantBlocks(
                     conversationId,
                     partialBlocks,
                     ChatMessageMetadata(incomplete = true),

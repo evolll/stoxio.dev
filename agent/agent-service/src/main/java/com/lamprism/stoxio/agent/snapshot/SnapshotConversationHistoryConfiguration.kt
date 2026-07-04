@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.agent.snapshot
 
-import com.lamprism.stoxio.agent.history.ConversationHistory
+import com.lamprism.stoxio.agent.history.ConversationWriter
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
 
 /**
- * Wires snapshot capture as the primary conversation history facade.
+ * Wires snapshot capture as the primary conversation writer.
  *
  * @author RollW
  */
@@ -16,8 +16,8 @@ class SnapshotConversationHistoryConfiguration {
 
     @Bean
     @Primary
-    fun snapshotAwareConversationHistory(
-        @Qualifier("conversationHistoryImpl") conversationHistory: ConversationHistory,
+    fun snapshotAwareConversationWriter(
+        @Qualifier("conversationHistoryStore") conversationWriter: ConversationWriter,
         snapshotCapturer: DirectiveSnapshotCapturer,
-    ): ConversationHistory = SnapshotAwareConversationHistory(conversationHistory, snapshotCapturer)
+    ): ConversationWriter = SnapshotAwareConversationWriter(conversationWriter, snapshotCapturer)
 }

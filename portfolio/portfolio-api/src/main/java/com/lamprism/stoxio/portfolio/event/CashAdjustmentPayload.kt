@@ -10,4 +10,8 @@ import com.lamprism.stoxio.common.Money
 data class CashAdjustmentPayload(
     override val type: PortfolioEventType = PortfolioEventType.CASH_ADJUSTMENT,
     val cash: Money,
-) : PortfolioEventPayload
+) : PortfolioEventPayload {
+    override fun isValid(): Boolean = !cash.isZero()
+
+    override fun cashAdjustments(): List<Money> = listOf(cash)
+}

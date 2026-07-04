@@ -12,4 +12,16 @@ data class CorrectionPayload(
     override val type: PortfolioEventType = PortfolioEventType.CORRECTION,
     val cash: Money? = null,
     val quantityDelta: BigDecimal? = null,
-) : PortfolioEventPayload
+) : PortfolioEventPayload {
+    override fun isValid(): Boolean {
+        return cashAdjustments().any { !it.isZero() } || quantityChange().compareTo(BigDecimal.ZERO) != 0
+    }
+
+    override fun cashAdjustments(): List<Money> {
+        return cash?.let { listOf(it) } ?: emptyList()
+    }
+
+    override fun quantityChange(): BigDecimal {
+        return quantityDelta ?: BigDecimal.ZERO
+    }
+}

@@ -139,8 +139,8 @@ class TradeConstraintsValidator(
         if (amount.currency.equals(currency, ignoreCase = true)) {
             return Money.of(amount.amount.abs(), currency)
         }
-        val rate = exchangeRateProvider.rateOnDate(amount.currency, currency, tradeDate)
-            ?: throw StoxioException(PortfolioErrorCode.ERROR_FX_RATE_UNAVAILABLE)
+        val rate = runCatching { exchangeRateProvider.rateOnDate(amount.currency, currency, tradeDate) }
+            .getOrElse { throw StoxioException(PortfolioErrorCode.ERROR_FX_RATE_UNAVAILABLE) }
         return Money.of(amount.amount.abs().multiply(rate), currency)
     }
 

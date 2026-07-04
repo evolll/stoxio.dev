@@ -7,17 +7,13 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
-import com.lamprism.stoxio.portfolio.event.CashAdjustmentPayload
-import com.lamprism.stoxio.portfolio.event.CorrectionPayload
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
-import com.lamprism.stoxio.portfolio.event.PortfolioEventPayload
-import com.lamprism.stoxio.portfolio.event.QuantityAdjustmentPayload
-import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
-import com.lamprism.stoxio.portfolio.holding.persistence.HoldingRepository
+import com.lamprism.stoxio.portfolio.event.PortfolioEventLog
+import com.lamprism.stoxio.portfolio.holding.ActiveHoldingQuery
+import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradeSide
-import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
@@ -34,9 +30,9 @@ import org.springframework.stereotype.Service
 @Service
 class DailyPnlRefresherImpl(
     private val dailyPnlSeriesStore: DailyPnlSeriesStore,
-    private val tradeRepository: TradeRepository,
-    private val portfolioEventRepository: PortfolioEventRepository,
-    private val holdingRepository: HoldingRepository,
+    private val settledTradeQuery: SettledTradeQuery,
+    private val portfolioEventLog: PortfolioEventLog,
+    private val activeHoldingQuery: ActiveHoldingQuery,
     private val marketQuery: MarketQuery,
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
@@ -47,7 +43,7 @@ class DailyPnlRefresherImpl(
 
     @Async
     override fun refresh(userId: Long) {
-        val trades = tradeRepository.findSettledByUserId(userId).map { it.toTrade() }
+        val trades = settledTradeQuery.byUser(userId)
         val instrumentIds = affectedInstrumentIds(userId, trades)
         if (instrumentIds.isEmpty()) {
             return
@@ -59,7 +55,7 @@ class DailyPnlRefresherImpl(
     }
 
     private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, trades: List<Trade>) {
-        val portfolioEvents = portfolioEventRepository.findByUser(userId, instrumentId).map { it.toPortfolioEvent() }
+        val portfolioEvents = portfolioEventLog.byUser(userId, instrumentId)
         val firstDate = firstDateOf(instrumentId, trades, portfolioEvents) ?: return
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         if (firstDate.isAfter(today)) {
@@ -76,10 +72,8 @@ class DailyPnlRefresherImpl(
     private fun affectedInstrumentIds(userId: Long, trades: List<Trade>): Set<InstrumentId> {
         val ids = LinkedHashSet<InstrumentId>()
         trades.mapTo(ids) { it.instrumentId }
-        holdingRepository.findByUser(userId)
-            .mapTo(ids) { InstrumentId.parse(it.instrumentId) }
-        portfolioEventRepository.findByUser(userId, null)
-            .mapTo(ids) { InstrumentId.parse(it.instrumentId) }
+        activeHoldingQuery.byUser(userId).mapTo(ids) { it.instrumentId }
+        portfolioEventLog.byUser(userId).mapTo(ids) { it.instrumentId }
         return ids
     }
 
@@ -124,24 +118,13 @@ class DailyPnlRefresherImpl(
     }
 
     private fun applyPortfolioEvent(event: PortfolioEvent, inputs: DailyPnlInputs) {
-        val payload = event.payload
-        if (payload is CashAdjustmentPayload) {
-            inputs.addCash(event.eventDate, payload.cash)
-            return
+        for (cash in event.payload.cashAdjustments()) {
+            inputs.addCash(event.eventDate, cash)
         }
-        if (payload is QuantityAdjustmentPayload) {
-            inputs.addEventQuantity(event.eventDate, payload.quantityDelta)
-            return
+        val quantityDelta = event.payload.quantityChange()
+        if (quantityDelta.signum() != 0) {
+            inputs.addEventQuantity(event.eventDate, quantityDelta)
         }
-        applyCorrection(event, payload, inputs)
-    }
-
-    private fun applyCorrection(event: PortfolioEvent, payload: PortfolioEventPayload, inputs: DailyPnlInputs) {
-        if (payload !is CorrectionPayload) {
-            return
-        }
-        payload.cash?.let { inputs.addCash(event.eventDate, it) }
-        payload.quantityDelta?.let { inputs.addEventQuantity(event.eventDate, it) }
     }
 
     private fun projectRows(
@@ -260,8 +243,7 @@ class DailyPnlRefresherImpl(
         if (cash.currency.equals(targetCurrency, ignoreCase = true)) {
             return cash.amount
         }
-        val rate = exchangeRateProvider.rateOnDate(cash.currency, targetCurrency, date) ?: return BigDecimal.ZERO
-        return cash.amount.multiply(rate)
+        return cash.amount.multiply(exchangeRateProvider.rateOnDate(cash.currency, targetCurrency, date))
     }
 
     private fun previousClose(

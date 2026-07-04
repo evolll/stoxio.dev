@@ -3,17 +3,14 @@ package com.lamprism.stoxio.portfolio.holding
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
-import com.lamprism.stoxio.portfolio.event.CorrectionPayload
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
-import com.lamprism.stoxio.portfolio.event.PortfolioEventPayload
-import com.lamprism.stoxio.portfolio.event.QuantityAdjustmentPayload
-import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
+import com.lamprism.stoxio.portfolio.event.PortfolioEventLog
 import com.lamprism.stoxio.portfolio.holding.persistence.HoldingEntity
 import com.lamprism.stoxio.portfolio.holding.persistence.HoldingRepository
+import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradeSide
-import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -27,16 +24,16 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Service
 class HoldingSnapshotRefresherImpl(
-    private val tradeRepository: TradeRepository,
-    private val portfolioEventRepository: PortfolioEventRepository,
+    private val settledTradeQuery: SettledTradeQuery,
+    private val portfolioEventLog: PortfolioEventLog,
     private val holdingRepository: HoldingRepository,
     private val tradeDateResolver: TradeDateResolver,
 ) : HoldingSnapshotRefresher {
 
     @Transactional
     override fun refresh(userId: Long, instrumentId: InstrumentId) {
-        val trades = tradeRepository.findSettledByUserAndInstrument(userId, instrumentId).map { it.toTrade() }
-        val events = portfolioEventRepository.findByUser(userId, instrumentId).map { it.toPortfolioEvent() }
+        val trades = settledTradeQuery.byUserAndInstrument(userId, instrumentId)
+        val events = portfolioEventLog.byUser(userId, instrumentId)
         val snapshot = replay(instrumentId, trades, events)
         saveSnapshot(userId, instrumentId, snapshot)
     }
@@ -64,7 +61,7 @@ class HoldingSnapshotRefresherImpl(
             return
         }
         val event = action.event ?: return
-        applyPortfolioEvent(snapshot, event.payload)
+        applyPortfolioEvent(snapshot, event)
     }
 
     private fun applyTrade(snapshot: Snapshot, trade: Trade) {
@@ -94,8 +91,11 @@ class HoldingSnapshotRefresherImpl(
         return Money.of(quantity.multiply(price.amount), price.currency)
     }
 
-    private fun applyPortfolioEvent(snapshot: Snapshot, payload: PortfolioEventPayload) {
-        val quantityDelta = quantityDeltaOf(payload) ?: return
+    private fun applyPortfolioEvent(snapshot: Snapshot, event: PortfolioEvent) {
+        val quantityDelta = event.payload.quantityChange()
+        if (quantityDelta.signum() == 0) {
+            return
+        }
         val currentCost = snapshot.quantity.multiply(snapshot.costPrice)
         snapshot.quantity = snapshot.quantity.add(quantityDelta)
         if (snapshot.quantity.signum() <= 0) {
@@ -106,16 +106,6 @@ class HoldingSnapshotRefresherImpl(
         if (currentCost.signum() != 0) {
             snapshot.costPrice = currentCost.divide(snapshot.quantity, COST_PRICE_SCALE, RoundingMode.HALF_UP)
         }
-    }
-
-    private fun quantityDeltaOf(payload: PortfolioEventPayload): BigDecimal? {
-        if (payload is QuantityAdjustmentPayload) {
-            return payload.quantityDelta
-        }
-        if (payload is CorrectionPayload) {
-            return payload.quantityDelta
-        }
-        return null
     }
 
     private fun saveSnapshot(userId: Long, instrumentId: InstrumentId, snapshot: Snapshot) {
