@@ -87,12 +87,11 @@ class QuoteEntity : DataEntity<Long> {
     }
 
     /**
-     * Converts this row to its domain model. The domain instrumentId is the bare market code
-     * recovered from the canonical [code]. The display name is not stored on a quote; callers resolve
-     * it from the instrument record when they need one.
+     * Converts this row to its domain model. The display name is not stored on a quote; callers
+     * resolve it from the instrument record when they need one.
      */
     fun toQuote(): Quote = Quote(
-        instrumentId = code.code,
+        instrumentId = code.canonical,
         last = Money.of(last, currency ?: DEFAULT_CURRENCY),
         changePercent = changePercent,
         timestamp = ts,

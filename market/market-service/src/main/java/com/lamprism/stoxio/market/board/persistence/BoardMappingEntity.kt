@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.board.persistence
 
 import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.market.persistence.StringMapAttributeConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity
@@ -48,8 +47,8 @@ class BoardMappingEntity : DataEntity<Long> {
     var code: String = ""
 
     @Column(name = "payload", nullable = false, columnDefinition = "text")
-    @Convert(converter = StringMapAttributeConverter::class)
-    var payload: Map<String, String> = emptyMap()
+    @Convert(converter = BoardMappingPayloadAttributeConverter::class)
+    var payload: BoardMappingPayload = BoardMappingPayload.EMPTY
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH

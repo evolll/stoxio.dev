@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.board.collect.sina
 
 import com.lamprism.stoxio.market.board.BoardType
+import com.lamprism.stoxio.market.board.collect.BoardMembershipScope
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -54,7 +55,7 @@ class SinaBoardParser(
         val name = node.path(0).asString("").trim()
         val code = node.path(2).asString("").trim()
         val type = boardTypeOf(code)
-        if (name.isNotEmpty() && code.isNotEmpty() && type != null) {
+        if (name.isNotEmpty() && code.isNotEmpty() && type != null && BoardMembershipScope.accepts(name, type)) {
             result.putIfAbsent(code, SinaBoardNode(name = name, code = code, type = type))
         }
         node.forEach { child ->
@@ -72,9 +73,6 @@ class SinaBoardParser(
         }
         if (isIndustryNode(code)) {
             return BoardType.INDUSTRY
-        }
-        if (code.startsWith("diyu_")) {
-            return BoardType.GENERAL
         }
         return null
     }

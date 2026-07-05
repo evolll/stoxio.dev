@@ -31,6 +31,11 @@ import java.util.List;
 @SpringBootApplication(scanBasePackages = "com.lamprism.stoxio")
 public class StoxioApplication {
 
+    static {
+        System.setProperty("com.sun.security.enableAIAcaIssuers", "true");
+        System.setProperty("com.sun.security.allowedAIALocations", "https://*.com/,https://*.net/");
+    }
+
     private static final List<CommandRunner> COMMAND_RUNNERS = List.of(
             new StartApplicationCommandRunner(),
             new ResourcesExportCommandRunner()

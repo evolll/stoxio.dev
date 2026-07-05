@@ -2,10 +2,12 @@ package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.server.service.SystemOperationsFacade
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.CollectionStatusView
+import com.lamprism.stoxio.server.web.controller.market.model.BoardView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PutMapping
 class AdminCollectionController(
     private val systemOperations: SystemOperationsFacade,
     private val instrumentWatchlist: InstrumentWatchlist,
+    private val boardQuery: BoardQuery,
 ) {
 
     /**
@@ -63,6 +66,15 @@ class AdminCollectionController(
         val id = InstrumentId.parse(instrumentId)
         instrumentWatchlist.markWatched(id, id.code)
         return HttpResponse.success(null)
+    }
+
+    /**
+     * Refreshes board memberships for one instrument from all configured board sources.
+     */
+    @PutMapping("/collection/instruments/{instrumentId}/boards")
+    fun refreshInstrumentBoards(@PathVariable instrumentId: String): HttpResponse<List<BoardView>> {
+        val id = InstrumentId.parse(instrumentId)
+        return HttpResponse.success(boardQuery.refreshBoards(id).map { BoardView.from(it) })
     }
 
     /**

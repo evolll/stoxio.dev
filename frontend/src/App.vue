@@ -177,7 +177,7 @@ async function submitAsk() {
 }
 
 function submitAskFromKeyboard(event: KeyboardEvent) {
-  if (event.isComposing || askComposing.value || event.keyCode === 229 || recentlyEndedAskComposition()) {
+  if (event.isComposing || askComposing.value || event.key === 'Process' || recentlyEndedAskComposition()) {
     return
   }
   event.preventDefault()
@@ -426,7 +426,7 @@ function handleKeydown(e: KeyboardEvent) {
             ref="askInputEl"
             v-model="askInput"
             rows="1"
-            class="max-h-[140px] flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+            class="max-h-35 flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
             :placeholder="t('common.askPlaceholder')"
             :disabled="chat.sending"
             @focus="inputFocused = true"

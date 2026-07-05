@@ -73,11 +73,10 @@ internal class MarketHttpRequestFactory(
             val startedAt = System.nanoTime()
             channel.beginRequest()
             attributes[CHANNEL_ATTRIBUTE] = channel
-            val requestFactory = if (redirectsDisabled()) {
-                channel.noRedirectRequestFactory
-            } else {
-                channel.requestFactory
-            }
+            val requestFactory = channel.requestFactory(
+                redirectsEnabled = !redirectsDisabled(),
+                insecureTls = registry.isInsecureTlsHost(uri.host),
+            )
             val request = requestFactory.createRequest(uri, method)
             request.headers.putAll(headers)
             request.body.write(bytes)

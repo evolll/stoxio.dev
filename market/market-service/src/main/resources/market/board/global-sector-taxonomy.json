@@ -18,6 +18,7 @@
           },
           "sicRanges": ["1200-1299"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801950" },
             { "provider": "sina-board-name", "code": "煤炭行业" }
           ]
         },
@@ -30,6 +31,7 @@
           },
           "sicRanges": ["1300-1399", "2900-2999"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801960" },
             { "provider": "sina-board-name", "code": "石油行业" },
             { "provider": "sina-board-name", "code": "采掘行业" }
           ]
@@ -65,6 +67,7 @@
           },
           "sicRanges": ["1000-1099", "3300-3399"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801050" },
             { "provider": "sina-board-name", "code": "有色金属" },
             { "provider": "sina-board-name", "code": "贵金属" },
             { "provider": "sina-board-name", "code": "小金属" }
@@ -79,6 +82,7 @@
           },
           "sicRanges": ["3310-3329"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801040" },
             { "provider": "sina-board-name", "code": "钢铁行业" }
           ]
         },
@@ -91,6 +95,7 @@
           },
           "sicRanges": ["2800-2829", "2840-2899"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801030" },
             { "provider": "sina-board-name", "code": "化学原料" },
             { "provider": "sina-board-name", "code": "化学制品" },
             { "provider": "sina-board-name", "code": "塑料制品" },
@@ -110,6 +115,7 @@
           },
           "sicRanges": ["3200-3299"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801710" },
             { "provider": "sina-board-name", "code": "玻璃玻纤" },
             { "provider": "sina-board-name", "code": "水泥建材" },
             { "provider": "sina-board-name", "code": "装修建材" }
@@ -148,6 +154,7 @@
           },
           "sicRanges": ["3400-3569", "3580-3599", "3700-3799", "3900-3999"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801890" },
             { "provider": "sina-board-name", "code": "机械行业" },
             { "provider": "sina-board-name", "code": "工程机械" },
             { "provider": "sina-board-name", "code": "专用设备" },
@@ -165,6 +172,7 @@
           },
           "sicRanges": ["3600-3669", "3690-3699"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801730" },
             { "provider": "sina-board-name", "code": "电机" },
             { "provider": "sina-board-name", "code": "电网设备" },
             { "provider": "sina-board-name", "code": "电源设备" }
@@ -179,6 +187,7 @@
           },
           "sicRanges": ["3720-3769"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801740" },
             { "provider": "sina-board-name", "code": "航天航空" },
             { "provider": "sina-board-name", "code": "军工" }
           ]
@@ -192,6 +201,7 @@
           },
           "sicRanges": ["4000-4799"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801170" },
             { "provider": "sina-board-name", "code": "铁路公路" },
             { "provider": "sina-board-name", "code": "物流行业" },
             { "provider": "sina-board-name", "code": "航运港口" },
@@ -207,6 +217,7 @@
           },
           "sicRanges": ["1500-1799"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801720" },
             { "provider": "sina-board-name", "code": "工程建设" }
           ]
         },
@@ -219,6 +230,7 @@
           },
           "sicRanges": ["4950-4959"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801970" },
             { "provider": "sina-board-name", "code": "环保行业" }
           ]
         },
@@ -254,6 +266,7 @@
           },
           "sicRanges": ["3710-3719", "5500-5599"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801880" },
             { "provider": "sina-board-name", "code": "汽车整车" },
             { "provider": "sina-board-name", "code": "汽车服务" },
             { "provider": "sina-board-name", "code": "汽车零部件" }
@@ -268,6 +281,7 @@
           },
           "sicRanges": ["3630-3639"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801110" },
             { "provider": "sina-board-name", "code": "家电行业" }
           ]
         },
@@ -303,6 +317,7 @@
           },
           "sicRanges": ["5600-5999"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801200" },
             { "provider": "sina-board-name", "code": "商业百货" },
             { "provider": "sina-board-name", "code": "贸易行业" }
           ]
@@ -316,6 +331,7 @@
           },
           "sicRanges": ["2200-2399"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801130" },
             { "provider": "sina-board-name", "code": "纺织服装" }
           ]
         },
@@ -363,6 +379,7 @@
           },
           "sicRanges": ["2000-2099", "5400-5499"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801120" },
             { "provider": "sina-board-name", "code": "食品饮料" },
             { "provider": "sina-board-name", "code": "食品加工" },
             { "provider": "sina-board-name", "code": "饮料乳品" }
@@ -389,6 +406,7 @@
           },
           "sicRanges": ["0100-0999"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801010" },
             { "provider": "sina-board-name", "code": "农牧饲渔" }
           ]
         },
@@ -400,6 +418,7 @@
             "en": "Personal Care"
           },
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801980" },
             { "provider": "sina-board-name", "code": "美容护理" },
             { "provider": "sina-board-name", "code": "家用轻工" }
           ]
@@ -414,6 +433,9 @@
         "en": "Health Care"
       },
       "sicRanges": ["2830-2839", "3840-3859", "8000-8099"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801150" }
+      ],
       "children": [
         {
           "code": "health-care.pharmaceuticals",
@@ -463,6 +485,9 @@
         "en": "Financials"
       },
       "sicRanges": ["6000-6499", "6700-6799"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801790" }
+      ],
       "children": [
         {
           "code": "financials.banks",
@@ -473,6 +498,7 @@
           },
           "sicRanges": ["6000-6099"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801780" },
             { "provider": "sina-board-name", "code": "银行" }
           ]
         },
@@ -522,6 +548,9 @@
         "en": "Information Technology"
       },
       "sicRanges": ["3570-3579", "3670-3679", "7370-7379"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801750" }
+      ],
       "children": [
         {
           "code": "information-technology.software-services",
@@ -569,6 +598,7 @@
           },
           "sicRanges": ["3675-3679"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801080" },
             { "provider": "sina-board-name", "code": "电子元件" },
             { "provider": "sina-board-name", "code": "电子化学品" },
             { "provider": "sina-board-name", "code": "光学光电子" }
@@ -596,6 +626,9 @@
         "en": "Communication Services"
       },
       "sicRanges": ["2700-2799", "4800-4899", "7310-7319"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801770" }
+      ],
       "children": [
         {
           "code": "communication-services.telecom",
@@ -619,6 +652,7 @@
           },
           "sicRanges": ["2700-2799", "7310-7319"],
           "aliases": [
+            { "provider": "sws-2021-level1", "code": "801760" },
             { "provider": "sina-board-name", "code": "文化传媒" },
             { "provider": "sina-board-name", "code": "游戏" },
             { "provider": "sina-board-name", "code": "出版" }
@@ -634,6 +668,9 @@
         "en": "Utilities"
       },
       "sicRanges": ["4900-4999"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801160" }
+      ],
       "children": [
         {
           "code": "utilities.power",
@@ -682,6 +719,9 @@
         "en": "Real Estate"
       },
       "sicRanges": ["6500-6599"],
+      "aliases": [
+        { "provider": "sws-2021-level1", "code": "801180" }
+      ],
       "children": [
         {
           "code": "real-estate.development",

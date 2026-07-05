@@ -13,7 +13,6 @@ import type {
     PortfolioSummary,
     Position,
     Quote,
-    TradingDay,
     WatchlistItem
 } from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -51,7 +50,6 @@ const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
 const loading = shallowRef(true)
 const secondaryLoading = shallowRef(false)
 const error = shallowRef('')
-const tradingDay = ref<TradingDay | null>(null)
 const boardRanking = ref<BoardRankingItem[]>([])
 const indexQuotes = ref<IndexQuote[]>([])
 let loadToken = 0
@@ -60,6 +58,11 @@ let primaryPending = 0
 
 const hasPortfolioContent = computed(() =>
   summary.value !== null || positions.value.length > 0 || watchlistItems.value.length > 0,
+)
+const portfolioTrendCandles = computed(() =>
+  Array.from(positionCandles.value.values())
+    .flat()
+    .sort((a, b) => a.date.localeCompare(b.date)),
 )
 
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
@@ -132,10 +135,9 @@ async function loadWatchlist(token: number) {
 async function loadSupplemental(token: number) {
   secondaryLoading.value = true
   try {
-    const [n, macro, td, ranking, ixQuotes] = await Promise.all([
+    const [n, macro, ranking, ixQuotes] = await Promise.all([
       newsApi.byCategory('general', 0, 8).then((page) => page.content).catch(() => []),
       macroApi.latest('CN').catch(() => []),
-      marketApi.tradingDay('CN').catch(() => null),
       marketApi.boardRanking(10, 'up').catch(() => []),
       loadIndexQuotes(),
     ])
@@ -144,7 +146,6 @@ async function loadSupplemental(token: number) {
     }
     news.value = n ?? []
     macroPoints.value = macro ?? []
-    tradingDay.value = td
     boardRanking.value = ranking ?? []
     indexQuotes.value = ixQuotes
   } finally {
@@ -251,14 +252,6 @@ onMounted(load)
       </div>
 
       <template v-if="!loading || hasPortfolioContent">
-        <!-- Non-trading-day banner: figures reflect the last session, not live prices. -->
-        <div
-          v-if="tradingDay && !tradingDay.isTradingDay"
-          class="mb-4 rounded-lg border border-border/60 bg-muted/40 px-4 py-2 text-center text-sm text-muted-foreground"
-        >
-          {{ t('portfolio.nonTradingDay', { date: tradingDay.lastTradingDay }) }}
-        </div>
-
         <!-- ═══ Centered hero ═══ -->
         <div class="mb-8 text-center">
           <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">
@@ -304,13 +297,12 @@ onMounted(load)
         </div>
 
         <!-- Chart -->
-        <div v-if="positionCandles.size > 0" class="mb-8">
+        <div class="mb-8">
           <PriceChart
-            :candles="[...positionCandles.values()].flat().sort((a, b) => a.date.localeCompare(b.date))"
+            :candles="portfolioTrendCandles"
             :height="320"
           />
         </div>
-        <div v-else-if="secondaryLoading" class="mb-8 skeleton h-[320px] rounded-xl" />
 
         <!-- P/L Calendar -->
         <div v-if="positions.length" class="mb-8">

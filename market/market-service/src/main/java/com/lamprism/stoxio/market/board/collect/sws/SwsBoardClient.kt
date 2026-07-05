@@ -1,0 +1,43 @@
+package com.lamprism.stoxio.market.board.collect.sws
+
+import com.lamprism.stoxio.market.config.RateLimiter
+import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
+
+/**
+ * Client for SWS Research index component endpoints.
+ *
+ * @author RollW
+ */
+@Service
+class SwsBoardClient(
+    private val restClient: RestClient,
+) {
+
+    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    fun getComponents(indexCode: String): String =
+        rateLimiter.throttled {
+            restClient.get()
+                .uri(COMPONENT_URL) { builder ->
+                    builder
+                        .queryParam("swindexcode", indexCode)
+                        .queryParam("page", 1)
+                        .queryParam("page_size", PAGE_SIZE)
+                        .build()
+                }
+                .header("Referer", "$DETAIL_REFERER_PREFIX$indexCode")
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
+
+    companion object {
+        private const val COMPONENT_URL =
+            "https://www.swsresearch.com/institute-sw/api/index_publish/details/component_stocks/"
+        private const val DETAIL_REFERER_PREFIX =
+            "https://www.swsresearch.com/institute_sw/allIndex/releasedIndex/releasedetail?code="
+        private const val PAGE_SIZE = 10_000
+        private const val MIN_REQUEST_INTERVAL_MS = 400L
+        private const val REQUEST_JITTER_MS = 200L
+    }
+}

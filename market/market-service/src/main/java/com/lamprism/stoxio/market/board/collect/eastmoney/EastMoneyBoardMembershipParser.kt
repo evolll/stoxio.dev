@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.board.collect.eastmoney
 
+import com.lamprism.stoxio.market.board.collect.BoardMembershipScope
 import com.lamprism.stoxio.market.board.collect.RawBoardMembership
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -33,7 +34,9 @@ class EastMoneyBoardMembershipParser(
     private fun parseBoard(node: JsonNode): RawBoardMembership? {
         val name = node.path("BOARD_NAME").asString("").trim().ifEmpty { return null }
         val boardCode = node.path("BOARD_CODE").asString("").trim().ifEmpty { return null }
-        return RawBoardMembership(name = name, code = toEastMoneyBoardCode(boardCode))
+        return BoardMembershipScope.normalize(
+            RawBoardMembership(name = name, code = toEastMoneyBoardCode(boardCode)),
+        )
     }
 
     /**

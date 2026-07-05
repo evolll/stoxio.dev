@@ -3,11 +3,14 @@ package com.lamprism.stoxio.market.board.query
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardDailyPoint
 import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.board.BoardRankingItem
 import com.lamprism.stoxio.market.board.RankingDirection
+import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalog
+import com.lamprism.stoxio.market.board.collect.BoardMembershipScope
 import com.lamprism.stoxio.market.board.collect.BoardMembershipCollector
 import com.lamprism.stoxio.market.board.collect.RawBoardMembership
 import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
@@ -75,8 +78,11 @@ class BoardQueryImpl(
         } else {
             refresh(id)
         }
-        return boards.map { board -> board.toBoard() }
+        return inScopeBoards(boards).map { board -> board.toBoard() }
     }
+
+    override fun refreshBoards(id: InstrumentId): List<Board> =
+        inScopeBoards(refresh(id)).map { board -> board.toBoard() }
 
     /**
      * Boards a fund/ETF "covers", inferred from its disclosed constituents since the upstream board
@@ -192,10 +198,17 @@ class BoardQueryImpl(
      * would pin a JDBC connection for the whole network round-trip and exhaust the pool. Each persist
      * commits on its own (Spring Data default) and natural-key checks keep repeated runs idempotent.
      */
-    fun refresh(id: InstrumentId): List<BoardEntity> {
+    private fun refresh(id: InstrumentId): List<BoardEntity> {
+        val allowedProviders = allowedMembershipProviders(id)
+        if (allowedProviders.isEmpty()) {
+            return emptyList()
+        }
         val refreshed = LinkedHashMap<String, BoardEntity>()
         val seenMemberships = LinkedHashSet<MembershipKey>()
         for (collector in membershipCollectors) {
+            if (!allowedProviders.contains(collector.provider)) {
+                continue
+            }
             val raw = runCatching { collector.collect(id) }
                 .getOrElse { cause ->
                     log.warn("Failed to refresh boards for {} from {}", id.canonical, collector.provider, cause)
@@ -205,16 +218,20 @@ class BoardQueryImpl(
                 continue
             }
             for (membership in raw) {
-                val key = MembershipKey(collector.provider, membership.code)
+                val scoped = BoardMembershipScope.normalize(membership) ?: continue
+                val key = MembershipKey(collector.provider, scoped.code)
                 if (!seenMemberships.add(key)) {
                     continue
                 }
-                val board = recordMembership(id, collector.provider, membership)
+                val board = recordMembership(id, collector.provider, scoped)
                 refreshed.putIfAbsent(board.resourceId, board)
             }
         }
         return refreshed.values.toList()
     }
+
+    private fun inScopeBoards(boards: List<BoardEntity>): List<BoardEntity> =
+        boards.filter { board -> BoardMembershipScope.accepts(board.displayName, board.type) }
 
     private fun recordMembership(
         instrumentId: InstrumentId,
@@ -240,11 +257,29 @@ class BoardQueryImpl(
     }
 
     private fun boardIdsContaining(id: InstrumentId): Set<String> {
+        val allowedProviders = allowedMembershipProviders(id)
+        if (allowedProviders.isEmpty()) {
+            return emptySet()
+        }
         return compositionArchive.compositionsContaining(
             constituentId = id,
             ownerType = CompositionOwnerType.BOARD,
             type = CompositionType.BOARD_MEMBER,
-        ).map { composition -> composition.ownerId }.toSet()
+        )
+            .filter { composition -> allowedProviders.contains(composition.provider) }
+            .map { composition -> composition.ownerId }
+            .toSet()
+    }
+
+    private fun allowedMembershipProviders(id: InstrumentId): Set<String> {
+        if (id.type != InstrumentType.STOCK) {
+            return emptySet()
+        }
+        return when (id.region) {
+            Region.CN -> CN_MEMBERSHIP_PROVIDERS
+            Region.US -> US_MEMBERSHIP_PROVIDERS
+            else -> emptySet()
+        }
     }
 
     private data class MembershipKey(
@@ -256,5 +291,7 @@ class BoardQueryImpl(
         private const val FUND_BOARD_LIMIT = 8
         private val BOARD_MEMBERSHIP_DATE: LocalDate = LocalDate.EPOCH
         private val BOARD_MEMBERSHIP_METADATA = CompositionMetadata(collectionMode = CompositionCollectionMode.INCREMENTAL)
+        private val CN_MEMBERSHIP_PROVIDERS = setOf(BoardClassificationCatalog.SWS_PROVIDER)
+        private val US_MEMBERSHIP_PROVIDERS = setOf(BoardClassificationCatalog.SEC_PROVIDER)
     }
 }

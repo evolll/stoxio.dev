@@ -137,6 +137,7 @@ export default {
   instrument: {
     back: 'Back',
     loadFailed: 'Failed to load instrument',
+    nonTradingDay: 'Markets are closed today; showing data from the last trading day, {date}.',
     askAi: 'Ask the AI advisor about this',
     analyzePrompt: 'Analyze {name} for me',
     costBasis: 'Cost basis',
@@ -149,7 +150,7 @@ export default {
     price: 'Price (last {count})',
     recentNews: 'Recent news',
     yourPosition: 'Your Position',
-    noPosition: "You don't hold this stock.",
+    noPosition: "You don't hold this instrument.",
     addHoldings: 'Add to holdings',
     statistics: 'Statistics',
     open: 'Open',
@@ -305,6 +306,8 @@ export default {
       colPrice: 'Price',
       colChange: 'Change',
       colWeight: 'Weight',
+      colShares: 'Shares',
+      colMarketValue: 'Market value',
     },
   },
   board: {
@@ -324,7 +327,6 @@ export default {
     calendar: 'P/L Calendar',
     calendarEmpty: 'No data for this period',
     calendarQuote: 'Quote',
-    nonTradingDay: 'Markets are closed today; showing data from the last trading day, {date}.',
     period: {
       day: 'Day',
       week: 'Week',

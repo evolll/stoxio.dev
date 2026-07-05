@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.board.classification
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
+import com.lamprism.stoxio.market.board.persistence.BoardMappingPayload
 import com.lamprism.stoxio.market.board.persistence.BoardMappingRepository
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -31,6 +32,7 @@ class BoardClassificationSeeder(
             val board = ensureBoard(definition)
             seededBoards[definition.code] = board
             ensureMapping(board.resourceId, BoardClassificationCatalog.CANONICAL_PROVIDER, definition.code)
+            ensureMapping(board.resourceId, BoardClassificationCatalog.SWS_PROVIDER, definition.code)
             ensureMapping(board.resourceId, BoardClassificationCatalog.SINA_PROVIDER, definition.code)
             ensureMapping(board.resourceId, BoardClassificationCatalog.SEC_PROVIDER, definition.code)
             for (alias in definition.aliases) {
@@ -72,6 +74,6 @@ class BoardClassificationSeeder(
     }
 
     companion object {
-        private val SEED_PAYLOAD = mapOf("kind" to "classification-seed")
+        private val SEED_PAYLOAD = BoardMappingPayload.CLASSIFICATION_SEED
     }
 }

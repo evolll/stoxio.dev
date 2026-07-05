@@ -5,7 +5,7 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {BoardItem, CalendarPoint, Candle, FundConstituent, FundValuation, Instrument, NewsItem, Position, Quote} from '@/lib/types'
+import type {BoardItem, CalendarPoint, Candle, FundConstituent, FundValuation, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
@@ -16,6 +16,8 @@ import NewsList from '@/components/NewsList.vue'
 import InstrumentProfilePanel from '@/components/InstrumentProfilePanel.vue'
 import TradeDialog from '@/components/TradeDialog.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
+import FundConstituentTable from '@/components/instrument/FundConstituentTable.vue'
+import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
@@ -45,6 +47,7 @@ const secondaryLoading = shallowRef(false)
 const fundConstituents = ref<FundConstituent[]>([])
 const fundValuation = ref<FundValuation | null>(null)
 const boards = ref<BoardItem[]>([])
+const tradingDay = ref<TradingDay | null>(null)
 let loadToken = 0
 let primaryPending = 0
 let loadedInstrumentId = ''
@@ -53,6 +56,7 @@ let loadedInstrumentId = ''
 // sections instead of the generic OHLCV statistics. Exchange-traded funds are typed ETF and
 // off-exchange ones FUND, so both count here.
 const isFund = computed(() => ['FUND', 'ETF'].includes(splitInstrumentId(props.instrumentId).type))
+const instrumentRegion = computed(() => instrument.value?.region || splitInstrumentId(props.instrumentId).region)
 
 // Quotes carry no name; the instrument's display name comes from the instrument record.
 const displayName = computed(() => instrument.value?.name ?? splitInstrumentId(props.instrumentId).code)
@@ -102,6 +106,7 @@ function load() {
   void loadQuote(token)
   void loadInstrument(token)
   void loadPosition(token)
+  void loadTradingDay(token)
   void loadInstrumentDetails(token)
 }
 
@@ -115,6 +120,7 @@ function resetInstrumentState() {
   fundConstituents.value = []
   fundValuation.value = null
   boards.value = []
+  tradingDay.value = null
 }
 
 async function loadQuote(token: number) {
@@ -141,6 +147,7 @@ async function loadInstrument(token: number) {
     }
     instrument.value = result
     error.value = ''
+    void loadTradingDay(token)
   } catch {
     if (token === loadToken) {
       instrument.value = null
@@ -192,6 +199,20 @@ async function loadInstrumentDetails(token: number) {
     if (token === loadToken) {
       secondaryLoading.value = false
     }
+  }
+}
+
+async function loadTradingDay(token: number) {
+  const region = instrumentRegion.value
+  if (!region) {
+    if (token === loadToken) {
+      tradingDay.value = null
+    }
+    return
+  }
+  const result = await marketApi.tradingDay(region).catch(() => null)
+  if (token === loadToken && instrumentRegion.value === region) {
+    tradingDay.value = result
   }
 }
 
@@ -308,6 +329,13 @@ onMounted(load)
       </div>
 
       <template v-if="!loading || hasInstrumentContent">
+        <div
+          v-if="tradingDay && !tradingDay.isTradingDay"
+          class="mb-4 rounded-lg border border-border/60 bg-muted/40 px-4 py-2 text-center text-sm text-muted-foreground"
+        >
+          {{ t('instrument.nonTradingDay', { date: tradingDay.lastTradingDay }) }}
+        </div>
+
         <!-- ═══ Centered hero ═══ -->
         <div class="mb-8 text-center">
           <div class="flex items-center justify-center gap-2">
@@ -444,84 +472,16 @@ onMounted(load)
               <p v-else-if="!secondaryLoading" class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
             </div>
 
-              <!-- Fund valuation: published/upstream NAV vs self-computed constituent estimate -->
             <div v-if="isFund && fundValuation" class="mt-6">
-              <div class="mb-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('instrument.fund.valuation') }}</span>
-              </div>
-              <div class="space-y-1.5 rounded-xl bg-muted/40 px-4 py-3">
-                <div class="flex items-baseline justify-between">
-                  <span class="text-sm text-muted-foreground">
-                    {{ t('instrument.fund.nav') }}<template v-if="fundValuation.navDate"> · {{ fundValuation.navDate }}</template>
-                  </span>
-                    <span class="text-sm font-semibold tabular-nums text-foreground">{{
-                            formatMoney(fundValuation.publishedNav)
-                        }}</span>
-                </div>
-                  <div v-if="fundValuation.upstreamEstimate" class="flex items-baseline justify-between">
-                      <span class="text-sm text-muted-foreground">{{ t('instrument.fund.upstreamEstimate') }}</span>
-                  <div class="flex items-baseline gap-2">
-                      <span class="text-sm font-semibold tabular-nums text-foreground">{{
-                              formatMoney(fundValuation.upstreamEstimate)
-                          }}</span>
-                      <span class="text-sm tabular-nums" :class="trendClass(fundValuation.upstreamEstimatePercent)">{{
-                              formatPercent(fundValuation.upstreamEstimatePercent)
-                          }}</span>
-                  </div>
-                </div>
-                <div v-if="fundValuation.selfEstimate" class="flex items-baseline justify-between">
-                  <span class="text-sm text-muted-foreground">{{ t('instrument.fund.selfEstimate') }}</span>
-                  <div class="flex items-baseline gap-2">
-                    <span class="text-sm font-semibold tabular-nums text-foreground">{{ formatMoney(fundValuation.selfEstimate) }}</span>
-                    <span class="text-sm tabular-nums" :class="trendClass(fundValuation.selfEstimatePercent)">{{ formatPercent(fundValuation.selfEstimatePercent) }}</span>
-                  </div>
-                </div>
-                <p v-if="fundValuation.selfEstimate" class="text-[10px] text-muted-foreground">
-                  {{ t('instrument.fund.coverage', { percent: formatNumber(fundValuation.constituentCoverage, 1) }) }}
-                </p>
-              </div>
+              <FundValuationPanel :valuation="fundValuation" />
             </div>
 
-            <!-- Fund constituents: latest disclosed composition, live price/change, disclosed
-                 weight, and each constituent's pull on the fund's intraday estimate (weight × change). -->
             <div v-if="isFund" class="mt-6">
-              <div class="mb-2 flex items-baseline justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('instrument.fund.constituents') }}</span>
-                <span v-if="fundConstituents.length" class="flex items-baseline gap-2 text-[11px] text-muted-foreground">
-                  <Badge variant="secondary" class="text-[10px]">
-                    {{ fundConstituents[0].completeness === 'FULL' ? t('instrument.fund.fullComposition') : t('instrument.fund.partialComposition') }}
-                  </Badge>
-                  <span class="tabular-nums">{{ fundConstituents[0].reportDate }}</span>
-                </span>
-              </div>
-              <div v-if="fundConstituents.length" class="overflow-hidden rounded-lg border border-border/60">
-                <!-- Header -->
-                <div class="grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  <span>{{ t('instrument.fund.colName') }}</span>
-                  <span class="w-20 text-right">{{ t('instrument.fund.colPrice') }}</span>
-                  <span class="w-16 text-right">{{ t('instrument.fund.colChange') }}</span>
-                  <span class="w-16 text-right">{{ t('instrument.fund.colWeight') }}</span>
-                </div>
-                <!-- Rows -->
-                <button
-                  v-for="h in fundConstituents"
-                  :key="h.instrumentId"
-                  class="grid w-full grid-cols-[1fr_auto_auto_auto] items-baseline gap-4 border-b border-border/40 px-3 py-2 text-left last:border-b-0 row-hover"
-                  @click="openSymbol(h.instrumentId)"
-                >
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-medium text-foreground">{{ h.name ?? h.code }}</div>
-                    <div class="text-xs text-muted-foreground tabular-nums">{{ h.code }}</div>
-                  </div>
-                  <span class="w-20 text-right text-sm tabular-nums text-foreground">{{ h.lastPrice ? formatMoney(h.lastPrice) : '—' }}</span>
-                  <span class="w-16 text-right text-sm tabular-nums" :class="trendClass(h.changePercent)">{{ formatPercent(h.changePercent) }}</span>
-                  <span class="w-16 text-right text-sm font-semibold tabular-nums text-foreground">{{ formatNumber(h.weightPercent, 2) }}%</span>
-                </button>
-              </div>
-              <div v-else-if="secondaryLoading" class="space-y-2">
-                <div v-for="i in 4" :key="i" class="skeleton h-12 rounded-lg" />
-              </div>
-              <p v-else class="text-sm text-muted-foreground">{{ t('instrument.fund.noConstituents') }}</p>
+              <FundConstituentTable
+                :constituents="fundConstituents"
+                :loading="secondaryLoading"
+                @open-constituent="openSymbol"
+              />
             </div>
 
             <!-- Gain/Loss Calendar -->

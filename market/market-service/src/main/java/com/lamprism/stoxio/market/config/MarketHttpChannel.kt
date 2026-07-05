@@ -13,6 +13,8 @@ class MarketHttpChannel internal constructor(
     internal val spec: MarketHttpChannelSpec,
     internal val requestFactory: HttpComponentsClientHttpRequestFactory,
     internal val noRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
+    internal val insecureRequestFactory: HttpComponentsClientHttpRequestFactory,
+    internal val insecureNoRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
 ) {
 
     private val inFlight = AtomicInteger()
@@ -25,6 +27,21 @@ class MarketHttpChannel internal constructor(
 
     val isDirect: Boolean
         get() = spec.isDirect
+
+    fun requestFactory(redirectsEnabled: Boolean, insecureTls: Boolean): HttpComponentsClientHttpRequestFactory {
+        if (insecureTls) {
+            return if (redirectsEnabled) {
+                insecureRequestFactory
+            } else {
+                insecureNoRedirectRequestFactory
+            }
+        }
+        return if (redirectsEnabled) {
+            requestFactory
+        } else {
+            noRedirectRequestFactory
+        }
+    }
 
     fun beginRequest() {
         inFlight.incrementAndGet()

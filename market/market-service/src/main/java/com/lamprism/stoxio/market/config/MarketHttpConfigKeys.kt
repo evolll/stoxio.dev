@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component
 @Component
 object MarketHttpConfigKeys : ConfigSpecificationSupplier {
 
+    const val DEFAULT_PROXY_FALLBACK_TO_DIRECT = false
+    const val INSECURE_TLS_ALL_HOSTS = "*"
+    val DEFAULT_INSECURE_TLS_HOSTS = setOf("www.swsresearch.com")
+
     /**
      * Proxy endpoints used by the shared market data RestClient. Blank means direct connection.
      * Multiple entries are selected round-robin per request. Credentials may be embedded per HTTP proxy.
@@ -37,8 +41,16 @@ object MarketHttpConfigKeys : ConfigSpecificationSupplier {
             .description("Retry market HTTP requests directly when the selected proxy channel fails")
             .build()
 
-    override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(PROXIES, PROXY_FALLBACK_TO_DIRECT)
+    @JvmField
+    val INSECURE_TLS_HOSTS: AttributedConfigSpecification<Set<String>, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofStringSet("market.http.insecure-tls-hosts"))
+            .defaultValue(DEFAULT_INSECURE_TLS_HOSTS)
+            .description(
+                "Market data host names that should skip TLS certificate and hostname verification. " +
+                        "Use '*' to allow this for every market data host."
+            )
+            .build()
 
-    const val DEFAULT_PROXY_FALLBACK_TO_DIRECT = false
+    override val specifications: List<AttributedConfigSpecification<*, *>>
+        get() = listOf(PROXIES, PROXY_FALLBACK_TO_DIRECT, INSECURE_TLS_HOSTS)
 }

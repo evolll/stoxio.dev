@@ -98,13 +98,26 @@ metadata:
   member rows with `code`/`symbol`. The source builds a 12h in-memory inverted index
   `stockCode -> RawBoardMembership` on first fallback use. It covers Sina concepts (`chgn_`, `gn_`),
   Sina/申万 industry nodes (`new_`, `hangye_`, `sw*`) and regional nodes (`diyu_`).
-- Board classification expansion note (2026-07-05): current implementation only treats Sina `sw*`
-  nodes as Sina-provided industry nodes and maps reviewed names into the local hierarchical taxonomy.
-  This is NOT an independent SWS/申万 provider. Next round should probe and wire SWS as the preferred
-  CN industry backbone, then add reviewed aliases such as `sws-2021` codes into `board_mapping`.
-  TDX/通达信 remains a candidate CN industry/concept supplement; probe coverage, terms, and stable
-  machine-readable access before treating it as a provider, and keep it supplemental rather than
-  canonical until reviewed.
+- SWS official industry classification (`SwsGlobalSectorBoardMembershipCollector`, @Order 15):
+  official SWS Research component endpoint
+  `https://www.swsresearch.com/institute-sw/api/index_publish/details/component_stocks/`
+  with `swindexcode`, `page`, and `page_size`. It queries reviewed Shenwan 2021 first-level
+  industry index codes, builds a 24h in-memory inverted index (`stockCode -> industry`), then maps
+  only reviewed `sws-2021-level1` aliases into the local hierarchical taxonomy. Internal unified-board
+  provider is `stoxio-sector-sws`; source aliases remain `sws-2021-level1`. No fuzzy name matching.
+  The official static spreadsheet
+  `https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock.xls` was confirmed as
+  another SWS 2021 source but is not used because the JSON endpoint avoids an Excel parser dependency.
+  Unclear one-to-one SWS first-level industries such as light manufacturing and general conglomerates
+  are intentionally not mapped until reviewed.
+- TDX/通达信 probe result (2026-07-05): no stable official or clearly licensed machine-readable HTTP
+  source was confirmed that works without desktop client data files. No collector is connected. If a
+  future probe passes, use separate supplemental provider names such as `tdx-industry` and
+  `tdx-concept`; TDX must not override SWS classifications silently.
+- Board refresh/backfill path (2026-07-05): `PUT /api/v1/admin/collection/instruments/{instrumentId}/boards`
+  explicitly refreshes one instrument's board memberships from all configured board sources. This is
+  needed because ordinary read-time lazy refresh only fires on a storage miss, so existing EastMoney/Sina
+  rows can otherwise prevent newly added sources from being picked up.
 - Board taxonomy unification is conservative by design. EastMoney BK boards and Sina nodes are not assumed
   to be the same taxonomy. `BoardIdentityResolverImpl` resolves a board through `board_mapping.provider`
   plus provider-native code first, then conservative exact/normalized display-name matching. A typed source

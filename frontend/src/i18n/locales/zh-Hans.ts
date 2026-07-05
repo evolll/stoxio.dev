@@ -137,6 +137,7 @@ export default {
   instrument: {
     back: '返回',
     loadFailed: '加载标的失败',
+    nonTradingDay: '今日非交易日，展示 {date} 上一交易日数据。',
     askAi: '让 AI 顾问分析',
     analyzePrompt: '帮我分析一下 {name}',
     costBasis: '买入成本',
@@ -149,7 +150,7 @@ export default {
     price: '价格(最近 {count} 条)',
     recentNews: '最新资讯',
     yourPosition: '你的持仓',
-    noPosition: '你未持有该股票。',
+    noPosition: '你未持有该标的。',
     addHoldings: '添加持仓',
     statistics: '统计数据',
     open: '开盘',
@@ -305,6 +306,8 @@ export default {
       colPrice: '现价',
       colChange: '涨跌',
       colWeight: '占净值',
+      colShares: '持有数量',
+      colMarketValue: '持仓市值',
     },
   },
   board: {
@@ -324,7 +327,6 @@ export default {
     calendar: '涨跌日历',
     calendarEmpty: '该时段暂无数据',
     calendarQuote: '报价',
-    nonTradingDay: '今日非交易日，展示 {date} 上一交易日数据。',
     period: {
       day: '日',
       week: '周',

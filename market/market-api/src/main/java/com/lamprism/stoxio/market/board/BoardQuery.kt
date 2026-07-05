@@ -19,6 +19,12 @@ interface BoardQuery {
     fun boardsOf(id: InstrumentId): List<Board>
 
     /**
+     * Refreshes board memberships for [id] from configured upstream sources and returns the boards
+     * newly observed during the refresh.
+     */
+    fun refreshBoards(id: InstrumentId): List<Board>
+
+    /**
      * Returns the instrument ids of the stocks that belong to the board [boardId]. Empty when the
      * board is unknown or has no stored memberships.
      */

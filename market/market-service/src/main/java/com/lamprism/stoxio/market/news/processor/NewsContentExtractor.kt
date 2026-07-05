@@ -213,6 +213,8 @@ class NewsContentExtractor {
         private const val NOISE_SELECTOR =
             "script, style, noscript, nav, header, footer, aside, form, iframe, figure, " +
                     ".ad, .ads, .advertisement, .newsletter, .related, .recommend, .share, .social, .subscribe, " +
-                    ".editor, .author, .source, .statement, .disclaimer, .copyright, .app_download, .group-pic"
+                    ".editor, .author, .source, .statement, .disclaimer, .copyright, .app_download, .group-pic, " +
+                    "ins.sinaads, [data-ad-pdps], [data-pop-position], [data-sudaclick*=ad], " +
+                    "#article-botton-slide, #most_read, .top-banner"
     }
 }

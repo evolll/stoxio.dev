@@ -225,6 +225,7 @@ class BoardClassificationCatalog(
 
     companion object {
         const val CANONICAL_PROVIDER = "stoxio-sector"
+        const val SWS_PROVIDER = "stoxio-sector-sws"
         const val SINA_PROVIDER = "stoxio-sector-sina"
         const val SEC_PROVIDER = "stoxio-sector-sec"
 

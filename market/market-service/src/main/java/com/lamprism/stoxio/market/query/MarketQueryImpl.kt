@@ -152,14 +152,14 @@ class MarketQueryImpl(
         quoteCache.getIfPresent(id.canonical)?.let { return it }
         val stored = quoteRepository.latestByCode(id)
         if (stored != null && stored.last.signum() != 0 && isQuoteFresh(stored.ts)) {
-            return stored.toQuote().also { quoteCache.put(id.canonical, it) }
+            return canonicalQuote(id, stored.toQuote()).also { quoteCache.put(id.canonical, it) }
         }
         val live = fetchAndStoreQuote(id)
         if (live != null) {
             return live
         }
         if (stored != null && stored.last.signum() != 0) {
-            return stored.toQuote().also { quoteCache.put(id.canonical, it) }
+            return canonicalQuote(id, stored.toQuote()).also { quoteCache.put(id.canonical, it) }
         }
         return null
     }
@@ -178,7 +178,7 @@ class MarketQueryImpl(
             }
             val stored = quoteRepository.latestByCode(id)
             if (stored != null && stored.last.signum() != 0 && isQuoteFresh(stored.ts)) {
-                val quote = stored.toQuote()
+                val quote = canonicalQuote(id, stored.toQuote())
                 quoteCache.put(id.canonical, quote)
                 result[id.canonical] = quote
                 continue
@@ -194,7 +194,7 @@ class MarketQueryImpl(
         for (id in remaining) {
             val stored = quoteRepository.latestByCode(id)
             if (stored != null && stored.last.signum() != 0) {
-                val quote = stored.toQuote()
+                val quote = canonicalQuote(id, stored.toQuote())
                 quoteCache.put(id.canonical, quote)
                 result[id.canonical] = quote
             }
@@ -304,7 +304,7 @@ class MarketQueryImpl(
                     collector.sourceName, id.canonical, cause.message
                 )
             }.getOrNull()
-            val quote = result
+            val quote = result?.let { value -> canonicalQuote(id, value) }
             if (quote != null && quote.last.amount.signum() != 0) {
                 logger.info(
                     "Quote fetched for {} via {}: last={}",
@@ -353,7 +353,7 @@ class MarketQueryImpl(
                 continue
             }
             for (id in supported) {
-                val quote = fetched[id.canonical] ?: continue
+                val quote = fetched[id.canonical]?.let { value -> canonicalQuote(id, value) } ?: continue
                 if (quote.last.amount.signum() == 0) {
                     continue
                 }
@@ -372,6 +372,13 @@ class MarketQueryImpl(
             logger.warn("Quotes unavailable for instruments: {}", missing)
         }
         return result
+    }
+
+    private fun canonicalQuote(id: InstrumentId, quote: Quote): Quote {
+        if (quote.instrumentId == id.canonical) {
+            return quote
+        }
+        return quote.copy(instrumentId = id.canonical)
     }
 
     /**
