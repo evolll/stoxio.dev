@@ -10,5 +10,5 @@ import com.lamprism.stoxio.market.board.persistence.BoardEntity
  */
 interface BoardIdentityResolver {
 
-    fun resolve(sourceName: String, raw: RawBoardMembership): BoardEntity
+    fun resolve(provider: String, raw: RawBoardMembership): BoardEntity
 }

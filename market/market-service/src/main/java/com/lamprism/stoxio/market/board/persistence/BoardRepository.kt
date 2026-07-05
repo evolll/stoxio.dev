@@ -12,20 +12,20 @@ import org.springframework.stereotype.Component
 @Component
 class BoardRepository(
     boardDao: BoardDao,
-) : CommonRepository<BoardEntity, String>(boardDao) {
+) : CommonRepository<BoardEntity, Long>(boardDao) {
 
     /**
      * Returns every stored board, for the scheduler that refreshes each board's daily close.
      */
     fun findAllBoards(): List<BoardEntity> =
-        findAll(Sort.by(Sort.Direction.ASC, BoardEntity_.ID))
+        findAll(Sort.by(Sort.Direction.ASC, BoardEntity_.DISPLAY_NAME))
 
     /**
      * Returns the board with canonical [id], or null when not stored.
      */
     fun findByBoardId(id: String): BoardEntity? =
         findAll(
-            { root, _, cb -> cb.equal(root.get(BoardEntity_.id), id) },
+            { root, _, cb -> cb.equal(root.get(BoardEntity_.resourceId), id) },
         ).firstOrNull()
 
     /**
@@ -35,15 +35,8 @@ class BoardRepository(
      */
     fun findByName(name: String): List<BoardEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get(BoardEntity_.name), name) },
+            { root, _, cb -> cb.equal(root.get(BoardEntity_.displayName), name) },
         )
-
-    /**
-     * Finds a board by its upstream source-code mapping. The board set is small and the mapping lives
-     * in a converted JSON column, so filtering in memory keeps the persistence model simple.
-     */
-    fun findBySourceMapping(sourceName: String, sourceCode: String): BoardEntity? =
-        findAllBoards().firstOrNull { board -> board.sourceCodes[sourceName] == sourceCode }
 
     /**
      * Returns the boards with the given canonical [ids], for resolving an instrument's memberships
@@ -54,7 +47,16 @@ class BoardRepository(
             return emptyList()
         }
         return findAll(
-            { root, _, _ -> root.get(BoardEntity_.id).`in`(ids) },
+            { root, _, _ -> root.get(BoardEntity_.resourceId).`in`(ids) },
+        )
+    }
+
+    fun findByResourceIds(ids: Collection<String>): List<BoardEntity> {
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        return findAll(
+            { root, _, _ -> root.get(BoardEntity_.resourceId).`in`(ids) },
         )
     }
 }

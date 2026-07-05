@@ -26,7 +26,7 @@ import com.lamprism.stoxio.server.web.controller.market.model.BoardRankingView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardView
 import com.lamprism.stoxio.server.web.controller.market.model.CandleView
 import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
-import com.lamprism.stoxio.server.web.controller.market.model.FundHoldingView
+import com.lamprism.stoxio.server.web.controller.market.model.FundConstituentView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileView
@@ -73,8 +73,8 @@ class MarketController(
         val ids = resolveInstrumentIds(instrumentIds, QUOTES_MAX_INSTRUMENTS)
         val quotes = marketQuery.quotes(ids)
         return HttpResponse.success(
-            ids.map { id ->
-                val quote = quotes.getValue(id.canonical)
+            ids.mapNotNull { id ->
+                val quote = quotes[id.canonical] ?: return@mapNotNull null
                 QuoteView.from(convertQuote(id, quote, currency))
             },
         )
@@ -198,13 +198,26 @@ class MarketController(
     // -- Fund-specific endpoints --
 
     /**
-     * Returns a fund's most recently disclosed constituent holdings, ordered by weight descending.
+     * Returns a fund's most recently disclosed constituents, ordered by weight descending.
      * [instrumentId] is the fund's canonical instrument id ("FUND.161725" / "ETF.510300").
      */
-    @GetMapping("/instruments/{instrumentId}/holdings")
-    fun fundHoldings(@PathVariable instrumentId: String): HttpResponse<List<FundHoldingView>> {
+    @GetMapping("/instruments/{instrumentId}/constituents")
+    fun fundConstituents(@PathVariable instrumentId: String): HttpResponse<List<FundConstituentView>> {
         val id = marketQuery.resolveInstrument(instrumentId)
-        return HttpResponse.success(fundQuery.holdings(id).map { FundHoldingView.from(it) })
+        val composition = fundQuery.composition(id) ?: return HttpResponse.success(emptyList())
+        val views = composition.constituents.mapNotNull { constituent ->
+            val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+            val name = constituentId?.let { instrumentRegistry.register(it)?.name }
+            val quote = constituentId?.let { runCatching { marketQuery.quote(it) }.getOrNull() }
+            FundConstituentView.from(
+                snapshot = composition,
+                constituent = constituent,
+                name = name,
+                lastPrice = quote?.last,
+                changePercent = quote?.changePercent,
+            )
+        }
+        return HttpResponse.success(views)
     }
 
     /**

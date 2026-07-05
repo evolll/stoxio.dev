@@ -3,46 +3,57 @@ package com.lamprism.stoxio.market.board.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardType
+import com.lamprism.stoxio.market.persistence.StringMapAttributeConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent storage for a classification board. Maps to table board, keyed by the self-owned
- * canonical id ("BOARD_TYPE.slug").
- *
- * The upstream board codes are kept in [sourceCodes] as a JSON object keyed by source name, so the
- * external id never depends on any one platform and adding a source is a new map entry rather than a
- * schema change.
+ * Persistent storage for a unified classification board.
  *
  * @author RollW
  */
 @Entity
-@Table(name = "board")
-class BoardEntity : DataEntity<String> {
+@Table(
+    name = "board",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_board_resource_id", columnNames = ["resource_id"]),
+    ],
+)
+class BoardEntity : DataEntity<Long> {
 
     @Id
-    @Column(name = "id", nullable = false, length = 64, unique = true)
-    var id: String = ""
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @Column(name = "resource_id", nullable = false, length = 64, unique = true)
+    var resourceId: String = ""
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 16)
     var type: BoardType = BoardType.INDUSTRY
 
-    @Column(name = "name", nullable = false, length = 128)
-    var name: String = ""
+    @Column(name = "parent_resource_id", nullable = true, length = 64)
+    var parentResourceId: String? = null
 
+    @Column(name = "display_name", nullable = false, length = 128)
+    var displayName: String = ""
+
+    @Column(name = "labels", nullable = false, columnDefinition = "text")
     @Convert(converter = StringMapAttributeConverter::class)
-    @Column(name = "source_codes", nullable = true)
-    var sourceCodes: Map<String, String> = emptyMap()
+    var labels: Map<String, String> = emptyMap()
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH
@@ -50,7 +61,7 @@ class BoardEntity : DataEntity<String> {
     @Column(name = "updated_at", nullable = false)
     override var updatedAt: Instant = Instant.EPOCH
 
-    override fun getEntityId(): String? = id.ifEmpty { null }
+    override fun getEntityId(): Long? = id
 
     override fun getSystemResourceKind(): SystemResourceKind = BoardResourceKind
 
@@ -70,9 +81,8 @@ class BoardEntity : DataEntity<String> {
      * Converts this row to its domain model.
      */
     fun toBoard(): Board = Board(
-        id = id,
+        id = resourceId,
         type = type,
-        name = name,
-        sourceCodes = sourceCodes,
+        name = displayName,
     )
 }

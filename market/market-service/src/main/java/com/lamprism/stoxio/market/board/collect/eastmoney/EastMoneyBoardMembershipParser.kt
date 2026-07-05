@@ -33,7 +33,7 @@ class EastMoneyBoardMembershipParser(
     private fun parseBoard(node: JsonNode): RawBoardMembership? {
         val name = node.path("BOARD_NAME").asString("").trim().ifEmpty { return null }
         val boardCode = node.path("BOARD_CODE").asString("").trim().ifEmpty { return null }
-        return RawBoardMembership(name = name, sourceCode = toEastMoneyBoardCode(boardCode))
+        return RawBoardMembership(name = name, code = toEastMoneyBoardCode(boardCode))
     }
 
     /**

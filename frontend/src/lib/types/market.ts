@@ -66,9 +66,9 @@ export interface TradingDay {
   lastTradingDay: string
 }
 
-export type DisclosureLevel = 'QUARTERLY' | 'INTERIM_ANNUAL'
+export type CompositionCompleteness = 'PARTIAL' | 'FULL'
 
-export interface FundHolding {
+export interface FundConstituent {
   instrumentId: string
   code: string
   name: string | null
@@ -76,7 +76,7 @@ export interface FundHolding {
   shares: number | null
   marketValue: number | null
   reportDate: string
-  level: DisclosureLevel
+  completeness: CompositionCompleteness
   lastPrice: Money | null
   changePercent: number | null
 }

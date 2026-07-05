@@ -2,409 +2,486 @@ BEGIN;
 
 SET search_path = public;
 
-DO $$
-BEGIN
-  IF to_regclass('public.transaction_record') IS NULL THEN
-    RETURN;
-  END IF;
-
-  IF to_regclass('public.trade') IS NULL THEN
-    RAISE EXCEPTION 'Table trade must exist before migrating transaction_record';
-  END IF;
-
-  INSERT INTO trade (
-    resource_id,
-    user_id,
-    instrument_id,
-    direction,
-    status,
-    amount,
-    input_currency,
-    quantity,
-    price,
-    price_currency,
-    price_source,
-    fx_rate,
-    fee_detail,
-    traded_at,
-    created_at,
-    updated_at
-  )
-  SELECT
-    source.id,
-    source.user_id,
-    source.instrument_id,
-    source.tx_type,
-    'SETTLED',
-    abs(source.quantity * source.price),
-    source.currency,
-    abs(source.quantity),
-    source.price,
-    source.currency,
-    'MANUAL',
-    source.fx_rate,
-    NULL,
-    source.tx_date::timestamp,
-    source.created_at,
-    source.created_at
-  FROM transaction_record source
-  WHERE source.tx_type IN ('BUY', 'SELL')
-    AND NOT EXISTS (
-      SELECT 1
-      FROM trade existing
-      WHERE existing.resource_id = source.id
+CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_exists(p_table text, p_column text)
+RETURNS boolean
+LANGUAGE sql
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = p_table
+          AND column_name = p_column
     );
-
-  DROP TABLE transaction_record;
-END;
 $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_table_exists(table_name text)
-RETURNS boolean
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  RETURN to_regclass(format('public.%I', table_name)) IS NOT NULL;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_exists(table_name text, column_name text)
-RETURNS boolean
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  found_column boolean;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_attribute a
-    JOIN pg_class t ON t.oid = a.attrelid
-    JOIN pg_namespace n ON n.oid = t.relnamespace
-    WHERE n.nspname = 'public'
-      AND t.relname = table_name
-      AND a.attname = column_name
-      AND a.attnum > 0
-      AND NOT a.attisdropped
-  )
-  INTO found_column;
-
-  RETURN found_column;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_is_bigint(table_name text, column_name text)
-RETURNS boolean
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  bigint_column boolean;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_attribute a
-    JOIN pg_class t ON t.oid = a.attrelid
-    JOIN pg_namespace n ON n.oid = t.relnamespace
-    WHERE n.nspname = 'public'
-      AND t.relname = table_name
-      AND a.attname = column_name
-      AND a.atttypid = 'pg_catalog.int8'::regtype
-      AND a.attnum > 0
-      AND NOT a.attisdropped
-  )
-  INTO bigint_column;
-
-  RETURN bigint_column;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_is_identity(table_name text, column_name text)
-RETURNS boolean
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  identity_column boolean;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_attribute a
-    JOIN pg_class t ON t.oid = a.attrelid
-    JOIN pg_namespace n ON n.oid = t.relnamespace
-    WHERE n.nspname = 'public'
-      AND t.relname = table_name
-      AND a.attname = column_name
-      AND a.attidentity <> ''
-      AND a.attnum > 0
-      AND NOT a.attisdropped
-  )
-  INTO identity_column;
-
-  RETURN identity_column;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_primary_key_name(table_name text)
+CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_type(p_table text, p_column text)
 RETURNS text
-LANGUAGE plpgsql
+LANGUAGE sql
 AS $$
-DECLARE
-  primary_key_name text;
-BEGIN
-  SELECT c.conname
-  INTO primary_key_name
-  FROM pg_constraint c
-  JOIN pg_class t ON t.oid = c.conrelid
-  JOIN pg_namespace n ON n.oid = t.relnamespace
-  WHERE n.nspname = 'public'
-    AND t.relname = table_name
-    AND c.contype = 'p'
-  LIMIT 1;
-
-  RETURN primary_key_name;
-END;
+    SELECT udt_name
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = p_table
+      AND column_name = p_column
+    LIMIT 1;
 $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_primary_key_is_single_column(table_name text, column_name text)
+CREATE OR REPLACE FUNCTION pg_temp.stoxio_column_has_generator(p_table text, p_column text)
 RETURNS boolean
-LANGUAGE plpgsql
+LANGUAGE sql
 AS $$
-DECLARE
-  matched boolean;
-BEGIN
-  SELECT COUNT(*) = 1 AND MIN(a.attname) = column_name
-  INTO matched
-  FROM pg_constraint c
-  JOIN pg_class t ON t.oid = c.conrelid
-  JOIN pg_namespace n ON n.oid = t.relnamespace
-  JOIN unnest(c.conkey) AS key(attnum) ON true
-  JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = key.attnum
-  WHERE n.nspname = 'public'
-    AND t.relname = table_name
-    AND c.contype = 'p'
-  GROUP BY c.oid;
-
-  RETURN COALESCE(matched, false);
-END;
+    SELECT COALESCE(column_default IS NOT NULL OR is_identity = 'YES', false)
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = p_table
+      AND column_name = p_column
+    LIMIT 1;
 $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_unique_constraint_is_single_column(
-  table_name text,
-  column_name text
-)
+CREATE OR REPLACE FUNCTION pg_temp.stoxio_constraint_exists(p_table text, p_constraint text)
 RETURNS boolean
-LANGUAGE plpgsql
+LANGUAGE sql
 AS $$
-DECLARE
-  matched boolean;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_constraint c
-    JOIN pg_class t ON t.oid = c.conrelid
-    JOIN pg_namespace n ON n.oid = t.relnamespace
-    JOIN unnest(c.conkey) AS key(attnum) ON true
-    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = key.attnum
-    WHERE n.nspname = 'public'
-      AND t.relname = table_name
-      AND c.contype = 'u'
-    GROUP BY c.oid
-    HAVING COUNT(*) = 1 AND bool_and(a.attname = column_name)
-  )
-  INTO matched;
-
-  RETURN COALESCE(matched, false);
-END;
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.table_constraints
+        WHERE table_schema = current_schema()
+          AND table_name = p_table
+          AND constraint_name = p_constraint
+    );
 $$;
 
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_drop_primary_key(table_name text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  primary_key_name text;
-BEGIN
-  primary_key_name := pg_temp.stoxio_primary_key_name(table_name);
-  IF primary_key_name IS NOT NULL THEN
-    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', table_name, primary_key_name);
-  END IF;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_fill_bigint_id(table_name text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  sequence_name text;
-BEGIN
-  IF NOT pg_temp.stoxio_column_exists(table_name, 'id') THEN
-    EXECUTE format('ALTER TABLE %I ADD COLUMN id bigint', table_name);
-  END IF;
-
-  IF NOT pg_temp.stoxio_column_is_bigint(table_name, 'id') THEN
-    RAISE EXCEPTION 'Column %.id is not bigint', table_name;
-  END IF;
-
-  IF pg_temp.stoxio_column_is_identity(table_name, 'id') THEN
-    RETURN;
-  END IF;
-
-  sequence_name := table_name || '_id_seq';
-
-  EXECUTE format('CREATE SEQUENCE IF NOT EXISTS %I', sequence_name);
-  EXECUTE format('ALTER SEQUENCE %I OWNED BY %I.id', sequence_name, table_name);
-  EXECUTE format(
-    'UPDATE %I SET id = nextval(%L::regclass) WHERE id IS NULL',
-    table_name,
-    sequence_name
-  );
-  EXECUTE format(
-    'SELECT setval(%L::regclass, COALESCE((SELECT MAX(id) FROM %I), 0) + 1, false)',
-    sequence_name,
-    table_name
-  );
-  EXECUTE format(
-    'ALTER TABLE %I ALTER COLUMN id SET DEFAULT nextval(%L::regclass)',
-    table_name,
-    sequence_name
-  );
-  EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET NOT NULL', table_name);
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_add_id_primary_key(table_name text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF NOT pg_temp.stoxio_primary_key_is_single_column(table_name, 'id') THEN
-    PERFORM pg_temp.stoxio_drop_primary_key(table_name);
-    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I PRIMARY KEY (id)', table_name, table_name || '_pkey');
-  END IF;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_add_resource_id_unique(
-  table_name text,
-  unique_name text
-)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  EXECUTE format('ALTER TABLE %I ALTER COLUMN resource_id SET NOT NULL', table_name);
-
-  IF NOT pg_temp.stoxio_unique_constraint_is_single_column(table_name, 'resource_id') THEN
-    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I UNIQUE (resource_id)', table_name, unique_name);
-  END IF;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_migrate_external_entity(
-  table_name text,
-  unique_name text
-)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF NOT pg_temp.stoxio_table_exists(table_name) THEN
-    RETURN;
-  END IF;
-
-  IF NOT pg_temp.stoxio_column_exists(table_name, 'resource_id') THEN
-    IF pg_temp.stoxio_column_exists(table_name, 'id')
-        AND NOT pg_temp.stoxio_column_is_bigint(table_name, 'id') THEN
-      EXECUTE format('ALTER TABLE %I RENAME COLUMN id TO resource_id', table_name);
-    ELSE
-      RAISE EXCEPTION 'Cannot derive %.resource_id from the current schema', table_name;
-    END IF;
-  END IF;
-
-  IF pg_temp.stoxio_column_exists(table_name, 'id')
-      AND NOT pg_temp.stoxio_column_is_bigint(table_name, 'id') THEN
-    RAISE EXCEPTION 'Column %.id must be bigint after resource id migration', table_name;
-  END IF;
-
-  PERFORM pg_temp.stoxio_fill_bigint_id(table_name);
-  PERFORM pg_temp.stoxio_add_id_primary_key(table_name);
-  PERFORM pg_temp.stoxio_add_resource_id_unique(table_name, unique_name);
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION pg_temp.stoxio_migrate_internal_entity(table_name text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF NOT pg_temp.stoxio_table_exists(table_name) THEN
-    RETURN;
-  END IF;
-
-  IF pg_temp.stoxio_column_exists(table_name, 'id')
-      AND NOT pg_temp.stoxio_column_is_bigint(table_name, 'id') THEN
-    PERFORM pg_temp.stoxio_drop_primary_key(table_name);
-    EXECUTE format('ALTER TABLE %I RENAME COLUMN id TO legacy_id', table_name);
-  END IF;
-
-  PERFORM pg_temp.stoxio_fill_bigint_id(table_name);
-  PERFORM pg_temp.stoxio_add_id_primary_key(table_name);
-
-  IF pg_temp.stoxio_column_exists(table_name, 'legacy_id') THEN
-    EXECUTE format('ALTER TABLE %I DROP COLUMN legacy_id', table_name);
-  END IF;
-END;
-$$;
-
-SELECT pg_temp.stoxio_migrate_external_entity('market_news', 'uk_market_news_resource_id');
-SELECT pg_temp.stoxio_migrate_external_entity('conversation', 'uk_conversation_resource_id');
-SELECT pg_temp.stoxio_migrate_external_entity('chat_message', 'uk_chat_message_resource_id');
-SELECT pg_temp.stoxio_migrate_external_entity('scheduled_agent_task', 'uk_scheduled_agent_task_resource_id');
-
-SELECT pg_temp.stoxio_migrate_internal_entity('holding');
-SELECT pg_temp.stoxio_migrate_internal_entity('watchlist_item');
-SELECT pg_temp.stoxio_migrate_internal_entity('conversation_summary');
-SELECT pg_temp.stoxio_migrate_internal_entity('user_memory');
-
-COMMIT;
-
-BEGIN;
-
-ALTER TABLE IF EXISTS candle
-    DROP CONSTRAINT IF EXISTS uk_candle_code_trade_date;
-
-ALTER TABLE IF EXISTS candle
-    DROP COLUMN IF EXISTS trade_date;
-
-ALTER TABLE IF EXISTS fund_holding
-    DROP CONSTRAINT IF EXISTS uk_fund_holding;
+CREATE TABLE IF NOT EXISTS board_mapping (
+    id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    board_resource_id CIVARCHAR(64) NOT NULL,
+    provider CIVARCHAR(32) NOT NULL,
+    code CIVARCHAR(128) NOT NULL,
+    payload text NOT NULL DEFAULT '{}',
+    created_at timestamp(6) NOT NULL DEFAULT now(),
+    updated_at timestamp(6) NOT NULL DEFAULT now(),
+    CONSTRAINT pk_board_mapping PRIMARY KEY (id)
+);
 
 DO $$
+DECLARE
+    board_id_type text;
+    max_board_id bigint;
 BEGIN
-    IF EXISTS (
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'fund_holding'
-          AND column_name = 'stock_instrument_id'
-    ) AND NOT EXISTS (
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'fund_holding'
-          AND column_name = 'holding_instrument_id'
-    ) THEN
-        ALTER TABLE fund_holding
-            RENAME COLUMN stock_instrument_id TO holding_instrument_id;
+    IF to_regclass('public.board') IS NOT NULL THEN
+        IF pg_temp.stoxio_column_exists('board', 'id') THEN
+            board_id_type := pg_temp.stoxio_column_type('board', 'id');
+        END IF;
+
+        IF pg_temp.stoxio_column_exists('board', 'id')
+            AND NOT pg_temp.stoxio_column_exists('board', 'resource_id')
+            AND board_id_type IS DISTINCT FROM 'int8' THEN
+            ALTER TABLE board DROP CONSTRAINT IF EXISTS pk_board;
+            ALTER TABLE board RENAME COLUMN id TO resource_id;
+        END IF;
+
+        IF NOT pg_temp.stoxio_column_exists('board', 'resource_id') THEN
+            ALTER TABLE board ADD COLUMN resource_id CIVARCHAR(64);
+        END IF;
+
+        IF NOT pg_temp.stoxio_column_exists('board', 'id') THEN
+            ALTER TABLE board ADD COLUMN id bigint;
+        END IF;
+
+        CREATE SEQUENCE IF NOT EXISTS board_id_seq;
+
+        IF NOT pg_temp.stoxio_column_has_generator('board', 'id') THEN
+            ALTER TABLE board ALTER COLUMN id SET DEFAULT nextval('board_id_seq');
+            ALTER SEQUENCE board_id_seq OWNED BY board.id;
+        END IF;
+
+        UPDATE board
+        SET id = nextval('board_id_seq')
+        WHERE id IS NULL;
+
+        SELECT COALESCE(MAX(id), 0) INTO max_board_id FROM board;
+        PERFORM setval('board_id_seq', GREATEST(max_board_id, 1), max_board_id > 0);
+
+        UPDATE board
+        SET resource_id = id::text
+        WHERE resource_id IS NULL OR resource_id = '';
+
+        IF NOT pg_temp.stoxio_column_exists('board', 'parent_resource_id') THEN
+            ALTER TABLE board ADD COLUMN parent_resource_id CIVARCHAR(64);
+        END IF;
+
+        IF NOT pg_temp.stoxio_column_exists('board', 'display_name') THEN
+            ALTER TABLE board ADD COLUMN display_name CIVARCHAR(128);
+        END IF;
+
+        IF pg_temp.stoxio_column_exists('board', 'name') THEN
+            UPDATE board
+            SET display_name = name
+            WHERE display_name IS NULL OR display_name = '';
+        END IF;
+
+        UPDATE board
+        SET display_name = resource_id
+        WHERE display_name IS NULL OR display_name = '';
+
+        IF NOT pg_temp.stoxio_column_exists('board', 'labels') THEN
+            ALTER TABLE board ADD COLUMN labels text;
+        END IF;
+
+        IF pg_temp.stoxio_column_exists('board', 'name') THEN
+            UPDATE board
+            SET labels = jsonb_build_object('zh-Hans', name)::text
+            WHERE labels IS NULL OR labels = '';
+        END IF;
+
+        UPDATE board
+        SET labels = '{}'
+        WHERE labels IS NULL OR labels = '';
+
+        ALTER TABLE board ALTER COLUMN id SET NOT NULL;
+        ALTER TABLE board ALTER COLUMN resource_id SET NOT NULL;
+        ALTER TABLE board ALTER COLUMN display_name SET NOT NULL;
+        ALTER TABLE board ALTER COLUMN labels SET DEFAULT '{}';
+        ALTER TABLE board ALTER COLUMN labels SET NOT NULL;
+
+        IF NOT pg_temp.stoxio_constraint_exists('board', 'pk_board') THEN
+            ALTER TABLE board ADD CONSTRAINT pk_board PRIMARY KEY (id);
+        END IF;
+
+        IF NOT pg_temp.stoxio_constraint_exists('board', 'uk_board_resource_id') THEN
+            ALTER TABLE board ADD CONSTRAINT uk_board_resource_id UNIQUE (resource_id);
+        END IF;
     END IF;
 END $$;
 
-ALTER TABLE IF EXISTS fund_holding
-    DROP COLUMN IF EXISTS stock_name;
+ALTER TABLE board_mapping ADD COLUMN IF NOT EXISTS payload text;
+ALTER TABLE board_mapping ALTER COLUMN payload SET DEFAULT '{}';
+UPDATE board_mapping SET payload = '{}' WHERE payload IS NULL OR payload = '';
+ALTER TABLE board_mapping ALTER COLUMN payload SET NOT NULL;
 
-ALTER TABLE IF EXISTS fund_holding
-    DROP COLUMN IF EXISTS name;
+DO $$
+BEGIN
+    IF to_regclass('public.board') IS NOT NULL
+        AND pg_temp.stoxio_column_exists('board', 'source_codes') THEN
+        INSERT INTO board_mapping (
+            board_resource_id,
+            provider,
+            code,
+            payload,
+            created_at,
+            updated_at
+        )
+        SELECT
+            board.resource_id,
+            source_code.key,
+            source_code.value,
+            '{}',
+            COALESCE(board.created_at, now()),
+            COALESCE(board.updated_at, now())
+        FROM board
+        CROSS JOIN LATERAL jsonb_each_text(COALESCE(NULLIF(board.source_codes, ''), '{}')::jsonb) AS source_code(key, value)
+        WHERE board.resource_id IS NOT NULL
+          AND source_code.key <> ''
+          AND source_code.value <> ''
+        ON CONFLICT (provider, code) DO UPDATE
+            SET board_resource_id = EXCLUDED.board_resource_id,
+                payload = EXCLUDED.payload,
+                updated_at = now();
+    END IF;
+END $$;
 
-ALTER TABLE IF EXISTS fund_holding
-    ADD CONSTRAINT uk_fund_holding UNIQUE (fund_instrument_id, report_date, holding_instrument_id);
+ALTER TABLE board_mapping DROP CONSTRAINT IF EXISTS uk_board_mapping_provider_code;
+ALTER TABLE board_mapping ADD CONSTRAINT uk_board_mapping_provider_code UNIQUE (provider, code);
+CREATE INDEX IF NOT EXISTS idx_board_mapping_board ON board_mapping (board_resource_id);
+CREATE INDEX IF NOT EXISTS idx_board_parent ON board (parent_resource_id);
+
+ALTER TABLE IF EXISTS board DROP COLUMN IF EXISTS source_codes;
+ALTER TABLE IF EXISTS board DROP COLUMN IF EXISTS name;
+
+CREATE TABLE IF NOT EXISTS board_daily (
+    id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    board_resource_id CIVARCHAR(64) NOT NULL,
+    date date NOT NULL,
+    close_value numeric(20, 6) NOT NULL,
+    change_percent numeric(12, 6) NOT NULL,
+    currency CIVARCHAR(8) NOT NULL,
+    quality CIVARCHAR(32) NOT NULL DEFAULT 'OFFICIAL',
+    coverage numeric(12, 6),
+    created_at timestamp(6) NOT NULL DEFAULT now(),
+    updated_at timestamp(6) NOT NULL DEFAULT now(),
+    CONSTRAINT pk_board_daily PRIMARY KEY (id)
+);
+
+DO $$
+BEGIN
+    IF to_regclass('public.board_daily') IS NOT NULL THEN
+        IF pg_temp.stoxio_column_exists('board_daily', 'board_id')
+            AND NOT pg_temp.stoxio_column_exists('board_daily', 'board_resource_id') THEN
+            ALTER TABLE board_daily RENAME COLUMN board_id TO board_resource_id;
+        END IF;
+
+        IF NOT pg_temp.stoxio_column_exists('board_daily', 'board_resource_id') THEN
+            ALTER TABLE board_daily ADD COLUMN board_resource_id CIVARCHAR(64);
+        END IF;
+
+        IF pg_temp.stoxio_column_exists('board_daily', 'board_id') THEN
+            UPDATE board_daily
+            SET board_resource_id = board_id
+            WHERE board_resource_id IS NULL OR board_resource_id = '';
+        END IF;
+
+        ALTER TABLE board_daily ADD COLUMN IF NOT EXISTS quality CIVARCHAR(32);
+        UPDATE board_daily SET quality = 'OFFICIAL' WHERE quality IS NULL OR quality = '';
+        ALTER TABLE board_daily ALTER COLUMN quality SET DEFAULT 'OFFICIAL';
+        ALTER TABLE board_daily ALTER COLUMN quality SET NOT NULL;
+
+        ALTER TABLE board_daily ADD COLUMN IF NOT EXISTS coverage numeric(12, 6);
+        ALTER TABLE board_daily ALTER COLUMN board_resource_id SET NOT NULL;
+    END IF;
+END $$;
+
+ALTER TABLE IF EXISTS board_daily DROP CONSTRAINT IF EXISTS uk_board_daily;
+ALTER TABLE IF EXISTS board_daily ADD CONSTRAINT uk_board_daily UNIQUE (board_resource_id, date);
+CREATE INDEX IF NOT EXISTS idx_board_daily ON board_daily (board_resource_id, date);
+ALTER TABLE IF EXISTS board_daily DROP COLUMN IF EXISTS board_id;
+
+CREATE TABLE IF NOT EXISTS composition_snapshot (
+    id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    resource_id CIVARCHAR(64) NOT NULL,
+    owner_type CIVARCHAR(16) NOT NULL,
+    owner_resource_id CIVARCHAR(64) NOT NULL,
+    composition_type CIVARCHAR(32) NOT NULL,
+    as_of_date date NOT NULL,
+    provider CIVARCHAR(32) NOT NULL,
+    quality CIVARCHAR(32) NOT NULL,
+    coverage numeric(12, 6),
+    metadata text NOT NULL DEFAULT '{}',
+    created_at timestamp(6) NOT NULL DEFAULT now(),
+    updated_at timestamp(6) NOT NULL DEFAULT now(),
+    CONSTRAINT pk_composition_snapshot PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS composition_constituent (
+    id bigint GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    snapshot_resource_id CIVARCHAR(64) NOT NULL,
+    constituent_instrument_id CIVARCHAR(64) NOT NULL,
+    weight_percent numeric(12, 6),
+    metadata text NOT NULL DEFAULT '{}',
+    created_at timestamp(6) NOT NULL DEFAULT now(),
+    updated_at timestamp(6) NOT NULL DEFAULT now(),
+    CONSTRAINT pk_composition_constituent PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_composition_snapshot_resource_id
+    ON composition_snapshot (resource_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_composition_snapshot_batch
+    ON composition_snapshot (owner_type, owner_resource_id, composition_type, as_of_date, provider);
+CREATE INDEX IF NOT EXISTS idx_composition_snapshot_owner
+    ON composition_snapshot (owner_type, owner_resource_id, composition_type, as_of_date);
+CREATE INDEX IF NOT EXISTS idx_composition_snapshot_provider
+    ON composition_snapshot (provider, as_of_date);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_composition_constituent
+    ON composition_constituent (snapshot_resource_id, constituent_instrument_id);
+CREATE INDEX IF NOT EXISTS idx_composition_constituent_snapshot
+    ON composition_constituent (snapshot_resource_id);
+CREATE INDEX IF NOT EXISTS idx_composition_constituent_instrument
+    ON composition_constituent (constituent_instrument_id);
+
+UPDATE composition_snapshot
+SET metadata = (
+    (metadata::jsonb - 'disclosureLevel')
+    || jsonb_build_object(
+        'completeness',
+        CASE
+            WHEN upper(metadata::jsonb ->> 'disclosureLevel') = 'INTERIM_ANNUAL' THEN 'FULL'
+            ELSE 'PARTIAL'
+        END
+    )
+)::text
+WHERE metadata IS NOT NULL
+  AND metadata <> ''
+  AND jsonb_typeof(metadata::jsonb) = 'object'
+  AND metadata::jsonb ? 'disclosureLevel'
+  AND NOT metadata::jsonb ? 'completeness';
+
+DO $$
+BEGIN
+    IF to_regclass('public.board_membership') IS NOT NULL
+        AND pg_temp.stoxio_column_exists('board_membership', 'board_id')
+        AND pg_temp.stoxio_column_exists('board_membership', 'instrument_id') THEN
+        INSERT INTO composition_snapshot (
+            resource_id,
+            owner_type,
+            owner_resource_id,
+            composition_type,
+            as_of_date,
+            provider,
+            quality,
+            coverage,
+            metadata,
+            created_at,
+            updated_at
+        )
+        SELECT
+            'cmp-board-' || md5(board_id || ':eastmoney'),
+            'BOARD',
+            board_id,
+            'BOARD_MEMBER',
+            DATE '1970-01-01',
+            'eastmoney',
+            'PARTIAL',
+            NULL,
+            jsonb_build_object('collectionMode', 'INCREMENTAL')::text,
+            MIN(created_at),
+            MAX(updated_at)
+        FROM board_membership
+        WHERE board_id IS NOT NULL
+          AND board_id <> ''
+          AND instrument_id IS NOT NULL
+          AND instrument_id <> ''
+        GROUP BY board_id
+        ON CONFLICT (resource_id) DO UPDATE
+            SET quality = EXCLUDED.quality,
+                metadata = EXCLUDED.metadata,
+                updated_at = EXCLUDED.updated_at;
+
+        INSERT INTO composition_constituent (
+            snapshot_resource_id,
+            constituent_instrument_id,
+            weight_percent,
+            metadata,
+            created_at,
+            updated_at
+        )
+        SELECT
+            'cmp-board-' || md5(board_id || ':eastmoney'),
+            instrument_id,
+            NULL,
+            '{}',
+            created_at,
+            updated_at
+        FROM board_membership
+        WHERE board_id IS NOT NULL
+          AND board_id <> ''
+          AND instrument_id IS NOT NULL
+          AND instrument_id <> ''
+        ON CONFLICT (snapshot_resource_id, constituent_instrument_id) DO UPDATE
+            SET updated_at = EXCLUDED.updated_at;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('public.fund_holding') IS NOT NULL THEN
+        IF pg_temp.stoxio_column_exists('fund_holding', 'stock_instrument_id')
+            AND NOT pg_temp.stoxio_column_exists('fund_holding', 'holding_instrument_id') THEN
+            ALTER TABLE fund_holding RENAME COLUMN stock_instrument_id TO holding_instrument_id;
+        END IF;
+
+        IF NOT pg_temp.stoxio_column_exists('fund_holding', 'disclosure_level') THEN
+            ALTER TABLE fund_holding ADD COLUMN disclosure_level CIVARCHAR(32);
+        END IF;
+
+        UPDATE fund_holding
+        SET disclosure_level = CASE
+            WHEN EXTRACT(MONTH FROM report_date) IN (6, 12) THEN 'INTERIM_ANNUAL'
+            ELSE 'QUARTERLY'
+        END
+        WHERE disclosure_level IS NULL OR disclosure_level = '';
+
+        ALTER TABLE fund_holding ADD COLUMN IF NOT EXISTS shares numeric(20, 6);
+        ALTER TABLE fund_holding ADD COLUMN IF NOT EXISTS market_value numeric(20, 6);
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('public.fund_holding') IS NOT NULL
+        AND pg_temp.stoxio_column_exists('fund_holding', 'fund_instrument_id')
+        AND pg_temp.stoxio_column_exists('fund_holding', 'report_date')
+        AND pg_temp.stoxio_column_exists('fund_holding', 'holding_instrument_id') THEN
+        INSERT INTO composition_snapshot (
+            resource_id,
+            owner_type,
+            owner_resource_id,
+            composition_type,
+            as_of_date,
+            provider,
+            quality,
+            coverage,
+            metadata,
+            created_at,
+            updated_at
+        )
+        SELECT
+            'cmp-fund-' || md5(fund_instrument_id || ':' || report_date::text || ':fund-composition'),
+            'INSTRUMENT',
+            fund_instrument_id,
+            'PORTFOLIO_CONSTITUENT',
+            report_date,
+            'fund-composition',
+            'OFFICIAL',
+            NULL,
+            jsonb_build_object(
+                'completeness',
+                CASE
+                    WHEN bool_or(
+                        upper(disclosure_level::text) = 'INTERIM_ANNUAL'
+                        OR EXTRACT(MONTH FROM report_date) IN (6, 12)
+                    )
+                    THEN 'FULL'
+                    ELSE 'PARTIAL'
+                END,
+                'collectionMode',
+                'REPLACEMENT'
+            )::text,
+            MIN(created_at),
+            MAX(updated_at)
+        FROM fund_holding
+        WHERE fund_instrument_id IS NOT NULL
+          AND fund_instrument_id <> ''
+          AND holding_instrument_id IS NOT NULL
+          AND holding_instrument_id <> ''
+          AND report_date IS NOT NULL
+        GROUP BY fund_instrument_id, report_date
+        ON CONFLICT (resource_id) DO UPDATE
+            SET metadata = EXCLUDED.metadata,
+                updated_at = EXCLUDED.updated_at;
+
+        INSERT INTO composition_constituent (
+            snapshot_resource_id,
+            constituent_instrument_id,
+            weight_percent,
+            metadata,
+            created_at,
+            updated_at
+        )
+        SELECT
+            'cmp-fund-' || md5(fund_instrument_id || ':' || report_date::text || ':fund-composition'),
+            holding_instrument_id,
+            weight_percent,
+            jsonb_strip_nulls(jsonb_build_object(
+                'shares',
+                shares,
+                'marketValue',
+                market_value
+            ))::text,
+            created_at,
+            updated_at
+        FROM fund_holding
+        WHERE fund_instrument_id IS NOT NULL
+          AND fund_instrument_id <> ''
+          AND holding_instrument_id IS NOT NULL
+          AND holding_instrument_id <> ''
+          AND report_date IS NOT NULL
+        ON CONFLICT (snapshot_resource_id, constituent_instrument_id) DO UPDATE
+            SET weight_percent = EXCLUDED.weight_percent,
+                metadata = EXCLUDED.metadata,
+                updated_at = EXCLUDED.updated_at;
+    END IF;
+END $$;
+
+DROP TABLE IF EXISTS board_membership;
+DROP TABLE IF EXISTS fund_holding;
 
 COMMIT;

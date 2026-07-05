@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Access to the board_daily table. Keyed by an auto-increment id with a unique natural key
- * (board_id, date); queries go through Specifications and the generated metamodel rather than JPQL,
+ * (board_resource_id, date); queries go through Specifications and the generated metamodel rather than JPQL,
  * matching the rest of the codebase.
  *
  * @author RollW
@@ -23,7 +23,7 @@ class BoardDailyRepository(
      */
     fun findByBoardOrderByDate(boardId: String): List<BoardDailyEntity> =
         findAll(
-            { root, _, cb -> cb.equal(root.get(BoardDailyEntity_.boardId), boardId) },
+            { root, _, cb -> cb.equal(root.get(BoardDailyEntity_.boardResourceId), boardId) },
             Sort.by(Sort.Direction.ASC, BoardDailyEntity_.DATE),
         )
 
@@ -34,7 +34,7 @@ class BoardDailyRepository(
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get(BoardDailyEntity_.boardId), boardId),
+                    cb.equal(root.get(BoardDailyEntity_.boardResourceId), boardId),
                     cb.lessThan(root.get(BoardDailyEntity_.date), date),
                 )
             },
@@ -42,13 +42,12 @@ class BoardDailyRepository(
         ).content.firstOrNull()
 
     /**
-     * Returns the stored point for [boardId] on [date], or null if none exists, so a daily collection
-     * can upsert that day's close.
+     * Returns the stored point for [boardId] on [date], or null if none exists.
      */
     fun findByBoardAndDate(boardId: String, date: LocalDate): BoardDailyEntity? =
         findOne { root, _, cb ->
             cb.and(
-                cb.equal(root.get(BoardDailyEntity_.boardId), boardId),
+                cb.equal(root.get(BoardDailyEntity_.boardResourceId), boardId),
                 cb.equal(root.get(BoardDailyEntity_.date), date),
             )
         }.orElse(null)

@@ -3,13 +3,15 @@ package com.lamprism.stoxio.market.fund.query
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
-import com.lamprism.stoxio.market.fund.DisclosureLevel
-import com.lamprism.stoxio.market.fund.FundHolding
+import com.lamprism.stoxio.market.composition.CompositionArchive
+import com.lamprism.stoxio.market.composition.CompositionCompleteness
+import com.lamprism.stoxio.market.composition.CompositionConstituent
+import com.lamprism.stoxio.market.composition.CompositionOwnerType
+import com.lamprism.stoxio.market.composition.CompositionSnapshot
+import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.FundQuery
 import com.lamprism.stoxio.market.fund.FundValuation
 import com.lamprism.stoxio.market.fund.nav.FundNavReader
-import com.lamprism.stoxio.market.fund.persistence.FundHoldingRepository
-import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import java.math.BigDecimal
 import java.math.RoundingMode
 import org.springframework.stereotype.Service
@@ -17,16 +19,16 @@ import org.springframework.stereotype.Service
 /**
  * Default fund read API.
  *
- * Constituent holdings are served from the fund_holding table, which the scheduled collector keeps
- * current; holdings change only on the disclosure cadence and the scrape is comparatively expensive,
- * so a fund detail view reads storage instead of scraping. Empty storage means the background
+ * Fund constituents are served from stored composition snapshots, which the scheduled collector
+ * keeps current; composition changes only on the disclosure cadence and the scrape is comparatively
+ * expensive, so a fund detail view reads storage instead of scraping. Empty storage means the background
  * collector has not populated the fund yet.
  *
- * Two disclosures are kept per fund (see [FundHoldingCollectionService]): the latest quarterly report (top
- * holdings, timely) and the latest interim/annual report (full holdings, lagging). The displayed
- * holdings prefer the timely quarterly report; the self-estimated NAV instead uses a synthesized
+ * Two disclosures are kept per fund (see [FundCompositionRefresher]): the latest quarterly report (top
+ * constituents, timely) and the latest interim/annual report (full composition, lagging). The displayed
+ * composition prefers the timely quarterly report; the self-estimated NAV instead uses a synthesized
  * portfolio that starts from the full disclosure and overlays the quarterly weights for the
- * constituents it discloses, so the largest positions use their most recent weight while the long
+ * constituents it discloses, so the largest constituents use their most recent weight while the long
  * tail still contributes, pushing coverage toward the whole net value. Each constituent contributes
  * its weight times its own intraday change percent, and that aggregate percent is applied to the
  * published NAV. Coverage is reported so the UI can convey how complete the estimate is.
@@ -37,51 +39,33 @@ import org.springframework.stereotype.Service
 class FundQueryImpl(
     private val fundNavReader: FundNavReader,
     private val marketQuery: MarketQuery,
-    private val instrumentRegistry: InstrumentRegistry,
-    private val fundHoldingRepository: FundHoldingRepository,
+    private val compositionArchive: CompositionArchive,
 ) : FundQuery {
 
-    override fun holdings(id: InstrumentId): List<FundHolding> {
-        // Fill each disclosed constituent with its live quote and name on read. The stored disclosure
-        // holds neither (price/change are dynamic, the name lives on the instrument record), so they
-        // are resolved from the market feed per call and never persisted, keeping an intraday move
-        // from being frozen into storage.
-        return displayedHoldings(id).map { holding ->
-            val constituentId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull()
-                ?: return@map holding
-            val name = instrumentRegistry.register(constituentId)?.name
-            val quote = constituentQuote(constituentId) ?: return@map holding.copy(name = name)
-            holding.copy(
-                name = name,
-                lastPrice = quote.last,
-                changePercent = quote.changePercent,
-            )
-        }
-    }
+    override fun composition(id: InstrumentId): CompositionSnapshot? = displayedComposition(id)
 
     /**
-     * The holdings shown on the fund detail page: the latest quarterly (timely top-holdings)
+     * The composition shown on the fund detail page: the latest quarterly timely top-constituents
      * disclosure when available, else the latest interim/annual full disclosure. Served from storage,
-     * so the read path never mutates fund_holding.
+     * so the read path never mutates stored compositions.
      */
-    private fun displayedHoldings(id: InstrumentId): List<FundHolding> {
-        storedAt(id, DisclosureLevel.QUARTERLY)
-            .takeIf { it.isNotEmpty() }
-            ?.let { return it }
-        val full = storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
-        if (full.isNotEmpty()) {
-            return full
-        }
-        return emptyList()
+    private fun displayedComposition(id: InstrumentId): CompositionSnapshot? {
+        storedAt(id, CompositionCompleteness.PARTIAL)?.let { return it }
+        return storedAt(id, CompositionCompleteness.FULL)
     }
 
     /**
-     * Returns the stored holdings for the fund's latest reporting date at [level], or empty when none
-     * is stored at that level.
+     * Returns the stored composition for the fund's latest reporting date at [completeness], or null
+     * when none is stored at that completeness.
      */
-    private fun storedAt(id: InstrumentId, level: DisclosureLevel): List<FundHolding> {
-        val reportDate = fundHoldingRepository.latestReportDate(id, level) ?: return emptyList()
-        return fundHoldingRepository.findByFundAndReportDate(id, reportDate).map { it.toFundHolding() }
+    private fun storedAt(id: InstrumentId, completeness: CompositionCompleteness): CompositionSnapshot? {
+        return compositionArchive.compositions(
+            ownerType = CompositionOwnerType.INSTRUMENT,
+            ownerId = id.canonical,
+            type = CompositionType.PORTFOLIO_CONSTITUENT,
+        ).firstOrNull { composition ->
+            completenessOf(composition) == completeness
+        }
     }
 
     override fun valuation(id: InstrumentId): FundValuation? {
@@ -104,21 +88,21 @@ class FundQueryImpl(
     }
 
     /**
-     * Computes the constituent-weighted NAV estimate from the synthesized holdings and their live
+     * Computes the constituent-weighted NAV estimate from the synthesized composition and live
      * quotes. Returns null when no constituent quote is available, so the caller omits the self
      * estimate rather than reporting a zero move.
      */
     private fun selfEstimate(id: InstrumentId, publishedNav: Double): SelfEstimate? {
-        val holdings = synthesizedHoldings(id)
-        if (holdings.isEmpty()) {
+        val constituents = synthesizedConstituents(id)
+        if (constituents.isEmpty()) {
             return null
         }
         var weightedPercent = BigDecimal.ZERO
         var coverage = BigDecimal.ZERO
-        for (holding in holdings) {
-            val constituentId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull() ?: continue
+        for (constituent in constituents) {
+            val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull() ?: continue
             val quote = constituentQuote(constituentId) ?: continue
-            val weight = BigDecimal.valueOf(holding.weightPercent)
+            val weight = constituent.weightPercent ?: continue
             weightedPercent = weightedPercent.add(weight.multiply(BigDecimal.valueOf(quote.changePercent)))
             coverage = coverage.add(weight)
         }
@@ -144,18 +128,18 @@ class FundQueryImpl(
      * weight). When only one disclosure exists, that one is used as-is. Keyed by constituent
      * instrument id, so a constituent in both disclosures takes the quarterly (newer) weight once.
      */
-    private fun synthesizedHoldings(id: InstrumentId): List<FundHolding> {
-        val full = storedAt(id, DisclosureLevel.INTERIM_ANNUAL)
-        val quarterly = storedAt(id, DisclosureLevel.QUARTERLY)
-        if (full.isEmpty()) {
-            return quarterly
+    private fun synthesizedConstituents(id: InstrumentId): List<CompositionConstituent> {
+        val full = storedAt(id, CompositionCompleteness.FULL)
+        val partial = storedAt(id, CompositionCompleteness.PARTIAL)
+        if (full == null) {
+            return partial?.constituents ?: emptyList()
         }
-        if (quarterly.isEmpty()) {
-            return full
+        if (partial == null) {
+            return full.constituents
         }
-        val byConstituent = LinkedHashMap<String, FundHolding>()
-        full.forEach { byConstituent[it.instrumentId] = it }
-        quarterly.forEach { byConstituent[it.instrumentId] = it }
+        val byConstituent = LinkedHashMap<String, CompositionConstituent>()
+        full.constituents.forEach { constituent -> byConstituent[constituent.instrumentId] = constituent }
+        partial.constituents.forEach { constituent -> byConstituent[constituent.instrumentId] = constituent }
         return byConstituent.values.toList()
     }
 
@@ -165,6 +149,9 @@ class FundQueryImpl(
      */
     private fun constituentQuote(id: InstrumentId) =
         runCatching { marketQuery.quote(id) }.getOrNull()
+
+    private fun completenessOf(snapshot: CompositionSnapshot): CompositionCompleteness? =
+        snapshot.metadata.completeness
 
     private data class SelfEstimate(
         val nav: Money,

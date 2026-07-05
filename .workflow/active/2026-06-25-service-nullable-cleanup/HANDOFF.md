@@ -46,8 +46,8 @@
 | Location | Current | Tentative | Risk |
 |----------|---------|-----------|------|
 | `MarketQuery.latestQuote(id)` | `Quote?` | `Quote` or keep | Many callers (watchlist, portfolio, fund) tolerate no-quote. Must check each |
-| `ExchangeRateProvider.latestRate(from, to)` | `BigDecimal?` | `BigDecimal` or keep | Triangulation may fail; need to check fallback behavior |
-| `ExchangeRateProvider.rateOnDate(from, to, date)` | `BigDecimal?` | `BigDecimal` or keep | Same |
+| `ExchangeRateProvider.latestRate(from, to)` | ✅ `BigDecimal` | Done | Missing rates throw market data errors; partial conversion catches locally |
+| `ExchangeRateProvider.rateOnDate(from, to, date)` | ✅ `BigDecimal` | Done | Same |
 | `AiModelProvider.listForTier(tier)` | `AiModelInfo?` | `AiModelInfo` or keep | Tier may have no model configured |
 | `AiModelProvider.resolve(tier)` | `ModelConnection?` | `ModelConnection` or keep | Same |
 | `ConversationUserResolver.resolveUserId(conversationId)` | `Long?` | `Long` or keep | Conversation may be deleted |
@@ -78,3 +78,9 @@
 2. **P1** (12 items): Change "return null" to "throw", update callers
 3. **P2** (7 items): Audit each call site, decide per-method
 4. **P3** (3 items): Bonus cleanup
+
+## Naming update
+
+- Do not introduce `*OrNull` names for service-layer public APIs.
+- Use non-null methods plus domain exceptions when callers require data.
+- Use role words such as `find*` when absence is a normal lookup result.

@@ -9,7 +9,7 @@ import com.lamprism.stoxio.market.InstrumentId
  */
 interface BoardMembershipCollector {
 
-    val sourceName: String
+    val provider: String
 
     fun collect(id: InstrumentId): List<RawBoardMembership>
 }

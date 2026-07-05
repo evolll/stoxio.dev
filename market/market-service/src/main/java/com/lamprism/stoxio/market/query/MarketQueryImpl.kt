@@ -112,9 +112,7 @@ class MarketQueryImpl(
 
     override fun quotes(ids: List<InstrumentId>): Map<String, Quote> {
         val uniqueIds = ids.distinctBy { it.canonical }
-        val quotes = quotesOrPartial(uniqueIds)
-        requireQuoteCoverage(uniqueIds, quotes)
-        return quotes
+        return quotesOrPartial(uniqueIds)
     }
 
     override fun quotes(ids: List<InstrumentId>, date: LocalDate): Map<String, Quote> {
@@ -202,13 +200,6 @@ class MarketQueryImpl(
             }
         }
         return result
-    }
-
-    private fun requireQuoteCoverage(ids: List<InstrumentId>, quotes: Map<String, Quote>) {
-        val missing = ids.filter { !quotes.containsKey(it.canonical) }
-        if (missing.isNotEmpty()) {
-            throw StoxioException(MarketErrorCode.ERROR_MARKET_DATA_NOT_FOUND)
-        }
     }
 
     private fun storedCandles(

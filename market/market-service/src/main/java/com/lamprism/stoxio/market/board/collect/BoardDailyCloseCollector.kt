@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.board.collect
 
-import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import java.time.LocalDate
 
 /**
@@ -10,7 +9,7 @@ import java.time.LocalDate
  */
 interface BoardDailyCloseCollector {
 
-    val sourceName: String
+    val provider: String
 
-    fun fetch(board: BoardEntity, date: LocalDate): BoardDailyClose?
+    fun fetch(board: BoardDailyCloseTarget, date: LocalDate): BoardDailyClose?
 }

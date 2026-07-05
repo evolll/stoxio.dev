@@ -17,4 +17,6 @@ data class BoardDailyPoint(
     val date: LocalDate,
     val closeValue: Money,
     val changePercent: Double,
+    val quality: String = "OFFICIAL",
+    val coverage: Double? = null,
 )

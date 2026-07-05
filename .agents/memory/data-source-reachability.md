@@ -92,19 +92,25 @@ metadata:
   endpoints (`push2 clist fs=m:90+t:2|t:3`) and board quote (`push2 stock/get secid=90.BKxxxx`) are BLOCKED
   in headless (same push2 limit). EastMoney-created boards therefore remain `BoardType.GENERAL` unless a
   compatible typed source aliases onto the same board.
-- Sina board membership fallback (`collector/board/SinaBoardMembershipSource`, @Order 30):
+- Sina board membership fallback (`SinaBoardMembershipCollector`, @Order 30):
   `Market_Center.getHQNodes` returns a nested node tree where board leaves look like
   `[displayName, "", nodeCode]`; `Market_Center.getHQNodeData?page=1&num=5000&node={nodeCode}` returns
   member rows with `code`/`symbol`. The source builds a 12h in-memory inverted index
   `stockCode -> RawBoardMembership` on first fallback use. It covers Sina concepts (`chgn_`, `gn_`),
   Sina/申万 industry nodes (`new_`, `hangye_`, `sw*`) and regional nodes (`diyu_`).
+- Board classification expansion note (2026-07-05): current implementation only treats Sina `sw*`
+  nodes as Sina-provided industry nodes and maps reviewed names into the local hierarchical taxonomy.
+  This is NOT an independent SWS/申万 provider. Next round should probe and wire SWS as the preferred
+  CN industry backbone, then add reviewed aliases such as `sws-2021` codes into `board_mapping`.
+  TDX/通达信 remains a candidate CN industry/concept supplement; probe coverage, terms, and stable
+  machine-readable access before treating it as a provider, and keep it supplemental rather than
+  canonical until reviewed.
 - Board taxonomy unification is conservative by design. EastMoney BK boards and Sina nodes are not assumed
-  to be the same taxonomy. `BoardIdentityResolverImpl` resolves a board in this order: existing `sourceCodes[sourceName]`
-  alias, exact self-owned board id (`BoardType + name`), exact display-name compatible match, then exact
-  same-language suffix-normalized match for generic Chinese suffixes such as `板块`/`概念`/`行业`. A typed
-  source is never collapsed into an existing `GENERAL` board; an unknown/GENERAL source can alias to one
-  typed board only when that typed candidate is unique. No fuzzy name matching or translation matching is
-  performed. Cross-source aliases are recorded in `BoardEntity.sourceCodes`.
+  to be the same taxonomy. `BoardIdentityResolverImpl` resolves a board through `board_mapping.provider`
+  plus provider-native code first, then conservative exact/normalized display-name matching. A typed source
+  is never collapsed into an existing `GENERAL` board; an unknown/GENERAL source can alias to one typed board
+  only when that typed candidate is unique. No fuzzy name matching or translation matching is performed.
+  Cross-source aliases are recorded in `board_mapping`, not on `board`.
 - Board i18n must be a display-label layer, not a collector/identity concern. Sina/EastMoney do not provide
   reliable English board names. Persist source-native display names for ingestion, and add a local reviewed
   label dictionary later if UI/API needs English labels. Missing localized labels should fall back to the

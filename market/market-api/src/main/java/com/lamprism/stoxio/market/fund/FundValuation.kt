@@ -10,7 +10,7 @@ import java.time.LocalDate
  * published unit net value and [upstreamEstimate] is the upstream intraday estimate. The
  * self-computed figures are derived here from the live prices of the fund's disclosed constituents:
  * [selfEstimate] applies the constituent-weighted intraday move to [publishedNav]. The two estimates rarely match exactly
- * because disclosed holdings lag and exclude bonds and cash, which is precisely why both are shown.
+ * because disclosed constituents lag and exclude bonds and cash, which is precisely why both are shown.
  *
  * @param navDate the date [publishedNav] was published
  * @param publishedNav the last published unit net value

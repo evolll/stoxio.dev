@@ -39,6 +39,7 @@
 | Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
 | Service nullable cleanup | `.workflow/active/2026-06-25-service-nullable-cleanup/` |
 | Trade fee and instrument profile | `.workflow/active/2026-06-30-trade-fee-and-instrument-profile/` |
+| Board classification source expansion | `.workflow/active/2026-07-05-board-classification-sources/` |
 
 ## Reference checkouts
 

@@ -2,10 +2,11 @@ package com.lamprism.stoxio.market.fund
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.composition.CompositionSnapshot
 
 /**
- * Read-side API for fund-specific data that does not fit the generic quote/candle model: the
- * disclosed constituent holdings and a constituent-weighted valuation.
+ * Read-side API for fund-specific data that does not fit the generic quote/candle model: the latest
+ * disclosed composition and a constituent-weighted valuation.
  *
  * Kept separate from [MarketQuery] because these reads only apply to funds and have their own
  * upstream endpoints (the fund archive pages), so the generic market read API stays type-agnostic.
@@ -15,12 +16,11 @@ import com.lamprism.stoxio.market.MarketQuery
 interface FundQuery {
 
     /**
-     * Returns the fund's most recently disclosed constituent holdings, ordered by weight descending.
-     * Empty when the fund discloses none or the upstream is unavailable.
+     * Returns the fund's display composition, or null when the fund has no stored disclosure.
      *
      * @param id the fund's instrument id (for example FUND.CN.161725 or ETF.CN.510300)
      */
-    fun holdings(id: InstrumentId): List<FundHolding>
+    fun composition(id: InstrumentId): CompositionSnapshot?
 
     /**
      * Returns a valuation snapshot for the fund: the latest published NAV and upstream intraday

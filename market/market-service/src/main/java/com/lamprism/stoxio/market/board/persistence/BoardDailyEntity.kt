@@ -18,9 +18,9 @@ import tech.rollw.common.web.system.SystemResourceKind
 
 /**
  * One board's end-of-day value on a single date. Maps to table board_daily, keyed by an
- * auto-increment [id] with a unique natural key (board_id, date) so there is exactly one row per
+ * auto-increment [id] with a unique natural key (board_resource_id, date) so there is exactly one row per
  * board per day; re-collecting the same day updates the row rather than appending. Indexed on
- * (board_id, date) for the recent-series lookup.
+ * (board_resource_id, date) for the recent-series lookup.
  *
  * @author RollW
  */
@@ -28,9 +28,9 @@ import tech.rollw.common.web.system.SystemResourceKind
 @Table(
     name = "board_daily",
     uniqueConstraints = [
-        UniqueConstraint(name = "uk_board_daily", columnNames = ["board_id", "date"]),
+        UniqueConstraint(name = "uk_board_daily", columnNames = ["board_resource_id", "date"]),
     ],
-    indexes = [Index(name = "idx_board_daily", columnList = "board_id, date")],
+    indexes = [Index(name = "idx_board_daily", columnList = "board_resource_id, date")],
 )
 class BoardDailyEntity : DataEntity<Long> {
 
@@ -39,8 +39,8 @@ class BoardDailyEntity : DataEntity<Long> {
     @Column(name = "id", nullable = false)
     var id: Long? = null
 
-    @Column(name = "board_id", nullable = false, length = 64)
-    var boardId: String = ""
+    @Column(name = "board_resource_id", nullable = false, length = 64)
+    var boardResourceId: String = ""
 
     @Column(name = "date", nullable = false)
     var date: LocalDate = LocalDate.EPOCH
@@ -53,6 +53,12 @@ class BoardDailyEntity : DataEntity<Long> {
 
     @Column(name = "currency", nullable = false, length = 8)
     var currency: String = "CNY"
+
+    @Column(name = "quality", nullable = false, length = 32)
+    var quality: String = "OFFICIAL"
+
+    @Column(name = "coverage", nullable = true)
+    var coverage: Double? = null
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH

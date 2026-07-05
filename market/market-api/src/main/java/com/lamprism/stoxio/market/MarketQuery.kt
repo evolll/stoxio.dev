@@ -63,6 +63,9 @@ interface MarketQuery {
 
     /**
      * Returns the latest quotes for [ids], keyed by each canonical instrument id.
+     *
+     * Missing instruments are omitted so callers can still render partial market data when one
+     * upstream quote source is unavailable.
      */
     fun quotes(ids: List<InstrumentId>): Map<String, Quote>
 

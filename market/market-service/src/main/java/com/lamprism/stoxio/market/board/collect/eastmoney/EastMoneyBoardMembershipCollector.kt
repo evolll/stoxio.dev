@@ -23,7 +23,7 @@ class EastMoneyBoardMembershipCollector(
 
     private val membershipParser = EastMoneyBoardMembershipParser(objectMapper)
 
-    override val sourceName: String get() = SOURCE_NAME
+    override val provider: String get() = PROVIDER
 
     override fun collect(id: InstrumentId): List<RawBoardMembership> {
         if (id.type != InstrumentType.STOCK || id.region != Region.CN) {
@@ -45,6 +45,6 @@ class EastMoneyBoardMembershipCollector(
     }
 
     companion object {
-        private const val SOURCE_NAME = "eastmoney"
+        private const val PROVIDER = "eastmoney"
     }
 }

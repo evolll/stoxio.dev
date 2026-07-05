@@ -20,16 +20,16 @@ class EastMoneyBoardQuoteClient(
     private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
-     * Fetches the latest board quote for the upstream board code [sourceCode] (for example "BK0896").
+     * Fetches the latest board quote for the provider board code [code] (for example "BK0896").
      *
      * @return the raw JSON response body, or an empty string when absent
      */
-    fun getQuote(sourceCode: String): String =
+    fun getQuote(code: String): String =
         rateLimiter.throttled {
             restClient.get()
                 .uri(BASE_URL) { builder ->
                     builder
-                        .queryParam("secid", "$BOARD_MARKET.$sourceCode")
+                        .queryParam("secid", "$BOARD_MARKET.$code")
                         // fltt=2 returns price and change percent as plain floats (no /100 scaling).
                         .queryParam("fltt", "2")
                         .queryParam("fields", "f43,f57,f58,f170")

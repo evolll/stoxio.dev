@@ -7,5 +7,5 @@ import com.lamprism.stoxio.common.data.Dao;
  * @author RollW
  */
 @Dao
-public interface BoardDao extends CommonDao<BoardEntity, String> {
+public interface BoardDao extends CommonDao<BoardEntity, Long> {
 }

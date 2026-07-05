@@ -1,9 +1,11 @@
 package com.lamprism.stoxio.market.board.identity
 
-import com.lamprism.stoxio.market.board.BoardId
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.board.BoardType
 import com.lamprism.stoxio.market.board.collect.RawBoardMembership
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
+import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
+import com.lamprism.stoxio.market.board.persistence.BoardMappingRepository
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import org.springframework.stereotype.Component
 
@@ -15,33 +17,36 @@ import org.springframework.stereotype.Component
 @Component
 class BoardIdentityResolverImpl(
     private val boardRepository: BoardRepository,
+    private val boardMappingRepository: BoardMappingRepository,
     private val boardNameNormalizer: BoardNameNormalizer,
+    private val identifierGenerator: IdentifierGenerator,
 ) : BoardIdentityResolver {
 
-    override fun resolve(sourceName: String, raw: RawBoardMembership): BoardEntity {
-        val mapped = boardRepository.findBySourceMapping(sourceName, raw.sourceCode)
+    override fun resolve(provider: String, raw: RawBoardMembership): BoardEntity {
+        val mapped = boardMappingRepository.findByProviderAndCode(provider, raw.code)
         if (mapped != null) {
-            return mapped
-        }
-
-        val boardId = BoardId.of(raw.type, raw.name).canonical
-        val exact = boardRepository.findByBoardId(boardId)
-        if (exact != null) {
-            return saveSourceCode(exact, sourceName, raw.sourceCode)
+            return boardRepository.findByBoardId(mapped.boardResourceId) ?: createBoard(provider, raw, mapped)
         }
 
         val compatible = compatibleNameMatch(raw)
         if (compatible != null) {
-            return saveSourceCode(compatible, sourceName, raw.sourceCode)
+            associateProviderCode(compatible.resourceId, provider, raw.code, null)
+            return compatible
         }
 
+        return createBoard(provider, raw, null)
+    }
+
+    private fun createBoard(provider: String, raw: RawBoardMembership, existingMapping: BoardMappingEntity?): BoardEntity {
         val entity = BoardEntity().apply {
-            id = boardId
+            resourceId = identifierGenerator.nextId()
             type = raw.type
-            name = raw.name
-            sourceCodes = mapOf(sourceName to raw.sourceCode)
+            displayName = raw.name
+            labels = labelsOf(raw.name)
         }
-        return boardRepository.save(entity)
+        val saved = boardRepository.save(entity)
+        associateProviderCode(saved.resourceId, provider, raw.code, existingMapping)
+        return saved
     }
 
     private fun compatibleNameMatch(raw: RawBoardMembership): BoardEntity? {
@@ -58,7 +63,7 @@ class BoardIdentityResolverImpl(
             return null
         }
         val candidates = boardRepository.findAllBoards()
-            .filter { board -> boardNameNormalizer.normalize(board.name) == normalizedName }
+            .filter { board -> boardNameNormalizer.normalize(board.displayName) == normalizedName }
         return compatibleByType(raw, candidates)
     }
 
@@ -91,15 +96,19 @@ class BoardIdentityResolverImpl(
         return null
     }
 
-    private fun saveSourceCode(board: BoardEntity, sourceName: String, sourceCode: String): BoardEntity {
-        // Source taxonomies are not identical. We only add upstream-code aliases to a board chosen by
-        // conservative same-language matching; translations must be handled by explicit labels/aliases.
-        val codes = board.sourceCodes.toMutableMap()
-        if (codes[sourceName] == sourceCode) {
-            return board
-        }
-        codes[sourceName] = sourceCode
-        board.sourceCodes = codes
-        return boardRepository.save(board)
+    private fun associateProviderCode(
+        boardResourceId: String,
+        provider: String,
+        code: String,
+        existingMapping: BoardMappingEntity?,
+    ) {
+        val mapping = existingMapping ?: BoardMappingEntity()
+        mapping.boardResourceId = boardResourceId
+        mapping.provider = provider
+        mapping.code = code
+        boardMappingRepository.save(mapping)
     }
+
+    private fun labelsOf(name: String): Map<String, String> =
+        mapOf("zh-Hans" to name)
 }

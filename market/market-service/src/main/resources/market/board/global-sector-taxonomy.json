@@ -1,0 +1,713 @@
+{
+  "boards": [
+    {
+      "code": "energy",
+      "displayName": "能源",
+      "labels": {
+        "zh-Hans": "能源",
+        "en": "Energy"
+      },
+      "sicRanges": ["1200-1399", "2900-2999"],
+      "children": [
+        {
+          "code": "energy.coal",
+          "displayName": "煤炭",
+          "labels": {
+            "zh-Hans": "煤炭",
+            "en": "Coal"
+          },
+          "sicRanges": ["1200-1299"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "煤炭行业" }
+          ]
+        },
+        {
+          "code": "energy.oil-gas",
+          "displayName": "石油天然气",
+          "labels": {
+            "zh-Hans": "石油天然气",
+            "en": "Oil and Gas"
+          },
+          "sicRanges": ["1300-1399", "2900-2999"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "石油行业" },
+            { "provider": "sina-board-name", "code": "采掘行业" }
+          ]
+        },
+        {
+          "code": "energy.energy-metals",
+          "displayName": "能源金属",
+          "labels": {
+            "zh-Hans": "能源金属",
+            "en": "Energy Metals"
+          },
+          "aliases": [
+            { "provider": "sina-board-name", "code": "能源金属" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "materials",
+      "displayName": "材料",
+      "labels": {
+        "zh-Hans": "材料",
+        "en": "Materials"
+      },
+      "sicRanges": ["1000-1099", "1400-1499", "2600-2699", "2800-2899", "3200-3399"],
+      "children": [
+        {
+          "code": "materials.metals",
+          "displayName": "有色金属",
+          "labels": {
+            "zh-Hans": "有色金属",
+            "en": "Metals"
+          },
+          "sicRanges": ["1000-1099", "3300-3399"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "有色金属" },
+            { "provider": "sina-board-name", "code": "贵金属" },
+            { "provider": "sina-board-name", "code": "小金属" }
+          ]
+        },
+        {
+          "code": "materials.steel",
+          "displayName": "钢铁",
+          "labels": {
+            "zh-Hans": "钢铁",
+            "en": "Steel"
+          },
+          "sicRanges": ["3310-3329"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "钢铁行业" }
+          ]
+        },
+        {
+          "code": "materials.chemicals",
+          "displayName": "化工材料",
+          "labels": {
+            "zh-Hans": "化工材料",
+            "en": "Chemicals"
+          },
+          "sicRanges": ["2800-2829", "2840-2899"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "化学原料" },
+            { "provider": "sina-board-name", "code": "化学制品" },
+            { "provider": "sina-board-name", "code": "塑料制品" },
+            { "provider": "sina-board-name", "code": "橡胶制品" },
+            { "provider": "sina-board-name", "code": "化肥行业" },
+            { "provider": "sina-board-name", "code": "农药兽药" },
+            { "provider": "sina-board-name", "code": "化纤行业" },
+            { "provider": "sina-board-name", "code": "非金属材料" }
+          ]
+        },
+        {
+          "code": "materials.construction-materials",
+          "displayName": "建材",
+          "labels": {
+            "zh-Hans": "建材",
+            "en": "Construction Materials"
+          },
+          "sicRanges": ["3200-3299"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "玻璃玻纤" },
+            { "provider": "sina-board-name", "code": "水泥建材" },
+            { "provider": "sina-board-name", "code": "装修建材" }
+          ]
+        },
+        {
+          "code": "materials.paper-packaging",
+          "displayName": "纸业包装",
+          "labels": {
+            "zh-Hans": "纸业包装",
+            "en": "Paper and Packaging"
+          },
+          "sicRanges": ["2600-2699"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "造纸印刷" },
+            { "provider": "sina-board-name", "code": "包装材料" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "industrials",
+      "displayName": "工业",
+      "labels": {
+        "zh-Hans": "工业",
+        "en": "Industrials"
+      },
+      "sicRanges": ["1500-1799", "3400-3569", "3580-3669", "3690-3999", "4000-4799", "5000-5199"],
+      "children": [
+        {
+          "code": "industrials.machinery-equipment",
+          "displayName": "机械设备",
+          "labels": {
+            "zh-Hans": "机械设备",
+            "en": "Machinery and Equipment"
+          },
+          "sicRanges": ["3400-3569", "3580-3599", "3700-3799", "3900-3999"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "机械行业" },
+            { "provider": "sina-board-name", "code": "工程机械" },
+            { "provider": "sina-board-name", "code": "专用设备" },
+            { "provider": "sina-board-name", "code": "通用设备" },
+            { "provider": "sina-board-name", "code": "船舶制造" },
+            { "provider": "sina-board-name", "code": "交运设备" }
+          ]
+        },
+        {
+          "code": "industrials.electrical-equipment",
+          "displayName": "电气设备",
+          "labels": {
+            "zh-Hans": "电气设备",
+            "en": "Electrical Equipment"
+          },
+          "sicRanges": ["3600-3669", "3690-3699"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "电机" },
+            { "provider": "sina-board-name", "code": "电网设备" },
+            { "provider": "sina-board-name", "code": "电源设备" }
+          ]
+        },
+        {
+          "code": "industrials.aerospace-defense",
+          "displayName": "航空航天与国防",
+          "labels": {
+            "zh-Hans": "航空航天与国防",
+            "en": "Aerospace and Defense"
+          },
+          "sicRanges": ["3720-3769"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "航天航空" },
+            { "provider": "sina-board-name", "code": "军工" }
+          ]
+        },
+        {
+          "code": "industrials.transportation-logistics",
+          "displayName": "运输物流",
+          "labels": {
+            "zh-Hans": "运输物流",
+            "en": "Transportation and Logistics"
+          },
+          "sicRanges": ["4000-4799"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "铁路公路" },
+            { "provider": "sina-board-name", "code": "物流行业" },
+            { "provider": "sina-board-name", "code": "航运港口" },
+            { "provider": "sina-board-name", "code": "航空机场" }
+          ]
+        },
+        {
+          "code": "industrials.construction-engineering",
+          "displayName": "工程建设",
+          "labels": {
+            "zh-Hans": "工程建设",
+            "en": "Construction and Engineering"
+          },
+          "sicRanges": ["1500-1799"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "工程建设" }
+          ]
+        },
+        {
+          "code": "industrials.environmental-services",
+          "displayName": "环保服务",
+          "labels": {
+            "zh-Hans": "环保服务",
+            "en": "Environmental Services"
+          },
+          "sicRanges": ["4950-4959"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "环保行业" }
+          ]
+        },
+        {
+          "code": "industrials.instruments",
+          "displayName": "仪器仪表",
+          "labels": {
+            "zh-Hans": "仪器仪表",
+            "en": "Instruments"
+          },
+          "sicRanges": ["3810-3829"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "仪器仪表" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "consumer-discretionary",
+      "displayName": "可选消费",
+      "labels": {
+        "zh-Hans": "可选消费",
+        "en": "Consumer Discretionary"
+      },
+      "sicRanges": ["2200-2599", "5500-5999", "7000-7999"],
+      "children": [
+        {
+          "code": "consumer-discretionary.automobiles",
+          "displayName": "汽车",
+          "labels": {
+            "zh-Hans": "汽车",
+            "en": "Automobiles"
+          },
+          "sicRanges": ["3710-3719", "5500-5599"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "汽车整车" },
+            { "provider": "sina-board-name", "code": "汽车服务" },
+            { "provider": "sina-board-name", "code": "汽车零部件" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.household-appliances",
+          "displayName": "家用电器",
+          "labels": {
+            "zh-Hans": "家用电器",
+            "en": "Household Appliances"
+          },
+          "sicRanges": ["3630-3639"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "家电行业" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.consumer-electronics",
+          "displayName": "消费电子",
+          "labels": {
+            "zh-Hans": "消费电子",
+            "en": "Consumer Electronics"
+          },
+          "aliases": [
+            { "provider": "sina-board-name", "code": "消费电子" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.travel-leisure",
+          "displayName": "旅游休闲",
+          "labels": {
+            "zh-Hans": "旅游休闲",
+            "en": "Travel and Leisure"
+          },
+          "sicRanges": ["7000-7999"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "旅游酒店" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.retail-trade",
+          "displayName": "零售贸易",
+          "labels": {
+            "zh-Hans": "零售贸易",
+            "en": "Retail Trade"
+          },
+          "sicRanges": ["5600-5999"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "商业百货" },
+            { "provider": "sina-board-name", "code": "贸易行业" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.textile-apparel",
+          "displayName": "纺织服装",
+          "labels": {
+            "zh-Hans": "纺织服装",
+            "en": "Textile and Apparel"
+          },
+          "sicRanges": ["2200-2399"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "纺织服装" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.home-improvement",
+          "displayName": "家居装饰",
+          "labels": {
+            "zh-Hans": "家居装饰",
+            "en": "Home Improvement"
+          },
+          "sicRanges": ["2400-2599", "5200-5299"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "装修装饰" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.education",
+          "displayName": "教育",
+          "labels": {
+            "zh-Hans": "教育",
+            "en": "Education"
+          },
+          "sicRanges": ["8200-8299"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "教育" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "consumer-staples",
+      "displayName": "日常消费",
+      "labels": {
+        "zh-Hans": "日常消费",
+        "en": "Consumer Staples"
+      },
+      "sicRanges": ["0100-0999", "2000-2199", "5400-5499"],
+      "children": [
+        {
+          "code": "consumer-staples.food-beverage",
+          "displayName": "食品饮料",
+          "labels": {
+            "zh-Hans": "食品饮料",
+            "en": "Food and Beverage"
+          },
+          "sicRanges": ["2000-2099", "5400-5499"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "食品饮料" },
+            { "provider": "sina-board-name", "code": "食品加工" },
+            { "provider": "sina-board-name", "code": "饮料乳品" }
+          ]
+        },
+        {
+          "code": "consumer-staples.alcohol-tobacco",
+          "displayName": "酒类烟草",
+          "labels": {
+            "zh-Hans": "酒类烟草",
+            "en": "Alcohol and Tobacco"
+          },
+          "sicRanges": ["2080-2199"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "酿酒行业" }
+          ]
+        },
+        {
+          "code": "consumer-staples.agriculture",
+          "displayName": "农业",
+          "labels": {
+            "zh-Hans": "农业",
+            "en": "Agriculture"
+          },
+          "sicRanges": ["0100-0999"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "农牧饲渔" }
+          ]
+        },
+        {
+          "code": "consumer-staples.personal-care",
+          "displayName": "个人护理",
+          "labels": {
+            "zh-Hans": "个人护理",
+            "en": "Personal Care"
+          },
+          "aliases": [
+            { "provider": "sina-board-name", "code": "美容护理" },
+            { "provider": "sina-board-name", "code": "家用轻工" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "health-care",
+      "displayName": "医疗保健",
+      "labels": {
+        "zh-Hans": "医疗保健",
+        "en": "Health Care"
+      },
+      "sicRanges": ["2830-2839", "3840-3859", "8000-8099"],
+      "children": [
+        {
+          "code": "health-care.pharmaceuticals",
+          "displayName": "制药",
+          "labels": {
+            "zh-Hans": "制药",
+            "en": "Pharmaceuticals"
+          },
+          "sicRanges": ["2830-2839"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "中药" },
+            { "provider": "sina-board-name", "code": "化学制药" }
+          ]
+        },
+        {
+          "code": "health-care.biotechnology",
+          "displayName": "生物医药",
+          "labels": {
+            "zh-Hans": "生物医药",
+            "en": "Biotechnology"
+          },
+          "aliases": [
+            { "provider": "sina-board-name", "code": "生物制品" }
+          ]
+        },
+        {
+          "code": "health-care.devices-services",
+          "displayName": "医疗器械与服务",
+          "labels": {
+            "zh-Hans": "医疗器械与服务",
+            "en": "Health Care Equipment and Services"
+          },
+          "sicRanges": ["3840-3859", "8000-8099"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "医药商业" },
+            { "provider": "sina-board-name", "code": "医疗器械" },
+            { "provider": "sina-board-name", "code": "医疗服务" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "financials",
+      "displayName": "金融",
+      "labels": {
+        "zh-Hans": "金融",
+        "en": "Financials"
+      },
+      "sicRanges": ["6000-6499", "6700-6799"],
+      "children": [
+        {
+          "code": "financials.banks",
+          "displayName": "银行",
+          "labels": {
+            "zh-Hans": "银行",
+            "en": "Banks"
+          },
+          "sicRanges": ["6000-6099"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "银行" }
+          ]
+        },
+        {
+          "code": "financials.insurance",
+          "displayName": "保险",
+          "labels": {
+            "zh-Hans": "保险",
+            "en": "Insurance"
+          },
+          "sicRanges": ["6300-6399"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "保险" }
+          ]
+        },
+        {
+          "code": "financials.capital-markets",
+          "displayName": "资本市场",
+          "labels": {
+            "zh-Hans": "资本市场",
+            "en": "Capital Markets"
+          },
+          "sicRanges": ["6200-6299"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "证券" }
+          ]
+        },
+        {
+          "code": "financials.diversified-financials",
+          "displayName": "多元金融",
+          "labels": {
+            "zh-Hans": "多元金融",
+            "en": "Diversified Financials"
+          },
+          "sicRanges": ["6100-6199", "6700-6799"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "多元金融" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "information-technology",
+      "displayName": "信息技术",
+      "labels": {
+        "zh-Hans": "信息技术",
+        "en": "Information Technology"
+      },
+      "sicRanges": ["3570-3579", "3670-3679", "7370-7379"],
+      "children": [
+        {
+          "code": "information-technology.software-services",
+          "displayName": "软件与信息服务",
+          "labels": {
+            "zh-Hans": "软件与信息服务",
+            "en": "Software and Services"
+          },
+          "sicRanges": ["7370-7379"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "软件开发" },
+            { "provider": "sina-board-name", "code": "互联网服务" }
+          ]
+        },
+        {
+          "code": "information-technology.hardware",
+          "displayName": "计算机硬件",
+          "labels": {
+            "zh-Hans": "计算机硬件",
+            "en": "Computer Hardware"
+          },
+          "sicRanges": ["3570-3579"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "计算机设备" }
+          ]
+        },
+        {
+          "code": "information-technology.semiconductors",
+          "displayName": "半导体",
+          "labels": {
+            "zh-Hans": "半导体",
+            "en": "Semiconductors"
+          },
+          "sicRanges": ["3670-3674"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "半导体" }
+          ]
+        },
+        {
+          "code": "information-technology.electronic-components",
+          "displayName": "电子元件",
+          "labels": {
+            "zh-Hans": "电子元件",
+            "en": "Electronic Components"
+          },
+          "sicRanges": ["3675-3679"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "电子元件" },
+            { "provider": "sina-board-name", "code": "电子化学品" },
+            { "provider": "sina-board-name", "code": "光学光电子" }
+          ]
+        },
+        {
+          "code": "information-technology.communications-equipment",
+          "displayName": "通信设备",
+          "labels": {
+            "zh-Hans": "通信设备",
+            "en": "Communications Equipment"
+          },
+          "sicRanges": ["3660-3669"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "通信设备" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "communication-services",
+      "displayName": "通信服务",
+      "labels": {
+        "zh-Hans": "通信服务",
+        "en": "Communication Services"
+      },
+      "sicRanges": ["2700-2799", "4800-4899", "7310-7319"],
+      "children": [
+        {
+          "code": "communication-services.telecom",
+          "displayName": "电信服务",
+          "labels": {
+            "zh-Hans": "电信服务",
+            "en": "Telecommunication Services"
+          },
+          "sicRanges": ["4800-4899"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "通信服务" },
+            { "provider": "sina-board-name", "code": "电信运营" }
+          ]
+        },
+        {
+          "code": "communication-services.media-entertainment",
+          "displayName": "传媒娱乐",
+          "labels": {
+            "zh-Hans": "传媒娱乐",
+            "en": "Media and Entertainment"
+          },
+          "sicRanges": ["2700-2799", "7310-7319"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "文化传媒" },
+            { "provider": "sina-board-name", "code": "游戏" },
+            { "provider": "sina-board-name", "code": "出版" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "utilities",
+      "displayName": "公用事业",
+      "labels": {
+        "zh-Hans": "公用事业",
+        "en": "Utilities"
+      },
+      "sicRanges": ["4900-4999"],
+      "children": [
+        {
+          "code": "utilities.power",
+          "displayName": "电力",
+          "labels": {
+            "zh-Hans": "电力",
+            "en": "Power Utilities"
+          },
+          "sicRanges": ["4910-4919", "4930-4939"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "电力行业" },
+            { "provider": "sina-board-name", "code": "公用事业" }
+          ]
+        },
+        {
+          "code": "utilities.water",
+          "displayName": "水务",
+          "labels": {
+            "zh-Hans": "水务",
+            "en": "Water Utilities"
+          },
+          "sicRanges": ["4940-4949", "4950-4959"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "水务" }
+          ]
+        },
+        {
+          "code": "utilities.gas",
+          "displayName": "燃气",
+          "labels": {
+            "zh-Hans": "燃气",
+            "en": "Gas Utilities"
+          },
+          "sicRanges": ["4920-4929"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "燃气" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "real-estate",
+      "displayName": "房地产",
+      "labels": {
+        "zh-Hans": "房地产",
+        "en": "Real Estate"
+      },
+      "sicRanges": ["6500-6599"],
+      "children": [
+        {
+          "code": "real-estate.development",
+          "displayName": "房地产开发",
+          "labels": {
+            "zh-Hans": "房地产开发",
+            "en": "Real Estate Development"
+          },
+          "sicRanges": ["6500-6549"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "房地产开发" }
+          ]
+        },
+        {
+          "code": "real-estate.services",
+          "displayName": "房地产服务",
+          "labels": {
+            "zh-Hans": "房地产服务",
+            "en": "Real Estate Services"
+          },
+          "sicRanges": ["6550-6599"],
+          "aliases": [
+            { "provider": "sina-board-name", "code": "房地产服务" }
+          ]
+        }
+      ]
+    }
+  ]
+}

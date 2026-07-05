@@ -11,4 +11,6 @@ data class BoardDailyClose(
     val closeValue: BigDecimal,
     val changePercent: Double,
     val currency: String,
+    val quality: String,
+    val coverage: Double? = null,
 )

@@ -45,6 +45,14 @@ class SecEdgarClient(
         return runCatching { Jsoup.parse(xml, url, Parser.xmlParser()) }.getOrNull()
     }
 
+    /**
+     * Fetches the company submissions JSON for [cik10]. The document carries profile metadata such
+     * as SIC and SIC description in addition to filing accessions.
+     */
+    fun fetchSubmission(cik10: String, userAgent: String): String? {
+        return get("$SUBMISSIONS_URL/CIK$cik10.json", userAgent)
+    }
+
     private fun get(url: String, userAgent: String): String? {
         return rateLimiter.throttled {
             runCatching {
@@ -61,6 +69,7 @@ class SecEdgarClient(
     companion object {
         private const val TICKER_TABLE_URL = "https://www.sec.gov/files/company_tickers.json"
         private const val BROWSE_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
+        private const val SUBMISSIONS_URL = "https://data.sec.gov/submissions"
 
         // SEC caps at 10 req/s per IP; pace at 120ms (~8/s) with jitter to stay comfortably under.
         private const val MIN_REQUEST_INTERVAL_MS = 120L

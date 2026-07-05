@@ -1768,10 +1768,16 @@ databaseChangeLog:
             columns:
               - column:
                   name: id
-                  type: CIVARCHAR(64)
+                  type: bigint
+                  autoIncrement: true
                   constraints:
                     primaryKey: true
                     primaryKeyName: pk_board
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
                     nullable: false
               - column:
                   name: type
@@ -1779,45 +1785,18 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: name
+                  name: parent_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: display_name
                   type: CIVARCHAR(128)
                   constraints:
                     nullable: false
               - column:
-                  name: source_codes
+                  name: labels
                   type: text
-                  constraints:
-                    nullable: true
-              - column:
-                  name: created_at
-                  type: timestamp(6)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: updated_at
-                  type: timestamp(6)
-                  constraints:
-                    nullable: false
-
-        - createTable:
-            tableName: board_membership
-            columns:
-              - column:
-                  name: id
-                  type: bigint
-                  autoIncrement: true
-                  constraints:
-                    primaryKey: true
-                    primaryKeyName: pk_board_membership
-                    nullable: false
-              - column:
-                  name: board_id
-                  type: CIVARCHAR(64)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: instrument_id
-                  type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
@@ -1831,15 +1810,67 @@ databaseChangeLog:
                   constraints:
                     nullable: false
         - addUniqueConstraint:
-            tableName: board_membership
-            columnNames: board_id, instrument_id
-            constraintName: uk_board_membership
+            tableName: board
+            columnNames: resource_id
+            constraintName: uk_board_resource_id
         - createIndex:
-            indexName: idx_board_membership_instrument
-            tableName: board_membership
+            indexName: idx_board_parent
+            tableName: board
             columns:
               - column:
-                  name: instrument_id
+                  name: parent_resource_id
+
+        - createTable:
+            tableName: board_mapping
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_board_mapping
+                    nullable: false
+              - column:
+                  name: board_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: CIVARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: board_mapping
+            columnNames: provider, code
+            constraintName: uk_board_mapping_provider_code
+        - createIndex:
+            indexName: idx_board_mapping_board
+            tableName: board_mapping
+            columns:
+              - column:
+                  name: board_resource_id
 
         - createTable:
             tableName: board_daily
@@ -1850,9 +1881,10 @@ databaseChangeLog:
                   autoIncrement: true
                   constraints:
                     primaryKey: true
+                    primaryKeyName: pk_board_daily
                     nullable: false
               - column:
-                  name: board_id
+                  name: board_resource_id
                   type: CIVARCHAR(64)
                   constraints:
                     nullable: false
@@ -1877,6 +1909,16 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: quality
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: coverage
+                  type: numeric(12,6)
+                  constraints:
+                    nullable: true
+              - column:
                   name: created_at
                   type: timestamp(6)
                   constraints:
@@ -1888,19 +1930,19 @@ databaseChangeLog:
                     nullable: false
         - addUniqueConstraint:
             tableName: board_daily
-            columnNames: board_id, date
+            columnNames: board_resource_id, date
             constraintName: uk_board_daily
         - createIndex:
             indexName: idx_board_daily
             tableName: board_daily
             columns:
               - column:
-                  name: board_id
+                  name: board_resource_id
               - column:
                   name: date
 
         - createTable:
-            tableName: fund_holding
+            tableName: composition_snapshot
             columns:
               - column:
                   name: id
@@ -1908,43 +1950,53 @@ databaseChangeLog:
                   autoIncrement: true
                   constraints:
                     primaryKey: true
-                    primaryKeyName: pk_fund_holding
+                    primaryKeyName: pk_composition_snapshot
                     nullable: false
               - column:
-                  name: fund_instrument_id
+                  name: resource_id
                   type: CIVARCHAR(64)
                   constraints:
                     nullable: false
               - column:
-                  name: report_date
-                  type: date
+                  name: owner_type
+                  type: CIVARCHAR(16)
                   constraints:
                     nullable: false
               - column:
-                  name: disclosure_level
+                  name: owner_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: composition_type
                   type: CIVARCHAR(32)
                   constraints:
                     nullable: false
               - column:
-                  name: holding_instrument_id
-                  type: CIVARCHAR(64)
+                  name: as_of_date
+                  type: date
                   constraints:
                     nullable: false
               - column:
-                  name: weight_percent
+                  name: provider
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quality
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: coverage
                   type: numeric(12,6)
                   constraints:
+                    nullable: true
+              - column:
+                  name: metadata
+                  type: text
+                  constraints:
                     nullable: false
-              - column:
-                  name: shares
-                  type: numeric(20, 6)
-                  constraints:
-                    nullable: true
-              - column:
-                  name: market_value
-                  type: numeric(20, 6)
-                  constraints:
-                    nullable: true
               - column:
                   name: created_at
                   type: timestamp(6)
@@ -1956,19 +2008,91 @@ databaseChangeLog:
                   constraints:
                     nullable: false
         - addUniqueConstraint:
-            tableName: fund_holding
-            columnNames: fund_instrument_id, report_date, holding_instrument_id
-            constraintName: uk_fund_holding
+            tableName: composition_snapshot
+            columnNames: resource_id
+            constraintName: uk_composition_snapshot_resource_id
+        - addUniqueConstraint:
+            tableName: composition_snapshot
+            columnNames: owner_type, owner_resource_id, composition_type, as_of_date, provider
+            constraintName: uk_composition_snapshot_batch
         - createIndex:
-            indexName: idx_fund_holding_fund_level_date
-            tableName: fund_holding
+            indexName: idx_composition_snapshot_owner
+            tableName: composition_snapshot
             columns:
               - column:
-                  name: fund_instrument_id
+                  name: owner_type
               - column:
-                  name: disclosure_level
+                  name: owner_resource_id
               - column:
-                  name: report_date
+                  name: composition_type
+              - column:
+                  name: as_of_date
+        - createIndex:
+            indexName: idx_composition_snapshot_provider
+            tableName: composition_snapshot
+            columns:
+              - column:
+                  name: provider
+              - column:
+                  name: as_of_date
+
+        - createTable:
+            tableName: composition_constituent
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_composition_constituent
+                    nullable: false
+              - column:
+                  name: snapshot_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: constituent_instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weight_percent
+                  type: numeric(12,6)
+                  constraints:
+                    nullable: true
+              - column:
+                  name: metadata
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: composition_constituent
+            columnNames: snapshot_resource_id, constituent_instrument_id
+            constraintName: uk_composition_constituent
+        - createIndex:
+            indexName: idx_composition_constituent_snapshot
+            tableName: composition_constituent
+            columns:
+              - column:
+                  name: snapshot_resource_id
+        - createIndex:
+            indexName: idx_composition_constituent_instrument
+            tableName: composition_constituent
+            columns:
+              - column:
+                  name: constituent_instrument_id
 
         - createTable:
             tableName: invitation_code
@@ -2087,7 +2211,9 @@ databaseChangeLog:
         - dropTable:
             tableName: invitation_code
         - dropTable:
-            tableName: fund_holding
+            tableName: composition_constituent
+        - dropTable:
+            tableName: composition_snapshot
         - dropTable:
             tableName: user_preference
         - dropTable:
@@ -2127,6 +2253,6 @@ databaseChangeLog:
         - dropTable:
             tableName: board_daily
         - dropTable:
-            tableName: board_membership
+            tableName: board_mapping
         - dropTable:
             tableName: board

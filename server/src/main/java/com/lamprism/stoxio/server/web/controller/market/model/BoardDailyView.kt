@@ -13,6 +13,8 @@ data class BoardDailyView(
     val date: LocalDate,
     val closeValue: Money,
     val changePercent: Double,
+    val quality: String,
+    val coverage: Double?,
 ) {
     companion object {
 
@@ -21,6 +23,8 @@ data class BoardDailyView(
             date = point.date,
             closeValue = point.closeValue,
             changePercent = point.changePercent,
+            quality = point.quality,
+            coverage = point.coverage,
         )
     }
 }

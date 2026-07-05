@@ -6,7 +6,7 @@ import type {
   BoardRankingItem,
   CalendarPoint,
   CandlePeriod,
-  FundHolding,
+  FundConstituent,
   FundValuation,
   InstrumentCandles,
   Instrument,
@@ -118,8 +118,8 @@ export const marketApi = {
     ),
   tradingDay: (region: string, date?: string) =>
     apiGet<TradingDay>('/trading-day', date ? {region, date} : {region}),
-  fundHoldings: (instrumentId: string) =>
-    apiGet<FundHolding[]>(`/instruments/${encodeURIComponent(instrumentId)}/holdings`),
+  fundConstituents: (instrumentId: string) =>
+    apiGet<FundConstituent[]>(`/instruments/${encodeURIComponent(instrumentId)}/constituents`),
   fundValuation: (instrumentId: string) =>
     apiGet<FundValuation>(`/instruments/${encodeURIComponent(instrumentId)}/valuation`),
   instrumentBoards: (instrumentId: string) =>

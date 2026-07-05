@@ -4,11 +4,13 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.board.collect.BoardDailyClose
 import com.lamprism.stoxio.market.board.collect.BoardDailyCloseCollector
+import com.lamprism.stoxio.market.board.collect.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
-import com.lamprism.stoxio.market.board.persistence.BoardEntity
-import com.lamprism.stoxio.market.board.persistence.BoardMembershipRepository
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
+import com.lamprism.stoxio.market.composition.CompositionArchive
+import com.lamprism.stoxio.market.composition.CompositionOwnerType
+import com.lamprism.stoxio.market.composition.CompositionType
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -23,18 +25,19 @@ import org.springframework.stereotype.Service
 @Service
 @Order(90)
 class ConstituentBoardDailyCloseCollector(
-    private val membershipRepository: BoardMembershipRepository,
+    private val compositionArchive: CompositionArchive,
     private val candleRepository: CandleRepository,
     private val boardDailyRepository: BoardDailyRepository,
 ) : BoardDailyCloseCollector {
 
-    override val sourceName: String get() = SOURCE_NAME
+    override val provider: String get() = PROVIDER
 
-    override fun fetch(board: BoardEntity, date: LocalDate): BoardDailyClose? {
-        val moves = membershipRepository.findByBoard(board.id)
-            .map { it.instrumentId }
-            .filter { it.type == InstrumentType.STOCK }
-            .mapNotNull { changePercentOf(it, date) }
+    override fun fetch(board: BoardDailyCloseTarget, date: LocalDate): BoardDailyClose? {
+        val members = membersOf(board.id)
+        if (members.size < MIN_CONSTITUENT_COUNT) {
+            return null
+        }
+        val moves = members.mapNotNull { id -> changePercentOf(id, date) }
         if (moves.size < MIN_CONSTITUENT_COUNT) {
             return null
         }
@@ -49,7 +52,28 @@ class ConstituentBoardDailyCloseCollector(
             closeValue = closeValue,
             changePercent = changePercent,
             currency = CNY,
+            quality = ESTIMATED_QUALITY,
+            coverage = moves.size.toDouble() / members.size.toDouble(),
         )
+    }
+
+    private fun membersOf(boardId: String): List<InstrumentId> {
+        val members = LinkedHashSet<InstrumentId>()
+        val compositions = compositionArchive.compositions(
+            ownerType = CompositionOwnerType.BOARD,
+            ownerId = boardId,
+            type = CompositionType.BOARD_MEMBER,
+        )
+        for (composition in compositions) {
+            for (constituent in composition.constituents) {
+                val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+                    ?: continue
+                if (id.type == InstrumentType.STOCK) {
+                    members.add(id)
+                }
+            }
+        }
+        return members.toList()
     }
 
     private fun changePercentOf(id: InstrumentId, date: LocalDate): Double? {
@@ -84,7 +108,8 @@ class ConstituentBoardDailyCloseCollector(
     }
 
     companion object {
-        private const val SOURCE_NAME = "constituent-board-estimate"
+        private const val PROVIDER = "constituent-board-estimate"
+        private const val ESTIMATED_QUALITY = "ESTIMATED"
         private const val CNY = "CNY"
         private const val LOOKBACK_DAYS = 14L
         private const val MIN_CONSTITUENT_COUNT = 3

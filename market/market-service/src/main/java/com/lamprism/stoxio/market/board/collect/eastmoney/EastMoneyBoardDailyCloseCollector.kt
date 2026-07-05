@@ -2,7 +2,8 @@ package com.lamprism.stoxio.market.board.collect.eastmoney
 
 import com.lamprism.stoxio.market.board.collect.BoardDailyClose
 import com.lamprism.stoxio.market.board.collect.BoardDailyCloseCollector
-import com.lamprism.stoxio.market.board.persistence.BoardEntity
+import com.lamprism.stoxio.market.board.collect.BoardDailyCloseTarget
+import com.lamprism.stoxio.market.board.mapping.BoardProviderCodeLookup
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
@@ -18,16 +19,17 @@ import tools.jackson.databind.ObjectMapper
 @Order(10)
 class EastMoneyBoardDailyCloseCollector(
     private val boardQuoteClient: EastMoneyBoardQuoteClient,
+    private val boardProviderCodeLookup: BoardProviderCodeLookup,
     objectMapper: ObjectMapper,
 ) : BoardDailyCloseCollector {
 
     private val responseParser = EastMoneyResponseParser(objectMapper)
 
-    override val sourceName: String get() = SOURCE_NAME
+    override val provider: String get() = PROVIDER
 
-    override fun fetch(board: BoardEntity, date: LocalDate): BoardDailyClose? {
-        val sourceCode = board.toBoard().sourceCodes[SOURCE_NAME] ?: return null
-        val quote = responseParser.parseQuote(sourceCode, boardQuoteClient.getQuote(sourceCode))
+    override fun fetch(board: BoardDailyCloseTarget, date: LocalDate): BoardDailyClose? {
+        val code = boardProviderCodeLookup.findCode(board.id, PROVIDER) ?: return null
+        val quote = responseParser.parseQuote(code, boardQuoteClient.getQuote(code))
         if (quote.last.amount.signum() == 0) {
             return null
         }
@@ -35,10 +37,12 @@ class EastMoneyBoardDailyCloseCollector(
             closeValue = quote.last.amount,
             changePercent = quote.changePercent,
             currency = quote.last.currency,
+            quality = OFFICIAL_QUALITY,
         )
     }
 
     companion object {
-        private const val SOURCE_NAME = "eastmoney"
+        private const val PROVIDER = "eastmoney"
+        private const val OFFICIAL_QUALITY = "OFFICIAL"
     }
 }
