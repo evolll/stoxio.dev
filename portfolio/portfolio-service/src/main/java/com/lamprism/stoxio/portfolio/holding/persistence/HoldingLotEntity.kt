@@ -2,7 +2,7 @@ package com.lamprism.stoxio.portfolio.holding.persistence
 
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.holding.Holding
+import com.lamprism.stoxio.portfolio.holding.HoldingLot
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -12,23 +12,26 @@ import jakarta.persistence.Index
 import jakarta.persistence.PrePersist
 import jakarta.persistence.PreUpdate
 import jakarta.persistence.Table
-import jakarta.persistence.UniqueConstraint
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Persistent current position snapshot for one user and instrument.
+ * Persistent active inventory batch for one user and instrument.
  *
  * @author RollW
  */
 @Entity
 @Table(
-    name = "holding",
-    uniqueConstraints = [UniqueConstraint(name = "uk_holding_user_instrument", columnNames = ["user_id", "instrument_id"])],
-    indexes = [Index(name = "idx_holding_user", columnList = "user_id")],
+    name = "holding_lot",
+    indexes = [
+        Index(name = "idx_holding_lot_user", columnList = "user_id"),
+        Index(name = "idx_holding_lot_user_instrument", columnList = "user_id,instrument_id"),
+        Index(name = "idx_holding_lot_instrument", columnList = "instrument_id"),
+    ],
 )
-class HoldingEntity : DataEntity<Long> {
+class HoldingLotEntity : DataEntity<Long> {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,13 +41,16 @@ class HoldingEntity : DataEntity<Long> {
     @Column(name = "user_id", nullable = false)
     var userId: Long = 0L
 
-    @Column(name = "instrument_id", nullable = false, length = 32)
+    @Column(name = "instrument_id", nullable = false, length = 64)
     var instrumentId: String = ""
 
-    @Column(name = "quantity", nullable = false, precision = 19, scale = 4)
+    @Column(name = "acquired_date", nullable = false)
+    var acquiredDate: LocalDate = LocalDate.MIN
+
+    @Column(name = "quantity", nullable = false, precision = 20, scale = 6)
     var quantity: BigDecimal = BigDecimal.ZERO
 
-    @Column(name = "cost_price", nullable = false, precision = 19, scale = 4)
+    @Column(name = "cost_price", nullable = false, precision = 20, scale = 6)
     var costPrice: BigDecimal = BigDecimal.ZERO
 
     @Column(name = "currency", nullable = false, length = 8)
@@ -58,7 +64,7 @@ class HoldingEntity : DataEntity<Long> {
 
     override fun getEntityId(): Long? = id
 
-    override fun getSystemResourceKind(): SystemResourceKind = HoldingResourceKind
+    override fun getSystemResourceKind(): SystemResourceKind = HoldingLotResourceKind
 
     @PrePersist
     fun onCreate() {
@@ -75,9 +81,10 @@ class HoldingEntity : DataEntity<Long> {
     /**
      * Converts this row to its domain model.
      */
-    fun toHolding(): Holding = Holding(
+    fun toHoldingLot(): HoldingLot = HoldingLot(
         userId = userId,
         instrumentId = InstrumentId.parse(instrumentId),
+        acquiredDate = acquiredDate,
         quantity = quantity,
         costPrice = costPrice,
         currency = currency,

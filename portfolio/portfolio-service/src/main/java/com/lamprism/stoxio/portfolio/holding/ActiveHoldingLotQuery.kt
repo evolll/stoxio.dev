@@ -3,12 +3,12 @@ package com.lamprism.stoxio.portfolio.holding
 import com.lamprism.stoxio.market.InstrumentId
 
 /**
- * Read model for active holding snapshots.
+ * Read model for active holding lots.
  *
  * @author RollW
  */
-interface ActiveHoldingQuery {
-    fun byUser(userId: Long): List<Holding>
+interface ActiveHoldingLotQuery {
+    fun byUser(userId: Long): List<HoldingLot>
 
     fun instrumentIds(): Set<InstrumentId>
 }

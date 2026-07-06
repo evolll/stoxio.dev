@@ -2,7 +2,7 @@ import {apiDelete, apiGet, apiPost, apiPut} from '../api'
 import type {ChatMessageView} from '../types'
 import type {
   AdminAiModelRequest, AdminAiModelVo, AdminConversationVo,
-  CollectionStatusVo, ConfigItemVo, HoldingVo, OverviewVo,
+  CollectionStatusVo, ConfigItemVo, HoldingLotVo, OverviewVo,
   Page, UserDetailVo, UserMemoryVo, UserPreferenceVo,
   UserRole, UserStatus, UserVo, WatchlistItemVo,
   DataInstrumentVo, DataQuoteVo, DataNewsVo, DataMacroVo,
@@ -18,7 +18,7 @@ export const adminApi = {
     apiPut<UserVo>(`/admin/users/${userId}/role`, {role}),
   userDetail: (userId: number) => apiGet<UserDetailVo>(`/admin/users/${userId}`),
   userHoldings: (userId: number) =>
-    apiGet<HoldingVo[]>(`/admin/users/${userId}/holdings`),
+    apiGet<HoldingLotVo[]>(`/admin/users/${userId}/holdings`),
   userWatchlist: (userId: number) =>
     apiGet<WatchlistItemVo[]>(`/admin/users/${userId}/watchlist`),
   userMemory: (userId: number) => apiGet<UserMemoryVo[]>(`/admin/users/${userId}/memory`),

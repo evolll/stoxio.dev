@@ -9,7 +9,7 @@ import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventEntity
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
-import com.lamprism.stoxio.portfolio.holding.HoldingSnapshotRefresher
+import com.lamprism.stoxio.portfolio.holding.HoldingLotRefresher
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
 import com.lamprism.stoxio.portfolio.trade.TradeSide
@@ -35,7 +35,7 @@ class PortfolioEventRecorderImpl(
     private val portfolioEventLog: PortfolioEventLog,
     private val identifierGenerator: IdentifierGenerator,
     private val dailyPnlRefresher: DailyPnlRefresher,
-    private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
+    private val holdingLotRefresher: HoldingLotRefresher,
     private val tradeDateResolver: TradeDateResolver,
     private val clock: Clock,
 ) : PortfolioEventRecorder {
@@ -120,7 +120,7 @@ class PortfolioEventRecorderImpl(
             sourceInstrumentEventId = null,
             payload = payload,
         )
-        holdingSnapshotRefresher.refresh(userId, instrumentId)
+        holdingLotRefresher.refresh(userId, instrumentId)
         refreshDailyPnlAfterCommit(userId)
         return event
     }
@@ -148,7 +148,7 @@ class PortfolioEventRecorderImpl(
             this.payload = payload
         }
         val event = save(entity, userId, sourceInstrumentEventId)
-        holdingSnapshotRefresher.refresh(userId, instrumentId)
+        holdingLotRefresher.refresh(userId, instrumentId)
         refreshDailyPnlAfterCommit(userId)
         return event
     }

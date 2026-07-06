@@ -9,7 +9,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
 import com.lamprism.stoxio.portfolio.event.PortfolioEventLog
-import com.lamprism.stoxio.portfolio.holding.ActiveHoldingQuery
+import com.lamprism.stoxio.portfolio.holding.ActiveHoldingLotQuery
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
@@ -32,7 +32,7 @@ class DailyPnlRefresherImpl(
     private val dailyPnlSeriesStore: DailyPnlSeriesStore,
     private val settledTradeQuery: SettledTradeQuery,
     private val portfolioEventLog: PortfolioEventLog,
-    private val activeHoldingQuery: ActiveHoldingQuery,
+    private val activeHoldingLotQuery: ActiveHoldingLotQuery,
     private val marketQuery: MarketQuery,
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
@@ -72,7 +72,7 @@ class DailyPnlRefresherImpl(
     private fun affectedInstrumentIds(userId: Long, trades: List<Trade>): Set<InstrumentId> {
         val ids = LinkedHashSet<InstrumentId>()
         trades.mapTo(ids) { it.instrumentId }
-        activeHoldingQuery.byUser(userId).mapTo(ids) { it.instrumentId }
+        activeHoldingLotQuery.byUser(userId).mapTo(ids) { it.instrumentId }
         portfolioEventLog.byUser(userId).mapTo(ids) { it.instrumentId }
         return ids
     }

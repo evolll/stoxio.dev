@@ -3,14 +3,14 @@ import {computed, onMounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {adminApi} from '@/lib/services'
-import type {HoldingVo} from '@/lib/types'
+import type {HoldingLotVo} from '@/lib/types'
 import {Badge} from '@/components/ui/badge'
 import {Loader2} from 'lucide-vue-next'
 
 const { t } = useI18n()
 const route = useRoute()
 const userId = computed(() => Number(route.params.userId))
-const items = ref<HoldingVo[]>([])
+const items = ref<HoldingLotVo[]>([])
 const loading = ref(false)
 const error = ref('')
 
@@ -36,7 +36,7 @@ onMounted(load)
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
     <div v-else class="space-y-2">
-      <div v-for="h in items" :key="h.instrumentId" class="flex items-center gap-4 rounded-lg px-4 py-3 border-b border-border/20 last:border-b-0">
+      <div v-for="(h, index) in items" :key="`${h.instrumentId}:${h.acquiredDate}:${h.quantity}:${h.costPrice}:${index}`" class="flex items-center gap-4 rounded-lg px-4 py-3 border-b border-border/20 last:border-b-0">
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="font-mono text-sm font-medium">{{ h.instrumentId }}</span>
@@ -45,6 +45,7 @@ onMounted(load)
           <p class="mt-0.5 text-xs text-muted-foreground">
             {{ t('admin.userDetail.qty') }}: {{ h.quantity }} · {{ t('admin.userDetail.cost') }}: {{ h.costPrice }}
           </p>
+          <p class="mt-0.5 text-xs text-muted-foreground">{{ h.acquiredDate }}</p>
         </div>
       </div>
       <p v-if="!items.length" class="py-8 text-center text-muted-foreground">--</p>

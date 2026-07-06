@@ -9,8 +9,8 @@ import com.lamprism.stoxio.portfolio.analysis.fx.FxConversionStatus
 import com.lamprism.stoxio.portfolio.analysis.fx.FxProjection
 import com.lamprism.stoxio.portfolio.analysis.fx.PortfolioFxValuator
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlTimeline
-import com.lamprism.stoxio.portfolio.holding.HoldingBook
-import com.lamprism.stoxio.portfolio.holding.HoldingSnapshot
+import com.lamprism.stoxio.portfolio.holding.HoldingLot
+import com.lamprism.stoxio.portfolio.holding.HoldingLotBook
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class PortfolioAnalyzerImpl(
-    private val holdingBook: HoldingBook,
+    private val holdingLotBook: HoldingLotBook,
     private val dailyPnlTimeline: DailyPnlTimeline,
     private val marketQuery: MarketQuery,
     private val instrumentRegistry: InstrumentRegistry,
@@ -35,28 +35,28 @@ class PortfolioAnalyzerImpl(
 
     override fun positions(userId: Long, displayCurrency: String): List<PortfolioPosition> {
         val target = displayCurrency.uppercase()
-        return holdingBook.activeSnapshots(userId)
+        return holdingLotBook.activeLots(userId)
             .groupBy { it.instrumentId }
-            .mapNotNull { (canonical, snapshots) -> positionOf(canonical, snapshots, target) }
+            .mapNotNull { (instrumentId, lots) -> positionOf(instrumentId.canonical, lots, target) }
     }
 
     override fun findPosition(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition? {
-        val snapshots = holdingBook.activeSnapshots(userId, instrumentId)
-        if (snapshots.isEmpty()) {
+        val lots = holdingLotBook.activeLots(userId, instrumentId)
+        if (lots.isEmpty()) {
             return null
         }
-        return positionOf(instrumentId.canonical, snapshots, displayCurrency.uppercase())
+        return positionOf(instrumentId.canonical, lots, displayCurrency.uppercase())
     }
 
-    private fun positionOf(canonical: String, snapshots: List<HoldingSnapshot>, target: String): PortfolioPosition? {
+    private fun positionOf(canonical: String, lots: List<HoldingLot>, target: String): PortfolioPosition? {
         val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return null
-        val quantity = snapshots.sumOf { it.quantity }
+        val quantity = lots.sumOf { it.quantity }
         if (quantity.signum() == 0) {
             return null
         }
         val quote = runCatching { marketQuery.quote(id) }.getOrNull()
-        val nativeCurrency = quote?.last?.currency?.uppercase() ?: snapshots.first().currency.uppercase()
-        val cost = weightedCost(snapshots, quantity)
+        val nativeCurrency = quote?.last?.currency?.uppercase() ?: lots.first().currency.uppercase()
+        val cost = weightedCost(lots, quantity)
         if (quote == null) {
             return PortfolioPosition(
                 instrumentId = id,
@@ -101,9 +101,9 @@ class PortfolioAnalyzerImpl(
         )
     }
 
-    private fun weightedCost(snapshots: List<HoldingSnapshot>, quantity: BigDecimal): BigDecimal {
-        val numerator = snapshots.fold(BigDecimal.ZERO) { acc, snapshot ->
-            acc.add(snapshot.quantity.multiply(snapshot.costPrice))
+    private fun weightedCost(lots: List<HoldingLot>, quantity: BigDecimal): BigDecimal {
+        val numerator = lots.fold(BigDecimal.ZERO) { acc, lot ->
+            acc.add(lot.quantity.multiply(lot.costPrice))
         }
         return numerator.divide(quantity, CALC_SCALE, RoundingMode.HALF_UP)
     }

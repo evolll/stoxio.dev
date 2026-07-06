@@ -5,7 +5,7 @@ import tech.rollw.common.web.system.SystemResourceKind
 /**
  * @author RollW
  */
-object HoldingResourceKind : SystemResourceKind {
-    override fun getName(): String = "HOLDING"
+object HoldingLotResourceKind : SystemResourceKind {
+    override fun getName(): String = "HOLDING_LOT"
     override fun getAliases(): List<String> = listOf()
 }

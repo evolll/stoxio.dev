@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.news.processor
 
+import com.lamprism.stoxio.market.news.readability.Readability
+import com.lamprism.stoxio.market.news.readability.ReadabilityReaderable
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -16,7 +18,8 @@ class NewsContentExtractor {
     fun extract(html: String, baseUri: String): String? {
         val document = runCatching { Jsoup.parse(html, baseUri) }.getOrNull() ?: return null
         document.select(NOISE_SELECTOR).forEach { it.remove() }
-        return extractByReadabilityScore(document)
+        return extractByReadability(document)
+            ?: extractByReadabilityScore(document)
             ?: extractBySemanticSelector(document)
             ?: extractByTextDensity(document.body())
     }
@@ -29,6 +32,23 @@ class NewsContentExtractor {
             return NewsTextNormalizer.collapseWhitespace(Jsoup.parse(raw).text()).trim()
         }
         return NewsTextNormalizer.collapseWhitespace(raw).trim()
+    }
+
+    private fun extractByReadability(document: Document): String? {
+        val options = ReadabilityReaderable.Options(READERABLE_MIN_SCORE, READERABLE_MIN_CONTENT_LENGTH)
+        if (!ReadabilityReaderable.isProbablyReaderable(document, options)) {
+            return null
+        }
+        val result = runCatching {
+            Readability(document.clone(), Readability.Options().charThreshold(MIN_READABILITY_TEXT_LENGTH)).parse()
+        }.getOrNull() ?: return null
+        if (result.textContent.trim().length < MIN_READABILITY_TEXT_LENGTH) {
+            return null
+        }
+        val body = runCatching { Jsoup.parseBodyFragment(result.content, document.baseUri()).body() }
+            .getOrNull()
+            ?: return null
+        return renderCandidate(body)
     }
 
     private fun extractByReadabilityScore(document: Document): String? {
@@ -131,6 +151,9 @@ class NewsContentExtractor {
 
     companion object {
         private const val MIN_CONTENT_LENGTH = 40
+        private const val MIN_READABILITY_TEXT_LENGTH = 120
+        private const val READERABLE_MIN_SCORE = 8
+        private const val READERABLE_MIN_CONTENT_LENGTH = 40
         private const val MIN_PARAGRAPH_LENGTH = 24
         private const val MIN_PARAGRAPH_COUNT = 2
         private const val MAX_PARENT_WALK = 4

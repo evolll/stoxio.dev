@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.event.InstrumentEventProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEventProvider
+import com.lamprism.stoxio.portfolio.holding.HoldingLotProvider
 import com.lamprism.stoxio.portfolio.trade.TradeProvider
 import com.lamprism.stoxio.portfolio.trade.TradeSide
 import com.lamprism.stoxio.portfolio.trade.TradeStatus
@@ -16,6 +17,7 @@ import com.lamprism.stoxio.portfolio.watchlist.WatchlistItem
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.portfolio.model.CashAdjustmentRequest
+import com.lamprism.stoxio.server.web.controller.portfolio.model.HoldingLotView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.InstrumentEventView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.ManualCorrectionRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
@@ -53,6 +55,7 @@ class PortfolioController(
     private val tradeProvider: TradeProvider,
     private val instrumentEventProvider: InstrumentEventProvider,
     private val portfolioEventProvider: PortfolioEventProvider,
+    private val holdingLotProvider: HoldingLotProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val instrumentRegistry: InstrumentRegistry,
@@ -248,6 +251,18 @@ class PortfolioController(
         val position = portfolioAnalyzer.findPosition(user.userId, id, displayCurrencyOf(user.userId))
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         return HttpResponse.success(PortfolioPositionView.from(position))
+    }
+
+    /**
+     * Returns the current user's active lots for one position, oldest first.
+     */
+    @GetMapping("/user/portfolio/positions/{instrumentId}/lots")
+    fun positionLots(
+        @PathVariable instrumentId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<HoldingLotView>> {
+        val id = InstrumentId.parse(instrumentId)
+        return HttpResponse.success(holdingLotProvider.listLots(user.userId, id).map { HoldingLotView.from(it) })
     }
 
     /**

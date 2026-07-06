@@ -2,6 +2,7 @@ import {apiDelete, apiGet, apiPost, apiPut} from '../api'
 import type {Page} from '../types'
 import type {
   CashAdjustmentRequest,
+  HoldingLot,
   InstrumentEventView,
   ManualCorrectionRequest,
   PortfolioCalendarEntry,
@@ -31,6 +32,8 @@ export const portfolioApi = {
   positions: () => apiGet<Position[]>('/user/portfolio/positions'),
   position: (instrumentId: string) =>
     apiGet<Position>(`/user/portfolio/positions/${encodeURIComponent(instrumentId)}`),
+  positionLots: (instrumentId: string) =>
+    apiGet<HoldingLot[]>(`/user/portfolio/positions/${encodeURIComponent(instrumentId)}/lots`),
   watchlist: () => apiGet<WatchlistItem[]>('/user/portfolio/watchlist'),
   addWatch: (instrumentId: string) =>
     apiPut<unknown>(`/user/portfolio/watchlist/${encodeURIComponent(instrumentId)}`),

@@ -3,11 +3,11 @@ package com.lamprism.stoxio.server.web.controller.admin
 import com.lamprism.stoxio.agent.history.ConversationActivityStatsProvider
 import com.lamprism.stoxio.agent.memory.UserMemoryProvider
 import com.lamprism.stoxio.common.http.HttpResponse
-import com.lamprism.stoxio.portfolio.holding.HoldingProvider
+import com.lamprism.stoxio.portfolio.holding.HoldingLotProvider
 import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
 import com.lamprism.stoxio.server.web.controller.AdminApi
-import com.lamprism.stoxio.server.web.controller.admin.model.HoldingView
+import com.lamprism.stoxio.server.web.controller.admin.model.HoldingLotView
 import com.lamprism.stoxio.server.web.controller.admin.model.TokenUsageView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserDataCountsView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserDetailView
@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable
 @AdminApi
 class AdminUserDataController(
     private val userProvider: UserProvider,
-    private val holdingProvider: HoldingProvider,
+    private val holdingLotProvider: HoldingLotProvider,
     private val watchlistProvider: PortfolioWatchlistProvider,
     private val userMemoryProvider: UserMemoryProvider,
     private val userPreferenceProvider: UserPreferenceProvider,
@@ -51,7 +51,11 @@ class AdminUserDataController(
             counts = UserDataCountsView(
                 conversations = agentStats.conversationCount,
                 messages = agentStats.messageCount,
-                holdings = holdingProvider.listHoldings(userId).size.toLong(),
+                holdings = holdingLotProvider.listLots(userId)
+                    .map { it.instrumentId.canonical }
+                    .distinct()
+                    .size
+                    .toLong(),
                 watchlist = watchlistProvider.list(userId).size.toLong(),
                 memory = userMemoryProvider.listForUser(userId).size.toLong(),
                 invitationUsages = invitationCodeProvider.countUsagesByUser(userId),
@@ -69,9 +73,9 @@ class AdminUserDataController(
     @GetMapping("/users/{userId}/holdings")
     fun holdings(
         @PathVariable userId: Long,
-    ): HttpResponse<List<HoldingView>> {
-        val holdings = holdingProvider.listHoldings(userId)
-        return HttpResponse.success(holdings.map { HoldingView.from(it) })
+    ): HttpResponse<List<HoldingLotView>> {
+        val lots = holdingLotProvider.listLots(userId)
+        return HttpResponse.success(lots.map { HoldingLotView.from(it) })
     }
 
     @GetMapping("/users/{userId}/watchlist")

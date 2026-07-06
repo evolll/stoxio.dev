@@ -13,8 +13,8 @@ import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
-import com.lamprism.stoxio.portfolio.holding.HoldingAvailability
-import com.lamprism.stoxio.portfolio.holding.HoldingSnapshotRefresher
+import com.lamprism.stoxio.portfolio.holding.HoldingLotRefresher
+import com.lamprism.stoxio.portfolio.holding.PositionAvailability
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolution
 import com.lamprism.stoxio.portfolio.holding.TradePriceResolver
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeEntity
@@ -40,8 +40,8 @@ class TradeProviderImpl(
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
     private val dailyPnlRefresher: DailyPnlRefresher,
-    private val holdingSnapshotRefresher: HoldingSnapshotRefresher,
-    private val holdingAvailability: HoldingAvailability,
+    private val holdingLotRefresher: HoldingLotRefresher,
+    private val positionAvailability: PositionAvailability,
     private val tradeFeeDetailResolver: TradeFeeDetailResolver,
     private val tradeConstraintsValidator: TradeConstraintsValidator,
     private val instrumentRegistry: InstrumentRegistry,
@@ -179,7 +179,7 @@ class TradeProviderImpl(
             nativeCurrency = nativeCurrency,
             fxRate = fxRate,
         )
-        holdingSnapshotRefresher.refresh(userId, instrumentId)
+        holdingLotRefresher.refresh(userId, instrumentId)
         refreshDailyPnlAfterCommit(userId)
         return trade
     }
@@ -319,7 +319,7 @@ class TradeProviderImpl(
         if (side != TradeSide.SELL) {
             return
         }
-        holdingAvailability.requireSellable(userId, instrumentId, quantity)
+        positionAvailability.requireSellable(userId, instrumentId, quantity)
     }
 
     private fun ensureCollected(instrumentId: InstrumentId) {

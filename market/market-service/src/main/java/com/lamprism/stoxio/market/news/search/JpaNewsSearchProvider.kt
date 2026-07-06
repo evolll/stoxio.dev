@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component
  * bounded candidate set and ranking in Kotlin keeps the SQL trivial and the relevance logic testable
  * without any database-specific full-text or vector features.
  *
- * This is the *Provider seam (mirroring HoldingProvider and ExchangeRateProvider): a future
+ * This is the *Provider seam (mirroring HoldingLotProvider and ExchangeRateProvider): a future
  * PgVectorNewsSearchProvider or EmbeddingNewsSearchProvider can implement [NewsSearchProvider] with
  * semantic ranking and replace this without touching callers.
  *

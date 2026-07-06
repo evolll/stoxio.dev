@@ -25,8 +25,9 @@ export interface PortfolioSummary {
   total: ProfitLoss
 }
 
-export interface Holding {
+export interface HoldingLot {
   instrumentId: string
+  acquiredDate: string
   quantity: number
   costPrice: Money
 }

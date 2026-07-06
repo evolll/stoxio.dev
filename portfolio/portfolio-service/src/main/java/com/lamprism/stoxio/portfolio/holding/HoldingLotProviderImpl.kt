@@ -1,0 +1,23 @@
+package com.lamprism.stoxio.portfolio.holding
+
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.portfolio.holding.persistence.HoldingLotRepository
+import org.springframework.stereotype.Service
+
+/**
+ * Holding lot provider backed by the lot table.
+ *
+ * @author RollW
+ */
+@Service
+class HoldingLotProviderImpl(
+    private val holdingLotRepository: HoldingLotRepository,
+) : HoldingLotProvider {
+    override fun listLots(userId: Long): List<HoldingLot> {
+        return holdingLotRepository.findByUser(userId).map { it.toHoldingLot() }
+    }
+
+    override fun listLots(userId: Long, instrumentId: InstrumentId): List<HoldingLot> {
+        return holdingLotRepository.findActiveByUserAndInstrument(userId, instrumentId).map { it.toHoldingLot() }
+    }
+}

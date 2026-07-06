@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.news.readability;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -30,8 +31,7 @@ public final class ReadabilityReaderable {
     }
 
     public static boolean isProbablyReaderable(Document doc, Options options) {
-        Set<Element> nodes = doc.select("p, pre, article").stream()
-                .collect(Collectors.toSet());
+        Set<Element> nodes = new HashSet<>(doc.select("p, pre, article"));
 
         Set<Element> brNodes = doc.select("div > br").stream()
                 .map(Element::parent)
@@ -69,9 +69,7 @@ public final class ReadabilityReaderable {
             int totalTextLength = doc.select("p, article, div.article-content, main").stream()
                     .mapToInt(el -> el.text().trim().length())
                     .sum();
-            if (totalTextLength > options.minScore * 10) {
-                return true;
-            }
+            return totalTextLength > options.minScore * 10;
         }
 
         return false;
@@ -86,11 +84,8 @@ public final class ReadabilityReaderable {
             return false;
         }
         String ariaHidden = node.attr("aria-hidden");
-        if ("true".equals(ariaHidden)
-                && !node.className().contains("fallback-image")) {
-            return false;
-        }
-        return true;
+        return !"true".equals(ariaHidden)
+                || node.className().contains("fallback-image");
     }
 
     public static class Options {

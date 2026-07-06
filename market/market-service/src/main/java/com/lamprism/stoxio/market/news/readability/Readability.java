@@ -104,7 +104,7 @@ public class Readability {
     );
 
     private static final Pattern COMMAS = Pattern.compile(
-            "\\u002C|\\u060C|\\uFE50|\\uFE10|\\uFE11|\\u2E41|\\u2E34|\\u2E32|\\uFF0C"
+            "[\\u002C\\u060C\\uFE50\\uFE10\\uFE11\\u2E41\\u2E34\\u2E32\\uFF0C]"
     );
 
     private static final Pattern JSON_LD_ARTICLE_TYPES = Pattern.compile(
@@ -215,6 +215,7 @@ public class Readability {
         this.flags = FLAG_STRIP_UNLIKELYS | FLAG_WEIGHT_CLASSES | FLAG_CLEAN_CONDITIONALLY;
     }
 
+    @SuppressWarnings("unused")
     public static class Options {
         private int maxElemsToParse;
         private int nbTopCandidates;
@@ -300,6 +301,9 @@ public class Readability {
 
         Map<String, Object> extractedMetadata = getArticleMetadata(jsonLd);
         metadata.putAll(extractedMetadata);
+        if (extractedMetadata.containsKey("siteName")) {
+            articleSiteName = (String) extractedMetadata.get("siteName");
+        }
         articleTitle = (String) extractedMetadata.get("title");
 
         Element articleContent = grabArticle(null);
@@ -313,7 +317,7 @@ public class Readability {
         if (!metadata.containsKey("excerpt") || metadata.get("excerpt") == null) {
             List<Element> paragraphs = articleContent.getElementsByTag("p");
             if (!paragraphs.isEmpty()) {
-                metadata.put("excerpt", paragraphs.get(0).text().trim());
+                metadata.put("excerpt", paragraphs.getFirst().text().trim());
             }
         }
 
@@ -390,8 +394,9 @@ public class Readability {
             return uri;
         }
         try {
-            String resolved = Jsoup.parse(new Element("a").attr("href", uri).outerHtml(), baseUri)
-                    .select("a").first().attr("abs:href");
+            Element link = Jsoup.parse(new Element("a").attr("href", uri).outerHtml(), baseUri)
+                    .select("a").first();
+            String resolved = link != null ? link.attr("abs:href") : "";
             if (!resolved.isEmpty()) {
                 return resolved;
             }
@@ -417,8 +422,7 @@ public class Readability {
     private void simplifyNestedElements(Element articleContent) {
         Node node = articleContent;
         while (node != null) {
-            if (node instanceof Element) {
-                Element el = (Element) node;
+            if (node instanceof Element el) {
                 if (el.parent() != null
                         && (el.tagName().equals("DIV") || el.tagName().equals("SECTION"))
                         && !(el.id().startsWith("readability"))) {
@@ -427,7 +431,11 @@ public class Readability {
                         continue;
                     } else if (hasSingleTagInsideElement(el, "DIV")
                             || hasSingleTagInsideElement(el, "SECTION")) {
-                        Element child = el.children().first();
+                        Element child = el.firstElementChild();
+                        if (child == null) {
+                            node = getNextNode(node);
+                            continue;
+                        }
                         for (Attribute attr : el.attributes().asList()) {
                             child.attr(attr.getKey(), attr.getValue());
                         }
@@ -525,7 +533,7 @@ public class Readability {
         for (String tag : new String[]{"h1", "h2", "h3"}) {
             for (Element el : doc.getElementsByTag(tag)) {
                 String text = el.text().trim();
-                if (!text.isEmpty() && text.length() >= 4) {
+                if (text.length() >= 4) {
                     return el;
                 }
             }
@@ -535,9 +543,7 @@ public class Readability {
 
     private void prepDocument() {
         removeNodes(doc.getElementsByTag("style"));
-        if (doc.body() != null) {
-            replaceBrs(doc.body());
-        }
+        replaceBrs(doc.body());
         replaceNodeTags(doc.getElementsByTag("font"), "SPAN");
     }
 
@@ -586,9 +592,7 @@ public class Readability {
                     next = sibling;
                 }
 
-                while (p.lastChild() != null && isWhitespace(p.lastChild())) {
-                    p.lastChild().remove();
-                }
+                removeWhitespaceFromEnd(p);
 
                 if (p.parent() != null && p.parent().tagName().equals("P")) {
                     setNodeTag(p.parent(), "DIV");
@@ -666,12 +670,21 @@ public class Readability {
 
         for (Element table : articleContent.getElementsByTag("table")) {
             Element tbody = hasSingleTagInsideElement(table, "TBODY")
-                    ? table.children().first()
+                    ? table.firstElementChild()
                     : table;
+            if (tbody == null) {
+                continue;
+            }
             if (hasSingleTagInsideElement(tbody, "TR")) {
-                Element row = tbody.children().first();
+                Element row = tbody.firstElementChild();
+                if (row == null) {
+                    continue;
+                }
                 if (hasSingleTagInsideElement(row, "TD")) {
-                    Element cell = row.children().first();
+                    Element cell = row.firstElementChild();
+                    if (cell == null) {
+                        continue;
+                    }
                     boolean allPhrasing = true;
                     for (Node child : cell.childNodes()) {
                         if (!isPhrasingContent(child)) {
@@ -778,11 +791,10 @@ public class Readability {
             boolean shouldRemoveTitleHeader = true;
 
             while (node != null) {
-                if (!(node instanceof Element)) {
+                if (!(node instanceof Element el)) {
                     node = getNextNode(node);
                     continue;
                 }
-                Element el = (Element) node;
 
                 if (el.tagName().equals("HTML")) {
                     articleLang = el.attr("lang");
@@ -810,7 +822,7 @@ public class Readability {
                     Element itemPropNameNode = null;
                     while (next != null && next != endOfSearch) {
                         if (next instanceof Element) {
-                            String itemprop = ((Element) next).attr("itemprop");
+                            String itemprop = next.attr("itemprop");
                             if (itemprop.contains("name")) {
                                 itemPropNameNode = (Element) next;
                                 break;
@@ -872,7 +884,11 @@ public class Readability {
                     wrapPhrasingContentInDiv(el);
                     if (hasSingleTagInsideElement(el, "P")
                             && getLinkDensity(el) < 0.25) {
-                        Element newNode = el.children().first();
+                        Element newNode = el.firstElementChild();
+                        if (newNode == null) {
+                            node = getNextNode(node);
+                            continue;
+                        }
                         el.replaceWith(newNode);
                         node = newNode;
                         elementsToScore.add(newNode);
@@ -888,7 +904,7 @@ public class Readability {
             List<Element> candidates = scoreElements(elementsToScore);
             List<Element> topCandidatesList = selectTopCandidates(candidates);
 
-            Element topCandidate = topCandidatesList.isEmpty() ? null : topCandidatesList.get(0);
+            Element topCandidate = topCandidatesList.isEmpty() ? null : topCandidatesList.getFirst();
             boolean neededToCreateTopCandidate = false;
             Element parentOfTopCandidate = null;
 
@@ -901,7 +917,7 @@ public class Readability {
                 }
                 page.appendChild(topCandidate);
                 initializeNode(topCandidate);
-            } else if (topCandidate != null) {
+            } else {
                 topCandidate = refineTopCandidate(topCandidate, topCandidatesList);
                 parentOfTopCandidate = topCandidate.parent();
                 while (parentOfTopCandidate != null
@@ -967,10 +983,10 @@ public class Readability {
                     removeFlag(FLAG_CLEAN_CONDITIONALLY);
                 } else {
                     attempts.sort((a, b) -> b.textLength - a.textLength);
-                    if (attempts.isEmpty() || attempts.get(0).textLength == 0) {
+                    if (attempts.isEmpty() || attempts.getFirst().textLength == 0) {
                         return null;
                     }
-                    articleContent = attempts.get(0).articleContent;
+                    articleContent = attempts.getFirst().articleContent;
                     parseSuccessful = true;
                 }
             }
@@ -1015,13 +1031,12 @@ public class Readability {
             }
 
             double contentScore = 1;
-            contentScore += innerText.split("\\u002C|\\u060C|\\uFE50|\\uFE10|\\uFE11"
-                    + "|\\u2E41|\\u2E34|\\u2E32|\\uFF0C", -1).length;
+            contentScore += innerText.split(COMMAS.pattern(), -1).length;
             contentScore += Math.min((int) Math.floor(innerText.length() / 100.0), 3);
 
             for (int level = 0; level < ancestors.size(); level++) {
                 Element ancestor = ancestors.get(level);
-                if (ancestor.tagName() == null || ancestor.parent() == null) {
+                if (ancestor.parent() == null) {
                     continue;
                 }
 
@@ -1078,7 +1093,7 @@ public class Readability {
             if (insertAt >= 0) {
                 topCandidates.add(insertAt, candidate);
                 while (topCandidates.size() > nbTopCandidates) {
-                    topCandidates.remove(topCandidates.size() - 1);
+                    topCandidates.removeLast();
                 }
             }
         }
@@ -1113,7 +1128,7 @@ public class Readability {
                         }
                     }
                 }
-                if (listsContaining >= MINIMUM_TOPCANDIDATES) {
+                if (listsContaining == MINIMUM_TOPCANDIDATES) {
                     topCandidate = parentOfTopCandidate;
                     break;
                 }
@@ -1144,9 +1159,7 @@ public class Readability {
                     topCandidate = parentOfTopCandidate2;
                     break;
                 }
-                lastScore = parentOfTopCandidate2 != null
-                        ? readabilityData.get(parentOfTopCandidate2).contentScore
-                        : lastScore;
+                lastScore = readabilityData.get(parentOfTopCandidate2).contentScore;
                 parentOfTopCandidate2 = parentOfTopCandidate2.parent();
             }
         }
@@ -1210,8 +1223,6 @@ public class Readability {
         }
     }
 
-    // ======================== Metadata: JSON-LD ========================
-
     private Map<String, Object> getJSONLD(Document doc) {
         ObjectMapper mapper = new ObjectMapper();
         Map<String, Object> result = new HashMap<>();
@@ -1226,12 +1237,12 @@ public class Readability {
 
             try {
                 String content = script.html().replaceAll(
-                        "^\\s*<!\\[CDATA\\[|\\]\\]>\\s*$", ""
+                        "^\\s*<!\\[CDATA\\[|]]>\\s*$", ""
                 );
                 Object parsed = mapper.readValue(content, Object.class);
 
-                if (parsed instanceof List) {
-                    List<Map<String, Object>> list = (List<Map<String, Object>>) parsed;
+                if (parsed instanceof List<?>) {
+                    List<Map<String, Object>> list = asObjectMapList(parsed);
                     parsed = null;
                     for (Map<String, Object> item : list) {
                         String type = (String) item.get("@type");
@@ -1245,10 +1256,10 @@ public class Readability {
                     }
                 }
 
-                if (!(parsed instanceof Map)) {
+                Map<String, Object> json = asObjectMap(parsed);
+                if (json == null) {
                     continue;
                 }
-                Map<String, Object> json = (Map<String, Object>) parsed;
 
                 Object context = json.get("@context");
                 boolean schemaMatch = false;
@@ -1256,8 +1267,9 @@ public class Readability {
                     schemaMatch = ((String) context).matches(
                             "^https?://schema\\.org/?$"
                     );
-                } else if (context instanceof Map) {
-                    Object vocab = ((Map<String, Object>) context).get("@vocab");
+                } else {
+                    Map<String, Object> contextMap = asObjectMap(context);
+                    Object vocab = contextMap != null ? contextMap.get("@vocab") : null;
                     if (vocab instanceof String) {
                         schemaMatch = ((String) vocab).matches(
                                 "^https?://schema\\.org/?$"
@@ -1265,22 +1277,18 @@ public class Readability {
                     }
                 }
                 if (!schemaMatch) {
-                    if (json.get("@type") == null && json.get("@graph") instanceof List) {
-                        List<Map<String, Object>> graph =
-                                (List<Map<String, Object>>) json.get("@graph");
-                        for (Map<String, Object> item : graph) {
-                            String type = (String) item.get("@type");
-                            if (type != null
-                                    && JSON_LD_ARTICLE_TYPES.matcher(type).matches()) {
-                                json = item;
-                                schemaMatch = true;
-                                break;
-                            }
+                    continue;
+                }
+                if (json.get("@type") == null) {
+                    List<Map<String, Object>> graph = asObjectMapList(json.get("@graph"));
+                    for (Map<String, Object> item : graph) {
+                        String type = (String) item.get("@type");
+                        if (type != null
+                                && JSON_LD_ARTICLE_TYPES.matcher(type).matches()) {
+                            json = item;
+                            break;
                         }
                     }
-                }
-                if (!schemaMatch) {
-                    continue;
                 }
 
                 String type = (String) json.get("@type");
@@ -1305,14 +1313,13 @@ public class Readability {
                     result.put("title", headline.trim());
                 }
 
-                if (json.get("author") instanceof Map) {
-                    Map<String, Object> author = (Map<String, Object>) json.get("author");
+                Map<String, Object> author = asObjectMap(json.get("author"));
+                if (author != null) {
                     if (author.get("name") instanceof String) {
                         result.put("byline", ((String) author.get("name")).trim());
                     }
-                } else if (json.get("author") instanceof List) {
-                    List<Map<String, Object>> authors =
-                            (List<Map<String, Object>>) json.get("author");
+                } else {
+                    List<Map<String, Object>> authors = asObjectMapList(json.get("author"));
                     String byline = authors.stream()
                             .filter(a -> a.get("name") instanceof String)
                             .map(a -> ((String) a.get("name")).trim())
@@ -1325,8 +1332,8 @@ public class Readability {
                 if (json.get("description") instanceof String) {
                     result.put("excerpt", ((String) json.get("description")).trim());
                 }
-                if (json.get("publisher") instanceof Map) {
-                    Map<String, Object> publisher = (Map<String, Object>) json.get("publisher");
+                Map<String, Object> publisher = asObjectMap(json.get("publisher"));
+                if (publisher != null) {
                     if (publisher.get("name") instanceof String) {
                         result.put("siteName", ((String) publisher.get("name")).trim());
                     }
@@ -1342,12 +1349,39 @@ public class Readability {
         return result;
     }
 
+    private Map<String, Object> asObjectMap(Object value) {
+        if (!(value instanceof Map<?, ?> source)) {
+            return null;
+        }
+        Map<String, Object> result = new HashMap<>();
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            if (entry.getKey() instanceof String key) {
+                result.put(key, entry.getValue());
+            }
+        }
+        return result;
+    }
+
+    private List<Map<String, Object>> asObjectMapList(Object value) {
+        if (!(value instanceof List<?> source)) {
+            return Collections.emptyList();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Object item : source) {
+            Map<String, Object> map = asObjectMap(item);
+            if (map != null) {
+                result.add(map);
+            }
+        }
+        return result;
+    }
+
     private double textSimilarity(String textA, String textB) {
         if (textA == null || textB == null) {
             return 0;
         }
-        String[] tokensA = textA.toLowerCase().split("\\W+");
-        String[] tokensB = textB.toLowerCase().split("\\W+");
+        String[] tokensA = textA.toLowerCase().split(TOKENIZE.pattern());
+        String[] tokensB = textB.toLowerCase().split(TOKENIZE.pattern());
 
         Set<String> setA = new HashSet<>(Arrays.asList(tokensA));
         setA.remove("");
@@ -1501,8 +1535,7 @@ public class Readability {
 
     private boolean isUrl(String str) {
         try {
-            new URI(str).toURL();
-            return true;
+            return !new URI(str).toURL().getProtocol().isEmpty();
         } catch (Exception e) {
             return false;
         }
@@ -1602,7 +1635,11 @@ public class Readability {
             if (node.children().size() != 1 || !node.text().trim().isEmpty()) {
                 return false;
             }
-            node = node.children().first();
+            Element child = node.firstElementChild();
+            if (child == null) {
+                return false;
+            }
+            node = child;
         }
         return false;
     }
@@ -1653,7 +1690,10 @@ public class Readability {
                         newImg.attr(attrName, attr.getValue());
                     }
                 }
-                prevElement.replaceWith(tmp.children().first());
+                Element replacement = tmp.firstElementChild();
+                if (replacement != null) {
+                    prevElement.replaceWith(replacement);
+                }
             }
         }
     }
@@ -1743,8 +1783,6 @@ public class Readability {
             }
         }
     }
-
-    // ======================== Content Cleaning ========================
 
     private void cleanClassesRecursive(Element node) {
         String className = node.className();
@@ -1836,10 +1874,8 @@ public class Readability {
                         return false;
                     }
                 }
-                if (element.tagName().equals("object")
-                        && allowedVideoRegex.matcher(element.html()).find()) {
-                    return false;
-                }
+                return !element.tagName().equals("object")
+                        || !allowedVideoRegex.matcher(element.html()).find();
             }
             return true;
         });
@@ -1854,7 +1890,7 @@ public class Readability {
 
         removeNodes(e.getElementsByTag(tag), node -> {
             Predicate<Element> isDataTable = t ->
-                    "false".equals(t.attr("_readabilityDataTable"));
+                    "true".equals(t.attr("_readabilityDataTable"));
 
             boolean isList = tag.equals("ul") || tag.equals("ol");
 
@@ -1894,7 +1930,7 @@ public class Readability {
                 return true;
             }
 
-            if (getCharCount(node, ",") < 10) {
+            if (getCommaCount(node) < 10) {
                 int p = node.getElementsByTag("p").size();
                 int img = node.getElementsByTag("img").size();
                 int li = node.getElementsByTag("li").size() - 100;
@@ -1932,6 +1968,9 @@ public class Readability {
                 }
 
                 int contentLength = innerText.length();
+                if (EXTRANEOUS.matcher(innerText).find() && contentLength < 100) {
+                    return true;
+                }
                 double linkDensity = getLinkDensity(node);
                 List<String> textishTags = new ArrayList<>(Arrays.asList("SPAN", "LI", "TD"));
                 textishTags.addAll(DIV_TO_P_ELEMS);
@@ -1977,9 +2016,6 @@ public class Readability {
                 }
 
                 boolean haveToRemove = !errs.isEmpty();
-                if (errs.isEmpty()) {
-                    haveToRemove = false;
-                }
 
                 if (isList && haveToRemove) {
                     for (Element child : node.children()) {
@@ -2075,18 +2111,11 @@ public class Readability {
                 continue;
             }
             boolean isDataTable = sizeInfo.rows * sizeInfo.columns > 10;
-            table.attr("_readabilityDataTable", isDataTable ? "true" : "false");
+            table.attr("_readabilityDataTable", Boolean.toString(isDataTable));
         }
     }
 
-    private static class RowColCount {
-        final int rows;
-        final int columns;
-
-        RowColCount(int rows, int columns) {
-            this.rows = rows;
-            this.columns = columns;
-        }
+    private record RowColCount(int rows, int columns) {
     }
 
     private RowColCount getRowAndColumnCount(Element table) {
@@ -2120,18 +2149,27 @@ public class Readability {
         return textContent;
     }
 
-    private int getCharCount(Element e, String s) {
-        return getInnerText(e).split(Pattern.quote(s), -1).length - 1;
+    private int getCommaCount(Element e) {
+        int count = 0;
+        String text = getInnerText(e);
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == ',') {
+                count++;
+            }
+        }
+        return count;
     }
 
     private boolean hasSingleTagInsideElement(Element element, String tag) {
+        Element child = element.firstElementChild();
         if (element.children().size() != 1
-                || !element.children().first().tagName().equals(tag)) {
+                || child == null
+                || !child.tagName().equals(tag)) {
             return false;
         }
-        for (Node child : element.childNodes()) {
-            if (child instanceof TextNode
-                    && HAS_CONTENT.matcher(((TextNode) child).text()).find()) {
+        for (Node nodeChild : element.childNodes()) {
+            if (nodeChild instanceof TextNode textNode
+                    && HAS_CONTENT.matcher(textNode.text()).find()) {
                 return false;
             }
         }
@@ -2181,6 +2219,22 @@ public class Readability {
         return false;
     }
 
+    private void removeWhitespaceFromEnd(Element element) {
+        Node child = element.lastChild();
+        while (isWhitespace(child)) {
+            child.remove();
+            child = element.lastChild();
+        }
+    }
+
+    private void removeWhitespaceFromStart(Element element) {
+        Node child = element.firstChild();
+        while (isWhitespace(child)) {
+            child.remove();
+            child = element.firstChild();
+        }
+    }
+
     private boolean isWhitespace(Node node) {
         if (node instanceof TextNode) {
             return ((TextNode) node).text().trim().isEmpty();
@@ -2195,20 +2249,16 @@ public class Readability {
         return hasAncestorTag(node, tagName, 3, null);
     }
 
-    private boolean hasAncestorTag(Node node, String tagName, int maxDepth) {
-        return hasAncestorTag(node, tagName, maxDepth, null);
-    }
-
     private boolean hasAncestorTag(Node node, String tagName, int maxDepth,
                                    Predicate<Element> filterFn) {
         tagName = tagName.toUpperCase();
         int depth = 0;
         Node current = node;
-        while (current.parent() != null) {
+        Node parent = current.parent();
+        while (parent != null) {
             if (maxDepth > 0 && depth > maxDepth) {
                 return false;
             }
-            Node parent = current.parent();
             if (parent instanceof Element parentEl) {
                 if (parentEl.tagName().equals(tagName)
                         && (filterFn == null || filterFn.test(parentEl))) {
@@ -2216,6 +2266,7 @@ public class Readability {
                 }
             }
             current = parent;
+            parent = current.parent();
             depth++;
         }
         return false;
@@ -2294,12 +2345,8 @@ public class Readability {
                     current.remove();
                     p.appendChild(current);
                 }
-                while (p.lastChild() != null && isWhitespace(p.lastChild())) {
-                    p.lastChild().remove();
-                }
-                while (p.firstChild() != null && isWhitespace(p.firstChild())) {
-                    p.firstChild().remove();
-                }
+                removeWhitespaceFromEnd(p);
+                removeWhitespaceFromStart(p);
                 if (p.childNodeSize() > 0) {
                     div.insertChildren(i - p.childNodeSize() + 1, Collections.singletonList(p));
                 }

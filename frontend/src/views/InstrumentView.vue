@@ -5,7 +5,7 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {BoardItem, CalendarPoint, Candle, FundConstituent, FundValuation, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
+import type {BoardItem, CalendarPoint, Candle, FundConstituent, FundValuation, HoldingLot, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
@@ -18,6 +18,7 @@ import TradeDialog from '@/components/TradeDialog.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import FundConstituentTable from '@/components/instrument/FundConstituentTable.vue'
 import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
+import PositionLotsPanel from '@/components/instrument/PositionLotsPanel.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
@@ -36,6 +37,9 @@ const instrument = ref<Instrument | null>(null)
 const candles = ref<Candle[]>([])
 const news = ref<NewsItem[]>([])
 const position = ref<Position | null>(null)
+const positionLots = ref<HoldingLot[]>([])
+const showPositionLots = shallowRef(false)
+const positionLotsLoading = shallowRef(false)
 // Calendar points accumulate by date so paging the day-view heatmap into history adds months
 // without dropping ones already loaded. Week/month/year periods need server-side aggregation, so
 // those refetch-and-replace instead of accumulating (see loadCalendar).
@@ -116,6 +120,9 @@ function resetInstrumentState() {
   candles.value = []
   news.value = []
   position.value = null
+  positionLots.value = []
+  showPositionLots.value = false
+  positionLotsLoading.value = false
   calendarMap.value = new Map()
   fundConstituents.value = []
   fundValuation.value = null
@@ -172,10 +179,41 @@ async function refreshPosition(token = loadToken) {
       return
     }
     position.value = result ?? null
+    if (position.value == null) {
+      positionLots.value = []
+      showPositionLots.value = false
+      return
+    }
+    if (showPositionLots.value) {
+      await refreshPositionLots(token)
+    }
   } catch {
     if (token === loadToken) {
       position.value = null
+      positionLots.value = []
+      showPositionLots.value = false
     }
+  }
+}
+
+async function refreshPositionLots(token = loadToken) {
+  positionLotsLoading.value = true
+  try {
+    const lots = await portfolioApi.positionLots(props.instrumentId).catch(() => [])
+    if (token === loadToken) {
+      positionLots.value = lots ?? []
+    }
+  } finally {
+    if (token === loadToken) {
+      positionLotsLoading.value = false
+    }
+  }
+}
+
+async function togglePositionLots() {
+  showPositionLots.value = !showPositionLots.value
+  if (showPositionLots.value && positionLots.value.length === 0) {
+    await refreshPositionLots()
   }
 }
 
@@ -290,7 +328,10 @@ function openTrade(side: 'buy' | 'sell') {
 
 async function onTradeSuccess() {
   tradeHistoryRefreshKey.value += 1
-  void refreshPosition()
+  await refreshPosition()
+  if (!showPositionLots.value) {
+    positionLots.value = []
+  }
 }
 
 function openSymbol(instrumentId: string) {
@@ -418,6 +459,16 @@ onMounted(load)
                   </Button>
                 </div>
               </div>
+
+              <PositionLotsPanel
+                v-if="position"
+                class="mt-4"
+                :lots="positionLots"
+                :current-price="position.lastPrice"
+                :expanded="showPositionLots"
+                :loading="positionLotsLoading"
+                @toggle="togglePositionLots"
+              />
 
               <!-- No position -->
               <div v-else>

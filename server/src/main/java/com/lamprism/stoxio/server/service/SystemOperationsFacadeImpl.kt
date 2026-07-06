@@ -2,7 +2,7 @@ package com.lamprism.stoxio.server.service
 
 import com.lamprism.stoxio.agent.history.ConversationActivityStatsProvider
 import com.lamprism.stoxio.market.collection.MarketCollectionOperations
-import com.lamprism.stoxio.portfolio.holding.HoldingStatistics
+import com.lamprism.stoxio.portfolio.holding.HoldingLotStatistics
 import com.lamprism.stoxio.user.UserAccountStatistics
 import org.springframework.stereotype.Service
 
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service
 @Service
 class SystemOperationsFacadeImpl(
     private val userAccountStatistics: UserAccountStatistics,
-    private val holdingStatistics: HoldingStatistics,
+    private val holdingLotStatistics: HoldingLotStatistics,
     private val conversationActivityStatsProvider: ConversationActivityStatsProvider,
     private val marketCollectionOperations: MarketCollectionOperations,
 ) : SystemOperationsFacade {
@@ -25,7 +25,7 @@ class SystemOperationsFacadeImpl(
         val marketStatus = marketCollectionOperations.status()
         return OverviewMetadata(
             userCount = userAccountStatistics.userCount(),
-            holdingCount = holdingStatistics.holdingCount(),
+            holdingCount = holdingLotStatistics.positionCount(),
             conversationCount = conversationActivityStatsProvider.conversationCount(),
             quoteCount = marketStatus.quoteCount,
             newsCount = marketStatus.newsCount,

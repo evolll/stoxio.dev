@@ -22,8 +22,9 @@ export interface TokenUsageVo {
   measuredTurns: number
 }
 
-export interface HoldingVo {
+export interface HoldingLotVo {
   instrumentId: string
+  acquiredDate: string
   quantity: string
   costPrice: string
   currency: string

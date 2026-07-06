@@ -7,7 +7,7 @@ import com.lamprism.stoxio.common.data.PageRequest
  * Service provider interface for ranked free-text search over stored news.
  *
  * This is the seam that lets the relevance backend change without touching callers, mirroring the
- * HoldingProvider and ExchangeRateProvider conventions. The default implementation ranks portable
+ * HoldingLotProvider and ExchangeRateProvider conventions. The default implementation ranks portable
  * SQL LIKE candidates in memory; a future embedding or pgvector backed implementation can satisfy
  * the same contract by providing semantic ranking instead.
  *

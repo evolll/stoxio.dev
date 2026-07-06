@@ -619,7 +619,7 @@ databaseChangeLog:
             constraintName: uk_macro_data_indicator_region_date
 
         - createTable:
-            tableName: holding
+            tableName: holding_lot
             columns:
               - column:
                   name: id
@@ -635,17 +635,22 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: instrument_id
-                  type: CIVARCHAR(32)
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: acquired_date
+                  type: date
                   constraints:
                     nullable: false
               - column:
                   name: quantity
-                  type: numeric(19, 4)
+                  type: numeric(20, 6)
                   constraints:
                     nullable: false
               - column:
                   name: cost_price
-                  type: numeric(19, 4)
+                  type: numeric(20, 6)
                   constraints:
                     nullable: false
               - column:
@@ -664,15 +669,25 @@ databaseChangeLog:
                   constraints:
                     nullable: false
         - createIndex:
-            indexName: idx_holding_user
-            tableName: holding
+            indexName: idx_holding_lot_user
+            tableName: holding_lot
             columns:
               - column:
                   name: user_id
-        - addUniqueConstraint:
-            tableName: holding
-            columnNames: user_id, instrument_id
-            constraintName: uk_holding_user_instrument
+        - createIndex:
+            indexName: idx_holding_lot_user_instrument
+            tableName: holding_lot
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: instrument_id
+        - createIndex:
+            indexName: idx_holding_lot_instrument
+            tableName: holding_lot
+            columns:
+              - column:
+                  name: instrument_id
 
         - createTable:
             tableName: trade
@@ -2231,7 +2246,7 @@ databaseChangeLog:
         - dropTable:
             tableName: trade
         - dropTable:
-            tableName: holding
+            tableName: holding_lot
         - dropTable:
             tableName: macro_data
         - dropTable:
