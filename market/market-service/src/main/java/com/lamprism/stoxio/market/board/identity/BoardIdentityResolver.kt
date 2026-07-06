@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.board.identity
 
-import com.lamprism.stoxio.market.board.collect.RawBoardMembership
+import com.lamprism.stoxio.market.board.collector.RawBoardMembership
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 
 /**

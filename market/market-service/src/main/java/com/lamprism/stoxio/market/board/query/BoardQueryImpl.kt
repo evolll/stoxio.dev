@@ -10,9 +10,9 @@ import com.lamprism.stoxio.market.board.BoardQuery
 import com.lamprism.stoxio.market.board.BoardRankingItem
 import com.lamprism.stoxio.market.board.RankingDirection
 import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalog
-import com.lamprism.stoxio.market.board.collect.BoardMembershipScope
-import com.lamprism.stoxio.market.board.collect.BoardMembershipCollector
-import com.lamprism.stoxio.market.board.collect.RawBoardMembership
+import com.lamprism.stoxio.market.board.collector.BoardMembershipScope
+import com.lamprism.stoxio.market.board.collector.BoardMembershipCollector
+import com.lamprism.stoxio.market.board.collector.RawBoardMembership
 import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository

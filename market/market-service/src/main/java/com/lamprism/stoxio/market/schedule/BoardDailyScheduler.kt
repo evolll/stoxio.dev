@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.schedule
 
 import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.board.collect.BoardDailyClose
-import com.lamprism.stoxio.market.board.collect.BoardDailyCloseCollector
-import com.lamprism.stoxio.market.board.collect.BoardDailyCloseTarget
+import com.lamprism.stoxio.market.board.collector.BoardDailyClose
+import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
+import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.board.persistence.BoardEntity

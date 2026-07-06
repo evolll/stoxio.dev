@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.fund.schedule
 
 import com.lamprism.stoxio.market.InstrumentType
-import com.lamprism.stoxio.market.fund.collect.FundCompositionRefresher
+import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory

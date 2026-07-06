@@ -5,14 +5,12 @@ import com.lamprism.stoxio.market.news.readability.ReadabilityReaderable
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import org.springframework.stereotype.Component
 
 /**
  * Extracts readable article bodies from arbitrary news pages without source-specific clients.
  *
  * @author RollW
  */
-@Component
 class NewsContentExtractor {
 
     fun extract(html: String, baseUri: String): String? {

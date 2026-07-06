@@ -2,14 +2,12 @@ package com.lamprism.stoxio.market.news.pipeline
 
 import java.net.InetAddress
 import java.net.URI
-import org.springframework.stereotype.Component
 
 /**
  * Guards server-side article fetching from private-network and non-web targets.
  *
  * @author RollW
  */
-@Component
 class NewsArticleUrlPolicy {
 
     fun resolveAllowed(rawUrl: String?): URI? {

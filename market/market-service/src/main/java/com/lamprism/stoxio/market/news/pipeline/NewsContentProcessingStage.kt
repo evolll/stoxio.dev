@@ -21,11 +21,11 @@ import org.springframework.web.client.RestClient
 @Order(40)
 class NewsContentProcessingStage(
     private val restClient: RestClient,
-    private val newsContentExtractor: NewsContentExtractor,
-    private val newsArticleUrlPolicy: NewsArticleUrlPolicy,
 ) : NewsPipelineStage {
 
     private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val newsContentExtractor = NewsContentExtractor()
+    private val newsArticleUrlPolicy = NewsArticleUrlPolicy()
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
         return items.map { item -> process(item) }

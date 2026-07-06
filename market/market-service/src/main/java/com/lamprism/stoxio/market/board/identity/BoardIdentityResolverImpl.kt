@@ -2,7 +2,7 @@ package com.lamprism.stoxio.market.board.identity
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.board.BoardType
-import com.lamprism.stoxio.market.board.collect.RawBoardMembership
+import com.lamprism.stoxio.market.board.collector.RawBoardMembership
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingRepository
