@@ -29,7 +29,7 @@ class FundCompositionRefreshScheduler(
 
     private val logger = LoggerFactory.getLogger(FundCompositionRefreshScheduler::class.java)
 
-    @Scheduled(cron = "\${market.fund.composition.refresh.cron:0 0 7 * * ?}", zone = "Asia/Shanghai")
+    @Scheduled(cron = "0 0 7 * * ?", zone = "Asia/Shanghai")
     fun refresh() {
         val funds = instrumentRepository.findWatchedByTypes(FUND_TYPES)
         if (funds.isEmpty()) {

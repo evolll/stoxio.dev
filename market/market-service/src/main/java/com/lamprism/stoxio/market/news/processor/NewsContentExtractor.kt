@@ -15,7 +15,7 @@ class NewsContentExtractor {
 
     fun extract(html: String, baseUri: String): String? {
         val document = runCatching { Jsoup.parse(html, baseUri) }.getOrNull() ?: return null
-        document.select(NOISE_SELECTOR).forEach { it.remove() }
+        NewsArticleDomCleaner.clean(document)
         return extractByReadability(document)
             ?: extractByReadabilityScore(document)
             ?: extractBySemanticSelector(document)
@@ -106,7 +106,9 @@ class NewsContentExtractor {
     }
 
     private fun renderCandidate(element: Element): String? {
-        val markdown = NewsMarkdownRenderer.render(element)
+        val candidate = element.clone()
+        NewsArticleDomCleaner.cleanCandidate(candidate)
+        val markdown = NewsMarkdownRenderer.render(candidate)
         return markdown.takeIf { it.length >= MIN_CONTENT_LENGTH }
     }
 
@@ -231,11 +233,5 @@ class NewsContentExtractor {
             "[class*=article-content]",
         )
 
-        private const val NOISE_SELECTOR =
-            "script, style, noscript, nav, header, footer, aside, form, iframe, figure, " +
-                    ".ad, .ads, .advertisement, .newsletter, .related, .recommend, .share, .social, .subscribe, " +
-                    ".editor, .author, .source, .statement, .disclaimer, .copyright, .app_download, .group-pic, " +
-                    "ins.sinaads, [data-ad-pdps], [data-pop-position], [data-sudaclick*=ad], " +
-                    "#article-botton-slide, #most_read, .top-banner"
     }
 }

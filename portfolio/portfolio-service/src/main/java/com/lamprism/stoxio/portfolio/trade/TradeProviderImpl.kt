@@ -85,7 +85,7 @@ class TradeProviderImpl(
         )
         if (priceResolution == null) {
             return transactionTemplate.execute {
-                savePendingTrade(userId, instrumentId, amount, tradedAt, resolvedFeeDetail, side)
+                savePendingTrade(userId, instrumentId, amount, tradedAt, resolvedFeeDetail, side, quantity)
             }
         }
         requirePositivePrice(priceResolution)
@@ -100,6 +100,7 @@ class TradeProviderImpl(
                     tradedAt = tradedAt,
                     feeDetail = resolvedFeeDetail,
                     side = side,
+                    quantity = quantity,
                     priceResolution = priceResolution,
                     nativeCurrency = nativeCurrency,
                 )
@@ -122,6 +123,7 @@ class TradeProviderImpl(
                     tradedAt = tradedAt,
                     feeDetail = resolvedFeeDetail,
                     side = side,
+                    quantity = quantity,
                     priceResolution = priceResolution,
                     nativeCurrency = nativeCurrency,
                 )
@@ -237,6 +239,7 @@ class TradeProviderImpl(
         tradedAt: OffsetDateTime,
         feeDetail: FeeDetail?,
         side: TradeSide,
+        quantity: BigDecimal?,
     ): Trade {
         val entity = TradeEntity().apply {
             resourceId = identifierGenerator.nextId()
@@ -246,6 +249,7 @@ class TradeProviderImpl(
             status = TradeStatus.PENDING_PRICE
             this.amount = positiveMoney(amount).amount
             inputCurrency = amount.currency
+            this.quantity = quantity
             this.feeDetail = feeDetail
             this.tradedAt = tradedAt
         }
@@ -290,6 +294,7 @@ class TradeProviderImpl(
         tradedAt: OffsetDateTime,
         feeDetail: FeeDetail?,
         side: TradeSide,
+        quantity: BigDecimal?,
         priceResolution: TradePriceResolution,
         nativeCurrency: String,
     ): Trade {
@@ -304,6 +309,7 @@ class TradeProviderImpl(
             price = priceResolution.price
             priceCurrency = nativeCurrency
             priceSource = priceResolution.source
+            this.quantity = quantity
             this.feeDetail = feeDetail
             this.tradedAt = tradedAt
         }

@@ -39,7 +39,7 @@ Routes `quoteCollectors(type, region)`, `candleCollectors(type, region)`, `newsC
 
 ## Scheduler
 
-`MarketCollectScheduler` reads from instrument table (only `watched=true` instruments). `IsolatedCollection` abstraction per collection task. Cron from `market.collect.cron` config.
+`MarketCollectScheduler` reads from instrument table (only `watched=true` instruments). `IsolatedCollection` abstraction per collection task. Spring scheduler cron expressions are fixed in code, not externally configurable.
 
 `@EnableScheduling` added (was missing — collectors had never actually run before).
 
@@ -70,14 +70,12 @@ Current paths — macro:
 - `GET /macro/{region}/indicators/{indicator}/history` — macro history
 
 ## Config
-- `market.collect.cron` (default `0 0 9 * * ?`)
-- `market.macro.collect.cron` (default `0 0 6 * * ?`)
+- Scheduler cron expressions are fixed in code and must not be exposed as runtime config.
 - `market.macro.enabled-indicators` (default all 6)
-- News collection runs on a fixed 2-hour scheduler; there is no runtime cron config key.
 - `market.news.categories` (default all 7)
 - `market.source.*` — per-source API keys (empty → auto-disable)
 - `market.source.fund.catalog-cache-file` — local file cache for EastMoney `fundcode_search.js`
-- `market.social.collect.cron` / `market.social.platforms` — social sources (deferred)
+- `market.social.platforms` — social sources (deferred)
 
 ## Dual-id entity pattern
 

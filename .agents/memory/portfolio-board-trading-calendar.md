@@ -48,7 +48,7 @@ metadata:
   `{"eastmoney":"BK0438"}` (per-source map; new source = new key, no schema change). External API/agent/frontend
   see only the self-owned id.
 - `BoardQueryImpl.boardsOf(instrumentId)` (STOCK_CN only) DB-first, lazy `refresh` from F10 on miss.
-  `BoardDailyScheduler` (cron `market.board.collect.cron` default 15:30) stores one close/board/day, reusing
+  `BoardDailyScheduler` (fixed 15:30 cron in code) stores one close/board/day, reusing
   `EastMoneyResponseParser.parseQuote` (board quote uses `fltt=2`). REST `GET /instruments/{instrumentId}/boards`,
   `GET /boards/{boardId}/daily`. Frontend InstrumentView shows board chips.
 

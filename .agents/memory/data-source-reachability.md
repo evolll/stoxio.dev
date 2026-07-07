@@ -141,7 +141,7 @@ metadata:
      applies that move to the previous stored board close, and uses 1000 as a base when no prior board close
      exists. This is an equal-weight approximation from the platform's stored constituents, not an official
      index divisor calculation.
-  `BoardDailyScheduler` tries sources in Spring `@Order` and uses `market.board.collect.cron` (default 15:30).
+  `BoardDailyScheduler` tries sources in Spring `@Order` and runs on a fixed 15:30 cron in code.
 - Board holdings/distribution fallback status: production now has EastMoney per-stock F10 plus Sina board-node
   membership fallback. Fund/ETF board distribution is still inferred from disclosed fund holdings and those
   stocks' stored board memberships, so its backup quality follows the fund-holding source chain plus stored

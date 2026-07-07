@@ -33,6 +33,25 @@ class TradeRepository(
         }.orElse(null)
     }
 
+    fun findByResourceId(resourceId: String): TradeEntity? {
+        return findOne { root, _, cb ->
+            cb.equal(root.get(TradeEntity_.resourceId), resourceId)
+        }.orElse(null)
+    }
+
+    fun findPending(limit: Int): List<TradeEntity> {
+        val normalizedLimit = limit.coerceIn(MIN_LIMIT, MAX_LIMIT)
+        return findAll(
+            { root, _, cb ->
+                cb.or(
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.PENDING_PRICE),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.PENDING_FX),
+                )
+            },
+            SpringPageRequest.of(0, normalizedLimit, PENDING_SORT),
+        ).content
+    }
+
     fun findByUserId(
         userId: Long,
         instrumentId: InstrumentId?,
@@ -161,6 +180,7 @@ class TradeRepository(
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
         private val LIST_SORT = Sort.by(Sort.Direction.DESC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
+        private val PENDING_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.UPDATED_AT, TradeEntity_.CREATED_AT)
         private val SETTLED_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
     }
 }

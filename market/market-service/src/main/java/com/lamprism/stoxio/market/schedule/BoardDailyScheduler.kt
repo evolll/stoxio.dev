@@ -35,7 +35,7 @@ class BoardDailyScheduler(
 
     private val logger = LoggerFactory.getLogger(BoardDailyScheduler::class.java)
 
-    @Scheduled(cron = "\${market.board.collect.cron:0 30 15 * * ?}", zone = "Asia/Shanghai")
+    @Scheduled(cron = "0 30 15 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         val boards = boardRepository.findAllBoards()
         if (boards.isEmpty()) {

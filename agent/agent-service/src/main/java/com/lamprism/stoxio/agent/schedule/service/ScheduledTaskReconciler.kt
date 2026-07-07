@@ -27,7 +27,7 @@ class ScheduledTaskReconciler(
 
     private val logger = LoggerFactory.getLogger(ScheduledTaskReconciler::class.java)
 
-    @Scheduled(cron = "\${agent.schedule.reconcile.cron:0 */5 * * * ?}", zone = "Asia/Shanghai")
+    @Scheduled(cron = "0 */5 * * * ?", zone = "Asia/Shanghai")
     fun reconcile() {
         val overdue = repository.findOverdue(Instant.now())
         if (overdue.isEmpty()) {
