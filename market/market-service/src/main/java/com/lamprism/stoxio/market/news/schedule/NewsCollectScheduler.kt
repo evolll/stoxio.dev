@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.news.schedule
 
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollection
+import com.lamprism.stoxio.market.news.ingest.NewsRetention
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
@@ -18,7 +19,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class NewsCollectScheduler(
-    private val newsCollection: NewsCollection
+    private val newsCollection: NewsCollection,
+    private val newsRetention: NewsRetention,
 ) {
 
     private val logger = LoggerFactory.getLogger(NewsCollectScheduler::class.java)
@@ -34,6 +36,10 @@ class NewsCollectScheduler(
             if (category != null) {
                 newsCollection.collectCategory(category, DEFAULT_LIMIT)
             }
+        }
+        val pruned = newsRetention.prune()
+        if (pruned > 0) {
+            logger.info("Pruned {} stale low-value news items", pruned)
         }
     }
 

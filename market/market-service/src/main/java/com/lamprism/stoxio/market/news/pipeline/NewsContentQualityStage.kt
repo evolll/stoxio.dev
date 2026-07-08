@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.news.pipeline
 
 import com.lamprism.stoxio.market.news.MarketNews
+import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.processor.NewsTextNormalizer
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
@@ -29,13 +30,20 @@ class NewsContentQualityStage(
         if (looksPromotional(title, content)) {
             return false
         }
+        if (isHighValueShortForm(item, content)) {
+            return hasEnoughCharacterVariety(content, MIN_SHORT_FORM_MEANINGFUL_CHARS)
+        }
         if (content.length >= MIN_FULL_BODY_LENGTH) {
-            return hasEnoughCharacterVariety(content)
+            return hasEnoughCharacterVariety(content, MIN_MEANINGFUL_CHARS)
         }
         if (sourceReputation.acceptsShortSummary(item.source) && content.length >= MIN_TRUSTED_SUMMARY_LENGTH) {
-            return hasEnoughCharacterVariety(content)
+            return hasEnoughCharacterVariety(content, MIN_MEANINGFUL_CHARS)
         }
         return false
+    }
+
+    private fun isHighValueShortForm(item: MarketNews, content: String): Boolean {
+        return item.category == NewsCategory.ANNOUNCEMENT && content.length >= MIN_ANNOUNCEMENT_LENGTH
     }
 
     private fun looksPromotional(title: String, content: String): Boolean {
@@ -47,9 +55,9 @@ class NewsContentQualityStage(
         return callToActionCount >= CALL_TO_ACTION_THRESHOLD
     }
 
-    private fun hasEnoughCharacterVariety(content: String): Boolean {
+    private fun hasEnoughCharacterVariety(content: String, minimumMeaningfulChars: Int): Boolean {
         val meaningful = content.filter { char -> char.isLetterOrDigit() || NewsTextNormalizer.isCjk(char) }
-        if (meaningful.length < MIN_MEANINGFUL_CHARS) {
+        if (meaningful.length < minimumMeaningfulChars) {
             return false
         }
         val unique = meaningful.toSet().size
@@ -62,9 +70,11 @@ class NewsContentQualityStage(
 
     companion object {
         private const val MIN_TITLE_LENGTH = 6
+        private const val MIN_ANNOUNCEMENT_LENGTH = 12
         private const val MIN_FULL_BODY_LENGTH = 120
         private const val MIN_TRUSTED_SUMMARY_LENGTH = 40
         private const val MIN_MEANINGFUL_CHARS = 32
+        private const val MIN_SHORT_FORM_MEANINGFUL_CHARS = 10
         private const val MIN_UNIQUE_RATIO = 0.08
         private const val CALL_TO_ACTION_THRESHOLD = 2
 

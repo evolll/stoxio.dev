@@ -22,4 +22,14 @@ class MarketNewsSymbolRepository(
         findAll { root, _, cb ->
             cb.equal(root.get(MarketNewsSymbolEntity_.symbol), symbol)
         }.map { it.newsResourceId }
+
+    fun deleteByNewsResourceIds(newsResourceIds: Collection<String>) {
+        if (newsResourceIds.isEmpty()) {
+            return
+        }
+        val links = findAll { root, _, _ ->
+            root.get(MarketNewsSymbolEntity_.newsResourceId).`in`(newsResourceIds)
+        }
+        deleteAll(links)
+    }
 }

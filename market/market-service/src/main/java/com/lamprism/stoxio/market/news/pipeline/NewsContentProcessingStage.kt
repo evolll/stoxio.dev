@@ -5,7 +5,9 @@ import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
 import com.lamprism.stoxio.market.config.RateLimiter
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.processor.NewsContentExtractor
+import com.lamprism.stoxio.market.news.processor.NewsPublishedTimeExtractor
 import java.net.URI
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
@@ -21,10 +23,12 @@ import org.springframework.web.client.RestClient
 @Order(40)
 class NewsContentProcessingStage(
     private val restClient: RestClient,
+    private val articleRedirectResolvers: List<NewsArticleRedirectResolver>,
 ) : NewsPipelineStage {
 
     private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val newsContentExtractor = NewsContentExtractor()
+    private val newsPublishedTimeExtractor = NewsPublishedTimeExtractor()
     private val newsArticleUrlPolicy = NewsArticleUrlPolicy()
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
@@ -34,19 +38,48 @@ class NewsContentProcessingStage(
     private fun process(item: MarketNews): MarketNews {
         val fallback = fallbackContent(item)
         val fetched = fetchArticle(item.url)
-        val content = fetched?.takeIf { it.isNotBlank() } ?: fallback
+        val content = fetched?.content?.takeIf { it.isNotBlank() } ?: fallback
+        val resolvedUrl = fetched?.uri?.toString() ?: item.url
         return item.copy(
             content = content,
             summary = summarize(content),
+            url = resolvedUrl,
+            publishedAt = fetched?.publishedAt ?: item.publishedAt,
         )
     }
 
-    private fun fetchArticle(url: String?): String? {
+    private fun fetchArticle(url: String?): ProcessedArticle? {
         val uri = newsArticleUrlPolicy.resolveAllowed(url) ?: return null
-        val article = rateLimiter.throttled {
+        val firstArticle = rateLimiter.throttled {
             fetchAllowed(uri, 0)
         } ?: return null
-        return newsContentExtractor.extract(article.html, article.uri.toString())
+        val article = resolveSourceArticle(firstArticle)
+        val content = newsContentExtractor.extract(article.html, article.uri.toString())
+        val publishedAt = newsPublishedTimeExtractor.extract(article.html, article.uri.toString())
+        return ProcessedArticle(
+            uri = article.uri,
+            content = content,
+            publishedAt = publishedAt,
+        )
+    }
+
+    private fun resolveSourceArticle(article: FetchedArticle): FetchedArticle {
+        val sourceUri = sourceUriOf(article) ?: return article
+        val fetchedSource = rateLimiter.throttled {
+            fetchAllowed(sourceUri, 0)
+        }
+        return fetchedSource ?: FetchedArticle(sourceUri, "")
+    }
+
+    private fun sourceUriOf(article: FetchedArticle): URI? {
+        for (resolver in articleRedirectResolvers) {
+            val resolved = resolver.resolve(article.uri, article.html) ?: continue
+            val allowed = newsArticleUrlPolicy.resolveAllowed(resolved.toString()) ?: continue
+            if (allowed != article.uri) {
+                return allowed
+            }
+        }
+        return null
     }
 
     private fun fetchAllowed(uri: URI, redirectCount: Int): FetchedArticle? {
@@ -86,6 +119,12 @@ class NewsContentProcessingStage(
     private data class FetchedArticle(
         val uri: URI,
         val html: String,
+    )
+
+    private data class ProcessedArticle(
+        val uri: URI,
+        val content: String?,
+        val publishedAt: Instant?,
     )
 
     private fun fallbackContent(item: MarketNews): String {

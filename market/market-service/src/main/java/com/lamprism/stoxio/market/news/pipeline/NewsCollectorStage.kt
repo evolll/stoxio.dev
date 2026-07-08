@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.news.pipeline
 
 import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
@@ -40,11 +41,18 @@ class NewsCollectorStage(
     }
 
     private fun collectStock(symbol: String, limit: Int): List<MarketNews> {
+        val upstreamSymbol = upstreamSymbolOf(symbol)
         return newsCollectorRegistry.collectorsFor(NewsCategory.STOCK).flatMap { collector ->
             collectFrom(collector, "symbol $symbol") {
-                collector.fetchStockNews(symbol, limit)
-            }
+                collector.fetchStockNews(upstreamSymbol, limit)
+            }.map { item -> item.copy(symbol = symbol.trim()) }
         }
+    }
+
+    private fun upstreamSymbolOf(symbol: String): String {
+        val normalized = symbol.trim()
+        val instrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
+        return instrumentId?.code ?: normalized
     }
 
     private fun collectFrom(

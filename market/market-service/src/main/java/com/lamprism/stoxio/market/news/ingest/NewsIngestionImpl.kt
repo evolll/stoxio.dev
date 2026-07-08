@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.news.ingest
 
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsIngestion
+import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity.Companion.toEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
 import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolEntity
@@ -50,14 +51,22 @@ class NewsIngestionImpl(
             marketNewsRepository.save(news.toEntity()).resourceId
         } else {
             newlyStored = false
-            if (news.publishedAt.isBefore(existing.publishedAt)) {
-                existing.publishedAt = news.publishedAt
-                marketNewsRepository.save(existing)
-            }
+            updateExisting(existing, news)
             existing.resourceId
         }
         news.symbol?.let { symbol -> linkSymbol(articleId, symbol) }
         return newlyStored
+    }
+
+    private fun updateExisting(existing: MarketNewsEntity, news: MarketNews) {
+        var changed = false
+        if (news.publishedAt.isBefore(existing.publishedAt)) {
+            existing.publishedAt = news.publishedAt
+            changed = true
+        }
+        if (changed) {
+            marketNewsRepository.save(existing)
+        }
     }
 
     private fun linkSymbol(newsResourceId: String, symbol: String) {

@@ -31,6 +31,7 @@ class NewsSourceReputationImpl : NewsSourceReputation {
 
         private val SOURCE_PROFILE_BY_NAME = mapOf(
             "xinhua" to SourceProfile(priority = 100),
+            "cninfo" to SourceProfile(priority = 95, acceptsShortSummary = true),
             "people" to SourceProfile(priority = 90),
             "eastmoney" to SourceProfile(priority = 80),
             "sina" to SourceProfile(priority = 70),

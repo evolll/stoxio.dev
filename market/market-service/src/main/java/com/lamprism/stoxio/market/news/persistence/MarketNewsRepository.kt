@@ -127,6 +127,37 @@ class MarketNewsRepository(
         return result?.publishedAt
     }
 
+    fun oldestPublishedBefore(cutoff: Instant, limit: Int): List<MarketNewsEntity> {
+        if (limit <= 0) {
+            return emptyList()
+        }
+        return findAll(
+            { root, _, cb -> cb.lessThan(root.get(MarketNewsEntity_.publishedAt), cutoff) },
+            SpringPageRequest.of(
+                0,
+                limit,
+                Sort.by(Sort.Direction.ASC, MarketNewsEntity_.PUBLISHED_AT),
+            ),
+        ).content
+    }
+
+    fun latestCreatedAtForResourceIds(newsResourceIds: Collection<String>): Instant? {
+        if (newsResourceIds.isEmpty()) {
+            return null
+        }
+        return findAll(
+            { root, _, _ -> root.get(MarketNewsEntity_.resourceId).`in`(newsResourceIds) },
+            SpringPageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.CREATED_AT)),
+        ).content.firstOrNull()?.createdAt
+    }
+
+    fun latestCreatedAtForCategory(category: NewsCategory): Instant? {
+        return findAll(
+            { root, _, cb -> cb.equal(root.get(MarketNewsEntity_.category), category) },
+            SpringPageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, MarketNewsEntity_.CREATED_AT)),
+        ).content.firstOrNull()?.createdAt
+    }
+
     private fun springPageRequest(pageRequest: StoxioPageRequest): SpringPageRequest {
         return SpringPageRequest.of(
             pageRequest.page,

@@ -2,24 +2,23 @@ package com.lamprism.stoxio.market.news.query
 
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
+import com.lamprism.stoxio.market.news.NewsCollection
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsSearchFilter
 import com.lamprism.stoxio.market.news.NewsSearchProvider
-import com.lamprism.stoxio.market.news.collector.NewsAggregator
-import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity.Companion.toEntity
+import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
-import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolRepository
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
  * Read-side news API backed by persisted data with real-time fallback.
  *
- * Reads from database first. If no data, falls back to a real-time aggregate across all upstream
- * collectors and persists results for future reads.
+ * Reads from database first. First-page reads refresh stale on-demand data through the collection
+ * seam, then re-read storage so callers see newly persisted items without duplicating write logic.
  *
  * @author RollW
  */
@@ -27,7 +26,8 @@ import org.springframework.stereotype.Service
 class MarketNewsQueryImpl(
     private val marketNewsRepository: MarketNewsRepository,
     private val marketNewsSymbolRepository: MarketNewsSymbolRepository,
-    private val newsAggregator: NewsAggregator,
+    private val newsCollection: NewsCollection,
+    private val newsRefreshGate: NewsRefreshGate,
     private val newsSearchProvider: NewsSearchProvider,
 ) : MarketNewsQuery {
 
@@ -35,76 +35,88 @@ class MarketNewsQueryImpl(
         marketNewsRepository.findByResourceId(id)?.toMarketNews()
 
     override fun recentForSymbol(symbol: String, pageRequest: PageRequest): Page<MarketNews> {
-        val ids = marketNewsSymbolRepository.newsResourceIdsFor(symbol)
-        val stored = marketNewsRepository.recentForSymbol(ids, pageRequest)
-        if (stored.total > 0 || pageRequest.page > 0) {
+        val lookupSymbols = stockLookupSymbols(symbol)
+        var stored = storedForSymbol(lookupSymbols, pageRequest)
+        if (pageRequest.page > 0) {
             return stored.map { it.toMarketNews(symbol) }
         }
-        return pageOf(fetchStockNewsFallback(symbol, pageRequest.size), pageRequest)
+        val live = refreshStockNews(symbol, pageRequest)
+        stored = storedForSymbol(lookupSymbols, pageRequest)
+        if (stored.total > 0) {
+            return stored.map { it.toMarketNews(symbol) }
+        }
+        return pageOf(live, pageRequest)
     }
 
     override fun recentByCategory(category: NewsCategory, pageRequest: PageRequest): Page<MarketNews> {
-        val stored = marketNewsRepository.recentByCategory(category, pageRequest)
-        if (stored.total > 0 || pageRequest.page > 0) {
+        var stored = marketNewsRepository.recentByCategory(category, pageRequest)
+        if (pageRequest.page > 0) {
             return stored.map { it.toMarketNews() }
         }
-        return pageOf(fetchCategoryNewsFallback(category, pageRequest.size), pageRequest)
+        val live = refreshCategoryNews(category, pageRequest)
+        stored = marketNewsRepository.recentByCategory(category, pageRequest)
+        if (stored.total > 0) {
+            return stored.map { it.toMarketNews() }
+        }
+        return pageOf(live, pageRequest)
     }
 
     override fun searchNews(keyword: String, pageRequest: PageRequest): Page<MarketNews> {
         return newsSearchProvider.search(keyword, NewsSearchFilter(), pageRequest)
     }
 
-    private fun fetchStockNewsFallback(symbol: String, limit: Int): List<MarketNews> {
-        val news = newsAggregator.collectStock(symbol, limit)
-        if (news.isEmpty()) {
-            logger.warn("No news found for {} across all sources", symbol)
-        }
-        news.forEach { persistNews(it) }
-        return news
+    private fun storedForSymbol(symbols: Collection<String>, pageRequest: PageRequest): Page<MarketNewsEntity> {
+        val ids = symbols.flatMap { marketNewsSymbolRepository.newsResourceIdsFor(it) }.distinct()
+        return marketNewsRepository.recentForSymbol(ids, pageRequest)
     }
 
-    private fun fetchCategoryNewsFallback(category: NewsCategory, limit: Int): List<MarketNews> {
-        val news = newsAggregator.collectCategory(category, limit)
-        news.forEach { persistNews(it) }
-        return news
+    private fun refreshStockNews(
+        symbol: String,
+        pageRequest: PageRequest,
+    ): List<MarketNews> {
+        if (!newsRefreshGate.canRefreshStock(symbol)) {
+            return emptyList()
+        }
+        return runCatching { newsCollection.collectStock(symbol, onDemandLimit(pageRequest)) }
+            .onSuccess { items -> newsRefreshGate.recordStockRefresh(symbol, items.size) }
+            .onFailure { newsRefreshGate.recordStockRefresh(symbol, 0) }
+            .getOrDefault(emptyList())
     }
 
-    private fun persistNews(news: MarketNews) {
-        val url = news.url ?: return
-        val existing = marketNewsRepository.findByUrl(url)
-        val articleId = if (existing == null) {
-            marketNewsRepository.save(news.toEntity()).resourceId
-        } else {
-            if (news.publishedAt.isBefore(existing.publishedAt)) {
-                existing.publishedAt = news.publishedAt
-                marketNewsRepository.save(existing)
-            }
-            existing.resourceId
+    private fun refreshCategoryNews(
+        category: NewsCategory,
+        pageRequest: PageRequest,
+    ): List<MarketNews> {
+        if (!newsRefreshGate.canRefreshCategory(category)) {
+            return emptyList()
         }
-        news.symbol?.let { symbol -> linkSymbol(articleId, symbol) }
+        return runCatching { newsCollection.collectCategory(category, onDemandLimit(pageRequest)) }
+            .onSuccess { items -> newsRefreshGate.recordCategoryRefresh(category, items.size) }
+            .onFailure { newsRefreshGate.recordCategoryRefresh(category, 0) }
+            .getOrDefault(emptyList())
     }
 
-    private fun linkSymbol(newsResourceId: String, symbol: String) {
-        val existingLinks = marketNewsSymbolRepository.symbolsFor(newsResourceId)
-        if (symbol in existingLinks) {
-            return
+    private fun stockLookupSymbols(symbol: String): List<String> {
+        val normalized = symbol.trim()
+        val instrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
+        val code = instrumentId?.code
+        if (code.isNullOrBlank() || code == normalized) {
+            return listOf(normalized)
         }
-        val link = MarketNewsSymbolEntity().also {
-            it.newsResourceId = newsResourceId
-            it.symbol = symbol
-        }
-        runCatching { marketNewsSymbolRepository.save(link) }
-            .onFailure { e ->
-                logger.debug("News symbol link {}::{} already present: {}", newsResourceId, symbol, e.message)
-            }
+        return listOf(normalized, code)
+    }
+
+    private fun onDemandLimit(pageRequest: PageRequest): Int {
+        return pageRequest.size.coerceIn(MIN_ON_DEMAND_LIMIT, MAX_ON_DEMAND_LIMIT)
     }
 
     private fun pageOf(news: List<MarketNews>, pageRequest: PageRequest): Page<MarketNews> {
-        return Page(news, pageRequest.page, pageRequest.size, news.size.toLong())
+        val content = news.take(pageRequest.size)
+        return Page(content, pageRequest.page, pageRequest.size, content.size.toLong())
     }
 
     companion object {
-        private val logger = LoggerFactory.getLogger(MarketNewsQueryImpl::class.java)
+        private const val MIN_ON_DEMAND_LIMIT = 8
+        private const val MAX_ON_DEMAND_LIMIT = 20
     }
 }

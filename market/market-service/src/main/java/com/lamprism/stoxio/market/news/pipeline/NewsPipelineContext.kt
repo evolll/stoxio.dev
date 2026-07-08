@@ -16,8 +16,18 @@ data class NewsPipelineContext(
         (limit * CANDIDATE_LIMIT_MULTIPLIER).coerceAtMost(MAX_CANDIDATE_LIMIT)
     }
 
+    val contentProcessingLimit: Int = if (limit <= 0) {
+        0
+    } else {
+        (limit * CONTENT_PROCESSING_LIMIT_MULTIPLIER)
+            .coerceAtMost(MAX_CONTENT_PROCESSING_LIMIT)
+            .coerceAtMost(candidateLimit)
+    }
+
     companion object {
         private const val CANDIDATE_LIMIT_MULTIPLIER = 3
         private const val MAX_CANDIDATE_LIMIT = 50
+        private const val CONTENT_PROCESSING_LIMIT_MULTIPLIER = 2
+        private const val MAX_CONTENT_PROCESSING_LIMIT = 20
     }
 }
