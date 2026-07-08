@@ -1,5 +1,14 @@
 package com.lamprism.stoxio.market.macro.schedule
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.config.SourceHealthMonitor
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
@@ -9,7 +18,6 @@ import com.lamprism.stoxio.market.macro.persistence.MacroDataEntity.Companion.to
 import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
@@ -25,14 +33,42 @@ class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
     private val healthMonitor: SourceHealthMonitor,
-) {
+) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
+
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Macro Data Collection",
+        description = "Collects configured macroeconomic indicators.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Macro data collection",
+                    description = "Daily macroeconomic indicator refresh.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        collect()
+        return JobResult(summary = "Macro data collection completed.")
+    }
 
     // Deliberately NOT @Transactional: it makes blocking upstream calls (collector.fetch) for every
     // region/indicator pair, so one transaction around the whole run would pin a JDBC connection for
     // its entire duration. Each store() save commits on its own. Mirrors MarketCollectScheduler.
-    @Scheduled(cron = "0 0 6 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         val pairs = DEFAULT_REGIONS.flatMap { region ->
             DEFAULT_INDICATORS.map { region to it }
@@ -63,6 +99,11 @@ class MacroCollectScheduler(
     }
 
     companion object {
+        private const val JOB_KEY = "market.macro.collect"
+        private const val DEFAULT_SCHEDULE_KEY = "market.macro.collect.default"
+        private const val DEFAULT_CRON = "0 0 6 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
+
         private val DEFAULT_REGIONS = MacroRegion.entries
         private val DEFAULT_INDICATORS = MacroIndicator.entries
     }

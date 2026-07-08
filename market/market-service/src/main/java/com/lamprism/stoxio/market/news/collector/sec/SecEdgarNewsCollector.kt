@@ -19,13 +19,13 @@ import org.springframework.stereotype.Service
  * Collects US company filings from SEC EDGAR as news items: the authoritative source for material
  * corporate events (8-K), annual and quarterly reports (10-K/10-Q).
  *
- * This is a per-symbol source: a ticker is resolved to a CIK via [SecTickerCikResolver], then the
+ * This is a per-instrument source: a ticker is resolved to a CIK via [SecTickerCikResolver], then the
  * company's recent 8-K filings are read from the EDGAR Atom feed. Each filing becomes a [MarketNews]
  * whose title is the filing description and whose URL links to the filing index on sec.gov. There is
  * no API key, but every SEC request must carry a descriptive User-Agent (read from config); the
  * collector stands down when that User-Agent is unset or the overseas master switch is off.
  *
- * Supports STOCK (per-symbol) and ANNOUNCEMENT. The broad category feeds return nothing, since EDGAR
+ * Supports STOCK (per-instrument) and ANNOUNCEMENT. The broad category feeds return nothing, since EDGAR
  * is inherently company-scoped.
  *
  * @author RollW
@@ -43,20 +43,20 @@ class SecEdgarNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
         val userAgent = userAgent() ?: return emptyList()
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
         }
-        val company = resolver.resolve(symbol, userAgent) ?: return emptyList()
+        val company = resolver.resolve(instrumentCode, userAgent) ?: return emptyList()
         val document = client.fetchFilingsFeed(company.cik10, FORM_TYPE, safeLimit, userAgent)
         if (document == null) {
-            logger.warn("SEC filings feed failed for {} (CIK {})", symbol, company.cik10)
+            logger.warn("SEC filings feed failed for {} (CIK {})", instrumentCode, company.cik10)
             unavailable()
         }
         return document.select("entry")
-            .mapNotNull { entry -> parseEntry(entry, symbol, company.title) }
+            .mapNotNull { entry -> parseEntry(entry, instrumentCode, company.title) }
             .take(safeLimit)
     }
 
@@ -76,7 +76,7 @@ class SecEdgarNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = NewsCategory.ANNOUNCEMENT,
-            symbol = symbol,
+            instrumentId = symbol,
             title = title,
             summary = content,
             content = content,

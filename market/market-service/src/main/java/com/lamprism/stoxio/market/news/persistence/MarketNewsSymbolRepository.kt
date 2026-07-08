@@ -4,7 +4,7 @@ import com.lamprism.stoxio.common.data.CommonRepository
 import org.springframework.stereotype.Component
 
 /**
- * Access to the market_news_symbol join table that links articles to instrument symbols.
+ * Access to the join table that links articles to instruments.
  *
  * @author RollW
  */
@@ -13,14 +13,14 @@ class MarketNewsSymbolRepository(
     marketNewsSymbolDao: MarketNewsSymbolDao,
 ) : CommonRepository<MarketNewsSymbolEntity, Long>(marketNewsSymbolDao) {
 
-    fun symbolsFor(newsResourceId: String): Set<String> =
+    fun instrumentIdsFor(newsResourceId: String): Set<String> =
         findAll { root, _, cb ->
             cb.equal(root.get(MarketNewsSymbolEntity_.newsResourceId), newsResourceId)
-        }.mapTo(mutableSetOf()) { it.symbol }
+        }.mapTo(mutableSetOf()) { it.instrumentId }
 
-    fun newsResourceIdsFor(symbol: String): List<String> =
+    fun newsResourceIdsForInstrument(instrumentId: String): List<String> =
         findAll { root, _, cb ->
-            cb.equal(root.get(MarketNewsSymbolEntity_.symbol), symbol)
+            cb.equal(root.get(MarketNewsSymbolEntity_.instrumentId), instrumentId)
         }.map { it.newsResourceId }
 
     fun deleteByNewsResourceIds(newsResourceIds: Collection<String>) {

@@ -32,9 +32,9 @@ class SinaNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
         val feed = fetch(NewsCategory.STOCK, limit)
-        return feed.filter { it.title.contains(symbol, ignoreCase = true) }.take(limit)
+        return feed.filter { it.title.contains(instrumentCode, ignoreCase = true) }.take(limit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> =

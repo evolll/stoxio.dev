@@ -28,7 +28,7 @@ class NewsCollectorStage(
         }
         return when (val request = context.request) {
             is NewsPipelineRequest.Category -> collectCategory(request.category, context.candidateLimit)
-            is NewsPipelineRequest.Stock -> collectStock(request.symbol, context.candidateLimit)
+            is NewsPipelineRequest.Instrument -> collectInstrument(request.instrumentId, context.candidateLimit)
         }
     }
 
@@ -40,19 +40,19 @@ class NewsCollectorStage(
         }
     }
 
-    private fun collectStock(symbol: String, limit: Int): List<MarketNews> {
-        val upstreamSymbol = upstreamSymbolOf(symbol)
+    private fun collectInstrument(instrumentId: String, limit: Int): List<MarketNews> {
+        val instrumentCode = instrumentCodeOf(instrumentId)
         return newsCollectorRegistry.collectorsFor(NewsCategory.STOCK).flatMap { collector ->
-            collectFrom(collector, "symbol $symbol") {
-                collector.fetchStockNews(upstreamSymbol, limit)
-            }.map { item -> item.copy(symbol = symbol.trim()) }
+            collectFrom(collector, "instrument $instrumentId") {
+                collector.fetchInstrumentNews(instrumentCode, limit)
+            }.map { item -> item.copy(instrumentId = instrumentId.trim()) }
         }
     }
 
-    private fun upstreamSymbolOf(symbol: String): String {
-        val normalized = symbol.trim()
-        val instrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
-        return instrumentId?.code ?: normalized
+    private fun instrumentCodeOf(instrumentId: String): String {
+        val normalized = instrumentId.trim()
+        val parsedInstrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
+        return parsedInstrumentId?.code ?: normalized
     }
 
     private fun collectFrom(

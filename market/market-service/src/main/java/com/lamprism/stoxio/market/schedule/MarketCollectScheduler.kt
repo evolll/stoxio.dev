@@ -1,5 +1,14 @@
 package com.lamprism.stoxio.market.schedule
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.candle.Candle
@@ -16,7 +25,6 @@ import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageRequest
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
@@ -40,9 +48,38 @@ class MarketCollectScheduler(
     private val collectedCandleWriter: CollectedCandleWriter,
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
-) {
+) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(MarketCollectScheduler::class.java)
+
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Watched Market Collection",
+        description = "Collects quotes and daily candles for watched instruments.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Watched market collection",
+                    description = "Daily quote and candle refresh for watched instruments.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        collect()
+        return JobResult(summary = "Watched market collection completed.")
+    }
 
     /**
      * Collects a fresh quote and recent daily bars for every watched instrument.
@@ -56,7 +93,6 @@ class MarketCollectScheduler(
      * the whole run would stay open for its entire duration. Each repository save commits on its own
      * (Spring Data default), so the network work stays outside any transaction.
      */
-    @Scheduled(cron = "0 0 9 * * ?", zone = "Asia/Shanghai")
     fun collect() {
         var pageNumber = 0
         while (true) {
@@ -170,6 +206,10 @@ class MarketCollectScheduler(
     }
 
     companion object {
+        private const val JOB_KEY = "market.collect.watched"
+        private const val DEFAULT_SCHEDULE_KEY = "market.collect.watched.default"
+        private const val DEFAULT_CRON = "0 0 9 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val COLLECTION_BATCH_SIZE = 200
         private const val DAILY_CANDLE_LOOKBACK_DAYS = 180L
     }

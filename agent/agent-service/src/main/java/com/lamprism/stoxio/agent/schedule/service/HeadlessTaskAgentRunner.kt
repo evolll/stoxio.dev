@@ -18,14 +18,14 @@ import org.springframework.stereotype.Service
 /**
  * Runs an AGENT_RUN task headless: persists the instruction as a user turn, invokes the non-streaming
  * [InvestmentAdvisor] (which runs the tool loop and rebuilds its memory window from the conversation),
- * and stores the answer as the assistant turn — so a scheduled run appends to the task's thread
- * exactly like an interactive turn, and the user can open it and keep chatting.
+ * and stores the answer as the assistant turn, so a scheduled run behaves like an interactive turn in
+ * the conversation created for that occurrence.
  *
  * Supersedes the agent module's [UnavailableTaskAgentRunner] fallback (this is a real
  * [TaskAgentRunner] bean). Lives next to the scheduler so the dependency edge is agent-internal.
  *
- * No SSE, no user attached: the run is synchronous on the caller's (virtual) thread, which is the
- * scheduler's fire thread — already off any request and outside any transaction (see [TaskExecutor]).
+ * No SSE, no user attached: the run is synchronous on the caller's thread, already off any request and
+ * outside any transaction.
  *
  * @author RollW
  */

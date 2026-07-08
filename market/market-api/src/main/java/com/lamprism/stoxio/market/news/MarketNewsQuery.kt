@@ -19,9 +19,9 @@ interface MarketNewsQuery {
     fun findById(id: String): MarketNews?
 
     /**
-     * Returns stored news items about [symbol], newest first.
+     * Returns stored news items about [instrumentId], newest first.
      */
-    fun recentForSymbol(symbol: String, pageRequest: PageRequest): Page<MarketNews>
+    fun recentForInstrument(instrumentId: String, pageRequest: PageRequest): Page<MarketNews>
 
     /**
      * Returns stored news items for [category], newest first.

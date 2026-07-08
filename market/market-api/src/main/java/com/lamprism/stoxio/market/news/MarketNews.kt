@@ -10,7 +10,7 @@ import java.time.Instant
  *
  * @param id the stable identifier of this stored item
  * @param category the news category
- * @param symbol the instrument symbol this item is about, or null when it is not stock specific
+ * @param instrumentId the canonical instrument id this item is about, or null when it is not instrument specific
  * @param title the headline
  * @param summary a short preview for quick scanning by the agent
  * @param content the full article body for detailed analysis
@@ -23,7 +23,7 @@ import java.time.Instant
 data class MarketNews(
     val id: String,
     val category: NewsCategory,
-    val symbol: String?,
+    val instrumentId: String?,
     val title: String,
     val summary: String,
     val content: String,

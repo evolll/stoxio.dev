@@ -1,0 +1,80 @@
+package com.lamprism.stoxio.job.service
+
+import com.lamprism.stoxio.job.JobExecutor
+import com.lamprism.stoxio.job.JobTriggerSource
+import com.lamprism.stoxio.job.persistence.JobScheduleRepository
+import java.time.Instant
+import java.util.concurrent.ScheduledFuture
+import org.slf4j.LoggerFactory
+import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.context.event.EventListener
+import org.springframework.scheduling.TaskScheduler
+import org.springframework.stereotype.Service
+
+/**
+ * Arms the earliest pending time-triggered job schedule.
+ *
+ * @author RollW
+ */
+@Service
+class JobSchedulerService(
+    private val scheduleRegistry: JobScheduleRegistryImpl,
+    private val scheduleRepository: JobScheduleRepository,
+    private val jobExecutor: JobExecutor,
+    private val taskScheduler: TaskScheduler,
+) {
+    private val logger = LoggerFactory.getLogger(JobSchedulerService::class.java)
+
+    private val lock = Any()
+
+    private var armed: ScheduledFuture<*>? = null
+
+    private var armedAt: Instant? = null
+
+    @EventListener(ApplicationReadyEvent::class)
+    fun onReady() {
+        rearm()
+    }
+
+    @EventListener(JobScheduleChangedEvent::class)
+    fun onScheduleChanged() {
+        rearm()
+    }
+
+    fun rearm() {
+        synchronized(lock) {
+            val currentEarliest = scheduleRepository.findArmable().firstOrNull()
+            scheduleRegistry.materializeNextTimeDeclaration(currentEarliest?.nextFireAt)
+            val earliest = scheduleRepository.findArmable().firstOrNull()
+            val next = earliest?.nextFireAt
+            if (next == null) {
+                cancelArmed()
+                return
+            }
+            if (armed != null && armedAt == next) {
+                return
+            }
+            cancelArmed()
+            val scheduleId = earliest.resourceId
+            armedAt = next
+            armed = taskScheduler.schedule({ onFire(scheduleId) }, next)
+            logger.debug("Armed job schedule {} for {}", scheduleId, next)
+        }
+    }
+
+    private fun onFire(scheduleId: String) {
+        synchronized(lock) {
+            armed = null
+            armedAt = null
+        }
+        runCatching { jobExecutor.fire(scheduleId, JobTriggerSource.TIME) }
+            .onFailure { logger.warn("Firing job schedule {} failed", scheduleId, it) }
+        rearm()
+    }
+
+    private fun cancelArmed() {
+        armed?.cancel(false)
+        armed = null
+        armedAt = null
+    }
+}

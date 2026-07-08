@@ -43,15 +43,18 @@ class EastMoneyNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> =
-        // The stock code is the search keyword for per-symbol news, matching stock_news_em.
-        fetch(keyword = symbol, category = NewsCategory.STOCK, symbol = symbol, limit = limit)
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> =
+        fetch(keyword = instrumentCode, category = NewsCategory.STOCK, instrumentCode = instrumentCode, limit = limit)
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> =
-        // Category news is not tied to one instrument, so the stored symbol stays null.
-        fetch(keyword = keywordFor(category), category = category, symbol = null, limit = limit)
+        fetch(keyword = keywordFor(category), category = category, instrumentCode = null, limit = limit)
 
-    private fun fetch(keyword: String, category: NewsCategory, symbol: String?, limit: Int): List<MarketNews> {
+    private fun fetch(
+        keyword: String,
+        category: NewsCategory,
+        instrumentCode: String?,
+        limit: Int,
+    ): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
@@ -61,17 +64,17 @@ class EastMoneyNewsCollector(
         }.getOrElse { cause ->
             unavailable(cause)
         }
-        val items = parse(body, category, symbol).take(safeLimit)
+        val items = parse(body, category, instrumentCode).take(safeLimit)
         logger.info("EastMoney news parsed for keyword '{}': {} items", keyword, items.size)
         return items
     }
 
-    private fun parse(body: String, category: NewsCategory, symbol: String?): List<MarketNews> {
+    private fun parse(body: String, category: NewsCategory, instrumentCode: String?): List<MarketNews> {
         val items = readItems(body) ?: unavailable()
-        return items.mapNotNull { node -> parseItem(node, category, symbol) }
+        return items.mapNotNull { node -> parseItem(node, category, instrumentCode) }
     }
 
-    private fun parseItem(node: JsonNode, category: NewsCategory, symbol: String?): MarketNews? {
+    private fun parseItem(node: JsonNode, category: NewsCategory, instrumentCode: String?): MarketNews? {
         val title = NewsSnippetCleaner.clean(node.path("title").asString("").trim())
         if (title.isEmpty()) {
             return null
@@ -82,7 +85,7 @@ class EastMoneyNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = symbol,
+            instrumentId = instrumentCode,
             title = title,
             summary = content,
             content = content,

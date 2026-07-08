@@ -1,10 +1,18 @@
 package com.lamprism.stoxio.portfolio.event
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.corporate.CorporateAction
 import com.lamprism.stoxio.market.corporate.CorporateActionFeed
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
 /**
@@ -18,16 +26,48 @@ class InstrumentEventSyncJob(
     private val instrumentEventProvider: InstrumentEventProvider,
     private val portfolioScope: InstrumentEventPortfolioScope,
     private val corporateActionTranslator: CorporateActionInstrumentEventTranslator,
-) {
+) : JobRunner, JobScheduleContributor {
 
     private val log = LoggerFactory.getLogger(InstrumentEventSyncJob::class.java)
 
-    @Scheduled(cron = "0 5 7 * * ?", zone = "Asia/Shanghai")
-    fun syncPortfolioInstrumentEvents() {
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Portfolio Instrument Event Sync",
+        description = "Synchronizes corporate actions into portfolio instrument events.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Portfolio instrument event sync",
+                    description = "Daily corporate action synchronization for portfolio-held instruments.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        val instrumentCount = syncPortfolioInstrumentEvents()
+        return JobResult(
+            summary = "Portfolio instrument event sync completed.",
+            metrics = mapOf("instruments" to instrumentCount),
+        )
+    }
+
+    fun syncPortfolioInstrumentEvents(): Int {
         val instruments = portfolioScope.instruments()
         for (instrumentId in instruments) {
             syncInstrument(instrumentId)
         }
+        return instruments.size
     }
 
     private fun syncInstrument(instrumentId: InstrumentId) {
@@ -55,5 +95,12 @@ class InstrumentEventSyncJob(
                 payload = draft.payload,
             )
         }
+    }
+
+    companion object {
+        private const val JOB_KEY = "portfolio.instrument-event.sync"
+        private const val DEFAULT_SCHEDULE_KEY = "portfolio.instrument-event.sync.default"
+        private const val DEFAULT_CRON = "0 5 7 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
     }
 }

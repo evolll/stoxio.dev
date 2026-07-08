@@ -37,7 +37,7 @@ class NewsController(
         val pageRequest = PageRequest(page, size)
         val news = when {
             !keyword.isNullOrBlank() -> marketNewsQuery.searchNews(keyword, pageRequest)
-            !instrumentId.isNullOrBlank() -> marketNewsQuery.recentForSymbol(instrumentId, pageRequest)
+            !instrumentId.isNullOrBlank() -> marketNewsQuery.recentForInstrument(instrumentId, pageRequest)
             !category.isNullOrBlank() -> marketNewsQuery.recentByCategory(parseCategory(category), pageRequest)
             else -> Page(emptyList(), pageRequest.page, pageRequest.size, 0)
         }

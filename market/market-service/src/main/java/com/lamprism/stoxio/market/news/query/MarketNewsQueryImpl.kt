@@ -27,23 +27,23 @@ class MarketNewsQueryImpl(
     private val marketNewsRepository: MarketNewsRepository,
     private val marketNewsSymbolRepository: MarketNewsSymbolRepository,
     private val newsCollection: NewsCollection,
-    private val newsRefreshGate: NewsRefreshGate,
+    private val newsRefreshPolicy: NewsRefreshPolicy,
     private val newsSearchProvider: NewsSearchProvider,
 ) : MarketNewsQuery {
 
     override fun findById(id: String): MarketNews? =
         marketNewsRepository.findByResourceId(id)?.toMarketNews()
 
-    override fun recentForSymbol(symbol: String, pageRequest: PageRequest): Page<MarketNews> {
-        val lookupSymbols = stockLookupSymbols(symbol)
-        var stored = storedForSymbol(lookupSymbols, pageRequest)
+    override fun recentForInstrument(instrumentId: String, pageRequest: PageRequest): Page<MarketNews> {
+        val lookupInstrumentIds = instrumentLookupIds(instrumentId)
+        var stored = storedForInstrument(lookupInstrumentIds, pageRequest)
         if (pageRequest.page > 0) {
-            return stored.map { it.toMarketNews(symbol) }
+            return stored.map { it.toMarketNews(instrumentId) }
         }
-        val live = refreshStockNews(symbol, pageRequest)
-        stored = storedForSymbol(lookupSymbols, pageRequest)
+        val live = refreshInstrumentNews(instrumentId, lookupInstrumentIds, pageRequest)
+        stored = storedForInstrument(lookupInstrumentIds, pageRequest)
         if (stored.total > 0) {
-            return stored.map { it.toMarketNews(symbol) }
+            return stored.map { it.toMarketNews(instrumentId) }
         }
         return pageOf(live, pageRequest)
     }
@@ -65,21 +65,31 @@ class MarketNewsQueryImpl(
         return newsSearchProvider.search(keyword, NewsSearchFilter(), pageRequest)
     }
 
-    private fun storedForSymbol(symbols: Collection<String>, pageRequest: PageRequest): Page<MarketNewsEntity> {
-        val ids = symbols.flatMap { marketNewsSymbolRepository.newsResourceIdsFor(it) }.distinct()
-        return marketNewsRepository.recentForSymbol(ids, pageRequest)
+    private fun storedForInstrument(instrumentIds: Collection<String>, pageRequest: PageRequest): Page<MarketNewsEntity> {
+        val ids = instrumentIds
+            .flatMap { instrumentId -> marketNewsSymbolRepository.newsResourceIdsForInstrument(instrumentId) }
+            .distinct()
+        return marketNewsRepository.recentForResourceIds(ids, pageRequest)
     }
 
-    private fun refreshStockNews(
-        symbol: String,
+    private fun refreshInstrumentNews(
+        instrumentId: String,
+        lookupInstrumentIds: Collection<String>,
         pageRequest: PageRequest,
     ): List<MarketNews> {
-        if (!newsRefreshGate.canRefreshStock(symbol)) {
+        val target = NewsRefreshTarget.Instrument(instrumentId)
+        val linkedNewsIds = lookupInstrumentIds
+            .flatMap { lookupInstrumentId ->
+                marketNewsSymbolRepository.newsResourceIdsForInstrument(lookupInstrumentId)
+            }
+            .distinct()
+        val latestStoredAt = marketNewsRepository.latestCreatedAtForResourceIds(linkedNewsIds)
+        if (!newsRefreshPolicy.shouldRefresh(target, latestStoredAt)) {
             return emptyList()
         }
-        return runCatching { newsCollection.collectStock(symbol, onDemandLimit(pageRequest)) }
-            .onSuccess { items -> newsRefreshGate.recordStockRefresh(symbol, items.size) }
-            .onFailure { newsRefreshGate.recordStockRefresh(symbol, 0) }
+        return runCatching { newsCollection.collectInstrument(instrumentId, onDemandLimit(pageRequest)) }
+            .onSuccess { items -> newsRefreshPolicy.recordRefresh(target, items.size) }
+            .onFailure { newsRefreshPolicy.recordRefresh(target, 0) }
             .getOrDefault(emptyList())
     }
 
@@ -87,19 +97,21 @@ class MarketNewsQueryImpl(
         category: NewsCategory,
         pageRequest: PageRequest,
     ): List<MarketNews> {
-        if (!newsRefreshGate.canRefreshCategory(category)) {
+        val target = NewsRefreshTarget.Category(category)
+        val latestStoredAt = marketNewsRepository.latestCreatedAtForCategory(category)
+        if (!newsRefreshPolicy.shouldRefresh(target, latestStoredAt)) {
             return emptyList()
         }
         return runCatching { newsCollection.collectCategory(category, onDemandLimit(pageRequest)) }
-            .onSuccess { items -> newsRefreshGate.recordCategoryRefresh(category, items.size) }
-            .onFailure { newsRefreshGate.recordCategoryRefresh(category, 0) }
+            .onSuccess { items -> newsRefreshPolicy.recordRefresh(target, items.size) }
+            .onFailure { newsRefreshPolicy.recordRefresh(target, 0) }
             .getOrDefault(emptyList())
     }
 
-    private fun stockLookupSymbols(symbol: String): List<String> {
-        val normalized = symbol.trim()
-        val instrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
-        val code = instrumentId?.code
+    private fun instrumentLookupIds(instrumentId: String): List<String> {
+        val normalized = instrumentId.trim()
+        val parsedInstrumentId = runCatching { InstrumentId.parse(normalized) }.getOrNull()
+        val code = parsedInstrumentId?.code
         if (code.isNullOrBlank() || code == normalized) {
             return listOf(normalized)
         }

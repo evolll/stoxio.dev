@@ -49,7 +49,7 @@ class SinaNewsParser(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = null,
+            instrumentId = null,
             title = title,
             summary = intro,
             content = intro.ifEmpty { title },

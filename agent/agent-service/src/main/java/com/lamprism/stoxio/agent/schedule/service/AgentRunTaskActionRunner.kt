@@ -7,17 +7,15 @@ import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
 import com.lamprism.stoxio.agent.schedule.TaskNotification
 import com.lamprism.stoxio.agent.schedule.TaskNotifier
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
-import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRepository
 import org.springframework.stereotype.Component
 
 /**
- * Runs a scheduled agent instruction in the task's persistent conversation thread.
+ * Runs a scheduled agent instruction in a fresh conversation for each fire.
  *
  * @author RollW
  */
 @Component
 class AgentRunTaskActionRunner(
-    private val repository: ScheduledAgentTaskRepository,
     private val conversationWriter: ConversationWriter,
     private val agentRunner: TaskAgentRunner,
     private val notifier: TaskNotifier,
@@ -30,7 +28,7 @@ class AgentRunTaskActionRunner(
         if (instruction.isBlank()) {
             throw IllegalArgumentException("AGENT_RUN task ${task.resourceId} has no instruction.")
         }
-        val conversationId = ensureConversation(task)
+        val conversationId = startConversation(task)
         val result = agentRunner.run(task.userId, conversationId, instruction, action.tier ?: AiModelTier.FREE)
         notifier.notify(
             TaskNotification(
@@ -43,10 +41,7 @@ class AgentRunTaskActionRunner(
         )
     }
 
-    private fun ensureConversation(task: ScheduledAgentTaskEntity): String {
-        task.conversationId?.let { return it }
-        val conversationId = conversationWriter.startConversation(task.userId, task.title).id
-        repository.settle(task.resourceId) { it.conversationId = conversationId }
-        return conversationId
+    private fun startConversation(task: ScheduledAgentTaskEntity): String {
+        return conversationWriter.startConversation(task.userId, task.title).id
     }
 }

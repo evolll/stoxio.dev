@@ -17,9 +17,10 @@ interface NewsCollector {
     fun supports(category: NewsCategory): Boolean
 
     /**
-     * Fetches up to [limit] most recent news items about the instrument [symbol], newest first.
+     * Fetches up to [limit] most recent news items about the instrument [instrumentCode], newest
+     * first.
      */
-    fun fetchStockNews(symbol: String, limit: Int): List<MarketNews>
+    fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews>
 
     /**
      * Fetches up to [limit] most recent news items for [category], newest first.

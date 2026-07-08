@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper
 /**
  * Collects global news from the GDELT DOC 2.0 search API.
  *
- * GDELT is keyless and broad: a free-text query covers per-symbol news (the company name) and macro
+ * GDELT is keyless and broad: a free-text query covers per-instrument news and macro
  * topics. Search results are scoped to English and Chinese via `sourcelang` filter. The API gives
  * only a headline, URL and source domain; full article extraction is handled by the shared news
  * pipeline after deduplication and final limiting.
@@ -44,8 +44,8 @@ class GdeltNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
-        return fetch(symbol, NewsCategory.STOCK, symbol, limit)
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
+        return fetch(instrumentCode, NewsCategory.STOCK, instrumentCode, limit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
@@ -79,7 +79,7 @@ class GdeltNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = symbol,
+            instrumentId = symbol,
             title = title,
             summary = title,
             content = title,

@@ -56,7 +56,7 @@ class JpaNewsSearchProvider(
         val ranked = candidates
             .map { entity -> entity to score(entity, terms, now) }
             .sortedByDescending { it.second }
-            .map { it.first.toMarketNews(filter.symbol) }
+            .map { it.first.toMarketNews(filter.instrumentId) }
         return Page(
             content = pageSlice(ranked, pageRequest),
             page = pageRequest.page,
@@ -67,13 +67,15 @@ class JpaNewsSearchProvider(
 
     /**
      * Builds the optional non-keyword predicate from [filter], or null when nothing is constrained.
-     * A symbol filter is resolved through the join table to a set of article ids so the predicate
+     * An instrument filter is resolved through the join table to a set of article ids so the predicate
      * stays a portable IN clause rather than a JPQL join.
      */
     private fun filterSpecification(filter: NewsSearchFilter): Specification<MarketNewsEntity>? {
-        val symbolIds = filter.symbol?.let { marketNewsSymbolRepository.newsResourceIdsFor(it) }
-        if (symbolIds != null && symbolIds.isEmpty()) {
-            // The symbol matches no stored article, so the search can never return a row; an
+        val instrumentNewsIds = filter.instrumentId?.let {
+            marketNewsSymbolRepository.newsResourceIdsForInstrument(it)
+        }
+        if (instrumentNewsIds != null && instrumentNewsIds.isEmpty()) {
+            // The instrument matches no stored article, so the search can never return a row; an
             // always-false predicate short-circuits the candidate query.
             return Specification { _, _, cb -> cb.disjunction() }
         }
@@ -81,13 +83,13 @@ class JpaNewsSearchProvider(
                 filter.source != null ||
                 filter.fromTime != null ||
                 filter.toTime != null ||
-                symbolIds != null
+                instrumentNewsIds != null
         if (!hasFilter) {
             return null
         }
         return Specification { root, _, cb ->
             val predicates = mutableListOf<Predicate>()
-            symbolIds?.let { predicates += root.get<String>(MarketNewsEntity_.RESOURCE_ID).`in`(it) }
+            instrumentNewsIds?.let { predicates += root.get<String>(MarketNewsEntity_.RESOURCE_ID).`in`(it) }
             filter.category?.let {
                 predicates += cb.equal(root.get<NewsCategory>(MarketNewsEntity_.CATEGORY), it)
             }

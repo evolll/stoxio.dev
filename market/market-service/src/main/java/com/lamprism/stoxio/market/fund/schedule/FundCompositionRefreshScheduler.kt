@@ -1,11 +1,19 @@
 package com.lamprism.stoxio.market.fund.schedule
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
@@ -25,11 +33,39 @@ import org.springframework.stereotype.Service
 class FundCompositionRefreshScheduler(
     private val instrumentRepository: InstrumentRepository,
     private val fundCompositionRefresher: FundCompositionRefresher,
-) {
+) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(FundCompositionRefreshScheduler::class.java)
 
-    @Scheduled(cron = "0 0 7 * * ?", zone = "Asia/Shanghai")
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Fund Composition Refresh",
+        description = "Refreshes disclosed compositions for watched funds.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Fund composition refresh",
+                    description = "Daily disclosed composition refresh for watched funds.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        refresh()
+        return JobResult(summary = "Fund composition refresh completed.")
+    }
+
     fun refresh() {
         val funds = instrumentRepository.findWatchedByTypes(FUND_TYPES)
         if (funds.isEmpty()) {
@@ -46,6 +82,11 @@ class FundCompositionRefreshScheduler(
     }
 
     companion object {
+        private const val JOB_KEY = "market.fund.composition.refresh"
+        private const val DEFAULT_SCHEDULE_KEY = "market.fund.composition.refresh.default"
+        private const val DEFAULT_CRON = "0 0 7 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
+
         private val FUND_TYPES = listOf(InstrumentType.FUND, InstrumentType.ETF)
     }
 }

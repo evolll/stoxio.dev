@@ -1513,6 +1513,226 @@ databaseChangeLog:
             constraintName: uk_scheduled_agent_task_resource_id
 
         - createTable:
+            tableName: job_schedule
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: definition_key
+                  type: CIVARCHAR(160)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: job_key
+                  type: CIVARCHAR(160)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trigger_type
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: CIVARCHAR(96)
+              - column:
+                  name: event_key
+                  type: CIVARCHAR(160)
+              - column:
+                  name: trigger
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: parameters
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: metadata
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_fire_at
+                  type: timestamp(6)
+              - column:
+                  name: last_fired_at
+                  type: timestamp(6)
+              - column:
+                  name: run_count
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: job_schedule
+            columnNames: resource_id
+            constraintName: uk_job_schedule_resource_id
+        - addUniqueConstraint:
+            tableName: job_schedule
+            columnNames: definition_key
+            constraintName: uk_job_schedule_definition_key
+        - createIndex:
+            indexName: idx_job_schedule_due
+            tableName: job_schedule
+            columns:
+              - column:
+                  name: enabled
+              - column:
+                  name: status
+              - column:
+                  name: next_fire_at
+        - createIndex:
+            indexName: idx_job_schedule_event
+            tableName: job_schedule
+            columns:
+              - column:
+                  name: enabled
+              - column:
+                  name: trigger_type
+              - column:
+                  name: event_type
+              - column:
+                  name: event_key
+        - createIndex:
+            indexName: idx_job_schedule_job_key
+            tableName: job_schedule
+            columns:
+              - column:
+                  name: job_key
+
+        - createTable:
+            tableName: job_execution
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: schedule_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: job_key
+                  type: CIVARCHAR(160)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trigger_source
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: planned_fire_at
+                  type: timestamp(6)
+              - column:
+                  name: started_at
+                  type: timestamp(6)
+              - column:
+                  name: ended_at
+                  type: timestamp(6)
+              - column:
+                  name: attempt
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: parameters_snapshot
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: result
+                  type: text
+              - column:
+                  name: metadata
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: job_execution
+            columnNames: resource_id
+            constraintName: uk_job_execution_resource_id
+        - createIndex:
+            indexName: idx_job_execution_schedule_started
+            tableName: job_execution
+            columns:
+              - column:
+                  name: schedule_id
+              - column:
+                  name: started_at
+        - createIndex:
+            indexName: idx_job_execution_job_started
+            tableName: job_execution
+            columns:
+              - column:
+                  name: job_key
+              - column:
+                  name: started_at
+        - createIndex:
+            indexName: idx_job_execution_status_started
+            tableName: job_execution
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: started_at
+
+        - createTable:
             tableName: announcement
             columns:
               - column:
@@ -2212,6 +2432,10 @@ databaseChangeLog:
               - column:
                   name: user_id
       rollback:
+        - dropTable:
+            tableName: job_execution
+        - dropTable:
+            tableName: job_schedule
         - dropTable:
             tableName: announcement_read
         - dropTable:

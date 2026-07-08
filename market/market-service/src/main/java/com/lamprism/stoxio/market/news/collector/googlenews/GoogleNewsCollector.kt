@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service
 /**
  * Collects overseas news from the Google News RSS feed.
  *
- * Google News is keyless and broad: a free-text query covers per-symbol news (the ticker) and each
+ * Google News is keyless and broad: a free-text query covers per-instrument news by ticker and each
  * category maps to a curated English query. Broad financial outlets the platform does not scrape
  * directly, including Bloomberg and Reuters, are reached here through their public reporting that
  * Google indexes, so there is no need to fight those sites' WAFs for a direct integration.
@@ -38,8 +38,8 @@ class GoogleNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
-        return fetch("$symbol stock", NewsCategory.STOCK, symbol, limit)
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
+        return fetch("$instrumentCode stock", NewsCategory.STOCK, instrumentCode, limit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {

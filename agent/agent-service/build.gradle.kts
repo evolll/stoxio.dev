@@ -8,6 +8,7 @@ dependencies {
     api(project(":market:market-api"))
     api(project(":portfolio:portfolio-api"))
     api(project(":user:user-api"))
+    implementation(project(":job:job-api"))
 
     implementation(libs.bundles.langchain4j)
     implementation(libs.caffeine)

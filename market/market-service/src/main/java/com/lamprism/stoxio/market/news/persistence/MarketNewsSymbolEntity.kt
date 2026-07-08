@@ -15,8 +15,8 @@ import java.time.Instant
 import tech.rollw.common.web.system.SystemResourceKind
 
 /**
- * Join table linking one stored article to one instrument symbol. A single article can be
- * associated with many symbols without duplicating the article row.
+ * Join table linking one stored article to one instrument. A single article can be associated with
+ * many instruments without duplicating the article row.
  *
  * This is internal data, so it uses a simple auto-increment primary key.
  *
@@ -43,7 +43,7 @@ class MarketNewsSymbolEntity : DataEntity<Long> {
     var newsResourceId: String = ""
 
     @Column(name = "symbol", nullable = false, length = 32)
-    var symbol: String = ""
+    var instrumentId: String = ""
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH

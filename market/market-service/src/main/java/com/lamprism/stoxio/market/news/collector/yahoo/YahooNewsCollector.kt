@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Collects per-symbol overseas stock news from the Yahoo Finance headline RSS feed.
+ * Collects per-instrument overseas stock news from the Yahoo Finance headline RSS feed.
  *
  * Yahoo serves news only by ticker, so this collector supports the [NewsCategory.STOCK] category and
  * returns nothing for the broad category feeds. It is keyless and gated only by the overseas master
@@ -42,7 +42,7 @@ class YahooNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category == NewsCategory.STOCK && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
         if (!isEnabled()) {
             return emptyList()
         }
@@ -50,19 +50,19 @@ class YahooNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val document = client.headlineFeed(symbol)
+        val document = client.headlineFeed(instrumentCode)
         if (document == null) {
-            logger.warn("Yahoo news feed failed for symbol '{}'", symbol)
+            logger.warn("Yahoo news feed failed for instrument code '{}'", instrumentCode)
             unavailable()
         }
         return document.select("item")
-            .mapNotNull { item -> parseItem(item, symbol) }
+            .mapNotNull { item -> parseItem(item, instrumentCode) }
             .take(safeLimit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> = emptyList()
 
-    private fun parseItem(item: Element, symbol: String): MarketNews? {
+    private fun parseItem(item: Element, instrumentCode: String): MarketNews? {
         val title = item.selectFirst("title")?.text()?.trim().orEmpty()
         if (title.isEmpty()) {
             return null
@@ -75,7 +75,7 @@ class YahooNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = NewsCategory.STOCK,
-            symbol = symbol,
+            instrumentId = instrumentCode,
             title = title,
             summary = content,
             content = content,

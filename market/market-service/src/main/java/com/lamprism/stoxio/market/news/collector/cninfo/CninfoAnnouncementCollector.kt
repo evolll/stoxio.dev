@@ -31,12 +31,12 @@ class CninfoAnnouncementCollector(
         return category in SUPPORTED_CATEGORIES
     }
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
         }
-        val stockParameter = CninfoStockFormat.stockParameter(symbol) ?: return emptyList()
+        val stockParameter = CninfoStockFormat.stockParameter(instrumentCode) ?: return emptyList()
         val endDate = LocalDate.now(CN_ZONE)
         val startDate = endDate.minusDays(LOOKBACK_DAYS)
         val body = client.searchStockAnnouncements(stockParameter, startDate, endDate, safeLimit) ?: unavailable()
@@ -47,7 +47,7 @@ class CninfoAnnouncementCollector(
         if (!announcements.isArray) {
             unavailable()
         }
-        return announcements.mapNotNull { node -> parseAnnouncement(node, symbol) }.take(safeLimit)
+        return announcements.mapNotNull { node -> parseAnnouncement(node, instrumentCode) }.take(safeLimit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
@@ -64,7 +64,7 @@ class CninfoAnnouncementCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = NewsCategory.ANNOUNCEMENT,
-            symbol = symbol,
+            instrumentId = symbol,
             title = title,
             summary = title,
             content = title,

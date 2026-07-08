@@ -28,9 +28,8 @@ async function load() {
   }
 }
 
-// Navigate to related symbol
-function openSymbol(symbol: string) {
-  router.push({ name: 'instrument', params: { instrumentId: symbol } })
+function openInstrument(instrumentId: string) {
+  router.push({ name: 'instrument', params: { instrumentId } })
 }
 
 function categoryText(category?: string): string {
@@ -67,13 +66,13 @@ onMounted(load)
             <span>{{ news.source }}</span>
             <span>·</span>
             <span>{{ news.publishedAt }}</span>
-            <span v-if="news.symbol">·</span>
+            <span v-if="news.instrumentId">·</span>
             <button
-              v-if="news.symbol"
+              v-if="news.instrumentId"
               class="font-medium text-primary hover:underline"
-              @click="openSymbol(news.symbol)"
+              @click="openInstrument(news.instrumentId)"
             >
-              {{ news.symbol }}
+              {{ news.instrumentId }}
             </button>
             <span v-if="news.category">·</span>
             <span v-if="news.category" class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ categoryText(news.category) }}</span>

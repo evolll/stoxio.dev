@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional
  *
  * Idempotency is by URL: an article whose URL is already stored is not inserted again, and an item
  * without a URL is skipped (it cannot be deduplicated or linked). When an existing article is seen
- * with an earlier publish time the stored time is corrected. Symbol associations are written to the
- * join table so one article maps to many symbols without row duplication.
+ * with an earlier publish time the stored time is corrected. Instrument associations are written to
+ * the join table so one article maps to many instruments without row duplication.
  *
  * @author RollW
  */
@@ -54,7 +54,7 @@ class NewsIngestionImpl(
             updateExisting(existing, news)
             existing.resourceId
         }
-        news.symbol?.let { symbol -> linkSymbol(articleId, symbol) }
+        news.instrumentId?.let { instrumentId -> linkInstrument(articleId, instrumentId) }
         return newlyStored
     }
 
@@ -69,18 +69,18 @@ class NewsIngestionImpl(
         }
     }
 
-    private fun linkSymbol(newsResourceId: String, symbol: String) {
-        val existingLinks = marketNewsSymbolRepository.symbolsFor(newsResourceId)
-        if (symbol in existingLinks) {
+    private fun linkInstrument(newsResourceId: String, instrumentId: String) {
+        val existingLinks = marketNewsSymbolRepository.instrumentIdsFor(newsResourceId)
+        if (instrumentId in existingLinks) {
             return
         }
         val link = MarketNewsSymbolEntity().also {
             it.newsResourceId = newsResourceId
-            it.symbol = symbol
+            it.instrumentId = instrumentId
         }
         runCatching { marketNewsSymbolRepository.save(link) }
             .onFailure { e ->
-                logger.debug("News symbol link {}::{} already present: {}", newsResourceId, symbol, e.message)
+                logger.debug("News instrument link {}::{} already present: {}", newsResourceId, instrumentId, e.message)
             }
     }
 

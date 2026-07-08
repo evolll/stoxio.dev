@@ -21,13 +21,13 @@ class NewsLimitStage(
             return emptyList()
         }
         val selected = when (context.request) {
-            is NewsPipelineRequest.Stock -> stockSelection(items, context.limit)
+            is NewsPipelineRequest.Instrument -> instrumentSelection(items, context.limit)
             is NewsPipelineRequest.Category -> articleRanker.best(items, context.limit)
         }
         return articleRanker.newestFirst(selected)
     }
 
-    private fun stockSelection(items: List<MarketNews>, limit: Int): List<MarketNews> {
+    private fun instrumentSelection(items: List<MarketNews>, limit: Int): List<MarketNews> {
         val selected = mutableListOf<MarketNews>()
         takeCategory(items, selected, NewsCategory.ANNOUNCEMENT, ANNOUNCEMENT_LIMIT, limit)
         takeCategory(items, selected, NewsCategory.RESEARCH, RESEARCH_LIMIT, limit)

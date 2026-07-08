@@ -1,5 +1,14 @@
 package com.lamprism.stoxio.market.schedule
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
@@ -12,7 +21,6 @@ import com.lamprism.stoxio.market.calendar.MarketRegion
 import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
@@ -31,11 +39,39 @@ class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
     private val dailyCloseCollectors: List<BoardDailyCloseCollector>,
-) {
+) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(BoardDailyScheduler::class.java)
 
-    @Scheduled(cron = "0 30 15 * * ?", zone = "Asia/Shanghai")
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Board Daily Close Collection",
+        description = "Collects daily close snapshots for market boards.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Board daily close collection",
+                    description = "Daily close refresh for market boards.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        collect()
+        return JobResult(summary = "Board daily close collection completed.")
+    }
+
     fun collect() {
         val boards = boardRepository.findAllBoards()
         if (boards.isEmpty()) {
@@ -86,5 +122,12 @@ class BoardDailyScheduler(
         entity.quality = close.quality
         entity.coverage = close.coverage
         boardDailyRepository.save(entity)
+    }
+
+    companion object {
+        private const val JOB_KEY = "market.board.daily-close.collect"
+        private const val DEFAULT_SCHEDULE_KEY = "market.board.daily-close.collect.default"
+        private const val DEFAULT_CRON = "0 30 15 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
     }
 }

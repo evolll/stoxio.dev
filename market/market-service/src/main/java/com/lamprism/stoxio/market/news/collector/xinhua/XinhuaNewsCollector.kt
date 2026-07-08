@@ -31,7 +31,7 @@ class XinhuaNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         CHANNEL_MAP.containsKey(category)
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> = emptyList()
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
         val channelUrl = CHANNEL_MAP[category] ?: return emptyList()
@@ -48,7 +48,7 @@ class XinhuaNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = null,
+            instrumentId = null,
             title = title,
             summary = title,
             content = title,

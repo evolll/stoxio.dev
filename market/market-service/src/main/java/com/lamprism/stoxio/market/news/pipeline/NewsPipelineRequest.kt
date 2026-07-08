@@ -9,5 +9,5 @@ import com.lamprism.stoxio.market.news.NewsCategory
  */
 sealed interface NewsPipelineRequest {
     data class Category(val category: NewsCategory) : NewsPipelineRequest
-    data class Stock(val symbol: String) : NewsPipelineRequest
+    data class Instrument(val instrumentId: String) : NewsPipelineRequest
 }

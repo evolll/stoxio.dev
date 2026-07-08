@@ -47,7 +47,7 @@ class GoogleNewsParser(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = symbol,
+            instrumentId = symbol,
             title = title,
             summary = summary,
             content = summary,

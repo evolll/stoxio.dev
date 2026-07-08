@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":market:market-service"))
     implementation(project(":portfolio:portfolio-service"))
     implementation(project(":agent:agent-service"))
+    implementation(project(":job:job-service"))
     implementation(project(":push:push-api"))
     implementation(project(":push:notification-service"))
 

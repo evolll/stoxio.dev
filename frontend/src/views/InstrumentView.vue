@@ -222,7 +222,7 @@ async function loadInstrumentDetails(token: number) {
   try {
     const [c, n, b] = await Promise.all([
         marketApi.candles(props.instrumentId, dateRangeEndingToday(STAT_CANDLE_DAYS)).catch(() => []),
-      newsApi.bySymbol(props.instrumentId, 0, 8).then((page) => page.content).catch(() => []),
+      newsApi.byInstrument(props.instrumentId, 0, 8).then((page) => page.content).catch(() => []),
       marketApi.instrumentBoards(props.instrumentId).catch(() => []),
     ])
     if (token !== loadToken) {

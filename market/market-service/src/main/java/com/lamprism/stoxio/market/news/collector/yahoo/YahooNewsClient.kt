@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
- * REST client for the Yahoo Finance per-symbol headline RSS feed (feeds.finance.yahoo.com).
+ * REST client for the Yahoo Finance per-ticker headline RSS feed (feeds.finance.yahoo.com).
  *
  * The headline feed returns the latest news for a single ticker as an RSS XML document, keyless. Each
  * item carries a real `<description>` body, so unlike Google News there is usually no need for a

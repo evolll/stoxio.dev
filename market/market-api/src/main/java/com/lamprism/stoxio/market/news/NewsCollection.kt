@@ -14,10 +14,10 @@ package com.lamprism.stoxio.market.news
 interface NewsCollection {
 
     /**
-     * Fetches up to [limit] recent news items about the instrument [symbol] from upstream, stores
+     * Fetches up to [limit] recent news items about [instrumentId] from upstream, stores
      * them, and returns them newest first.
      */
-    fun collectStock(symbol: String, limit: Int): List<MarketNews>
+    fun collectInstrument(instrumentId: String, limit: Int): List<MarketNews>
 
     /**
      * Fetches up to [limit] recent news items for [category] from upstream, stores them, and returns

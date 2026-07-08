@@ -20,7 +20,7 @@ class MarketNewsRepository(
     marketNewsDao: MarketNewsDao,
 ) : CommonRepository<MarketNewsEntity, Long>(marketNewsDao) {
 
-    fun recentForSymbol(
+    fun recentForResourceIds(
         newsResourceIds: Collection<String>,
         pageRequest: StoxioPageRequest,
     ): Page<MarketNewsEntity> {

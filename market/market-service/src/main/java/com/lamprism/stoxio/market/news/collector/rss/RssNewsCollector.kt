@@ -44,7 +44,7 @@ class RssNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in RssFeedRegistry.SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> = emptyList()
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
         if (!isEnabled()) {
@@ -86,7 +86,7 @@ class RssNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = null,
+            instrumentId = null,
             title = title,
             summary = content,
             content = content,

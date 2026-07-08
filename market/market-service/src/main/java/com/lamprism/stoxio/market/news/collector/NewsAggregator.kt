@@ -35,11 +35,11 @@ class NewsAggregator(
     }
 
     /**
-     * Aggregates up to [limit] per-symbol news items across all supporting sources, stores them, and
+     * Aggregates up to [limit] instrument news items across all supporting sources, stores them, and
      * returns them newest first.
      */
-    override fun collectStock(symbol: String, limit: Int): List<MarketNews> {
-        return collectAndStore(NewsPipelineRequest.Stock(symbol), limit)
+    override fun collectInstrument(instrumentId: String, limit: Int): List<MarketNews> {
+        return collectAndStore(NewsPipelineRequest.Instrument(instrumentId), limit)
     }
 
     private fun collectAndStore(request: NewsPipelineRequest, limit: Int): List<MarketNews> {

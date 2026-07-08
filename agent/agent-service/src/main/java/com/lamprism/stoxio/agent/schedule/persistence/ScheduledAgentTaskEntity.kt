@@ -97,8 +97,8 @@ class ScheduledAgentTaskEntity : DataEntity<Long> {
     var delivery: DeliverySpec = DeliverySpec()
 
     /**
-     * The conversation thread an AGENT_RUN task appends its turns to (one persistent thread per task).
-     * Null for STATIC_NOTIFY, which produces no conversation.
+     * Legacy conversation pointer kept for older rows. New AGENT_RUN fires create one conversation per
+     * run and return that conversation through the notification.
      */
     @Column(name = "conversation_id", length = 64)
     var conversationId: String? = null

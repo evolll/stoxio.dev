@@ -4,7 +4,7 @@ import type {NewsItem, Page} from '../types'
 export const newsApi = {
   byId: (newsId: string) =>
     apiGet<NewsItem>(`/news/${newsId}`),
-  bySymbol: (instrumentId: string, page = 0, size = 10) =>
+  byInstrument: (instrumentId: string, page = 0, size = 10) =>
     apiGet<Page<NewsItem>>('/news', { instrumentId, page, size }),
   byCategory: (category: string, page = 0, size = 10) =>
     apiGet<Page<NewsItem>>('/news', { category, page, size }),

@@ -46,7 +46,7 @@ class FinnHubNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchStockNews(symbol: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
         val apiKey = apiKey() ?: return emptyList()
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
@@ -54,9 +54,9 @@ class FinnHubNewsCollector(
         }
         val to = LocalDate.now(clock.withZone(ZoneOffset.UTC))
         val from = to.minusDays(COMPANY_NEWS_WINDOW_DAYS)
-        val body = client.getCompanyNews(symbol, from.format(DATE_FORMAT), to.format(DATE_FORMAT), apiKey)
+        val body = client.getCompanyNews(instrumentCode, from.format(DATE_FORMAT), to.format(DATE_FORMAT), apiKey)
             ?: unavailable()
-        return parse(body, NewsCategory.STOCK, symbol).take(safeLimit)
+        return parse(body, NewsCategory.STOCK, instrumentCode).take(safeLimit)
     }
 
     override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
@@ -88,7 +88,7 @@ class FinnHubNewsCollector(
         return MarketNews(
             id = identifierGenerator.nextId(),
             category = category,
-            symbol = symbol,
+            instrumentId = symbol,
             title = title,
             summary = summary,
             content = summary,

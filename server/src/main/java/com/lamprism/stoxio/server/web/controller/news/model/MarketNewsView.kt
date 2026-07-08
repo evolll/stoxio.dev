@@ -12,7 +12,7 @@ import java.time.Instant
 data class MarketNewsView(
     val id: String,
     val category: NewsCategory,
-    val symbol: String?,
+    val instrumentId: String?,
     val title: String,
     val summary: String,
     val content: String,
@@ -26,7 +26,7 @@ data class MarketNewsView(
         fun from(news: MarketNews): MarketNewsView = MarketNewsView(
             id = news.id,
             category = news.category,
-            symbol = news.symbol,
+            instrumentId = news.instrumentId,
             title = news.title,
             summary = news.summary,
             content = news.content,

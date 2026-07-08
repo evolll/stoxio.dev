@@ -4,7 +4,6 @@ import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
 import com.lamprism.stoxio.common.data.PageRequest
-import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
 import com.lamprism.stoxio.market.news.NewsCategory
@@ -36,13 +35,16 @@ class NewsAdvisorTool(
         @P(name = "n", description = "Number of news items to return, max 15") n: Int,
     ): ToolCallResult<List<NewsBrief>> {
         val limit = ToolArguments.coerceLimit(n, 15)
-        val symbol = symbolOf(instrumentId)
-        if (symbol.isBlank()) {
+        val normalizedInstrumentId = instrumentId.trim()
+        if (normalizedInstrumentId.isBlank()) {
             return ToolCallResult.fail("instrumentId is required and must not be blank.")
         }
-        val stored = marketNewsQuery.recentForSymbol(symbol, PageRequest(size = limit)).content
+        val stored = marketNewsQuery.recentForInstrument(
+            normalizedInstrumentId,
+            PageRequest(size = limit),
+        ).content
         val items = stored.ifEmpty {
-            newsCollection.collectStock(symbol, limit)
+            newsCollection.collectInstrument(normalizedInstrumentId, limit)
         }
         return ToolCallResult.ok(items.map { it.toBrief() })
     }
@@ -73,7 +75,7 @@ class NewsAdvisorTool(
     @Tool(
         name = "news_search",
         value = [
-            "Search news by free-text keyword across all categories, store first then live fallback. Returns each item's id, title, source, and publish time. Use news_get_article with the id when article text is needed. n is capped at 15.",
+            "Search stored news by free-text keyword across all categories. Returns each item's id, title, source, and publish time. Use news_get_article with the id when article text is needed. n is capped at 15.",
         ],
     )
     fun search(
@@ -82,21 +84,7 @@ class NewsAdvisorTool(
     ): ToolCallResult<List<NewsBrief>> {
         val limit = ToolArguments.coerceLimit(n, 15)
         val stored = marketNewsQuery.searchNews(keyword, PageRequest(size = limit)).content
-        if (stored.size >= limit) {
-            return ToolCallResult.ok(stored.map { it.toBrief() })
-        }
-        val upstream = newsCollection.collectStock(keyword, limit)
-        val seenTitles = stored.map { it.title }.toMutableSet()
-        val merged = stored.toMutableList()
-        for (item in upstream) {
-            if (merged.size >= limit) {
-                break
-            }
-            if (seenTitles.add(item.title)) {
-                merged.add(item)
-            }
-        }
-        return ToolCallResult.ok(merged.map { it.toBrief() })
+        return ToolCallResult.ok(stored.map { it.toBrief() })
     }
 
     private fun parseCategory(category: String): NewsCategory? =
@@ -106,14 +94,6 @@ class NewsAdvisorTool(
 
     private fun unknownCategoryMessage(category: String): String =
         "Unknown category '$category'. Valid values: ${NewsCategory.entries.joinToString(", ") { it.name }}."
-
-    private fun symbolOf(value: String): String {
-        val trimmed = value.trim()
-        if (trimmed.isEmpty()) {
-            return ""
-        }
-        return runCatching { InstrumentId.parse(trimmed).code }.getOrDefault(trimmed)
-    }
 
     private fun MarketNews.toBrief(): NewsBrief = NewsBrief(id, title, source, publishedAt.toString())
 }

@@ -2,7 +2,7 @@ package com.lamprism.stoxio.agent.schedule
 
 /**
  * Outcome of a headless AGENT_RUN. [summary] is the short text to notify the user with; the full
- * answer already lives in the task's conversation thread. Token counts feed credit accounting.
+ * answer already lives in the run's conversation thread. Token counts feed credit accounting.
  *
  * @author RollW
  */

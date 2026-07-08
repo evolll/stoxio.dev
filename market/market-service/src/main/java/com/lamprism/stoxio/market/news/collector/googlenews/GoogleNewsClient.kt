@@ -13,7 +13,7 @@ import org.springframework.web.client.body
  * REST client for the Google News RSS search feed (news.google.com).
  *
  * Google News exposes a keyless RSS endpoint that returns the latest matching headlines as an XML
- * feed. Querying by free text covers both per-symbol news (the company name) and broad topics, and a
+ * feed. Querying by free text covers both per-instrument news and broad topics, and a
  * `site:` qualifier folds in outlets the platform does not scrape directly such as Bloomberg and
  * Reuters. The feed carries only headline, link and a short description; full article extraction is
  * handled by the shared news pipeline.

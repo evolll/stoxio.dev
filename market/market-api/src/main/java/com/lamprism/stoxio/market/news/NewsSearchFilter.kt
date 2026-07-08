@@ -8,7 +8,7 @@ import java.time.OffsetDateTime
  * Every field is nullable so a caller can constrain on any subset: a null field means that
  * dimension is not filtered. Time bounds are inclusive when present.
  *
- * @param symbol restrict to news linked to this instrument symbol, or null for any symbol
+ * @param instrumentId restrict to news linked to this instrument id, or null for any instrument
  * @param category restrict to a single category, or null for any category
  * @param source restrict to one upstream source name, or null for any source
  * @param fromTime keep only items published at or after this instant, or null for no lower bound
@@ -17,7 +17,7 @@ import java.time.OffsetDateTime
  * @author RollW
  */
 data class NewsSearchFilter(
-    val symbol: String? = null,
+    val instrumentId: String? = null,
     val category: NewsCategory? = null,
     val source: String? = null,
     val fromTime: OffsetDateTime? = null,

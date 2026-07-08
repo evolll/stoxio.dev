@@ -1,5 +1,14 @@
 package com.lamprism.stoxio.market.profile.collector
 
+import com.lamprism.stoxio.job.JobContext
+import com.lamprism.stoxio.job.JobDefinition
+import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
+import com.lamprism.stoxio.job.JobScheduleContributor
+import com.lamprism.stoxio.job.JobScheduleDefinition
+import com.lamprism.stoxio.job.JobScheduleMetadata
+import com.lamprism.stoxio.job.JobTrigger
+import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.config.SourceHealthMonitor
@@ -9,7 +18,6 @@ import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import java.time.Clock
 import java.time.Instant
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
@@ -25,11 +33,39 @@ class InstrumentProfileCollectSchedulerImpl(
     private val changeDetector: InstrumentProfileChangeDetector,
     private val clock: Clock,
     private val healthMonitor: SourceHealthMonitor,
-) : InstrumentProfileCollectScheduler {
+) : InstrumentProfileCollectScheduler, JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(InstrumentProfileCollectSchedulerImpl::class.java)
 
-    @Scheduled(cron = "0 30 9 * * ?", zone = "Asia/Shanghai")
+    override val definition: JobDefinition = JobDefinition(
+        key = JOB_KEY,
+        name = "Instrument Profile Collection",
+        description = "Collects watched instrument profile facts and history.",
+    )
+
+    override fun schedules(): List<JobScheduleDefinition> {
+        return listOf(
+            JobScheduleDefinition(
+                definitionKey = DEFAULT_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(
+                    type = JobTriggerType.CRON,
+                    cron = DEFAULT_CRON,
+                    zone = DEFAULT_ZONE,
+                ),
+                metadata = JobScheduleMetadata(
+                    title = "Instrument profile collection",
+                    description = "Daily profile fact and history refresh for watched instruments.",
+                ),
+            ),
+        )
+    }
+
+    override fun run(context: JobContext): JobResult {
+        collect()
+        return JobResult(summary = "Instrument profile collection completed.")
+    }
+
     override fun collect() {
         val instruments = instrumentRepository.findWatched()
             .map { entity -> entity.code }
@@ -156,6 +192,10 @@ class InstrumentProfileCollectSchedulerImpl(
     }
 
     companion object {
+        private const val JOB_KEY = "market.instrument-profile.collect"
+        private const val DEFAULT_SCHEDULE_KEY = "market.instrument-profile.collect.default"
+        private const val DEFAULT_CRON = "0 30 9 * * ?"
+        private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val HISTORY_LOOKBACK_DAYS = 730L
     }
 }

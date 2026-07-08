@@ -7,6 +7,7 @@ import com.lamprism.stoxio.agent.schedule.ScheduledTaskView
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRepository
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import com.lamprism.stoxio.job.JobScheduleRegistry
 import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,7 +24,8 @@ class ScheduledTaskServiceImpl(
     private val repository: ScheduledAgentTaskRepository,
     private val identifierGenerator: IdentifierGenerator,
     private val scheduleCalculator: TaskScheduleCalculator,
-    private val schedulerService: TaskSchedulerService,
+    private val jobScheduleFactory: ScheduledAgentTaskJobScheduleFactory,
+    private val jobScheduleRegistry: JobScheduleRegistry,
 ) : ScheduledTaskService {
 
     @Transactional
@@ -46,8 +48,10 @@ class ScheduledTaskServiceImpl(
             expiresAt = command.expiresAt ?: scheduleCalculator.defaultExpiry(command.trigger, now)
         }
         val saved = repository.save(entity)
-        // A new time-driven task may be the earliest pending one; re-arm so it is honored at once.
-        schedulerService.rearm()
+        val schedule = jobScheduleRegistry.create(jobScheduleFactory.createDefinition(saved))
+        if (!saved.enabled) {
+            jobScheduleRegistry.setEnabled(schedule.definitionKey, false)
+        }
         return saved.toView()
     }
 
@@ -62,7 +66,9 @@ class ScheduledTaskServiceImpl(
         val task = repository.findByIdOrNull(taskId)?.takeIf { it.userId == userId } ?: return null
         task.enabled = enabled
         val saved = repository.save(task)
-        schedulerService.rearm()
+        val definition = jobScheduleFactory.createDefinition(saved)
+        jobScheduleRegistry.create(definition)
+        jobScheduleRegistry.setEnabled(definition.definitionKey, enabled)
         return saved.toView()
     }
 
@@ -70,12 +76,12 @@ class ScheduledTaskServiceImpl(
     override fun cancel(userId: Long, taskId: String) {
         val task = repository.findByIdOrNull(taskId)?.takeIf { it.userId == userId } ?: return
         // Logical cancel: disable and archive so it is never armed or fired again, but the row stays
-        // for audit and for the conversation thread it owns.
+        // for audit.
         task.enabled = false
         task.status = ScheduledTaskStatus.DONE
         task.nextFireAt = null
         repository.save(task)
-        schedulerService.rearm()
+        jobScheduleRegistry.setEnabled(ScheduledAgentTaskJobKeys.definitionKey(task.resourceId), false)
     }
 
     private fun ScheduledAgentTaskEntity.toView(): ScheduledTaskView = ScheduledTaskView(

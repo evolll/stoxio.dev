@@ -147,10 +147,10 @@ class NewsDeduplicationStage(
             else -> left
         }
         val fallback = if (selected === left) right else left
-        if (selected.symbol != null || fallback.symbol == null) {
+        if (selected.instrumentId != null || fallback.instrumentId == null) {
             return selected
         }
-        return selected.copy(symbol = fallback.symbol)
+        return selected.copy(instrumentId = fallback.instrumentId)
     }
 
     private fun jaroWinkler(left: String, right: String): Double {
