@@ -1,15 +1,19 @@
 package com.lamprism.stoxio.job.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.job.JobScheduleStatus
 import com.lamprism.stoxio.job.JobTriggerType
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import jakarta.persistence.PersistenceContext
+import jakarta.persistence.criteria.Predicate
 import java.time.Instant
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 
 /**
  * Persistence access for job schedules.
@@ -33,6 +37,30 @@ class JobScheduleRepository(
         findOne { root, _, cb ->
             cb.equal(root.get(JobScheduleEntity_.definitionKey), definitionKey)
         }.orElse(null)
+
+    fun findSchedules(
+        jobKey: String?,
+        status: JobScheduleStatus?,
+        enabled: Boolean?,
+        pageRequest: PageRequest,
+    ): Page<JobScheduleEntity> {
+        val springPage = findAll(
+            { root, _, cb ->
+                val predicates = mutableListOf<Predicate>()
+                jobKey?.let { predicates.add(cb.equal(root.get(JobScheduleEntity_.jobKey), it)) }
+                status?.let { predicates.add(cb.equal(root.get(JobScheduleEntity_.status), it)) }
+                enabled?.let { predicates.add(cb.equal(root.get(JobScheduleEntity_.enabled), it)) }
+                cb.and(*predicates.toTypedArray())
+            },
+            SpringPageRequest.of(pageRequest.page, pageRequest.size, LIST_SORT),
+        )
+        return Page(
+            content = springPage.content,
+            page = springPage.number,
+            size = springPage.size,
+            total = springPage.totalElements,
+        )
+    }
 
     fun findArmable(): List<JobScheduleEntity> =
         findAll(
@@ -99,9 +127,45 @@ class JobScheduleRepository(
     }
 
     @Transactional
+    fun claimForManualRun(resourceId: String): ManualRunClaim? {
+        val scheduleId = findByResourceId(resourceId)?.id ?: return null
+        val schedule = entityManager.find(
+            JobScheduleEntity::class.java,
+            scheduleId,
+            LockModeType.PESSIMISTIC_WRITE,
+        ) ?: return null
+        if (schedule.status == JobScheduleStatus.RUNNING) {
+            return null
+        }
+        val claim = ManualRunClaim(
+            previousStatus = schedule.status,
+            previousNextFireAt = schedule.nextFireAt,
+        )
+        schedule.status = JobScheduleStatus.RUNNING
+        return claim
+    }
+
+    @Transactional
     fun settle(resourceId: String, mutator: (JobScheduleEntity) -> Unit): JobScheduleEntity? {
         val schedule = findByResourceId(resourceId) ?: return null
         mutator(schedule)
         return save(schedule)
+    }
+
+    @Transactional
+    fun setEnabled(resourceId: String, enabled: Boolean): JobScheduleEntity? {
+        return settle(resourceId) { it.enabled = enabled }
+    }
+
+    data class ManualRunClaim(
+        val previousStatus: JobScheduleStatus,
+        val previousNextFireAt: Instant?,
+    )
+
+    companion object {
+        private val LIST_SORT: Sort = Sort.by(
+            Sort.Order.asc(JobScheduleEntity_.JOB_KEY),
+            Sort.Order.asc(JobScheduleEntity_.DEFINITION_KEY),
+        )
     }
 }

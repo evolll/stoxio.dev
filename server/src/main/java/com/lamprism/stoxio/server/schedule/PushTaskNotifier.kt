@@ -18,6 +18,8 @@ package com.lamprism.stoxio.server.schedule
 
 import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.TaskNotification
+import com.lamprism.stoxio.agent.schedule.TaskNotificationChannelDelivery
+import com.lamprism.stoxio.agent.schedule.TaskNotificationDelivery
 import com.lamprism.stoxio.agent.schedule.TaskNotifier
 import com.lamprism.stoxio.push.MessageMimeType
 import com.lamprism.stoxio.push.PushMessageStrategyProvider
@@ -59,31 +61,44 @@ class PushTaskNotifier(
 
     private val logger = LoggerFactory.getLogger(PushTaskNotifier::class.java)
 
-    override fun notify(notification: TaskNotification) {
+    override fun notify(notification: TaskNotification): TaskNotificationDelivery {
         val channels = notification.channels.ifEmpty { listOf(DeliverySpec.CHANNEL_SYSTEM_MESSAGE) }
-        channels.forEach { channel ->
+        val deliveries = channels.map { channel ->
             runCatching { deliver(channel, notification) }
-                .onFailure {
+                .getOrElse {
                     logger.warn(
                         "Task notification over {} failed for user {}",
                         channel,
                         notification.userId,
                         it
                     )
+                    TaskNotificationChannelDelivery(
+                        channel = channel,
+                        delivered = false,
+                        error = it.message ?: it::class.java.simpleName,
+                    )
                 }
         }
+        return TaskNotificationDelivery(deliveries)
     }
 
-    private fun deliver(channel: String, notification: TaskNotification) {
-        when (channel) {
+    private fun deliver(channel: String, notification: TaskNotification): TaskNotificationChannelDelivery {
+        return when (channel) {
             DeliverySpec.CHANNEL_SYSTEM_MESSAGE -> deliverInApp(notification)
             PushType.EMAIL.name -> deliverEmail(notification)
-            else -> logger.warn("Unknown task notification channel '{}', skipping", channel)
+            else -> {
+                logger.warn("Unknown task notification channel '{}', skipping", channel)
+                TaskNotificationChannelDelivery(
+                    channel = channel,
+                    delivered = false,
+                    error = "UNKNOWN_CHANNEL",
+                )
+            }
         }
     }
 
-    private fun deliverInApp(notification: TaskNotification) {
-        userNotificationProvider.create(
+    private fun deliverInApp(notification: TaskNotification): TaskNotificationChannelDelivery {
+        val created = userNotificationProvider.create(
             UserNotificationParams(
                 userId = notification.userId,
                 type = typeOf(notification),
@@ -93,12 +108,21 @@ class PushTaskNotifier(
                 conversationId = notification.conversationId,
             ),
         )
+        return TaskNotificationChannelDelivery(
+            channel = DeliverySpec.CHANNEL_SYSTEM_MESSAGE,
+            delivered = true,
+            notificationId = created.resourceId,
+        )
     }
 
-    private fun deliverEmail(notification: TaskNotification) {
+    private fun deliverEmail(notification: TaskNotification): TaskNotificationChannelDelivery {
         if (MailConfigKeys.isDisabled(mailProperties.host)) {
             logger.debug("Mail disabled; skipping email task notification for user {}", notification.userId)
-            return
+            return TaskNotificationChannelDelivery(
+                channel = PushType.EMAIL.name,
+                delivered = false,
+                error = "MAIL_DISABLED",
+            )
         }
         val target = userProvider.getUser(notification.userId)
         val strategy = pushMessageStrategyProvider.getPushMessageStrategy(PushType.EMAIL)
@@ -107,6 +131,7 @@ class PushTaskNotifier(
             target,
             SimplePushMessageBody(notification.title, notification.body, MessageMimeType.PLAIN_TEXT),
         )
+        return TaskNotificationChannelDelivery(channel = PushType.EMAIL.name, delivered = true)
     }
 
     /** A notification carrying a deep-link is an alert (price cross); otherwise general info. */

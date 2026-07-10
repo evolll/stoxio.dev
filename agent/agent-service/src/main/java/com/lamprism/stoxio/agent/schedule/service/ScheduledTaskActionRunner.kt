@@ -11,5 +11,5 @@ import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
 interface ScheduledTaskActionRunner {
     val type: TaskActionType
 
-    fun run(task: ScheduledAgentTaskEntity)
+    fun run(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult
 }

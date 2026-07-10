@@ -15,6 +15,8 @@ interface ScheduledTaskService {
 
     fun get(userId: Long, taskId: String): ScheduledTaskView?
 
+    fun listRuns(userId: Long, taskId: String): List<ScheduledTaskRun>
+
     /** Enables or disables a task, re-arming the timer. A disabled task is never fired. */
     fun setEnabled(userId: Long, taskId: String, enabled: Boolean): ScheduledTaskView?
 

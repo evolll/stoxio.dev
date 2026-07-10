@@ -2,6 +2,8 @@
 
 > Created: 2026-07-08
 >
+> Archived: 2026-07-11
+>
 > Scope: replace scattered `@Scheduled` usage and agent-only scheduled tasks with a small generic Job
 > execution framework that supports time triggers, event triggers, execution claiming, lightweight
 > execution history, and a future manual-run/admin surface.
@@ -71,14 +73,8 @@ Validation:
 
 Still remaining:
 
-- Job management API for viewing schedules, viewing executions, enabling/disabling schedules, and
-  manual triggering.
-- More structured business action results, especially returning `conversationId` and notification
-  details from agent scheduled task actions into `job_execution.result`.
 - Incremental Liquibase changelog if this must run against an existing database. The current table
-  changes are in baseline.
-- Definition change synchronization for already-materialized code-owned schedules.
-- Execution-history retention/pruning for `job_execution`.
+  changes are in baseline. Deferred by user request on 2026-07-10.
 
 ## Final Decisions
 
@@ -667,11 +663,12 @@ with an inbox/outbox if product requirements need it.
 
 ### Slice 7: Agent Task Model Cleanup
 
-- Status: partially done.
+- Status: done for the run projection.
 - Replaced one-task-one-conversation runtime behavior with per-run conversation creation.
-- Remaining: add `agent_scheduled_task_run`.
-- Remaining: persist `job_execution_id`, `conversation_id`, title, and summary per agent task run.
-- Remaining: migrate existing UI/API reads to task plus runs after the run table exists.
+- Added `agent_scheduled_task_run`.
+- Persisted `job_execution_id`, `conversation_id`, title, summary, and notification delivery per
+  successful agent task run.
+- User task reads now expose the latest run and a per-task run list.
 
 ### Slice 8: Event Trigger Migration
 
@@ -690,10 +687,10 @@ As of 2026-07-09:
 - Legacy agent scheduling engine removal: complete.
 - Compile verification: complete.
 - Direct annotation scheduling removal: verified.
-- Management API: not started.
-- Agent task run table: not started.
-- Incremental database changelog: not started.
-- Execution retention: not started.
+- Management API: complete.
+- Agent task run table: complete.
+- Incremental database changelog: deferred by user request on 2026-07-10.
+- Execution retention: complete.
 
 ## Design Constraints
 

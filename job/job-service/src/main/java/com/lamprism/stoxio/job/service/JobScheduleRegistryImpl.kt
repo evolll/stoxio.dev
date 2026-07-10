@@ -2,6 +2,7 @@ package com.lamprism.stoxio.job.service
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.job.JobEvent
+import com.lamprism.stoxio.job.JobEventRoute
 import com.lamprism.stoxio.job.JobSchedule
 import com.lamprism.stoxio.job.JobScheduleContributor
 import com.lamprism.stoxio.job.JobScheduleDefinition
@@ -41,13 +42,12 @@ class JobScheduleRegistryImpl(
 
     override fun create(definition: JobScheduleDefinition): JobSchedule {
         validate(definition)
-        return persistIfAbsent(definition, publishChange = true).toJobSchedule()
+        return persistOrSync(definition, publishChange = true).toJobSchedule()
     }
 
     override fun ensure(definitionKey: String): JobSchedule? {
-        repository.findByDefinitionKey(definitionKey)?.let { return it.toJobSchedule() }
         val declaration = declarationsByKey[definitionKey] ?: return null
-        return persistIfAbsent(declaration, publishChange = true).toJobSchedule()
+        return persistOrSync(declaration, publishChange = true).toJobSchedule()
     }
 
     override fun find(definitionKey: String): JobSchedule? {
@@ -62,6 +62,7 @@ class JobScheduleRegistryImpl(
     }
 
     fun materializeNextTimeDeclaration(before: Instant?) {
+        syncMaterializedDeclarations()
         val now = Instant.now()
         val candidate = declarationsByKey.values
             .filter { it.trigger.type != JobTriggerType.EVENT }
@@ -75,7 +76,7 @@ class JobScheduleRegistryImpl(
             }
             .minByOrNull { it.firstFireAt }
         if (candidate != null) {
-            persistIfAbsent(candidate.definition, publishChange = false)
+            persistOrSync(candidate.definition, publishChange = false)
         }
     }
 
@@ -83,16 +84,81 @@ class JobScheduleRegistryImpl(
         declarationsByKey.values
             .filter { it.trigger.type == JobTriggerType.EVENT }
             .filter { triggerRuleRegistry.matchesEvent(it.trigger, event) }
-            .forEach { persistIfAbsent(it, publishChange = false) }
+            .forEach { persistOrSync(it, publishChange = false) }
     }
 
-    private fun persistIfAbsent(definition: JobScheduleDefinition, publishChange: Boolean): JobScheduleEntity {
-        repository.findByDefinitionKey(definition.definitionKey)?.let { return it }
+    private fun syncMaterializedDeclarations() {
+        declarationsByKey.values.forEach { definition ->
+            val existing = repository.findByDefinitionKey(definition.definitionKey) ?: return@forEach
+            sync(existing, definition, publishChange = false)
+        }
+    }
+
+    private fun persistOrSync(definition: JobScheduleDefinition, publishChange: Boolean): JobScheduleEntity {
+        repository.findByDefinitionKey(definition.definitionKey)?.let { existing ->
+            return sync(existing, definition, publishChange)
+        }
         val entity = repository.save(toEntity(definition))
         if (publishChange) {
             eventPublisher.publishEvent(JobScheduleChangedEvent(entity.resourceId))
         }
         return entity
+    }
+
+    private fun sync(
+        existing: JobScheduleEntity,
+        definition: JobScheduleDefinition,
+        publishChange: Boolean,
+    ): JobScheduleEntity {
+        var changed = false
+        val route = triggerRuleRegistry.eventRoute(definition.trigger)
+        val saved = repository.settle(existing.resourceId) { schedule ->
+            val triggerChanged = schedule.trigger != definition.trigger
+            changed = updateDefinitionFields(schedule, definition, route) || changed
+            if (triggerChanged && schedule.status != JobScheduleStatus.RUNNING) {
+                schedule.status = JobScheduleStatus.PENDING
+                schedule.nextFireAt = definition.initialFireAt
+                    ?: triggerRuleRegistry.firstFire(definition.trigger, Instant.now())
+            }
+        } ?: existing
+        if (changed && publishChange) {
+            eventPublisher.publishEvent(JobScheduleChangedEvent(saved.resourceId))
+        }
+        return saved
+    }
+
+    private fun updateDefinitionFields(
+        schedule: JobScheduleEntity,
+        definition: JobScheduleDefinition,
+        route: JobEventRoute?,
+    ): Boolean {
+        var changed = false
+        if (schedule.jobKey != definition.jobKey) {
+            schedule.jobKey = definition.jobKey
+            changed = true
+        }
+        if (schedule.trigger != definition.trigger) {
+            schedule.trigger = definition.trigger
+            schedule.triggerType = definition.trigger.type
+            changed = true
+        }
+        if (schedule.eventType != route?.eventType) {
+            schedule.eventType = route?.eventType
+            changed = true
+        }
+        if (schedule.eventKey != route?.eventKey) {
+            schedule.eventKey = route?.eventKey
+            changed = true
+        }
+        if (schedule.parameters != definition.parameters) {
+            schedule.parameters = definition.parameters
+            changed = true
+        }
+        if (schedule.metadata != definition.metadata) {
+            schedule.metadata = definition.metadata
+            changed = true
+        }
+        return changed
     }
 
     private fun toEntity(definition: JobScheduleDefinition): JobScheduleEntity {

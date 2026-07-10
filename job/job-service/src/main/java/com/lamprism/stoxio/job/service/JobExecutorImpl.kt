@@ -19,6 +19,7 @@ import com.lamprism.stoxio.job.persistence.JobExecutionEntity
 import com.lamprism.stoxio.job.persistence.JobExecutionRepository
 import com.lamprism.stoxio.job.persistence.JobScheduleEntity
 import com.lamprism.stoxio.job.persistence.JobScheduleRepository
+import com.lamprism.stoxio.job.persistence.JobScheduleRepository.ManualRunClaim
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -49,7 +50,8 @@ class JobExecutorImpl(
         if (!eligibility.eligible) {
             return skipIneligible(schedule, triggerSource, eligibility)
         }
-        if (!scheduleRepository.claim(scheduleId)) {
+        val claimedSchedule = claim(scheduleId, triggerSource, schedule)
+        if (!claimedSchedule.claimed) {
             return skipConcurrent(schedule, triggerSource)
         }
         val runningSchedule = scheduleRepository.findByResourceId(scheduleId) ?: return null
@@ -78,9 +80,21 @@ class JobExecutorImpl(
             this.result = result
             this.endedAt = endedAt
         }
-        settleAfterExecution(runningSchedule.resourceId, status)
+        settleAfterExecution(runningSchedule.resourceId, status, triggerSource, claimedSchedule.manualRunClaim)
         logFailure(completed)
         return completed.toJobExecution()
+    }
+
+    private fun claim(
+        scheduleId: String,
+        triggerSource: JobTriggerSource,
+        schedule: JobScheduleEntity,
+    ): ClaimedSchedule {
+        if (triggerSource == JobTriggerSource.MANUAL) {
+            val claim = scheduleRepository.claimForManualRun(scheduleId)
+            return ClaimedSchedule(claimed = claim != null, manualRunClaim = claim)
+        }
+        return ClaimedSchedule(claimed = scheduleRepository.claim(schedule.resourceId), manualRunClaim = null)
     }
 
     private fun eligibilityFor(
@@ -125,9 +139,11 @@ class JobExecutorImpl(
             details = mapOf("jobKey" to schedule.jobKey),
         )
         val execution = recordTerminal(schedule, triggerSource, JobExecutionStatus.FAILED, error)
-        scheduleRepository.settle(schedule.resourceId) {
-            it.status = JobScheduleStatus.FAILED
-            it.nextFireAt = null
+        if (triggerSource != JobTriggerSource.MANUAL) {
+            scheduleRepository.settle(schedule.resourceId) {
+                it.status = JobScheduleStatus.FAILED
+                it.nextFireAt = null
+            }
         }
         return execution.toJobExecution()
     }
@@ -142,7 +158,9 @@ class JobExecutorImpl(
             message = "Job candidate was not eligible.",
         )
         val execution = recordTerminal(schedule, triggerSource, JobExecutionStatus.SKIPPED, error)
-        advanceAfterSkipped(schedule.resourceId)
+        if (triggerSource != JobTriggerSource.MANUAL) {
+            advanceAfterSkipped(schedule.resourceId)
+        }
         return execution.toJobExecution()
     }
 
@@ -177,7 +195,16 @@ class JobExecutorImpl(
         })
     }
 
-    private fun settleAfterExecution(scheduleId: String, status: JobExecutionStatus) {
+    private fun settleAfterExecution(
+        scheduleId: String,
+        status: JobExecutionStatus,
+        triggerSource: JobTriggerSource,
+        manualRunClaim: ManualRunClaim?,
+    ) {
+        if (triggerSource == JobTriggerSource.MANUAL && manualRunClaim != null) {
+            settleAfterManualExecution(scheduleId, manualRunClaim)
+            return
+        }
         scheduleRepository.settle(scheduleId) { schedule ->
             val now = Instant.now()
             schedule.lastFiredAt = now
@@ -188,6 +215,15 @@ class JobExecutorImpl(
                 return@settle
             }
             moveToNextState(schedule, now)
+        }
+    }
+
+    private fun settleAfterManualExecution(scheduleId: String, claim: ManualRunClaim) {
+        scheduleRepository.settle(scheduleId) { schedule ->
+            schedule.lastFiredAt = Instant.now()
+            schedule.runCount += 1
+            schedule.status = claim.previousStatus
+            schedule.nextFireAt = claim.previousNextFireAt
         }
     }
 
@@ -229,4 +265,9 @@ class JobExecutorImpl(
         }
         logger.warn("Job execution {} failed for schedule {}", execution.resourceId, execution.scheduleId)
     }
+
+    private data class ClaimedSchedule(
+        val claimed: Boolean,
+        val manualRunClaim: ManualRunClaim?,
+    )
 }

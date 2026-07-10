@@ -17,9 +17,9 @@ class StaticNotifyTaskActionRunner(
 ) : ScheduledTaskActionRunner {
     override val type: TaskActionType = TaskActionType.STATIC_NOTIFY
 
-    override fun run(task: ScheduledAgentTaskEntity) {
+    override fun run(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
         val action = task.action
-        notifier.notify(
+        val notification = notifier.notify(
             TaskNotification(
                 userId = task.userId,
                 title = action.title.orEmpty().ifEmpty { task.title },
@@ -27,6 +27,11 @@ class StaticNotifyTaskActionRunner(
                 link = action.link,
                 channels = task.delivery.channels,
             ),
+        )
+        return ScheduledTaskActionResult(
+            summary = action.body,
+            notification = notification,
+            output = mapOf("link" to action.link),
         )
     }
 }

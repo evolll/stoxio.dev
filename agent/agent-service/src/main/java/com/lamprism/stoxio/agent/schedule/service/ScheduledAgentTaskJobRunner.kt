@@ -4,6 +4,9 @@ import com.lamprism.stoxio.agent.schedule.ScheduledTaskStatus
 import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskEntity
 import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRepository
+import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRunEntity
+import com.lamprism.stoxio.agent.schedule.persistence.ScheduledAgentTaskRunRepository
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.job.JobContext
 import com.lamprism.stoxio.job.JobDefinition
 import com.lamprism.stoxio.job.JobError
@@ -22,8 +25,10 @@ import org.springframework.stereotype.Component
 @Component
 class ScheduledAgentTaskJobRunner(
     private val repository: ScheduledAgentTaskRepository,
+    private val runRepository: ScheduledAgentTaskRunRepository,
     private val scheduleCalculator: TaskScheduleCalculator,
     private val jobScheduleRegistry: JobScheduleRegistry,
+    private val identifierGenerator: IdentifierGenerator,
     actionRunners: List<ScheduledTaskActionRunner>,
 ) : JobRunner {
     override val definition: JobDefinition = JobDefinition(
@@ -58,9 +63,18 @@ class ScheduledAgentTaskJobRunner(
                 mapOf("type" to failure::class.java.name),
             )
         }
+        val actionResult = ran.getOrThrow()
+        val run = runCatching { recordRun(task, context.executionId, actionResult) }
+            .getOrElse {
+                return error(
+                    "AGENT_TASK_RUN_RECORD_FAILED",
+                    it.message ?: it::class.java.simpleName,
+                    mapOf("type" to it::class.java.name),
+                )
+            }
         return JobResult(
-            summary = "Agent scheduled task fired.",
-            output = nextFireAt?.let { mapOf("nextFireAt" to it.toString()) } ?: emptyMap(),
+            summary = actionResult.summary ?: "Agent scheduled task fired.",
+            output = output(run, actionResult, nextFireAt),
         )
     }
 
@@ -68,10 +82,44 @@ class ScheduledAgentTaskJobRunner(
         return context.parameters.values[ScheduledAgentTaskJobKeys.TASK_ID_PARAMETER] as? String
     }
 
-    private fun runAction(task: ScheduledAgentTaskEntity) {
+    private fun runAction(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
         val runner = actionRunnerByType[task.action.type]
             ?: throw IllegalStateException("No scheduled task action runner registered for ${task.action.type}.")
-        runner.run(task)
+        return runner.run(task)
+    }
+
+    private fun recordRun(
+        task: ScheduledAgentTaskEntity,
+        jobExecutionId: String,
+        actionResult: ScheduledTaskActionResult,
+    ): ScheduledAgentTaskRunEntity {
+        return runRepository.save(
+            ScheduledAgentTaskRunEntity().apply {
+                resourceId = identifierGenerator.nextId()
+                taskId = task.resourceId
+                this.jobExecutionId = jobExecutionId
+                conversationId = actionResult.conversationId
+                title = task.title
+                summary = actionResult.summary
+                notification = actionResult.notification
+            },
+        )
+    }
+
+    private fun output(
+        run: ScheduledAgentTaskRunEntity,
+        actionResult: ScheduledTaskActionResult,
+        nextFireAt: Instant?,
+    ): Map<String, Any?> {
+        val output = linkedMapOf<String, Any?>(
+            "taskId" to run.taskId,
+            "runId" to run.resourceId,
+        )
+        actionResult.conversationId?.let { output["conversationId"] = it }
+        actionResult.notification?.let { output["notification"] = it }
+        nextFireAt?.let { output["nextFireAt"] = it.toString() }
+        output.putAll(actionResult.output)
+        return output
     }
 
     private fun settle(taskId: String, success: Boolean): Instant? {

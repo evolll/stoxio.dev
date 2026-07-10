@@ -34,6 +34,28 @@ export interface DeliverySpec {
   channels: string[]
 }
 
+export interface TaskNotificationChannelDelivery {
+  channel: string
+  delivered: boolean
+  notificationId?: string | null
+  error?: string | null
+}
+
+export interface TaskNotificationDelivery {
+  channels: TaskNotificationChannelDelivery[]
+}
+
+export interface ScheduledTaskRunVo {
+  id: string
+  taskId: string
+  jobExecutionId: string
+  conversationId: string | null
+  title: string
+  summary: string | null
+  notification: TaskNotificationDelivery | null
+  createdAt: string
+}
+
 export interface ScheduledTaskVo {
   id: string
   title: string
@@ -42,6 +64,7 @@ export interface ScheduledTaskVo {
   action: TaskAction
   delivery: DeliverySpec
   conversationId: string | null
+  lastRun: ScheduledTaskRunVo | null
   status: ScheduledTaskStatus
   nextFireAt: string | null
   lastFiredAt: string | null

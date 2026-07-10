@@ -17,6 +17,7 @@ data class ScheduledTaskView(
     val action: TaskAction,
     val delivery: DeliverySpec,
     val conversationId: String?,
+    val lastRun: ScheduledTaskRun? = null,
     val status: ScheduledTaskStatus,
     val nextFireAt: Instant?,
     val lastFiredAt: Instant?,

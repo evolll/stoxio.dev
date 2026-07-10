@@ -1513,6 +1513,74 @@ databaseChangeLog:
             constraintName: uk_scheduled_agent_task_resource_id
 
         - createTable:
+            tableName: agent_scheduled_task_run
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: job_execution_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: conversation_id
+                  type: CIVARCHAR(64)
+              - column:
+                  name: title
+                  type: CIVARCHAR(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: summary
+                  type: text
+              - column:
+                  name: notification
+                  type: text
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: agent_scheduled_task_run
+            columnNames: resource_id
+            constraintName: uk_agent_scheduled_task_run_resource_id
+        - createIndex:
+            indexName: idx_agent_scheduled_task_run_task
+            tableName: agent_scheduled_task_run
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: created_at
+        - createIndex:
+            indexName: idx_agent_scheduled_task_run_execution
+            tableName: agent_scheduled_task_run
+            columns:
+              - column:
+                  name: job_execution_id
+
+        - createTable:
             tableName: job_schedule
             columns:
               - column:
@@ -2432,6 +2500,8 @@ databaseChangeLog:
               - column:
                   name: user_id
       rollback:
+        - dropTable:
+            tableName: agent_scheduled_task_run
         - dropTable:
             tableName: job_execution
         - dropTable:

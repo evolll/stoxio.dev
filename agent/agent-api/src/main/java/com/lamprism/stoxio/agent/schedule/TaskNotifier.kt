@@ -12,5 +12,5 @@ package com.lamprism.stoxio.agent.schedule
  */
 interface TaskNotifier {
 
-    fun notify(notification: TaskNotification)
+    fun notify(notification: TaskNotification): TaskNotificationDelivery
 }

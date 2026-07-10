@@ -22,7 +22,7 @@ class AgentRunTaskActionRunner(
 ) : ScheduledTaskActionRunner {
     override val type: TaskActionType = TaskActionType.AGENT_RUN
 
-    override fun run(task: ScheduledAgentTaskEntity) {
+    override fun run(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
         val action = task.action
         val instruction = action.instruction.orEmpty()
         if (instruction.isBlank()) {
@@ -30,13 +30,22 @@ class AgentRunTaskActionRunner(
         }
         val conversationId = startConversation(task)
         val result = agentRunner.run(task.userId, conversationId, instruction, action.tier ?: AiModelTier.FREE)
-        notifier.notify(
+        val notification = notifier.notify(
             TaskNotification(
                 userId = task.userId,
                 title = task.title,
                 body = result.summary,
                 conversationId = conversationId,
                 channels = task.delivery.channels,
+            ),
+        )
+        return ScheduledTaskActionResult(
+            summary = result.summary,
+            conversationId = conversationId,
+            notification = notification,
+            output = mapOf(
+                "inputTokens" to result.inputTokens,
+                "outputTokens" to result.outputTokens,
             ),
         )
     }

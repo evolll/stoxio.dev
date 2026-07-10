@@ -24,6 +24,7 @@ import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.schedule.model.ScheduledTaskEnabledRequest
 import com.lamprism.stoxio.server.web.controller.schedule.model.ScheduledTaskRequest
+import com.lamprism.stoxio.server.web.controller.schedule.model.ScheduledTaskRunView
 import com.lamprism.stoxio.server.web.controller.schedule.model.ScheduledTaskView
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
@@ -90,6 +91,19 @@ class ScheduledTaskController(
         val task = scheduledTaskService.get(user.userId, taskId)
             ?: return ResponseEntity.notFound().build()
         return ResponseEntity.ok(HttpResponse.success(ScheduledTaskView.from(task)))
+    }
+
+    /**
+     * Returns successful runs for one of the caller's tasks, newest first.
+     */
+    @GetMapping("/user/tasks/{taskId}/runs")
+    fun runs(
+        @PathVariable taskId: String,
+        @AuthenticationPrincipal user: PrivilegedUser,
+    ): HttpResponse<List<ScheduledTaskRunView>> {
+        return HttpResponse.success(
+            scheduledTaskService.listRuns(user.userId, taskId).map { ScheduledTaskRunView.from(it) },
+        )
     }
 
     /**
