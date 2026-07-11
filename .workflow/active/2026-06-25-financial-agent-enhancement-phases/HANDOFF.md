@@ -13,4 +13,3 @@ Note: R3-6（价格提醒）and R3-8（每日简报）are now achievable via the
 - [ ] R3-7 组合风险分析（波动率/最大回撤/夏普/集中度/相关性）
 - [ ] R3-8 每日简报（scheduling 系统已支持，待具体实现）
 - [ ] R3-9 加密货币（enum 已存在，缺 collector）
-- [ ] R3-10 资金流向/板块/龙虎榜（A 股 AkShare 数据）

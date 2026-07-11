@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.profile.collector.fund.sina
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
@@ -15,7 +15,7 @@ class SinaFundProfileClientImpl(
     private val restClient: RestClient,
 ) : SinaFundProfileClient {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     override fun getProfilePage(code: String): String =
         rateLimiter.throttled {

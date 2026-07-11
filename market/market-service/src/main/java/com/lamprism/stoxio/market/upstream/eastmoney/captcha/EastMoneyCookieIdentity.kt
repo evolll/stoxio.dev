@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.config.MarketHttpChannelInitializer
-import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
-import com.lamprism.stoxio.market.config.MarketHttpCookieStoreProvider
+import com.lamprism.stoxio.network.http.ExternalHttpChannelInitializer
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpCookieStoreProvider
 import jakarta.annotation.PostConstruct
 import java.security.SecureRandom
 import java.time.Instant
@@ -34,8 +34,8 @@ import org.springframework.stereotype.Component
  */
 @Component
 class EastMoneyCookieIdentity(
-    private val cookieStoreProvider: MarketHttpCookieStoreProvider,
-) : MarketHttpChannelInitializer {
+    private val cookieStoreProvider: ExternalHttpCookieStoreProvider,
+) : ExternalHttpChannelInitializer {
 
     private val random = SecureRandom()
     private val identities = ConcurrentHashMap<String, ChannelIdentity>()
@@ -45,7 +45,7 @@ class EastMoneyCookieIdentity(
      */
     @PostConstruct
     fun seedOnStartup() {
-        ensureInitialized(MarketHttpChannelSpec.DIRECT_ID)
+        ensureInitialized(ExternalHttpChannelSpec.DIRECT_ID)
     }
 
     /**
@@ -53,7 +53,7 @@ class EastMoneyCookieIdentity(
      * threads: the first caller wins the CAS and seeds; the rest return immediately.
      */
     fun ensureInitialized() {
-        ensureInitialized(MarketHttpChannelSpec.DIRECT_ID)
+        ensureInitialized(ExternalHttpChannelSpec.DIRECT_ID)
     }
 
     override fun initialize(channelId: String) {

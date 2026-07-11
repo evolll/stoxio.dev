@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.sina
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -9,7 +10,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
@@ -38,7 +39,7 @@ class SinaPriceCollector(
     private val klineClient: SinaKlineClient,
     private val futuresKlineClient: SinaFuturesKlineClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val quoteParser = SinaStockQuoteParser()
@@ -84,13 +85,19 @@ class SinaPriceCollector(
         val sinaSymbol = SinaSymbolFormat.formatForKline(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val scale = periodToScale(period) ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val currency = InstrumentCurrency.of(id.type, id.region)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             klineClient.getKline(sinaSymbol, scale, KLINE_LIMIT)
         }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val candles = klineParser.parseKline(body, InstrumentCurrency.of(id.type, id.region), period)
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val candles = runCatching {
+            klineParser.parseKline(body, currency, period)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -102,29 +109,40 @@ class SinaPriceCollector(
         startDate: LocalDate,
         endDate: LocalDate,
     ): List<Candle> {
+        val minuteScale = if (period == CandlePeriod.DAILY) {
+            null
+        } else {
+            periodToScale(period) ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        }
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = when (period) {
             CandlePeriod.DAILY -> runCatching {
                 futuresKlineClient.getDailyKline(id.code)
             }.getOrElse { cause ->
-                fail(cause)
+                fail(permit, cause)
             }
 
             CandlePeriod.MIN_5,
             CandlePeriod.MIN_15,
             CandlePeriod.MIN_30,
             CandlePeriod.MIN_60 -> {
-                val scale = periodToScale(period) ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
                 runCatching {
-                    futuresKlineClient.getMinuteKline(id.code, scale)
+                    futuresKlineClient.getMinuteKline(id.code, minuteScale!!)
                 }.getOrElse { cause ->
-                    fail(cause)
+                    fail(permit, cause)
                 }
             }
 
-            else -> throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+            else -> {
+                return unavailable()
+            }
         }
-        val candles = futuresKlineParser.parse(body, period)
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val candles = runCatching {
+            futuresKlineParser.parse(body, period)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -133,53 +151,67 @@ class SinaPriceCollector(
     private fun fetchCnQuote(id: InstrumentId): Quote {
         val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val currency = InstrumentCurrency.of(id.type, id.region)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching { stockClient.getQuote(sinaSymbol) }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val quote = quoteParser.parseCnQuote(id.code, body, InstrumentCurrency.of(id.type, id.region)) ?: fail()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val quote = runCatching {
+            quoteParser.parseCnQuote(id.code, body, currency)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
     private fun fetchUsQuote(id: InstrumentId): Quote {
         val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching { stockClient.getQuote(sinaSymbol) }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val quote = quoteParser.parseUsQuote(id.code, body) ?: fail()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val quote = runCatching {
+            quoteParser.parseUsQuote(id.code, body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
     private fun fetchHkQuote(id: InstrumentId): Quote {
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching { hkClient.getRealtimeQuote(id.code) }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val quote = parseHkQuote(id.code, body)
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val quote = parseHkQuote(id.code, body, permit)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
     private fun fetchFuturesQuote(id: InstrumentId): Quote {
-        val sinaSymbol = SinaSymbolFormat.format(id.code, id.type, id.region)
-            ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
-        val body = runCatching { futuresClient.getRealtimeQuote(id.code) }.getOrElse { cause ->
-            fail(cause)
+        if (SinaSymbolFormat.format(id.code, id.type, id.region) == null) {
+            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val quote = parseFuturesQuote(id.code, body)
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching { futuresClient.getRealtimeQuote(id.code) }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        val quote = parseFuturesQuote(id.code, body, permit)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
-    private fun parseHkQuote(code: String, body: String): Quote {
+    private fun parseHkQuote(code: String, body: String, permit: SourceRequestPermit): Quote {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
-            fail()
+            fail(permit)
         }
         val fields = payload.split(",")
         if (fields.size < HK_MIN_FIELDS) {
-            fail()
+            fail(permit)
         }
         val open = fields[2].toDoubleOrNull() ?: 0.0
         val prevClose = fields[3].toDoubleOrNull() ?: 0.0
@@ -198,14 +230,14 @@ class SinaPriceCollector(
         )
     }
 
-    private fun parseFuturesQuote(contract: String, body: String): Quote {
+    private fun parseFuturesQuote(contract: String, body: String, permit: SourceRequestPermit): Quote {
         val payload = extractPayload(body)
         if (payload.isEmpty()) {
-            fail()
+            fail(permit)
         }
         val fields = payload.split(",")
         if (fields.size < FUTURES_MIN_FIELDS) {
-            fail()
+            fail(permit)
         }
         val open = fields[2].toDoubleOrNull() ?: 0.0
         val high = fields[3].toDoubleOrNull() ?: 0.0
@@ -254,14 +286,18 @@ class SinaPriceCollector(
         }
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
-        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
     }
 
-    private fun fail(cause: Throwable): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

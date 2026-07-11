@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper
 class SinaBoardMembershipIndex(
     private val client: SinaBoardClient,
     objectMapper: ObjectMapper,
-    @param:Qualifier("mainScheduledExecutorService") private val executor: Executor,
+    @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) {
 
     private val parser = SinaBoardParser(objectMapper)

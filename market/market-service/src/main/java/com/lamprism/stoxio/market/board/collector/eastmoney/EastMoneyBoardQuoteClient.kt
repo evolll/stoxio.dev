@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -17,7 +17,7 @@ class EastMoneyBoardQuoteClient(
 ) {
 
     // Boards live on push2; pace this client like the other push2 callers to avoid rate-limit blocks.
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the latest board quote for the provider board code [code] (for example "BK0896").

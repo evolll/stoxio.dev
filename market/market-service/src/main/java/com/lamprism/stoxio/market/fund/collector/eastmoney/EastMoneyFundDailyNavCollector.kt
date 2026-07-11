@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -9,7 +10,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.LocalDate
@@ -28,7 +29,7 @@ import tools.jackson.databind.ObjectMapper
 class EastMoneyFundDailyNavCollector(
     private val fundClient: EastMoneyFundClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val fundParser = EastMoneyFundParser(objectMapper)
@@ -46,17 +47,22 @@ class EastMoneyFundDailyNavCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching { fundClient.getDailyNav(id.code, DAILY_NAV_ROWS) }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val nav = fundParser.parseDailyNav(body) ?: fail()
+        val nav = runCatching {
+            fundParser.parseDailyNav(body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
         val quote = Quote(
             instrumentId = id.canonical,
             last = Money.of(nav.nav, CNY),
             changePercent = nav.changePercent,
             timestamp = nav.navDate.atStartOfDay().toInstant(ZoneOffset.UTC),
         )
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
@@ -70,14 +76,18 @@ class EastMoneyFundDailyNavCollector(
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
-        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
     }
 
-    private fun fail(cause: Throwable): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

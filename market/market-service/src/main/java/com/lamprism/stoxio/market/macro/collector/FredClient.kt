@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.macro.collector
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -22,7 +22,7 @@ class FredClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     /**
      * Fetches recent observations for [seriesId] as raw JSON, or null when the request fails.

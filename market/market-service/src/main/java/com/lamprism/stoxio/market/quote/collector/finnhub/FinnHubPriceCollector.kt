@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.quote.collector.finnhub
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -10,7 +11,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.finnhub.FinnHubClient
@@ -37,7 +38,7 @@ import tools.jackson.databind.ObjectMapper
 class FinnHubPriceCollector(
     private val client: FinnHubClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
 ) : PriceDataCollector {
 
@@ -58,17 +59,24 @@ class FinnHubPriceCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val apiKey = apiKey() ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
-        val body = client.getQuote(id.code, apiKey)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getQuote(id.code, apiKey)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
         if (body == null) {
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+            fail(permit)
         }
-        val result = parser.parseQuote(id.code, body)
+        val result = runCatching {
+            parser.parseQuote(id.code, body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
         if (result == null) {
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+            fail(permit)
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        healthMonitor.recordSuccess(permit)
         return result
     }
 
@@ -90,6 +98,20 @@ class FinnHubPriceCollector(
     private fun apiKey(): String? {
         return configProvider[MarketSourceConfigKeys.FINNHUB_API_KEY, MarketSourceConfigKeys.DEFAULT_BLANK]
             .takeIf { it.isNotBlank() }
+    }
+
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

@@ -80,6 +80,7 @@ public class StoxioEnvironmentPostProcessor implements EnvironmentPostProcessor,
 
     private void setPropertiesNeedsInStartup(Map<String, Object> properties, ConfigProvider localProvider) {
         properties.put("server.port", localProvider.get("server.port"));
+        properties.put("spring.threads.virtual.enabled", true);
         properties.put(LOCAL_CONFIG_LOADER, localProvider);
         try {
             setupLoggingProperties(properties, localProvider);

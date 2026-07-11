@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -20,7 +20,7 @@ class EastMoneyFundCompositionClient(
 ) {
 
     // Shares the fund hosts, so it gets its own throttle independent of the push2 limiter.
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the disclosed-composition document for [code].

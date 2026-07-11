@@ -11,7 +11,7 @@ import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
@@ -32,7 +32,7 @@ class InstrumentProfileCollectSchedulerImpl(
     private val historyCollectorRegistry: InstrumentProfileHistoryCollectorRegistry,
     private val changeDetector: InstrumentProfileChangeDetector,
     private val clock: Clock,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : InstrumentProfileCollectScheduler, JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(InstrumentProfileCollectSchedulerImpl::class.java)
@@ -96,10 +96,11 @@ class InstrumentProfileCollectSchedulerImpl(
         var fallback: CollectedInstrumentProfile? = null
         for (collector in collectors) {
             val healthKey = InstrumentProfileCollector.healthKeyOf(collector)
-            val profile = runCatching {
+            val permit = healthMonitor.tryAcquire(healthKey) ?: continue
+            val collection = runCatching {
                 collector.collect(instrumentId, profileType, collectedDate)
             }.onFailure { cause ->
-                healthMonitor.recordFailure(healthKey)
+                healthMonitor.recordFailure(permit)
                 logger.info(
                     "Profile source {} skipped for {} {}: {}",
                     collector.sourceName,
@@ -107,12 +108,15 @@ class InstrumentProfileCollectSchedulerImpl(
                     instrumentId.canonical,
                     cause.message,
                 )
-            }.getOrNull()
+            }
+            val profile = collection.getOrNull()
             if (profile == null) {
-                healthMonitor.recordFailure(healthKey)
+                if (collection.isSuccess) {
+                    healthMonitor.recordFailure(permit)
+                }
                 continue
             }
-            healthMonitor.recordSuccess(healthKey)
+            healthMonitor.recordSuccess(permit)
             if (!InstrumentProfileCandidateQuality.isActionable(profile)) {
                 fallback = profile
                 continue
@@ -160,10 +164,11 @@ class InstrumentProfileCollectSchedulerImpl(
         val startDate = endDate.minusDays(HISTORY_LOOKBACK_DAYS)
         for (collector in collectors) {
             val healthKey = InstrumentProfileHistoryCollector.healthKeyOf(collector)
-            val profiles = runCatching {
+            val permit = healthMonitor.tryAcquire(healthKey) ?: continue
+            val collection = runCatching {
                 collector.collect(instrumentId, profileType, startDate, endDate)
             }.onFailure { cause ->
-                healthMonitor.recordFailure(healthKey)
+                healthMonitor.recordFailure(permit)
                 logger.info(
                     "Profile history source {} skipped for {} {}: {}",
                     collector.sourceName,
@@ -171,12 +176,15 @@ class InstrumentProfileCollectSchedulerImpl(
                     instrumentId.canonical,
                     cause.message,
                 )
-            }.getOrNull()
+            }
+            val profiles = collection.getOrNull()
             if (profiles.isNullOrEmpty()) {
-                healthMonitor.recordFailure(healthKey)
+                if (collection.isSuccess) {
+                    healthMonitor.recordFailure(permit)
+                }
                 continue
             }
-            healthMonitor.recordSuccess(healthKey)
+            healthMonitor.recordSuccess(permit)
             val saved = changeDetector.saveAllChanged(instrumentId, profiles)
             if (saved.isNotEmpty()) {
                 logger.info(

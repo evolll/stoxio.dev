@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.quote.collector.yahoo
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -10,7 +11,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.Clock
@@ -41,7 +42,7 @@ import tools.jackson.databind.ObjectMapper
 class YahooPriceCollector(
     private val client: YahooMarketClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
     private val clock: Clock,
 ) : PriceDataCollector {
@@ -73,15 +74,21 @@ class YahooPriceCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val symbol = yahooSymbol(id)
-        val body = client.getChart(symbol, INTERVAL_DAILY, RANGE_QUOTE)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getChart(symbol, INTERVAL_DAILY, RANGE_QUOTE)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
         if (body == null) {
-            return failQuote()
+            fail(permit)
         }
-        val result = parser.parseQuote(id.code, body)
-        if (result == null) {
-            return failQuote()
-        }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val result = runCatching {
+            parser.parseQuote(id.code, body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return result
     }
 
@@ -95,13 +102,21 @@ class YahooPriceCollector(
         val symbol = yahooSymbol(id)
         val interval = intervalFor(period)
         val range = rangeFor(startDate)
-        val body = client.getChart(symbol, interval, range)
-        if (body == null) {
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getChart(symbol, interval, range)
+        }.getOrElse { cause ->
+            fail(permit, cause)
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
-        val candles = parser.parseCandles(body, period)
+        if (body == null) {
+            fail(permit)
+        }
+        val candles = runCatching {
+            parser.parseCandles(body, period)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -112,8 +127,17 @@ class YahooPriceCollector(
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    private fun failQuote(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

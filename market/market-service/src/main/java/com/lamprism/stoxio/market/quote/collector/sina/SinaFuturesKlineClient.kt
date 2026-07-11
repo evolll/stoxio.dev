@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -14,7 +14,7 @@ class SinaFuturesKlineClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getDailyKline(contract: String): String =
         rateLimiter.throttled {

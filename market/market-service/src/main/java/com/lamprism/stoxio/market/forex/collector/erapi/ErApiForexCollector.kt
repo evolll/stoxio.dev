@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.forex.collector.erapi
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -11,7 +12,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
@@ -33,7 +34,7 @@ import tools.jackson.databind.ObjectMapper
 class ErApiForexCollector(
     private val client: ErApiForexClient,
     private val objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
 ) : PriceDataCollector {
 
@@ -53,18 +54,27 @@ class ErApiForexCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
-        val pair = pairParser.parse(id.code) ?: fail()
-        val body = client.getLatest(pair.base) ?: fail()
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: fail()
+        val pair = pairParser.parse(id.code) ?: unavailable()
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getLatest(pair.base)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val root = runCatching {
+            objectMapper.readTree(body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
         if (root.path("result").asString("") != SUCCESS) {
-            fail()
+            fail(permit)
         }
-        val rate = decimalOf(root.path("rates").path(pair.quote)) ?: fail()
+        val rate = decimalOf(root.path("rates").path(pair.quote)) ?: fail(permit)
         val timestamp = root.path("time_last_update_unix").asLong(0L)
             .takeIf { it > 0L }
             ?.let { Instant.ofEpochSecond(it) }
             ?: Instant.now()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        healthMonitor.recordSuccess(permit)
         return Quote(
             instrumentId = id.canonical,
             last = Money.of(rate, pair.quote),
@@ -98,8 +108,17 @@ class ErApiForexCollector(
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

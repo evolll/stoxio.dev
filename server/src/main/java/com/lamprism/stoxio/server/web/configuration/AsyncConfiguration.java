@@ -40,7 +40,7 @@ public class AsyncConfiguration implements AsyncConfigurer {
 
     @Override
     public Executor getAsyncExecutor() {
-        return mainScheduledExecutorService();
+        return applicationTaskExecutor();
     }
 
     /**
@@ -52,7 +52,7 @@ public class AsyncConfiguration implements AsyncConfigurer {
      * which only covers Spring-managed executors (Tomcat, the scheduler) and not this manual bean.
      */
     @Bean
-    public Executor mainScheduledExecutorService() {
+    public Executor applicationTaskExecutor() {
         return new VirtualThreadTaskExecutor("async-main-");
     }
 }

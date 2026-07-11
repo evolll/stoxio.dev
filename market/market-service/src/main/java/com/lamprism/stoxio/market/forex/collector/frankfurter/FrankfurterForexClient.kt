@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.forex.collector.frankfurter
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import java.time.LocalDate
@@ -17,7 +17,7 @@ class FrankfurterForexClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getLatest(base: String, quote: String): String? {
         val uri = URI("$BASE_URL/latest?from=${encode(base)}&to=${encode(quote)}")

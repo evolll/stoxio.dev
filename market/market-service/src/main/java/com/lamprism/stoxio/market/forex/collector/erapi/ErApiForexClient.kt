@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.forex.collector.erapi
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -16,7 +16,7 @@ class ErApiForexClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getLatest(base: String): String? {
         val uri = URI("$BASE_URL/${encode(base)}")

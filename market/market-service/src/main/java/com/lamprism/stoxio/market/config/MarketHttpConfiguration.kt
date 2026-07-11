@@ -1,9 +1,12 @@
 package com.lamprism.stoxio.market.config
 
+import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
 import java.io.InputStream
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
 import org.springframework.http.InvalidMediaTypeException
 import org.springframework.http.MediaType
@@ -24,9 +27,10 @@ class MarketHttpConfiguration {
     private val log = LoggerFactory.getLogger(MarketHttpConfiguration::class.java)
 
     @Bean
-    fun restClient(channelRegistry: MarketHttpChannelRegistry): RestClient {
+    @Primary
+    fun restClient(channelRegistry: ExternalHttpChannelRegistry): RestClient {
         return RestClient.builder()
-            .requestFactory(MarketHttpRequestFactory(channelRegistry))
+            .requestFactory(ExternalHttpRequestFactory(channelRegistry))
             .requestInterceptor { request, body, execution ->
                 sanitizeContentType(execution.execute(request, body))
             }

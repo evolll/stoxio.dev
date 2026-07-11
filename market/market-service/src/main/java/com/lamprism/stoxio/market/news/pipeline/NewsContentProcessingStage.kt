@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
-import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.common.content.ReadableContentExtractor
 import com.lamprism.stoxio.market.news.MarketNews
-import com.lamprism.stoxio.market.news.processor.NewsContentExtractor
 import com.lamprism.stoxio.market.news.processor.NewsPublishedTimeExtractor
 import java.net.URI
 import java.time.Instant
@@ -24,10 +24,10 @@ import org.springframework.web.client.RestClient
 class NewsContentProcessingStage(
     private val restClient: RestClient,
     private val articleRedirectResolvers: List<NewsArticleRedirectResolver>,
+    private val contentExtractor: ReadableContentExtractor,
 ) : NewsPipelineStage {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-    private val newsContentExtractor = NewsContentExtractor()
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val newsPublishedTimeExtractor = NewsPublishedTimeExtractor()
     private val newsArticleUrlPolicy = NewsArticleUrlPolicy()
 
@@ -54,7 +54,7 @@ class NewsContentProcessingStage(
             fetchAllowed(uri, 0)
         } ?: return null
         val article = resolveSourceArticle(firstArticle)
-        val content = newsContentExtractor.extract(article.html, article.uri.toString())
+        val content = contentExtractor.extract(article.html, article.uri.toString())
         val publishedAt = newsPublishedTimeExtractor.extract(article.html, article.uri.toString())
         return ProcessedArticle(
             uri = article.uri,
@@ -86,8 +86,8 @@ class NewsContentProcessingStage(
         return runCatching {
             restClient.get()
                 .uri(uri)
-                .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, MarketHttpChannelSpec.DIRECT_ID)
-                .attribute(MarketHttpRequestFactory.DISABLE_REDIRECTS_ATTRIBUTE, true)
+                .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, ExternalHttpChannelSpec.DIRECT_ID)
+                .attribute(ExternalHttpRequestFactory.DISABLE_REDIRECTS_ATTRIBUTE, true)
                 .exchange { _, response ->
                     val status = response.statusCode
                     if (status.is3xxRedirection) {
@@ -128,11 +128,11 @@ class NewsContentProcessingStage(
     )
 
     private fun fallbackContent(item: MarketNews): String {
-        val content = newsContentExtractor.fallbackText(item.content)
+        val content = contentExtractor.fallbackText(item.content)
         if (content.isNotEmpty()) {
             return content
         }
-        val summary = newsContentExtractor.fallbackText(item.summary)
+        val summary = contentExtractor.fallbackText(item.summary)
         if (summary.isNotEmpty()) {
             return summary
         }

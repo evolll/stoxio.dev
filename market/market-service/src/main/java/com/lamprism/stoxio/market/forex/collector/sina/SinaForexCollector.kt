@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.forex.collector.sina
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -8,7 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
@@ -27,7 +28,7 @@ import tools.jackson.databind.ObjectMapper
 class SinaForexCollector(
     private val client: SinaForexClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val parser = SinaForexParser(objectMapper)
@@ -49,16 +50,20 @@ class SinaForexCollector(
     override fun fetchQuote(id: InstrumentId): Quote {
         val symbol = formatSymbol(id)
         val currency = quoteCurrencyOf(id.code)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getQuote(symbol)
-        }.onSuccess {
-            healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            healthMonitor.recordFailure(SOURCE_NAME)
+            healthMonitor.recordFailure(permit)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        return parser.parseQuote(id.code, body, currency)
-            ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val quote = runCatching {
+            parser.parseQuote(id.code, body, currency)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
+        return quote
     }
 
     override fun fetchCandles(
@@ -71,15 +76,19 @@ class SinaForexCollector(
         val scale = periodToScale(period) ?: return emptyList()
         val symbol = formatSymbol(id)
         val currency = quoteCurrencyOf(id.code)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getMinuteKline(symbol, scale, MINUTE_KLINE_LIMIT)
-        }.onSuccess {
-            healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            healthMonitor.recordFailure(SOURCE_NAME)
+            healthMonitor.recordFailure(permit)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
-        val candles = parser.parseMinuteKline(body, currency, period)
+        val candles = runCatching {
+            parser.parseMinuteKline(body, currency, period)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -101,6 +110,20 @@ class SinaForexCollector(
         CandlePeriod.MIN_30 -> 30
         CandlePeriod.MIN_60 -> 60
         else -> null
+    }
+
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

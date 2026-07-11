@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.macro.collector.worldbank
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -17,7 +17,7 @@ class WorldBankClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     fun getIndicator(countryCode: String, indicatorCode: String, startYear: Int, endYear: Int): String? {
         val uri = URI(

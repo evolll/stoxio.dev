@@ -3,6 +3,7 @@ plugins {
 }
 dependencies {
     api(project(":market:market-api"))
+    api(project(":network"))
     api(project(":config:config-api"))
     api(project(":common-data"))
     implementation(project(":job:job-api"))

@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 @Order(10)
 class NewsCollectorStage(
     private val newsCollectorRegistry: NewsCollectorRegistry,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : NewsPipelineStage {
 
     override fun process(items: List<MarketNews>, context: NewsPipelineContext): List<MarketNews> {
@@ -61,10 +61,11 @@ class NewsCollectorStage(
         action: () -> List<MarketNews>,
     ): List<MarketNews> {
         val healthKey = NewsCollectorRegistry.healthKeyOf(collector)
+        val permit = healthMonitor.tryAcquire(healthKey) ?: return emptyList()
         return runCatching { action() }
-            .onSuccess { healthMonitor.recordSuccess(healthKey) }
+            .onSuccess { healthMonitor.recordSuccess(permit) }
             .onFailure { e ->
-                healthMonitor.recordFailure(healthKey)
+                healthMonitor.recordFailure(permit)
                 logger.warn("News source {} failed for {}: {}", collector.sourceName, target, e.message)
             }
             .getOrDefault(emptyList())

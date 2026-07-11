@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.forex.collector.frankfurter
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -11,7 +12,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
@@ -34,7 +35,7 @@ import tools.jackson.databind.ObjectMapper
 class FrankfurterForexCollector(
     private val client: FrankfurterForexClient,
     private val objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
     private val clock: Clock,
 ) : PriceDataCollector {
@@ -59,12 +60,17 @@ class FrankfurterForexCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
-        val pair = pairParser.parse(id.code) ?: fail()
-        val body = client.getLatest(pair.base, pair.quote) ?: fail()
-        val root = parseRoot(body)
+        val pair = pairParser.parse(id.code) ?: unavailable()
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getLatest(pair.base, pair.quote)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val root = parseRoot(body, permit)
         val date = parseDate(root.path("date").asString("")) ?: todayUtc()
-        val rate = decimalOf(root.path("rates").path(pair.quote)) ?: fail()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val rate = decimalOf(root.path("rates").path(pair.quote)) ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return Quote(
             instrumentId = id.canonical,
             last = Money.of(rate, pair.quote),
@@ -83,14 +89,19 @@ class FrankfurterForexCollector(
         if (period != CandlePeriod.DAILY) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val pair = pairParser.parse(id.code) ?: fail()
+        val pair = pairParser.parse(id.code) ?: unavailable()
         val end = endDate
         val start = startDate
-        val body = client.getHistory(pair.base, pair.quote, start, end) ?: fail()
-        val root = parseRoot(body)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getHistory(pair.base, pair.quote, start, end)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val root = parseRoot(body, permit)
         val rates = root.path("rates")
         if (!rates.isObject) {
-            fail()
+            fail(permit)
         }
         val candles = ArrayList<Candle>()
         for ((dateText, value) in rates.properties()) {
@@ -108,12 +119,12 @@ class FrankfurterForexCollector(
                 ),
             )
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        healthMonitor.recordSuccess(permit)
         return candles.sortedBy { it.date }
     }
 
-    private fun parseRoot(body: String): JsonNode {
-        return runCatching { objectMapper.readTree(body) }.getOrNull() ?: fail()
+    private fun parseRoot(body: String, permit: SourceRequestPermit): JsonNode {
+        return runCatching { objectMapper.readTree(body) }.getOrNull() ?: fail(permit)
     }
 
     private fun parseDate(value: String): LocalDate? {
@@ -139,8 +150,17 @@ class FrankfurterForexCollector(
         return LocalDate.now(clock.withZone(ZoneOffset.UTC))
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

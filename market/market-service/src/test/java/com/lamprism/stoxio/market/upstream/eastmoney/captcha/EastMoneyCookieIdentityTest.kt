@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
-import com.lamprism.stoxio.market.config.MarketHttpCookieStoreProviderImpl
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpCookieStoreProviderImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,8 +28,8 @@ class EastMoneyCookieIdentityTest {
 
     @Test
     fun `seeds qgqp_b_id and exposes it as the browser id`() {
-        val provider = MarketHttpCookieStoreProviderImpl()
-        val store = provider.cookieStore(MarketHttpChannelSpec.DIRECT_ID)
+        val provider = ExternalHttpCookieStoreProviderImpl()
+        val store = provider.cookieStore(ExternalHttpChannelSpec.DIRECT_ID)
         val identity = EastMoneyCookieIdentity(provider)
 
         identity.ensureInitialized()
@@ -38,7 +38,7 @@ class EastMoneyCookieIdentityTest {
         assertNotNull(qgqp, "qgqp_b_id must be seeded")
         assertEquals(
             qgqp.value,
-            identity.browserId(MarketHttpChannelSpec.DIRECT_ID),
+            identity.browserId(ExternalHttpChannelSpec.DIRECT_ID),
             "browserId must equal the stored qgqp_b_id"
         )
         assertEquals(32, qgqp.value.length, "qgqp_b_id must be a 32-char hex fingerprint")
@@ -46,18 +46,18 @@ class EastMoneyCookieIdentityTest {
 
     @Test
     fun `browser id is stable across calls`() {
-        val identity = EastMoneyCookieIdentity(MarketHttpCookieStoreProviderImpl())
+        val identity = EastMoneyCookieIdentity(ExternalHttpCookieStoreProviderImpl())
 
-        val first = identity.browserId(MarketHttpChannelSpec.DIRECT_ID)
-        val second = identity.browserId(MarketHttpChannelSpec.DIRECT_ID)
+        val first = identity.browserId(ExternalHttpChannelSpec.DIRECT_ID)
+        val second = identity.browserId(ExternalHttpChannelSpec.DIRECT_ID)
 
         assertEquals(first, second, "the visitor identity must not drift within a process")
     }
 
     @Test
     fun `seeded cookies are sent to the push2 subdomain`() {
-        val provider = MarketHttpCookieStoreProviderImpl()
-        val store = provider.cookieStore(MarketHttpChannelSpec.DIRECT_ID)
+        val provider = ExternalHttpCookieStoreProviderImpl()
+        val store = provider.cookieStore(ExternalHttpChannelSpec.DIRECT_ID)
         EastMoneyCookieIdentity(provider).ensureInitialized()
 
         for (cookie in store.cookies) {
@@ -70,12 +70,12 @@ class EastMoneyCookieIdentityTest {
 
     @Test
     fun `mark check user ok is sent to the push2 subdomain`() {
-        val provider = MarketHttpCookieStoreProviderImpl()
-        val store = provider.cookieStore(MarketHttpChannelSpec.DIRECT_ID)
+        val provider = ExternalHttpCookieStoreProviderImpl()
+        val store = provider.cookieStore(ExternalHttpChannelSpec.DIRECT_ID)
         val identity = EastMoneyCookieIdentity(provider)
         identity.ensureInitialized()
 
-        identity.markCheckUserOk(MarketHttpChannelSpec.DIRECT_ID)
+        identity.markCheckUserOk(ExternalHttpChannelSpec.DIRECT_ID)
 
         val flag = store.cookies.firstOrNull { it.name == "wsc_checkuser_ok" }
         assertNotNull(flag, "wsc_checkuser_ok must be written on a confirmed pass")

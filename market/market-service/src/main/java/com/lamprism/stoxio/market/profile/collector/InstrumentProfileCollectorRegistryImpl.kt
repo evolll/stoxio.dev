@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.profile.collector
 
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import org.springframework.stereotype.Component
 
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class InstrumentProfileCollectorRegistryImpl(
     private val collectors: List<InstrumentProfileCollector>,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : InstrumentProfileCollectorRegistry {
     override fun collectors(
         instrumentId: InstrumentId,

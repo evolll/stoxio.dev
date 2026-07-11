@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.agent.service
 
-import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
@@ -16,14 +16,14 @@ import org.springframework.stereotype.Component
 @Component
 class ConversationTitleHook(
     private val titleGenerator: ConversationTitleGenerator,
-    @param:Qualifier("agentBackgroundExecutor") private val executor: ExecutorService,
+    @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : PostTurnHook {
 
     override fun onTurnComplete(context: PostTurnContext) {
         if (!context.isNewConversation) {
             return
         }
-        executor.submit {
+        executor.execute {
             runCatching {
                 titleGenerator.generateAndStore(context.conversationId, context.question, context.answerText)
             }.onFailure {

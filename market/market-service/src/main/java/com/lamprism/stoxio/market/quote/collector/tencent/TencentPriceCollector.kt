@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -8,7 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
@@ -31,7 +32,7 @@ class TencentPriceCollector(
     private val quoteClient: TencentQuoteClient,
     private val klineClient: TencentKlineClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val quoteParser = TencentQuoteParser()
@@ -51,13 +52,19 @@ class TencentPriceCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val tencentSymbol = TencentSymbolFormat.format(id.code, id.type, id.region)
+        val currency = InstrumentCurrency.of(id.type, id.region)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             quoteClient.getQuote(tencentSymbol)
         }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val quote = quoteParser.parseQuote(id.code, body, InstrumentCurrency.of(id.type, id.region)) ?: fail()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val quote = runCatching {
+            quoteParser.parseQuote(id.code, body, currency)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
@@ -72,13 +79,19 @@ class TencentPriceCollector(
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
         val tencentSymbol = TencentSymbolFormat.format(id.code, id.type, id.region)
+        val currency = InstrumentCurrency.of(id.type, id.region)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             klineClient.getDailyKline(tencentSymbol, DAILY_LIMIT)
         }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val candles = klineParser.parseDailyKline(body, tencentSymbol, InstrumentCurrency.of(id.type, id.region))
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val candles = runCatching {
+            klineParser.parseDailyKline(body, tencentSymbol, currency)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -94,14 +107,18 @@ class TencentPriceCollector(
         }
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
-        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
     }
 
-    private fun fail(cause: Throwable): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

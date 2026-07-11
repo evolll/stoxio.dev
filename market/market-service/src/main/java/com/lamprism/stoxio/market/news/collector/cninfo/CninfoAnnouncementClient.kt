@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.cninfo
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.LocalDate
 import org.springframework.http.MediaType
@@ -19,7 +19,7 @@ class CninfoAnnouncementClient(
     private val restClient: RestClient,
 ) {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun searchStockAnnouncements(stockParameter: String, startDate: LocalDate, endDate: LocalDate, limit: Int): String? {
         val form = LinkedMultiValueMap<String, String>().apply {

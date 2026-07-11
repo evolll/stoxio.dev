@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper
 class SwsBoardMembershipIndex(
     private val client: SwsBoardClient,
     objectMapper: ObjectMapper,
-    @param:Qualifier("mainScheduledExecutorService") private val executor: Executor,
+    @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) {
 
     private val parser = SwsBoardParser(objectMapper)

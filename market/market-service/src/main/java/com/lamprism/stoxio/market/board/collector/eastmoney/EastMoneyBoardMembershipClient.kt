@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -21,7 +21,7 @@ class EastMoneyBoardMembershipClient(
 ) {
 
     // F10 shares the EastMoney host family; give it its own throttle independent of push2.
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the boards the stock with exchange-prefixed [exchangeCode] (for example "SH600519")

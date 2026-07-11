@@ -486,7 +486,7 @@ Note: CSI index XLS files are static files (daily update), not real-time. Sina M
 | Supported kline periods | 1m/5m/15m/30m/60m/1d/1wk/1mo (all) |
 | Symbol mapping | STOCK_US->uppercase code, CRYPTO->append `-USD` (e.g. BTC->BTC-USD), INDEX->prepend `^` (but INDEX type rejected by supports) |
 | Not covered | STOCK_CN/HK in this collector (handled by lower-priority `YahooFallbackMarketCollector`), INDEX (has mapping but rejected), FUND, BOND, FUTURES, CURRENCY |
-| Proxy behavior | No built-in proxy, uses generic `market.http.proxies` config |
+| Proxy behavior | No built-in proxy, uses shared `http.egress.proxies` config |
 | HK IP direct | HK not blocked by GFW, Yahoo can connect directly in HK (no proxy needed). But Yahoo's unofficial interface is inherently unstable (429 rate limit, cookie/crumb mechanism changes), even direct connect offers no SLA. |
 | **A/HK stock feasibility** | Yahoo actually covers A-share and HK stocks, but not enabled in current collector. Yahoo symbol format: Shanghai+`.SS`, Shenzhen+`.SZ`, HK+`.HK`. See mapping table below. |
 
@@ -594,8 +594,8 @@ private fun formatCnYahoo(code: String): String {
 
 - `SourceHealthMonitor`: 3 consecutive failures marks source unavailable, 5 min cool-down auto-recovery
 - `CollectorRegistry`: Selects collector by `@Order`, auto-fallback on failure
-- `MarketHttpRequestFactory`: Multi-channel scoring, EWMA latency + concurrency + circuit breaker
-- `MarketHttpChannelSpec` supports proxy fallback (degrades to direct connect on 407/IO exception)
+- `ExternalHttpRequestFactory`: Multi-channel scoring, EWMA latency + concurrency + circuit breaker
+- `ExternalHttpChannelSpec` supports proxy fallback (degrades to direct connect on 407/IO exception)
 
 ## AkShare Data Source Benchmark Analysis
 

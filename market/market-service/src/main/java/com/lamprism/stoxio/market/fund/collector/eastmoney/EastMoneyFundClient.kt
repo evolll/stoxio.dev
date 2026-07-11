@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
@@ -30,7 +30,7 @@ class EastMoneyFundClient(
 
     // Funds use their own hosts (fundgz / fund.eastmoney.com), so they get a dedicated throttle that
     // paces this upstream independently of the push2 limiter rather than running unthrottled.
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the JSONP estimate line for [code], for example "jsonpgz({...});".

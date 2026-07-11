@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
-import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
-import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
 import com.lamprism.stoxio.market.news.pipeline.NewsArticleRedirectResolver
 import java.net.URI
 import org.jsoup.Jsoup
@@ -62,7 +62,7 @@ class GoogleNewsArticleRedirectResolverImpl(
         val body = runCatching {
             restClient.post()
                 .uri(DECODE_URL)
-                .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, MarketHttpChannelSpec.DIRECT_ID)
+                .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, ExternalHttpChannelSpec.DIRECT_ID)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()

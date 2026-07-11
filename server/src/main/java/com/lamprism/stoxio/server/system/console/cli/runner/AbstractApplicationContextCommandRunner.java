@@ -121,7 +121,6 @@ public abstract class AbstractApplicationContextCommandRunner implements Command
         properties.put("spring.jpa.properties.hibernate.timezone.default_storage", "NORMALIZE_UTC");
         properties.put("spring.jpa.hibernate.ddl-auto", "none");
         properties.put("spring.jpa.open-in-view", false);
-        properties.put("spring.threads.virtual.enabled", true);
 
         // Disable all actuator endpoints
         properties.put("management.endpoints.web.exposure.exclude", "*");

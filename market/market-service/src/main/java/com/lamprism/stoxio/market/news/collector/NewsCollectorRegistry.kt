@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.news.collector
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 @Component
 class NewsCollectorRegistry(
     private val collectors: List<NewsCollector>,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) {
 
     /**

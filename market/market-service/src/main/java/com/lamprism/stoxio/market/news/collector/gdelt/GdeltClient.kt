@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.gdelt
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -25,7 +25,7 @@ class GdeltClient(
 
     // GDELT explicitly asks for no more than one request every 5 seconds per IP; the throttle plus
     // jitter keeps every query well under that ceiling.
-    private val rateLimiter = RateLimiter.ofInterval(SEARCH_INTERVAL_MS, SEARCH_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(SEARCH_INTERVAL_MS, SEARCH_JITTER_MS)
 
     /**
      * Searches GDELT for [query] over the recent window, filtered to English + Chinese, returning

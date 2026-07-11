@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.forex.collector.ecb
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -11,7 +12,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPair
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
@@ -33,7 +34,7 @@ import org.springframework.stereotype.Service
 @Order(50)
 class EcbForexCollector(
     private val client: EcbForexClient,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
     private val clock: Clock,
 ) : PriceDataCollector {
@@ -58,10 +59,20 @@ class EcbForexCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
-        val pair = pairParser.parse(id.code) ?: fail()
-        val body = client.getCsv(FLOW_EXR, keyOf(pair) ?: fail(), QUOTE_OBSERVATIONS) ?: fail()
-        val rate = parseRows(body, pair).lastOrNull() ?: fail()
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val pair = pairParser.parse(id.code) ?: unavailable()
+        val key = keyOf(pair) ?: unavailable()
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getCsv(FLOW_EXR, key, QUOTE_OBSERVATIONS)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val rate = runCatching {
+            parseRows(body, pair).lastOrNull()
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        healthMonitor.recordSuccess(permit)
         return Quote(
             instrumentId = id.canonical,
             last = Money.of(rate.value, pair.quote),
@@ -80,15 +91,26 @@ class EcbForexCollector(
         if (period != CandlePeriod.DAILY) {
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         }
-        val pair = pairParser.parse(id.code) ?: fail()
-        val body = client.getCsv(FLOW_EXR, keyOf(pair) ?: fail(), historyObservations(startDate)) ?: fail()
-        val candles = parseRows(body, pair)
-            .filter { row -> !row.date.isBefore(startDate) && !row.date.isAfter(endDate) }
-            .map { row ->
-                val money = Money.of(row.value, pair.quote)
-                Candle(row.date, money, money, money, money, 0L)
-            }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val pair = pairParser.parse(id.code) ?: unavailable()
+        val key = keyOf(pair) ?: unavailable()
+        val observations = historyObservations(startDate)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            client.getCsv(FLOW_EXR, key, observations)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val candles = runCatching {
+            parseRows(body, pair)
+                .filter { row -> !row.date.isBefore(startDate) && !row.date.isAfter(endDate) }
+                .map { row ->
+                    val money = Money.of(row.value, pair.quote)
+                    Candle(row.date, money, money, money, money, 0L)
+                }
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles
     }
 
@@ -167,8 +189,17 @@ class EcbForexCollector(
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.stooq
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -11,7 +12,7 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.LocalDate
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service
 @Order(60)
 class StooqPriceCollector(
     private val client: StooqClient,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
     private val configProvider: ConfigProvider,
 ) : PriceDataCollector {
 
@@ -65,13 +66,21 @@ class StooqPriceCollector(
         }
         val symbol = StooqSymbolFormat.format(id.code, id.type, id.region)
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
-        val csv = client.getDailyCsv(symbol)
-        if (csv == null) {
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val csv = runCatching {
+            client.getDailyCsv(symbol)
+        }.getOrElse { cause ->
+            fail(permit, cause)
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
-        val candles = parseCsv(csv, CURRENCY)
+        if (csv == null) {
+            fail(permit)
+        }
+        val candles = runCatching {
+            parseCsv(csv, CURRENCY)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
@@ -111,6 +120,20 @@ class StooqPriceCollector(
 
     private fun isEnabled(): Boolean {
         return configProvider[MarketSourceConfigKeys.OVERSEAS_ENABLED, MarketSourceConfigKeys.DEFAULT_OVERSEAS_ENABLED]
+    }
+
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.forex.collector
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -8,7 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
@@ -38,7 +39,7 @@ import tools.jackson.databind.ObjectMapper
 class EastMoneyForexCollector(
     private val client: EastMoneyClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val parser = EastMoneyResponseParser(objectMapper)
@@ -58,15 +59,20 @@ class EastMoneyForexCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val secid = resolveSecid(id)
+        val currency = quoteCurrencyOf(id.code)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS).body
-        }.onSuccess {
-            healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(permit, cause)
         }
-        return parser.parseQuote(id.code, body, quoteCurrencyOf(id.code))
+        val quote = runCatching {
+            parser.parseQuote(id.code, body, currency)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
+        return quote
     }
 
     /**
@@ -79,22 +85,25 @@ class EastMoneyForexCollector(
             return emptyMap()
         }
         val secidToId = ids.associateBy { resolveSecid(it) }
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS).body
-        }.onSuccess {
-            healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(permit, cause)
         }
-        val bySecid = parser.parseBatchQuotes(body) { secid ->
-            quoteCurrencyOf(secidToId[secid]?.code ?: "")
+        val bySecid = runCatching {
+            parser.parseBatchQuotes(body) { secid ->
+                quoteCurrencyOf(secidToId[secid]?.code ?: "")
+            }
+        }.getOrElse { cause ->
+            fail(permit, cause)
         }
         val result = LinkedHashMap<String, Quote>()
         for ((secid, collected) in bySecid) {
             val id = secidToId[secid] ?: continue
             result[id.canonical] = collected
         }
+        healthMonitor.recordSuccess(permit)
         return result
     }
 
@@ -108,6 +117,8 @@ class EastMoneyForexCollector(
         val secid = resolveSecid(id)
         val beg = startDate.format(EastMoneyConstants.DATE_FORMAT)
         val end = endDate.format(EastMoneyConstants.DATE_FORMAT)
+        val currency = quoteCurrencyOf(id.code)
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getCandles(
                 secid,
@@ -118,13 +129,16 @@ class EastMoneyForexCollector(
                 beg,
                 end,
             ).body
-        }.onSuccess {
-            healthMonitor.recordSuccess(SOURCE_NAME)
         }.getOrElse { cause ->
-            healthMonitor.recordFailure(SOURCE_NAME)
-            throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+            fail(permit, cause)
         }
-        return parser.parseCandles(body, quoteCurrencyOf(id.code), period)
+        val candles = runCatching {
+            parser.parseCandles(body, currency, period)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
+        return candles
     }
 
     private fun resolveSecid(id: InstrumentId): String {
@@ -148,6 +162,15 @@ class EastMoneyForexCollector(
             return upper.takeLast(QUOTE_LEG_LENGTH)
         }
         return upper
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

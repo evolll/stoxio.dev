@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.news.collector.rss
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -26,7 +26,7 @@ class RssNewsClient(
 
     // One throttle shared across all RSS hosts: the scheduled run fetches a handful of feeds back to
     // back, and pacing them avoids tripping any single outlet's rate guard.
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the feed at [feedUrl] as a parsed XML [Document], or null when the request fails or the

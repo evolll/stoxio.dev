@@ -14,7 +14,7 @@ import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.model.AiModelTier
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
@@ -40,7 +40,7 @@ open class ConversationCompactorImpl(
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val aiModelProvider: AiModelProvider,
     private val contextUsageProvider: ConversationContextUsageProvider,
-    @param:Qualifier("agentBackgroundExecutor") private val executor: ExecutorService,
+    @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : ConversationCompactor {
 
     // Guards against two concurrent compactions of the same conversation producing two ACTIVE rows.
@@ -49,7 +49,7 @@ open class ConversationCompactorImpl(
     private val summaryModels = AiModelTier.entries.associateWith { DynamicChatModel(aiModelProvider, it) }
 
     override fun maybeCompactAsync(conversationId: String, tier: AiModelTier) {
-        executor.submit {
+        executor.execute {
             runCatching { compact(conversationId, tier, hardLimit = false) }
                 .onFailure { logger.warn("Compaction failed for {}: {}", conversationId, it.message) }
         }

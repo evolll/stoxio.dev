@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -36,7 +36,7 @@ class CaptchaHttpClient(
     fun checkUser(channelId: String): String =
         restClient.get()
             .uri(URI.create("${CaptchaConstants.CHECK_USER_URL}?callback=wsc_checkuser"))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .retrieve()
             .body<String>() ?: ""
 
@@ -51,7 +51,7 @@ class CaptchaHttpClient(
         }
         return restClient.post()
             .uri(URI.create(CaptchaConstants.CONTEXT_ID_URL))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
             .body(form)
@@ -70,7 +70,7 @@ class CaptchaHttpClient(
     fun get(channelId: String, contextId: String, request: String, nonce: Long): String =
         restClient.get()
             .uri(challengeUri(CaptchaConstants.CAPTCHA_GET_URL, contextId, request, nonce))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()
             .body<String>() ?: ""
@@ -86,7 +86,7 @@ class CaptchaHttpClient(
     fun validate(channelId: String, contextId: String, request: String, nonce: Long): String =
         restClient.get()
             .uri(challengeUri(CaptchaConstants.CAPTCHA_VALIDATE_URL, contextId, request, nonce))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()
             .body<String>() ?: ""
@@ -107,7 +107,7 @@ class CaptchaHttpClient(
         }
         return restClient.post()
             .uri(URI.create(CaptchaConstants.VALID_URL))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
             .body(form)
@@ -124,7 +124,7 @@ class CaptchaHttpClient(
     fun downloadImage(channelId: String, url: String): ByteArray? =
         restClient.get()
             .uri(URI.create(url))
-            .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
+            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
             .accept(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG)
             .header("Referer", CaptchaConstants.REFERER)
             .retrieve()

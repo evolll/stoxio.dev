@@ -23,6 +23,7 @@ import com.lamprism.stoxio.server.system.console.CommandTree;
 import com.lamprism.stoxio.server.system.console.HelpRenderer;
 import com.lamprism.stoxio.server.system.console.SimpleCommandSpecification;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.jline.utils.AttributedString;
 import picocli.CommandLine;
 import picocli.CommandLine.Model.CommandSpec;
@@ -177,11 +178,11 @@ public class StoxioCommandLineManager implements CommandManager {
 
     private boolean isCommandOf(CommandLine.ParseResult parseResult, String commandName, boolean startWith) {
         if (startWith) {
-            if (StringUtils.startsWithIgnoreCase(parseResult.commandSpec().qualifiedName().trim(), commandName)) {
+            if (Strings.CI.startsWith(parseResult.commandSpec().qualifiedName().trim(), commandName)) {
                 return true;
             }
         } else {
-            if (StringUtils.equalsIgnoreCase(parseResult.commandSpec().qualifiedName().trim(), commandName)) {
+            if (Strings.CI.equals(parseResult.commandSpec().qualifiedName().trim(), commandName)) {
                 return true;
             }
         }

@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.profile.collector.fund.howbuy
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
@@ -15,7 +15,7 @@ class HowbuyFundProfileClientImpl(
     private val restClient: RestClient,
 ) : HowbuyFundProfileClient {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     override fun getRateShow(code: String): String =
         rateLimiter.throttled {

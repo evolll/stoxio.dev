@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -8,7 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.LocalDate
@@ -36,7 +37,7 @@ import tools.jackson.databind.ObjectMapper
 class EastMoneyFundCollector(
     private val client: EastMoneyFundClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val parser = EastMoneyFundParser(objectMapper)
@@ -55,16 +56,21 @@ class EastMoneyFundCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             client.getEstimate(id.code)
         }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val quote = parser.parseQuote(id.code, body)
+        val quote = runCatching {
+            parser.parseQuote(id.code, body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
         if (quote.last.amount.signum() == 0) {
-            fail()
+            fail(permit)
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
@@ -75,28 +81,37 @@ class EastMoneyFundCollector(
         endDate: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis,
     ): List<Candle> {
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         // The NAV history endpoint returns the full daily NAV series regardless of period; only daily
         // NAV points exist for a fund, so non-daily periods reuse the same series rather than failing.
         val body = runCatching {
             client.getNavHistory(id.code)
         }.getOrElse { cause ->
-            fail(cause)
+            fail(permit, cause)
         }
-        val candles = parser.parseNavHistory(body)
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        val candles = runCatching {
+            parser.parseNavHistory(body)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        }
+        healthMonitor.recordSuccess(permit)
         return candles.filter { candle ->
             !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
         }
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
-        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
     }
 
-    private fun fail(cause: Throwable): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
     companion object {

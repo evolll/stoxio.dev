@@ -9,7 +9,7 @@ import com.lamprism.stoxio.job.JobScheduleDefinition
 import com.lamprism.stoxio.job.JobScheduleMetadata
 import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
@@ -32,7 +32,7 @@ import org.springframework.stereotype.Service
 class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
@@ -85,10 +85,11 @@ class MacroCollectScheduler(
     private fun collectPair(region: MacroRegion, indicator: MacroIndicator) {
         val collector = macroCollectorRegistry.collectorFor(region, indicator) ?: return
         val healthKey = MacroCollectorRegistry.healthKeyOf(collector)
+        val permit = healthMonitor.tryAcquire(healthKey) ?: return
         val points = runCatching { collector.fetch(region, indicator) }
-            .onSuccess { healthMonitor.recordSuccess(healthKey) }
+            .onSuccess { healthMonitor.recordSuccess(permit) }
             .getOrElse { cause ->
-                healthMonitor.recordFailure(healthKey)
+                healthMonitor.recordFailure(permit)
                 throw cause
             }
         points.forEach { store(it) }

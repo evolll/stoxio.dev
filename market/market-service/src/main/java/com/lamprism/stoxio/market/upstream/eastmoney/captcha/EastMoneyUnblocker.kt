@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
  * context allows a single submission and EastMoney returns "too many tries" when hammered, the
  * trigger is guarded so at most one attempt runs at a time and attempts are spaced by a cooldown.
  *
- * Source fallback itself is handled elsewhere (via [SourceHealthMonitor]); this only tries to bring
+ * Source fallback itself is handled elsewhere (via [MarketSourceHealth]); this only tries to bring
  * EastMoney back, it is not on the quote/candle hot path. The work is submitted to an injected
  * [Executor] rather than via `@Async` so the same-bean trigger cannot accidentally run inline (a
  * self-invoked `@Async` method bypasses the Spring proxy and would block the caller).
@@ -29,8 +29,8 @@ import org.springframework.stereotype.Component
 @Component
 class EastMoneyUnblocker(
     private val solver: EastMoneyCaptchaSolver,
-    private val healthMonitor: SourceHealthMonitor,
-    @param:Qualifier("mainScheduledExecutorService") private val executor: Executor,
+    private val healthMonitor: MarketSourceHealth,
+    @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) {
 
     private val states = ConcurrentHashMap<String, ChannelAttemptState>()

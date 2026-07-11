@@ -16,6 +16,7 @@ includeBuild("build-logic")
 
 include(":common")
 include(":common-data")
+include(":network")
 
 include(":config")
 include(":config:config-api")
@@ -53,6 +54,7 @@ include(":push:notification-service")
 include(":server")
 
 project(":config:config-api").projectDir = file("config/config-api")
+project(":network").projectDir = file("network")
 project(":config:config-service").projectDir = file("config/config-service")
 project(":user:user-api").projectDir = file("user/user-api")
 project(":user:user-service").projectDir = file("user/user-service")

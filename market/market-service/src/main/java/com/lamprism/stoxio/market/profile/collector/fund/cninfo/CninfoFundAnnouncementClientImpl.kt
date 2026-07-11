@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.profile.collector.fund.cninfo
 
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.LocalDate
 import org.springframework.http.MediaType
@@ -22,7 +22,7 @@ class CninfoFundAnnouncementClientImpl(
     private val objectMapper: ObjectMapper,
 ) : CninfoFundAnnouncementClient {
 
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     override fun searchFundAnnouncements(
         keyword: String,

@@ -1,16 +1,43 @@
 ---
 name: market-http-client
-description: Shared market RestClient bean, browser fingerprint, and the central malformed Content-Type guard
+description: Shared network egress, market RestClient, and the central malformed Content-Type guard
 metadata:
   type: project
 ---
 
-## Shared RestClient (`MarketHttpConfiguration`)
+## Shared Network Egress
 
-All market collectors share ONE `RestClient` bean (`market/.../market/config/MarketHttpConfiguration.kt`),
-backed by Apache HttpClient 5 (pooled: maxPerRoute 10, maxTotal 50; 10s connect / 30s response timeout;
-redirects on). It carries a full Chrome browser fingerprint via `defaultHeader` (User-Agent, sec-ch-ua,
+`:network` owns `network.http`, `network.health`, `network.throttle`, and `network.profile`. Its HTTP layer owns
+`ExternalHttpChannelRegistry`, `ExternalHttpRequestFactory`, connection pools, channel health, cookie stores, proxy
+credentials, DNS pinning, and TLS profiles. Market and agent web clients use the same egress infrastructure while
+keeping their own response handling policy.
+
+Runtime configuration is shared:
+
+- `http.egress.proxies`
+- `http.egress.proxy-fallback-to-direct` (default false)
+- `http.egress.insecure-tls-hosts`
+
+Configured proxy egress must reject private, loopback, link-local, multicast, unique-local, and cloud metadata
+destinations when used by Web Fetch. The client pins validated addresses for direct connections, but an HTTP CONNECT
+or SOCKS proxy resolves its own target.
+
+Each materialized channel uses one TLS profile for all of its connection pools. The profile preserves the first three
+JDK-default cipher suites and shuffles the remaining suites, following SearXNG's `network/client.py` approach. This
+changes cipher-suite ordering only; it does not claim to impersonate a browser JA3 or alter TLS extensions. Agent web
+requests use a coherent Chrome header profile selected by destination host and a six-hour rotation window. Do not
+rotate headers independently per request: cookies, keep-alive connections, and request headers must remain coherent.
+
+## Shared Market RestClient (`MarketHttpConfiguration`)
+
+All market collectors share ONE primary `RestClient` bean (`market/.../market/config/MarketHttpConfiguration.kt`),
+backed by the shared Apache HttpClient 5 channel pool (maxPerRoute 10, maxTotal 50; 10s connect / 30s response
+timeout; redirects on). It carries a full Chrome browser fingerprint via `defaultHeader` (User-Agent, sec-ch-ua,
 Sec-Fetch-*, Accept-Language zh-CN) because EastMoney and friends reject non-browser clients.
+
+All background work, including agent search/fetch, uses the application-level `applicationTaskExecutor`. It is a
+`VirtualThreadTaskExecutor`; `spring.threads.virtual.enabled=true` is set during server bootstrap for Spring-managed
+executors as well.
 
 Message converters: `StringHttpMessageConverter(UTF-8)` + `ByteArrayHttpMessageConverter` with
 `supportedMediaTypes = [MediaType.ALL]`. Most collectors read `.body(String::class.java)` (~30 call sites);

@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.upstream.eastmoney
 
-import com.lamprism.stoxio.market.config.MarketHttpChannel
-import com.lamprism.stoxio.market.config.MarketHttpChannelRegistry
-import com.lamprism.stoxio.market.config.MarketHttpChannelSpec
-import com.lamprism.stoxio.market.config.MarketHttpRequestFactory
-import com.lamprism.stoxio.market.config.RateLimiter
+import com.lamprism.stoxio.network.http.ExternalHttpChannel
+import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -16,12 +16,12 @@ import org.springframework.web.client.RestClient
 @Service
 class EastMoneyClient(
     private val restClient: RestClient,
-    private val channelRegistry: MarketHttpChannelRegistry,
+    private val channelRegistry: ExternalHttpChannelRegistry,
 ) {
 
     // Per-host throttle for push2/push2his. EastMoney blocks an IP on request-rate triggers, so the
     // cadence is paced with jitter rather than at a fixed interval (which is easy to fingerprint).
-    private val rateLimiter = RateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getQuote(secid: String, fields: String): EastMoneyHttpResponse =
         rateLimiter.throttled {
@@ -37,11 +37,11 @@ class EastMoneyClient(
                             .queryParam("invt", "2")
                             .build()
                     }
-                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
                             response.bodyTo(String::class.java) ?: "",
-                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
             }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
@@ -70,11 +70,11 @@ class EastMoneyClient(
                             .queryParam("invt", "2")
                             .build()
                     }
-                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
                             response.bodyTo(String::class.java) ?: "",
-                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
             }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
@@ -105,24 +105,24 @@ class EastMoneyClient(
                             .queryParam("ut", UT_TOKEN)
                             .build()
                     }
-                    .attribute(MarketHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
                             response.bodyTo(String::class.java) ?: "",
-                            responseChannelId(request.attributes[MarketHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
             }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
         }
 
     private fun responseChannelId(value: Any?): String {
-        if (value is MarketHttpChannel) {
+        if (value is ExternalHttpChannel) {
             return value.id
         }
         if (value is String) {
             return value
         }
-        return MarketHttpChannelSpec.DIRECT_ID
+        return ExternalHttpChannelSpec.DIRECT_ID
     }
 
     companion object {

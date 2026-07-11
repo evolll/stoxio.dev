@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -8,7 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.config.SourceHealthMonitor
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
@@ -27,7 +28,7 @@ import tools.jackson.databind.ObjectMapper
 class FundExchangeQuoteCollector(
     private val exchangeQuoteClient: FundExchangeQuoteClient,
     objectMapper: ObjectMapper,
-    private val healthMonitor: SourceHealthMonitor,
+    private val healthMonitor: MarketSourceHealth,
 ) : PriceDataCollector {
 
     private val quoteParser = EastMoneyResponseParser(objectMapper)
@@ -45,12 +46,21 @@ class FundExchangeQuoteCollector(
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
-        val body = exchangeQuoteClient.getQuote(id.code) ?: fail()
-        val quote = quoteParser.parseQuote(id.canonical, body, CNY)
-        if (quote.last.amount.signum() == 0) {
-            fail()
+        val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val body = runCatching {
+            exchangeQuoteClient.getQuote(id.code)
+        }.getOrElse { cause ->
+            fail(permit, cause)
+        } ?: fail(permit)
+        val quote = runCatching {
+            quoteParser.parseQuote(id.canonical, body, CNY)
+        }.getOrElse { cause ->
+            fail(permit, cause)
         }
-        healthMonitor.recordSuccess(SOURCE_NAME)
+        if (quote.last.amount.signum() == 0) {
+            fail(permit)
+        }
+        healthMonitor.recordSuccess(permit)
         return quote
     }
 
@@ -64,8 +74,17 @@ class FundExchangeQuoteCollector(
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
-    private fun fail(): Nothing {
-        healthMonitor.recordFailure(SOURCE_NAME)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit)
+        return unavailable()
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        healthMonitor.recordFailure(permit)
+        throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 

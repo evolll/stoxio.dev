@@ -2,6 +2,7 @@ HELP.md
 logs/
 /data/
 **/.kotlin/
+.tmp
 
 # excludes the .idea folder in the project root
 .idea/

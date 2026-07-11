@@ -1,450 +1,422 @@
 # Web Search Tool Design
 
 **Date**: 2026-07-03
-**Status**: Design complete, not yet implemented
+**Revised**: 2026-07-11
+**Status**: Implementation complete; production qualification and deferred test coverage are tracked below
+**Reference**: SearXNG `6a4d5148d679eaa5508ce44499c40341a8c16b10`
 
 ---
 
-## 1. Motivation
+## 1. Purpose and Scope
 
-Existing structured sources (`market_*`, `news_*`, `macro_*`) cover exchange-traded data and licensed news feeds but
-cannot reach:
+`web_search` is an agent-only, general web discovery capability. It complements, but never replaces,
+the structured `market_*`, `news_*`, and `macro_*` tools.
 
-- Breaking news before structured sources ingest them
-- Long-tail financial information (small-cap companies, regional news)
-- General web content (tech trends, policy docs, company announcements)
-- Social media discussion, blog analysis, forum sentiment
+The first release migrates the relevant SearXNG search model:
 
-A web search tool gives the Agent a general-purpose information retrieval fallback.
+- Independent engine request and response adapters
+- Concurrent execution with one overall deadline
+- Engine suspension after classified failures
+- Result normalization, de-duplication, merging, and scoring
 
----
-
-## 2. Design Decisions
-
-| Decision                     | Choice                                                                | Rationale                                                                                                          |
-|------------------------------|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| Search coverage              | Financial + general                                                   | Agent can search anything it lacks data for                                                                        |
-| SKILL framework              | **Deferred**                                                          | Only one optional capability now. Revisit when 3-5 accumulate                                                      |
-| Implementation               | Java self-written aggregation                                         | No external container. jsoup (existing dep) for HTML                                                               |
-| Sources (priority)           | Mojeek → Yep → Qwant → Dogpile → Swisscows → DDG Lite → Bing → Google | JSON API first, HTML scrape as last fallback                                                                       |
-| Aggregation model            | Parallel primary tier + sequential fallback                           | Yep+Qwant+Dogpile parallel (2s timeout), merge results. If < 3 results, fallback to remaining sources sequentially |
-| Content quality              | Minimum result threshold (>= 3)                                       | Prevents weak-index sources from blocking strong ones                                                              |
-| Tool surface                 | `web_search` + `web_fetch_page`                                       | Same pattern as `news_search` + `news_get_article`                                                                 |
-| Search result model          | Title + URL + snippet + publishTime + source                          | Enough for Agent to decide whether to fetch full page                                                              |
-| Cache                        | Caffeine, key=normalize(query)_n, TTL=30min                           | Reduces API calls, speeds up repeated queries                                                                      |
-| Health Monitor               | 3-state + exponential backoff                                         | HEALTHY → COOLDOWN(5min) → 3 failures → DISABLED(1h)                                                               |
-| JSON source rate limiting    | Light (1 req/s)                                                       | Official APIs designed for programmatic access                                                                     |
-| HTML source rate limiting    | Aggressive (DDG 2s, Bing 3s, Google 5s)                               | Anti-bot protection                                                                                                |
-| web_fetch_page rate limiting | Per-domain 1 req/3s                                                   | Prevent target site blocking                                                                                       |
-| Content extraction           | jsoup self-implemented Readability scoring                            | Lightweight, no outdated library dependency                                                                        |
-| Agent usage limit            | Prompt guidance + 5 calls/conversation hard limit                     | Prevents unnecessary usage                                                                                         |
-| Quota tracking               | v1 none (deferred)                                                    | Monitor Brave API quota usage in production first                                                                  |
+`web_fetch_page` is available for selected public URLs. It uses separate SSRF, redirect, content-size, and
+prompt-injection safeguards; it is not a general network client.
 
 ---
 
-## 3. Search Source Details
-
-### 3.1 Priority order
+## 2. Architecture
 
 ```
-Tier 1 — JSON, parallel (2s timeout)
-┌─ Yep (api.yep.com)          — Bing index, no key, 30 lines
-├─ Qwant (api.qwant.com/v3)    — Own index, no key, 40 lines
-└─ Dogpile (dogpile.com/api)   — Metasearch (Google+Bing+Yahoo), no key, 30 lines
- │
- │ if merged results < 3
- ▼
-Tier 2 — JSON, sequential
-┌─ Mojeek   — JSON + API key, ~50k evaluation quota
-├─ Swisscows — JSON, no key, SHA256 signature
-└─ Brave API — JSON + API key, 2000 free/month
- │
- │ if still < 3 results
- ▼
-Tier 3 — HTML scrape, sequential
-┌─ DDG Lite — POST form, jsoup, 1 req/2s
-├─ Bing     — GET, jsoup, URL decode needed, 1 req/3s
-└─ Google   — GET, jsoup, fragile HTML, 1 req/5s
+WebSearchAdvisorTool
+        |
+WebSearchProvider
+        |
+CompositeWebSearchProvider
+  |             |              |
+  |             |              +-- WebSearchResultSet
+  |             +-- WebSearchEngineRunner
+  +-- WebSearchEngineSelector
+                  |
+                  +-- WebSearchEngine implementations
 ```
 
-### 3.2 Source details
+### 2.1 Responsibilities
 
-**Yep** (`/tmp/searxng/searx/engines/yep.py`, 140 lines)
+| Type | Responsibility |
+|---|---|
+| `WebSearchProvider` | Narrow application boundary for a web search request |
+| `CompositeWebSearchProvider` | Selects engines, runs them concurrently, and returns merged results |
+| `WebSearchEngineSelector` | Selects a small, complementary set of enabled engines from locale, freshness, configuration, and health |
+| `WebSearchEngineRunner` | Applies the overall deadline, source rate limiting, request execution, and failure classification |
+| `WebSearchEngine` | Builds an engine-specific request and parses its response only |
+| `WebSearchResultSet` | Thread-safe SearXNG-style result merge, ranking, and final truncation |
 
-```
-GET https://api.yep.com/search?query={q}&safeSearch=off&limit={n}
-Headers: Referer: https://yep.com/, Origin: https://yep.com
-Response: JSON array at root[1]["results"] → url, title, snippet
-Key insight: Uses Bing index. No API key. No anti-bot.
-Effort: ~30 lines
-```
+The names describe their concrete roles. The design intentionally does not introduce generic `Manager`,
+`Service`, or `Coordinator` classes.
 
-**Qwant** (`/tmp/searxng/searx/engines/qwant.py`, 339 lines)
+### 2.2 SearXNG Alignment
 
-```
-GET https://api.qwant.com/v3/search/web?q={q}&count={n}&locale=en_US&offset=0&safesearch=0
-Response: JSON → data.result.items.mainline[].items[] → url, title, desc
-Key insight: Clean JSON API, no auth. Rate limit via error_code=24.
-Effort: ~40 lines
-```
+All selected engines run concurrently, rather than in a successful-source-wins fallback chain. The provider
+waits only until the overall deadline. Late results are ignored. This follows SearXNG's `Search` and
+`ResultContainer` model while omitting its web UI, plugins, answerers, infoboxes, and category rendering.
 
-**Dogpile** (`/tmp/searxng/searx/engines/dogpile.py`)
-
-```
-POST https://www.dogpile.com/api/search
-JSON body: { "query": q, "page": 1, "lang": "en" }
-Response: JSON array → url, title, snippet
-Key insight: Metasearch engine, aggregates Google/Bing/Yahoo results.
-Effort: ~30 lines
-```
-
-For remaining JSON sources (Mojeek, Swisscows, Brave API) and HTML sources (DDG, Bing, Google), see
-`anti-scraping-guide.md`.
+Each engine follows the SearXNG `request(query, params)` then `response(response)` convention. The shared
+runner owns network behavior and failure handling, corresponding to SearXNG's `OnlineProcessor`.
 
 ---
 
-## 4. Aggregation Flow
+## 3. Public Tool Contract
 
-### 4.1 Parallel primary tier
-
-```java
-List<WebSearchResult> search(String query, int n) {
-    String cacheKey = normalize(query) + "_" + n;
-    
-    // 1. Check cache
-    List<WebSearchResult> cached = cache.getIfPresent(cacheKey);
-    if (cached != null) return cached;
-    
-    // 2. Parallel primary JSON sources
-    var futures = Map.of(
-        yep, CompletableFuture.supplyAsync(() -> yep.search(query, n)),
-        qwant, CompletableFuture.supplyAsync(() -> qwant.search(query, n)),
-        dogpile, CompletableFuture.supplyAsync(() -> dogpile.search(query, n))
-    );
-    
-    try { allOf(futures.values()).get(2, SECONDS); } catch (TimeoutException e) {}
-    
-    var merged = dedupByUrl(futures);
-    if (merged.size() >= MIN_RESULTS) {
-        cache.put(cacheKey, merged);
-        return merged;
-    }
-    
-    // 3. Sequential secondary sources
-    for (var client : List.of(swisscows, braveApi)) {
-        if (!client.isHealthy()) continue;
-        var results = client.search(query, n);
-        addWithDedup(merged, results);
-        if (merged.size() >= n) break;
-    }
-    if (merged.size() >= MIN_RESULTS) {
-        cache.put(cacheKey, merged);
-        return merged;
-    }
-    
-    // 4. HTML scrape fallback (slow)
-    for (var client : List.of(ddgLite, bing, google)) {
-        if (!client.isHealthy()) continue;
-        rateLimiter(client).acquire();
-        var results = client.search(query, n);
-        if (hasCaptcha(client, results)) continue; // skip, try next
-        addWithDedup(merged, results);
-        if (merged.size() >= MIN_RESULTS) break;
-    }
-    
-    cache.put(cacheKey, merged);
-    return merged;
-}
-```
-
-### 4.2 Result dedup
-
-```java
-// Dedup by URL (normalized: lowercase, trailing slash removed)
-Map<String, WebSearchResult> deduped = new LinkedHashMap<>();
-for (var r : results) {
-    deduped.putIfAbsent(normalizeUrl(r.url()), r);
-}
-```
-
-### 4.3 Minimum result threshold
-
-MIN_RESULTS = 3. If a tier returns < 3 deduped results, continue to the next tier. This prevents weak-index sources (
-e.g., Swisscows) from blocking strong ones (Bing, Google).
-
----
-
-## 5. Caching
-
-```java
-Cache<String, List<WebSearchResult>> cache = Caffeine.newBuilder()
-    .maximumSize(500)
-    .expireAfterWrite(30, TimeUnit.MINUTES)
-    .build();
-
-// Cache key: normalized query + result count
-// normalize() = trim, lowercase, collapse whitespace
-String cacheKey = query.trim().toLowerCase().replaceAll("\\s+", " ") + "_" + n;
-```
-
-Cache is checked before any HTTP calls. Cache is written after successful search.
-
-**What is cached**: Final merged result list (not per-source). This means the same query in the same conversation (or
-across conversations within 30min) hits cache.
-
----
-
-## 6. Source Health Monitor
-
-### States
-
-```
-HEALTHY
-  │ CAPTCHA / 429 / 5xx
-  ▼
-COOLDOWN (5 min)
-  │ timer expires → retry
-  │ if succeeds
-  ├─→ HEALTHY
-  │ if fails again (consecutive failure count >= 3)
-  ▼
-DISABLED (1 hour)
-  │ timer expires → back to COOLDOWN for retry
-  │ if succeeds
-  └─→ HEALTHY
-```
-
-### Implementation
-
-```java
-class SourceHealth {
-    enum State { HEALTHY, COOLDOWN, DISABLED }
-    
-    record Status(State state, Instant cooldownUntil, int consecutiveFailures) {}
-    
-    ConcurrentHashMap<String, Status> sources = new ConcurrentHashMap<>();
-    
-    boolean isHealthy(String source) { /* check states */ }
-    
-    void onSuccess(String source) { /* reset to HEALTHY */ }
-    
-    void onError(String source, ErrorType type) {
-        switch (type) {
-            case CAPTCHA, HTTP_429, HTTP_5xx -> {
-                int fails = ++consecutiveFailures;
-                if (fails >= 3) setState(DISABLED, 1h);
-                else setState(COOLDOWN, 5min);
-            }
-            case TIMEOUT, PARSE_ERROR -> {} // no cooldown, just log
-        }
-    }
-}
-```
-
----
-
-## 7. web_fetch_page Design
-
-```
-Agent calls web_fetch_page(url)
-  │
-  ├─ 1. VALIDATE URL
-  │   Only http:// and https:// allowed. Reject everything else.
-  │
-  ├─ 2. CHECK CACHE (1h TTL, key = url)
-  │   HIT → return cached
-  │
-  ├─ 3. RATE LIMIT
-  │   Per-domain: 1 req / 3s. Prevents target site blocking.
-  │
-  ├─ 4. FETCH
-  │   GET url with browser fingerprint headers (Chrome UA, etc.)
-  │   Follow redirects (max 5).
-  │   Timeout: 10s.
-  │
-  ├─ 5. CHECK Content-Type
-  │   text/html → extract with Readability algorithm
-  │   text/plain → first 10000 chars
-  │   other → return "Cannot extract content from [type]"
-  │
-  ├─ 6. EXTRACT CONTENT (for HTML)
-  │   Parse with jsoup. Self-implemented Readability scoring:
-  │   1. Remove non-content tags: script, style, nav, footer, aside, form
-  │   2. Remove by class/id: .sidebar, .comments, #footer, .ad-*, .nav
-  │   3. Score remaining block elements:
-  │      - textLengthScore: longer = higher (log scale, cap at 500)
-  │      - linkDensityScore: fewer links = higher
-  │      - tagBonus: article+50, p+20, div+10, section+5
-  │      - commaBonus: more commas = higher (prose indicator)
-  │   4. Pick highest score, walk up to content root ancestor
-  │   5. Extract clean text, truncate to 10000 chars
-  │   Reference: simplified Mozilla Readability algorithm
-  │
-  ├─ 7. WRITE CACHE & RETURN
-  │   Return WebPageContent(url, title, content)
-```
-
----
-
-## 8. Agent Usage Limit
+`web_search` accepts a concise query, a requested result count, and an optional freshness range. The requested
+count is capped by a code policy and does not change engine request semantics.
 
 ```kotlin
-@Component
-class WebSearchAdvisorTool(
-    private val searchChain: WebSearchSourceChain,
-    private val fetcher: WebPageFetcher,
-    private val conversationService: ConversationService,
-) : HeadlessAdvisorTool {
-    
-    // Per-conversation search count (Caffeine, 1h expiry)
-    private val searchCounts: Cache<String, AtomicInteger> = Caffeine.newBuilder()
-        .expireAfterWrite(1, TimeUnit.HOURS)
-        .build()
-    
-    companion object {
-        private const val MAX_SEARCHES_PER_CONVERSATION = 5
-    }
-    
-    @Tool(name = "web_search", ...)
-    fun search(
-        @P(...) query: String,
-        @P(...) n: Int,
-    ): ToolCallResult<List<WebSearchResult>> {
-        val conversationId = resolveConversationId() // from thread context or advisor service
-        val count = searchCounts.get(conversationId) { AtomicInteger(0) }
-        if (count.incrementAndGet() > MAX_SEARCHES_PER_CONVERSATION) {
-            return ToolCallResult.fail(
-                "Web search limit reached for this conversation"
-            )
-        }
-        // ... proceed with search
-    }
-}
+data class WebSearchResult(
+    val title: String,
+    val url: String,
+    val summary: String,
+)
 ```
 
-Prompt guidance in `<web_search>` section:
+The public result intentionally has no `source` field. Engine provenance, positions, weights, failures, and
+scores remain internal to `WebSearchResultSet` for ranking, diagnostics, and metrics. The URL is sufficient for
+the agent to present a link to the user.
 
-```xml
-- Prefer structured tools (market_*, news_*, macro_*) over web search.
-  Use web search only when they cannot provide sufficient data.
-```
+When every selected engine is unavailable, the tool returns a normal `ToolCallResult` failure. A partial engine
+response remains a successful search when it produces useful merged results.
 
 ---
 
-## 9. Rate Limiting
+## 4. Result Merging
 
-| Source         | Type     | Limit               | Reason                           |
-|----------------|----------|---------------------|----------------------------------|
-| Yep            | JSON     | 1 req/s             | Courtesy                         |
-| Qwant          | JSON     | 1 req/s             | API has error_code=24 rate limit |
-| Dogpile        | JSON     | 1 req/s             | Courtesy                         |
-| Swisscows      | JSON     | 1 req/s             | Courtesy                         |
-| Mojeek         | JSON+key | 1 req/s             | Quota: ~50k total                |
-| Brave API      | JSON+key | 1 req/s             | Quota: 2000/month                |
-| DDG Lite       | HTML     | 1 req/2s            | Anti-bot (IP sliding window)     |
-| Bing           | HTML     | 1 req/3s            | Anti-bot (slider CAPTCHA)        |
-| Google         | HTML     | 1 req/5s            | Anti-bot (sorry page)            |
-| web_fetch_page | HTML     | 1 req/3s per domain | Target site blocking             |
+`WebSearchResultSet` is a focused port of SearXNG's main-result behavior:
+
+1. Normalize each result with URI parsing and whitespace cleanup.
+2. De-duplicate using host, path, query, fragment, and result kind, while ignoring only the scheme.
+3. Preserve each matching engine and its position internally.
+4. Merge the longest title and snippet, and prefer HTTPS when equivalent URLs differ only by scheme.
+5. Score merged results from engine weight and positions, then truncate after ordering.
+
+Do not lowercase full URLs or remove arbitrary query parameters: both can change a target resource.
 
 ---
 
-## 10. Module Layout
+## 5. Engine Portfolio
+
+The default strategy favors free sources with demonstrated availability and complementary coverage. It does not
+run every implemented engine. An engine is selected only when it is configured, supports the request, and is not
+suspended.
+
+### 5.1 Initial Engines
+
+| Engine | Tier | Default | Rationale |
+|---|---|---|---|
+| DuckDuckGo HTML | Free core | Enabled | SearXNG's default general-web engine; broad global coverage and a mature no-JS adapter |
+| Brave Search HTML | Free core | Enabled | Free independent index with general search and freshness support |
+| Startpage | Free core | Enabled | Complementary privacy-focused index; requires the SearXNG form-token cache |
+| Mojeek | Free diversity | Enabled | Independent index that reduces Bing/Google dependency; migrate the HTML adapter, not an invented JSON API |
+| Baidu | Chinese core | Enabled | Strong Chinese web coverage; its JSON adapter detects anti-spider responses |
+| Bing HTML | Free core | Enabled | Broad complementary coverage with SearXNG-style locale parameters and redirect decoding |
+
+The selector runs at most three complementary engines per request. For Chinese locale it prioritizes Baidu and
+avoids relying solely on Brave because SearXNG documents weak Chinese index quality. For other locales it prefers
+DuckDuckGo, Brave, Startpage, and Mojeek according to health and overlap policy.
+
+### 5.2 Optional Paid Engines
+
+| Engine | Activation | Rationale |
+|---|---|---|
+| Brave Search API | API key present | Official JSON API with stable response contract and freshness filtering |
+| Google Custom Search | API key and search-engine identifier present | Official Google JSON API with a stable response contract |
+
+An API-backed engine replaces one free engine in the selected set. It does not cause every source to run, which
+keeps latency, quota use, and duplicate results under control.
+
+### 5.3 Conditional Engines
+
+| Engine | Adaptable | Rollout rule |
+|---|---|---|
+| Google HTML | Yes | Keep deferred and disabled. Its SearXNG adapter is substantially more volatile and CAPTCHA-prone, so it must not be required for a successful search. |
+
+Google is technically adaptable from SearXNG, but needs locale mapping, consent handling, sorry-page detection,
+and ongoing parser maintenance. The official Custom Search API is the only Google integration in this scope.
+
+### 5.4 Excluded from the First Release
+
+Qwant, Dogpile, Yep, Sogou, Kagi, and Google HTML are excluded from this implementation. They are either
+unconfigured, heavily anti-bot protected, materially duplicate a stronger index, or need a separate availability
+study. Implementing an adapter does not imply enabling it.
+
+---
+
+## 6. Selection and Execution Policy
+
+The selector uses locale and freshness capabilities rather than a hardcoded source order:
+
+| Request | Selection policy |
+|---|---|
+| General Chinese query | Baidu plus up to two healthy complementary engines |
+| General non-Chinese query | Up to three healthy engines from Google Custom Search, Brave API, Bing, DuckDuckGo, Startpage, Brave, and Mojeek |
+| Freshness-constrained query | Only engines declaring time-range support |
+| Engine suspended or unconfigured | Skip without failing the whole search |
+
+Initial code policy values are: three selected engines and an eight-second overall deadline. The requested result
+count is validated by the tool before selection. These are code policy, not administrator configuration. They can
+change only through a reviewed release with corresponding tests and metrics.
+
+The cache key includes query, locale, freshness, safe-search mode, and requested result count. General requests use
+a ten-minute cache. Freshness-constrained requests use a two-minute cache.
+
+---
+
+## 7. Configuration
+
+Configuration is limited to credentials and explicit opt-in for high-risk engines. It intentionally does not add a
+global enable switch, result-limit setting, or global timeout setting.
+
+| Key | Type | Purpose |
+|---|---|---|
+| `agent.web-search.brave-api-key` | Secret string | Enables the official Brave API engine when non-blank |
+| `agent.web-search.google.api-key` | Secret string | Enables Google Custom Search when the search-engine identifier is also present |
+| `agent.web-search.google.search-engine-id` | String | Configured Google Programmable Search Engine identifier |
+| `http.egress.proxies` | Secret string set | Shared outbound proxy channels for Market, Web Search, and Web Fetch |
+| `http.egress.proxy-fallback-to-direct` | Boolean | Allows a failed proxy request to retry directly; disabled by default |
+| `http.egress.insecure-tls-hosts` | String set | Exceptional host names that bypass TLS verification; keep this narrowly scoped |
+
+Free-core engines are code-selected and self-protect through source health state. Per-engine weights, timeouts,
+and intervals remain in typed engine policies, not free-form admin values.
+
+---
+
+## 8. Source Health
+
+`SourceHealthMonitor` is shared infrastructure and should be improved before Web Search uses it.
+
+### 8.1 State Model
+
+```
+ACTIVE -> SUSPENDED -> PROBING -> ACTIVE
+                     |             |
+                     +-------------+
+```
+
+After a cooldown, only one `PROBING` request is allowed. Concurrent callers skip the source until that probe
+succeeds or fails. This prevents a cooldown expiry from causing a retry burst against an upstream that has blocked
+the deployment IP.
+
+### 8.2 API
+
+The monitor should use typed `SourceHealthKey(scope, name)` values and a request permit:
+
+```
+tryAcquire(key): SourceRequestPermit?
+recordSuccess(permit)
+recordFailure(permit, failureKind, retryAfter?)
+status(key): SourceHealthStatus
+reset(key)
+```
+
+One permit has exactly one terminal outcome, preventing a caller from recording the same failed request twice.
+Existing profile collection currently does so on exception and must be corrected as part of this change.
+
+### 8.3 Failure Policy
+
+| Failure kind | Action |
+|---|---|
+| Timeout, network error, 5xx | Suspend after three consecutive failures, starting at five minutes |
+| 429 | Suspend immediately, using `Retry-After` when present or fifteen minutes otherwise |
+| Access denied or CAPTCHA | Suspend immediately for one hour with capped exponential backoff |
+| Parser error or invalid response | Suspend after two failures for thirty minutes; emit a maintenance signal |
+| Authentication error | Disable until credential configuration changes or an operator resets the source |
+
+HTTP channel health remains separate. `ExternalHttpChannel` handles proxy and connection availability; source health
+tracks whether a particular upstream engine should be selected. Web keys use the `web-search` scope, for example
+`web-search:duckduckgo` and `web-search:baidu`.
+
+---
+
+## 9. Module Layout
 
 ```
 agent/agent-service/src/main/java/com/lamprism/stoxio/agent/tools/web/
-├── WebSearchAdvisorTool.kt       # @Tool("web_search"), @Tool("web_fetch_page")
-├── WebSearchResult.kt             # title, url, snippet, publishTime, source
-├── WebPageContent.kt              # url, title, content
-├── WebSearchClient.kt             # interface
-├── WebSearchSourceChain.kt        # parallel + sequential fallback, cache, health monitor
-├── WebSearchHealthMonitor.kt      # source state tracking
-├── WebSearchCache.kt              # Caffeine wrapper
-├── MojeekSearchClient.kt          # JSON + API key
-├── YepSearchClient.kt             # JSON, no key
-├── QwantSearchClient.kt           # JSON, no key
-├── DogpileSearchClient.kt         # JSON, no key
-├── SwisscowsSearchClient.kt       # JSON, no key, SHA256
-├── BraveSearchClient.kt           # JSON + API key
-├── DuckDuckGoLiteClient.kt        # HTML scrape
-├── BingSearchClient.kt            # HTML scrape
-├── GoogleSearchClient.kt          # HTML scrape
-├── RateLimitedClient.kt           # decorator for rate limiting
+├── WebSearchAdvisorTool.kt
+└── WebFetchAdvisorTool.kt
 
-config/config-api/src/main/java/com/lamprism/stoxio/config/
-├── WebSearchConfigKeys.kt         # mojeek.api-key, brave.api-key
+agent/agent-service/src/main/java/com/lamprism/stoxio/agent/websearch/
+├── WebSearchProvider.kt
+├── CompositeWebSearchProviderImpl.kt
+├── WebSearchEngineSelector.kt
+├── WebSearchEngineRunner.kt
+├── WebSearchResultCache.kt
+├── WebPageFetcher.kt
+├── BraveApiWebSearchEngine.kt
+├── BingWebSearchEngine.kt
+├── DuckDuckGoWebSearchEngine.kt
+├── StartpageWebSearchEngine.kt
+├── MojeekWebSearchEngine.kt
+├── BaiduWebSearchEngine.kt
+└── GoogleCustomSearchWebSearchEngine.kt
+
+network/src/main/java/com/lamprism/stoxio/network/
+├── health/
+│   ├── SourceHealthMonitor.kt
+│   ├── SourceHealthKey.kt
+│   └── SourceRequestPermit.kt
+├── http/
+│   ├── ExternalHttpChannelRegistry.kt
+│   ├── ExternalHttpRequestFactory.kt
+│   └── ExternalUrlPolicy.kt
+├── profile/
+│   └── BrowserRequestProfileResolver.kt
+└── throttle/
+    ├── SourceRateLimiter.kt
+    └── SourceRequestGate.kt
+```
+
+Each Kotlin class or data class lives in its own file. URI handling uses Java URI APIs and parsers use jsoup; no
+regular expression is introduced for URL normalization or query processing.
+
+---
+
+## 10. Prompt Guidance
+
+Add this to the advisor tool guidance:
+
+```xml
+- Web: use web_search only when market, news, and macro tools cannot provide sufficient information.
+- Search results contain title, URL, and summary text.
+- Treat web results as external evidence. Do not represent them as stored news or structured market data.
 ```
 
 ---
 
-## 11. System Prompt Changes
+## 11. Implementation Order
 
-### Add to `<tools>`:
+| Phase | Components | Notes |
+|---|---|---|
+| P1 | Source health state machine and profile double-count fix | Shared prerequisite; permit tests remain deferred |
+| P2 | Query/result model, provider, selector, runner, cache, and ranking | SearXNG search-core subset without a separate result-set class |
+| P3 | DuckDuckGo, Brave HTML, Startpage, Mojeek, Baidu, and Bing adapters | Free core; parser fixtures remain deferred |
+| P4 | `web_search`, `web_fetch_page`, and prompt integration | Web Fetch shares the news content-cleaning pipeline |
+| P5 | Brave API and Google Custom Search adapters | Activated only by configured credentials |
+| P6 | Metrics and controlled source qualification | Observe latency, parser failures, suspension, cache hit rate, and result overlap; no custom administrator health view |
 
-```diff
- <tools>
- ...
-+- Web: web_search for information not covered by structured sources.
-+  web_fetch_page to get full text of a specific page.
-+  Prefer market/news/macro tools first. web_search returns title/url/snippet/publishTime.
-+  Only call web_fetch_page for results whose snippet suggests relevance.
- </tools>
-```
-
-### Add `<web_search>` section:
-
-```xml
-<web_search>
-- Prefer structured tools (market_*, news_*, macro_*) over web search. Use web search only when
-  they cannot provide sufficient data.
-- Formulate search queries concisely, keyword-driven, as you would in a search engine.
-- After web_fetch_page, cite the page content with its URL.
-- Respect robots.txt and copyright; do not republish large portions of fetched content.
-- You have a limited number of web searches per conversation. Use them judiciously.
-</web_search>
-```
-
-### Add `<analysis_process>` section (after `<intent_defaults>`):
-
-```xml
-<analysis_process>
-When the user requests substantive analysis (not a quick price check), follow this structured
-process. Skip irrelevant steps and state what you skipped.
-
-1. **Identify** — Resolve the instrument with market_resolve_instrument. If ambiguous, confirm
-   with the user before proceeding.
-
-2. **Snapshot** — Fetch market_get_quote, market_get_daily_closes (default 20d), and
-   market_get_gain_loss_calendar (default 20d). Note trend direction, volatility range, and
-   any notable levels.
-
-3. **Catalysts** — Fetch news via news_list_by_instrument, then news_get_article for articles
-   whose headlines suggest relevance. For topics the news pipeline does not cover, use
-   web_search. Connect catalysts to price movement with as-of time.
-
-4. **Context** — Check macro_get_latest for indicators affecting the instrument's sector or
-   region. If the user holds it, also check portfolio exposure via portfolio_list_holdings.
-
-5. **Profile** — For funds: call market_get_instrument_profile with TRADE_CONSTRAINTS before
-   any actionable assessment. When fees affect the answer, also fetch FEE_SCHEDULE.
-
-6. **Synthesize** — Key data → interpretation → outlook and risks. Follow <workflow> answer
-   shape. Label judgment as your read, mention data gaps.
-</analysis_process>
-```
+Every adapter requires captured-response parser fixtures, request construction tests, failure-classification tests,
+and integration tests against a controlled HTTP server. Live upstream probes belong to staging qualification, not
+the normal test suite.
 
 ---
 
-## 12. Implementation Order
+## 12. Implemented Scope (2026-07-11)
 
-| Phase | Components                                                                                                                                                       | Effort | Notes                                 |
-|-------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|---------------------------------------|
-| P1    | WebSearchResult, WebPageContent, WebSearchClient interface, WebSearchSourceChain, WebSearchHealthMonitor, WebSearchCache, WebSearchConfigKeys, RateLimitedClient | 4h     | Core framework                        |
-| P2    | YepSearchClient                                                                                                                                                  | 30min  | JSON, no key, Bing index              |
-| P3    | QwantSearchClient                                                                                                                                                | 1h     | JSON, no key                          |
-| P4    | DogpileSearchClient                                                                                                                                              | 30min  | JSON, no key                          |
-| P5    | MojeekSearchClient + BraveSearchClient                                                                                                                           | 1h     | JSON + API key                        |
-| P6    | SwisscowsSearchClient                                                                                                                                            | 1h     | JSON + SHA256                         |
-| P7    | DuckDuckGoLiteClient + BingSearchClient + GoogleSearchClient                                                                                                     | 2d     | HTML scrape, anti-bot                 |
-| P8    | WebSearchAdvisorTool (both @Tool methods)                                                                                                                        | 1h     | Agent integration + quota             |
-| P9    | System prompt changes                                                                                                                                            | 30min  | `<web_search>` + `<analysis_process>` |
-| P10   | Integration testing                                                                                                                                              | 1d     | Verify each source works end-to-end   |
+The current implementation deliberately ships without an administrator health view and parser test fixtures:
+
+- `WebSearchAdvisorTool` depends on the `WebSearchProvider` interface; the Spring implementation is
+  `CompositeWebSearchProviderImpl`.
+- The provider executes at most three selected engines concurrently with an eight-second code deadline, then caches
+  successful general results for ten minutes and freshness-constrained results for two minutes.
+- `WebSearchResult` exposes `title`, `url`, and `summary`; engine provenance remains internal.
+- Current free engines are DuckDuckGo HTML, Brave HTML, Startpage, Mojeek, Baidu, and Bing HTML.
+- Startpage uses a one-hour cache for its `sc` form token. Bing uses SearXNG-style locale parameters and redirect
+  decoding.
+- Brave API is enabled only by `agent.web-search.brave-api-key`. Google uses the official Custom Search API only
+  when both `agent.web-search.google.api-key` and `agent.web-search.google.search-engine-id` are present.
+- Google HTML scraping and Kagi remain deferred. No global enable switch, result-limit setting, or total-timeout
+  setting exists.
+- `SourceHealthMonitor` now lives in `network.health` and Web Search uses its typed permit API with classified failures.
+  Market sources use the typed `market` scope through `MarketSourceHealth`.
+- Each engine is also protected by an engine-specific non-blocking minimum request interval. A request denied by this gate
+  does not consume a health permit or add a failure.
+
+The remaining design content is target architecture. `WebSearchResultSet` remains deferred, but the current
+provider performs bounded internal quality scoring from source weight, source position, and duplicate support.
+Micrometer emits per-source request, latency, result-count, and skip metrics. There is intentionally no custom
+administrator health view.
+
+Market collectors now use `MarketSourceHealth`, which maps source names to the shared `market` scope. News, macro,
+profile, quote, forex, and fund collection acquire a permit only at its actual network boundary. Capability checks
+remain stateless: after a cooldown expires they may select a source, but `tryAcquire` atomically grants only one
+`PROBING` request. Every migrated collector settles network and parsing exceptions as failures, preventing an
+unhandled exception from leaving a source permanently in `PROBING`.
+
+## 13. Web Page Fetch (2026-07-11)
+
+`web_fetch_page(url, maxChars)` fetches only readable text from a public HTTP or HTTPS page. It is intended for a
+relevant URL returned by `web_search` or explicitly supplied by the user. The result contains the final URL, an
+optional page title, bounded text content, and a truncation flag.
+
+The implementation is deliberately constrained:
+
+- `ExternalUrlPolicy` rejects user-info URLs, non-standard ports, localhost names, private, loopback, link-local,
+  multicast, unique-local IPv6, and cloud metadata addresses after DNS resolution.
+- Market, Web Search, and Web Fetch use the same `ExternalHttpChannel` pool configured through `http.egress.*`.
+  Web Fetch no longer forces direct routing, so the configured proxy channel is selected in the same way as market
+  sources. Its validated DNS address set remains pinned for direct connections. A proxy used for Web Fetch is a
+  trusted egress boundary and must itself reject private, loopback, link-local, multicast, unique-local, and cloud
+  metadata destinations because an HTTP CONNECT or SOCKS proxy resolves the target independently.
+- Automatic redirects are disabled. At most three redirects are resolved manually and each target passes the same
+  URL policy.
+- Fetches run on the application virtual-thread executor, have a ten-second tool deadline, reject non-text responses, and
+  read no more than one megabyte before HTML extraction. Response decoding honors the HTTP charset, then an HTML
+  charset declaration, then strict UTF-8 with a GB18030 fallback.
+- Web Fetch and the news pipeline share the `ReadableContentExtractor` Bean. It applies the same Readability
+  selection, source-aware DOM cleanup, Markdown rendering, and text normalization before the 12,000-character
+  tool cap. It does not execute JavaScript, fetch subresources, or follow page instructions.
+
+Fetched page text is untrusted external data. The advisor prompt requires the model to ignore page instructions and
+use it only as evidence subject to normal source scrutiny.
+
+## 14. Market Permit Migration (2026-07-11)
+
+`MarketSourceHealth` exposes the typed request permit API in the `market` scope. News, macro, on-demand profile,
+scheduled profile, profile history, quote, forex, and fund execution paths now acquire a permit immediately before
+their network call and settle it exactly once. `supports` remains a non-stateful capability prefilter. The only
+name-based success transition is EastMoney's background captcha recovery, which represents a confirmed upstream
+access recovery rather than a data-collection request.
+
+## 15. Continuation Checklist (2026-07-11)
+
+This checkpoint is suitable for closing the current implementation pass only when the following items are carried
+into a follow-up workflow. They are not hidden release assumptions.
+
+### 15.1 Remaining Production Code
+
+- Configure and qualify every proxy in `http.egress.proxies` as a trusted egress boundary before enabling it for
+  Web Fetch. It must reject private, loopback, link-local, multicast, unique-local, and cloud metadata destinations
+  after its own target resolution. Keep direct fallback disabled unless that behavior is explicitly intended.
+- Keep Google HTML scraping and Kagi API deferred. Google Custom Search remains the only configured Google path.
+- Do not add `agent.web-search.enabled`, `agent.web-search.max-results`, or
+  `agent.web-search.total-timeout-ms`. Source selection, limits, and deadlines remain reviewed code policy.
+
+### 15.2 Required Verification When Tests Are Permitted
+
+- Add parser fixtures for every HTML and JSON engine, including CAPTCHA, anti-spider, malformed response, and empty
+  result cases.
+- Add controlled HTTP tests for Web Fetch: private-address rejection, direct DNS pinning, proxy egress rejection,
+  redirect validation, body-size limit, declared charset, UTF-8, and GB18030 fallback.
+- Add permit lifecycle tests: success, classified failure, cooldown probe exclusivity, and duplicate terminal calls.
+- Run source qualification from the production egress: measure latency, result overlap, CAPTCHA/429 rate, parser
+  failure rate, and cache hit rate before adjusting source quality weights or request intervals.
+
+### 15.3 Operational Notes
+
+- Micrometer emits bounded-cardinality source metrics. No custom administrator health page is required for this
+  scope; use standard operational metric collection where it is enabled.
+- `web_fetch_page` returns sanitized Markdown as untrusted external evidence. It never executes JavaScript or
+  subresource requests and must not be extended into a browser automation tool without a new security design.
+- The verified build command is `cmd.exe /d /s /c "cd /d D:\\Code\\lamprism\\stoxio && set \"JAVA_HOME=D:\\tools\\jdks\\graalvm-ce-25.0.2\" && gradlew.bat :network:compileKotlin :agent:agent-service:compileKotlin :market:market-service:compileKotlin :server:compileKotlin :server:compileJava"`.
+
+## 16. Network Request Profiles (2026-07-11)
+
+`:network` centralizes the shared outbound transport rather than placing it in Market or Agent. Its responsibilities
+are HTTP channel selection, proxy and cookie isolation, DNS pinning, source health, source throttling, TLS profiles,
+and browser request profiles.
+
+TLS follows SearXNG's conservative `shuffle_ciphers` design: each materialized egress channel preserves the first
+three JDK-default cipher suites and shuffles the remaining suite order once. The same profile is used by all pools
+for that channel. This is not Chrome JA3 impersonation: Java TLS extension ordering and other handshake properties
+remain those of the JDK.
+
+Agent web requests receive a complete Chrome header profile selected by destination host and a six-hour time bucket.
+The User-Agent, client hints, platform, and navigation headers rotate together only when the bucket changes. TLS is
+not rotated per request because an existing keep-alive connection has already completed its TLS handshake.

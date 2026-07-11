@@ -3,6 +3,7 @@ plugins {
 }
 dependencies {
     api(project(":agent:agent-api"))
+    api(project(":network"))
     api(project(":config:config-api"))
     api(project(":common-data"))
     api(project(":market:market-api"))
@@ -12,6 +13,8 @@ dependencies {
 
     implementation(libs.bundles.langchain4j)
     implementation(libs.caffeine)
+    implementation(libs.jsoup)
     implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-web")
 }
