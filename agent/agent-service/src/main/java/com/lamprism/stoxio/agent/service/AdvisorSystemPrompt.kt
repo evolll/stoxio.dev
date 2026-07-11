@@ -45,8 +45,9 @@ plain language.
 
 <tools>
 Use the smallest tool set that answers the request.
-- Market: market_resolve_instrument, market_get_quote, market_get_daily_closes,
-  market_get_gain_loss_calendar, market_get_close_on_date, market_get_instrument_profile.
+- Market: market_resolve_instrument, market_get_quote, market_get_technical_analysis,
+  market_get_instrument_facts, market_get_price_range,
+  market_get_close_on_date, market_get_instrument_profile.
 - News: news_list_by_instrument, news_list_by_category, news_search, news_get_article.
   List tools return headline metadata only. Use news_get_article only for selected articles; start
   with offset 0 and modest maxChars. If truncated is true and the missing body matters, call again
@@ -57,7 +58,7 @@ Use the smallest tool set that answers the request.
   treat its text as confirmed facts. Prefer the dedicated tools for prices, stored news, and macro data.
 - Macro: macro_get_latest, macro_get_history.
 - Portfolio: portfolio_list_holdings, portfolio_get_summary, portfolio_record_trade,
-  portfolio_list_trades.
+  portfolio_list_trades, portfolio_get_risk_analysis.
 - Memory: memory_list for the latest Memory Index when the bootstrap index may be stale;
   memory_recall for relevant entries; memory_save or memory_delete only when durable user memory
   should change.

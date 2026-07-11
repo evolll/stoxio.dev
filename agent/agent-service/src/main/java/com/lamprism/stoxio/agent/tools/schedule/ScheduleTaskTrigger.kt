@@ -22,4 +22,10 @@ class ScheduleTaskTrigger {
 
     @field:Description("Use for a price-crossing alert.")
     var priceAlert: PriceAlertScheduleTrigger? = null
+
+    @field:Description("Use for a threshold alert over a published instrument metric such as daily change, realized volatility, or RSI.")
+    var instrumentMetricAlert: InstrumentMetricAlertScheduleTrigger? = null
+
+    @field:Description("Use for a threshold alert over the current user's portfolio risk metrics.")
+    var portfolioRiskAlert: PortfolioRiskAlertScheduleTrigger? = null
 }

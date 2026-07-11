@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.schedule.service
 
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
+import com.lamprism.stoxio.agent.schedule.TaskDeliveryChannelAvailability
 import com.lamprism.stoxio.agent.schedule.TaskNotifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
@@ -24,4 +25,9 @@ class TaskSchedulingFallbackConfig {
     @Bean
     @ConditionalOnMissingBean(TaskAgentRunner::class)
     fun unavailableTaskAgentRunner(): TaskAgentRunner = UnavailableTaskAgentRunner()
+
+    @Bean
+    @ConditionalOnMissingBean(TaskDeliveryChannelAvailability::class)
+    fun defaultTaskDeliveryChannelAvailability(): TaskDeliveryChannelAvailability =
+        DefaultTaskDeliveryChannelAvailability()
 }

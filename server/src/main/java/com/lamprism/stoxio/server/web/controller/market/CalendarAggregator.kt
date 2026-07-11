@@ -6,55 +6,57 @@ import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Aggregates a daily change series into week/month/year buckets. Each bucket's changePercent is
- * the compound return over the period (first open to last close), not a simple sum.
+ * Aggregates a daily return series into displayable calendar buckets.
  *
  * @author RollW
  */
 object CalendarAggregator {
 
-    fun aggregate(daily: List<DailyChange>, period: String): List<DailyChange> {
-        if (period == "day" || daily.isEmpty()) {
-            return daily
+    fun aggregate(daily: List<DailyChange>, period: CalendarBucketPeriod): List<CalendarBucket> {
+        if (daily.isEmpty()) {
+            return emptyList()
         }
-        val grouped = daily.groupBy { bucketKey(it.date, period) }
-        return grouped.values.map { bucket ->
-            val first = bucket.first()
-            val last = bucket.last()
-            val firstOpen = if (first.changePercent != 0.0) {
-                last.close.amount.toDouble() / compoundFactor(bucket)
-            } else {
-                first.close.amount.toDouble()
-            }
-            val lastClose = last.close.amount.toDouble()
-            val percent = if (firstOpen != 0.0) {
-                (lastClose - firstOpen) / firstOpen * 100.0
-            } else {
-                0.0
-            }
-            DailyChange(bucketDate(last.date, period), last.close, percent)
-        }.sortedBy { it.date }
+        return daily.groupBy { change -> bucketKey(change.date, period) }
+            .values
+            .map { changes -> bucketOf(changes, period) }
+            .sortedBy(CalendarBucket::date)
     }
 
-    private fun compoundFactor(bucket: List<DailyChange>): Double {
+    private fun bucketOf(changes: List<DailyChange>, period: CalendarBucketPeriod): CalendarBucket {
+        val first = changes.first()
+        val last = changes.last()
+        return CalendarBucket(
+            date = displayDate(first.date, period),
+            period = period,
+            startDate = first.date,
+            endDate = last.date,
+            close = last.close,
+            changePercent = compoundReturn(changes),
+            tradingDays = changes.size,
+        )
+    }
+
+    private fun compoundReturn(changes: List<DailyChange>): Double {
         var factor = 1.0
-        for (day in bucket) {
-            factor *= (1.0 + day.changePercent / 100.0)
+        for (change in changes) {
+            factor *= 1.0 + change.changePercent / PERCENT_SCALE
         }
-        return factor
+        return (factor - 1.0) * PERCENT_SCALE
     }
 
-    private fun bucketKey(date: LocalDate, period: String): Any = when (period) {
-        "week" -> "${date.get(IsoFields.WEEK_BASED_YEAR)}-W${date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
-        "month" -> "${date.year}-${date.monthValue}"
-        "year" -> date.year
-        else -> date
+    private fun bucketKey(date: LocalDate, period: CalendarBucketPeriod): Any = when (period) {
+        CalendarBucketPeriod.DAY -> date
+        CalendarBucketPeriod.WEEK -> "${date.get(IsoFields.WEEK_BASED_YEAR)}-W${date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+        CalendarBucketPeriod.MONTH -> "${date.year}-${date.monthValue}"
+        CalendarBucketPeriod.YEAR -> date.year
     }
 
-    private fun bucketDate(date: LocalDate, period: String): LocalDate = when (period) {
-        "week" -> date.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-        "month" -> date.withDayOfMonth(1)
-        "year" -> LocalDate.of(date.year, 1, 1)
-        else -> date
+    private fun displayDate(date: LocalDate, period: CalendarBucketPeriod): LocalDate = when (period) {
+        CalendarBucketPeriod.DAY -> date
+        CalendarBucketPeriod.WEEK -> date.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        CalendarBucketPeriod.MONTH -> date.withDayOfMonth(1)
+        CalendarBucketPeriod.YEAR -> LocalDate.of(date.year, 1, 1)
     }
+
+    private const val PERCENT_SCALE = 100.0
 }

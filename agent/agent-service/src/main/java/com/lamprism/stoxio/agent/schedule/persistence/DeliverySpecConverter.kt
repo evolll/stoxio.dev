@@ -16,12 +16,12 @@ class DeliverySpecConverter(
 ) : AttributeConverter<DeliverySpec, String> {
 
     override fun convertToDatabaseColumn(attribute: DeliverySpec?): String =
-        objectMapper.writeValueAsString(attribute ?: DeliverySpec())
+        objectMapper.writeValueAsString(DeliverySpec.of(attribute?.channels))
 
     override fun convertToEntityAttribute(dbData: String?): DeliverySpec {
         if (dbData.isNullOrBlank()) {
             return DeliverySpec()
         }
-        return objectMapper.readValue(dbData, DeliverySpec::class.java)
+        return DeliverySpec.of(objectMapper.readValue(dbData, DeliverySpec::class.java).channels)
     }
 }

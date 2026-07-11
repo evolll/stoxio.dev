@@ -4,11 +4,12 @@
 //   - agent      : CRON trigger + AGENT_RUN (an instruction the agent runs each time)
 //   - price alert: EVENT (price-cross) trigger + STATIC_NOTIFY
 // Builds a ScheduledTaskRequest and emits it; the parent calls the API.
-import {ref, computed} from 'vue'
+import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {Checkbox} from '@/components/ui/checkbox'
 import {Input} from '@/components/ui/input'
 import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select'
-import type {ScheduledTaskRequest, TaskComparator} from '@/lib/types'
+import type {ScheduledTaskRequest, TaskComparator, TaskEventMetric} from '@/lib/types'
 
 const emit = defineEmits<{
   submit: [request: ScheduledTaskRequest]
@@ -17,16 +18,18 @@ const emit = defineEmits<{
 
 const {t} = useI18n()
 
-type Kind = 'reminder' | 'agent' | 'alert'
+type Kind = 'reminder' | 'agent' | 'alert' | 'portfolioAlert'
 
-const kind = ref<Kind>('reminder')
-const title = ref('')
-const cron = ref('0 0 9 * * *')
-const message = ref('')
-const instruction = ref('')
-const instrumentId = ref('')
-const direction = ref<TaskComparator>('GTE')
-const threshold = ref<string | number>('')
+const kind = shallowRef<Kind>('reminder')
+const title = shallowRef('')
+const cron = shallowRef('0 0 9 * * *')
+const message = shallowRef('')
+const instruction = shallowRef('')
+const instrumentId = shallowRef('')
+const direction = shallowRef<TaskComparator>('GTE')
+const threshold = shallowRef<string | number>('')
+const riskMetric = shallowRef<TaskEventMetric>('PORTFOLIO_CONCENTRATION_PERCENT')
+const emailDelivery = shallowRef(false)
 
 const numericThreshold = computed(() => {
   return typeof threshold.value === 'number' ? threshold.value : null
@@ -42,7 +45,10 @@ const valid = computed(() => {
   if (kind.value === 'agent') {
     return !!cron.value.trim() && !!instruction.value.trim()
   }
-  return !!instrumentId.value.trim() && numericThreshold.value != null && !!message.value.trim()
+  if (kind.value === 'alert') {
+    return !!instrumentId.value.trim() && numericThreshold.value != null && !!message.value.trim()
+  }
+  return numericThreshold.value != null && !!message.value.trim()
 })
 
 function build(): ScheduledTaskRequest {
@@ -51,6 +57,7 @@ function build(): ScheduledTaskRequest {
       title: title.value.trim(),
       trigger: {type: 'CRON', cron: cron.value.trim()},
       action: {type: 'AGENT_RUN', instruction: instruction.value.trim()},
+      channels: emailDelivery.value ? ['EMAIL'] : undefined,
     }
   }
   if (kind.value === 'alert') {
@@ -73,12 +80,38 @@ function build(): ScheduledTaskRequest {
         body: message.value.trim(),
         link: instrumentId.value.trim(),
       },
+      channels: emailDelivery.value ? ['EMAIL'] : undefined,
+    }
+  }
+  if (kind.value === 'portfolioAlert') {
+    const alertThreshold = numericThreshold.value
+    if (alertThreshold == null) {
+      throw new Error('Missing alert threshold')
+    }
+    return {
+      title: title.value.trim(),
+      trigger: {
+        type: 'EVENT',
+        eventType: 'PORTFOLIO_RISK_UPDATED',
+        eventCondition: {
+          metric: riskMetric.value,
+          comparator: direction.value,
+          threshold: alertThreshold,
+        },
+      },
+      action: {
+        type: 'STATIC_NOTIFY',
+        title: title.value.trim(),
+        body: message.value.trim(),
+      },
+      channels: emailDelivery.value ? ['EMAIL'] : undefined,
     }
   }
   return {
     title: title.value.trim(),
     trigger: {type: 'CRON', cron: cron.value.trim()},
     action: {type: 'STATIC_NOTIFY', title: title.value.trim(), body: message.value.trim()},
+    channels: emailDelivery.value ? ['EMAIL'] : undefined,
   }
 }
 
@@ -97,7 +130,7 @@ function submit() {
     <!-- Kind selector. -->
     <div class="mt-5 flex gap-2">
       <button
-        v-for="k in (['reminder', 'agent', 'alert'] as const)"
+        v-for="k in (['reminder', 'agent', 'alert', 'portfolioAlert'] as const)"
         :key="k"
         type="button"
         class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
@@ -117,16 +150,24 @@ function submit() {
       </div>
 
       <!-- CRON-based kinds. -->
-      <div v-if="kind !== 'alert'">
+      <div v-if="kind !== 'alert' && kind !== 'portfolioAlert'">
         <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldCron') }}</label>
         <Input v-model="cron" class="mt-1 font-mono" placeholder="0 0 9 * * *" />
       </div>
 
       <!-- Price-alert fields. -->
-      <template v-if="kind === 'alert'">
-        <div>
+      <template v-if="kind === 'alert' || kind === 'portfolioAlert'">
+        <div v-if="kind === 'alert'">
           <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldInstrument') }}</label>
           <Input v-model="instrumentId" class="mt-1 font-mono" placeholder="STOCK.CN.600519" />
+        </div>
+        <div v-else>
+          <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldRiskMetric') }}</label>
+          <NativeSelect v-model="riskMetric" class="mt-1">
+            <NativeSelectOption value="PORTFOLIO_CONCENTRATION_PERCENT">{{ t('schedule.riskConcentration') }}</NativeSelectOption>
+            <NativeSelectOption value="PORTFOLIO_MAX_DRAWDOWN_PERCENT">{{ t('schedule.riskMaxDrawdown') }}</NativeSelectOption>
+            <NativeSelectOption value="PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT">{{ t('schedule.riskVolatility') }}</NativeSelectOption>
+          </NativeSelect>
         </div>
         <div class="flex gap-3">
           <div class="flex-1">
@@ -161,6 +202,16 @@ function submit() {
           class="mt-1 w-full resize-none rounded-lg border border-border/60 bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary/20"
           :placeholder="t('schedule.fieldMessagePlaceholder')"
         />
+      </div>
+
+      <div class="flex items-start gap-3">
+        <Checkbox id="task-email-delivery" v-model="emailDelivery" class="mt-0.5" />
+        <div>
+          <label for="task-email-delivery" class="text-sm font-medium text-foreground">
+            {{ t('schedule.deliveryEmail') }}
+          </label>
+          <p class="mt-0.5 text-xs text-muted-foreground">{{ t('schedule.deliveryEmailHint') }}</p>
+        </div>
       </div>
     </div>
 

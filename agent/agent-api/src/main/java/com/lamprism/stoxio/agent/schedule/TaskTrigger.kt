@@ -11,8 +11,10 @@ import java.time.Instant
  * - [TaskTriggerType.ONCE]: [fireAt].
  * - [TaskTriggerType.CRON]: [cron] (evaluated in [zone]).
  * - [TaskTriggerType.INTERVAL]: [intervalSeconds].
- * - [TaskTriggerType.EVENT]: [eventType] plus the predicate fields ([instrumentId], [comparator],
- *   [threshold]) checked against the matching event.
+ * - [TaskTriggerType.EVENT]: [eventKey] and [eventCondition] checked against the matching event.
+ *   [instrumentId] remains the event key for instrument tasks persisted before generic event keys.
+ *   The older [eventType], [comparator], and [threshold] fields remain readable for persisted price
+ *   threshold tasks created before typed event conditions were introduced.
  *
  * @author RollW
  */
@@ -29,6 +31,8 @@ data class TaskTrigger(
     // EVENT
     val eventType: String? = null,
     val instrumentId: String? = null,
+    val eventKey: String? = null,
+    val eventCondition: TaskEventCondition? = null,
     val comparator: TaskComparator? = null,
     val threshold: Double? = null,
 ) {
@@ -56,7 +60,28 @@ data class TaskTrigger(
             threshold = threshold,
         )
 
-        /** The only event source wired in the first version: a refreshed quote for an instrument. */
+        fun instrumentMetric(
+            instrumentId: String,
+            eventCondition: TaskEventCondition,
+        ): TaskTrigger = TaskTrigger(
+            type = TaskTriggerType.EVENT,
+            eventType = eventCondition.metric.eventType,
+            instrumentId = instrumentId,
+            eventCondition = eventCondition,
+        )
+
+        fun portfolioMetric(
+            userId: Long,
+            eventCondition: TaskEventCondition,
+        ): TaskTrigger = TaskTrigger(
+            type = TaskTriggerType.EVENT,
+            eventType = eventCondition.metric.eventType,
+            eventKey = userId.toString(),
+            eventCondition = eventCondition,
+        )
+
         const val EVENT_QUOTE_UPDATED: String = "QUOTE_UPDATED"
+        const val EVENT_INSTRUMENT_METRIC_UPDATED: String = "INSTRUMENT_METRIC_UPDATED"
+        const val EVENT_PORTFOLIO_RISK_UPDATED: String = "PORTFOLIO_RISK_UPDATED"
     }
 }

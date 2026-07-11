@@ -19,6 +19,10 @@ package com.lamprism.stoxio.server.web.controller.schedule
 import com.lamprism.stoxio.agent.schedule.CreateScheduledTaskCommand
 import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskService
+import com.lamprism.stoxio.agent.schedule.TaskDeliveryChannelAvailability
+import com.lamprism.stoxio.agent.schedule.TaskTrigger
+import com.lamprism.stoxio.agent.schedule.TaskTriggerType
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
@@ -35,6 +39,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import tech.rollw.common.web.CommonErrorCode
 
 /**
  * The caller's scheduled tasks, a RESTful resource under `/user/tasks`. Each task is owned by the
@@ -45,6 +50,7 @@ import org.springframework.web.bind.annotation.RequestBody
 @Api
 class ScheduledTaskController(
     private val scheduledTaskService: ScheduledTaskService,
+    private val deliveryChannelAvailability: TaskDeliveryChannelAvailability,
 ) {
 
     /**
@@ -69,9 +75,9 @@ class ScheduledTaskController(
         val command = CreateScheduledTaskCommand(
             userId = user.userId,
             title = request.title.orEmpty(),
-            trigger = request.trigger!!,
+            trigger = ownedTrigger(request.trigger!!, user.userId),
             action = request.action!!,
-            delivery = request.channels?.let { DeliverySpec(it) } ?: DeliverySpec(),
+            delivery = parseDelivery(request.channels),
             maxRuns = request.maxRuns,
             expiresAt = request.expiresAt,
             enabled = request.enabled,
@@ -130,5 +136,38 @@ class ScheduledTaskController(
     ): HttpResponse<Void> {
         scheduledTaskService.cancel(user.userId, taskId)
         return HttpResponse.success(null)
+    }
+
+    private fun parseDelivery(channels: List<String>?): DeliverySpec =
+        try {
+            DeliverySpec.of(channels).also { delivery ->
+                delivery.channels.firstNotNullOfOrNull(deliveryChannelAvailability::unavailableReason)?.let { reason ->
+                    throw IllegalArgumentException(reason)
+                }
+            }
+        } catch (cause: IllegalArgumentException) {
+            throw StoxioException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, cause.message ?: "Invalid delivery channels.", cause)
+        }
+
+    private fun ownedTrigger(trigger: TaskTrigger, userId: Long): TaskTrigger {
+        if (trigger.type != TaskTriggerType.EVENT) {
+            return trigger
+        }
+        val eventCondition = trigger.eventCondition
+        if (eventCondition?.metric?.isPortfolioMetric() == true) {
+            return trigger.copy(
+                eventType = eventCondition.metric.eventType,
+                instrumentId = null,
+                eventKey = userId.toString(),
+            )
+        }
+        if (trigger.eventKey != null) {
+            throw StoxioException(
+                CommonErrorCode.ERROR_ILLEGAL_ARGUMENT,
+                "eventKey is reserved for server-owned event subjects.",
+                null,
+            )
+        }
+        return trigger
     }
 }

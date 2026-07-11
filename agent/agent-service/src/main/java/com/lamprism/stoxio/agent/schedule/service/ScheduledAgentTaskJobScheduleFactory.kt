@@ -57,11 +57,28 @@ class ScheduledAgentTaskJobScheduleFactory {
 
             TaskTriggerType.EVENT -> JobTrigger(
                 type = JobTriggerType.EVENT,
-                eventType = trigger.eventType,
-                eventKey = trigger.instrumentId,
-                matcher = priceCrossMatcher(trigger),
+                eventType = trigger.eventCondition?.metric?.eventType ?: trigger.eventType,
+                eventKey = trigger.eventKey ?: trigger.instrumentId,
+                matcher = eventMatcher(trigger),
             )
         }
+    }
+
+    private fun eventMatcher(trigger: TaskTrigger): JobEventMatcher? {
+        val eventCondition = trigger.eventCondition
+        if (eventCondition != null) {
+            return JobEventMatcher(
+                ruleKey = ScheduledAgentTaskJobKeys.INSTRUMENT_METRIC_MATCHER_KEY,
+                config = JobRuleConfig(
+                    mapOf(
+                        "metric" to eventCondition.metric.name,
+                        "comparator" to eventCondition.comparator.name,
+                        "threshold" to eventCondition.threshold,
+                    ),
+                ),
+            )
+        }
+        return priceCrossMatcher(trigger)
     }
 
     private fun priceCrossMatcher(trigger: TaskTrigger): JobEventMatcher? {

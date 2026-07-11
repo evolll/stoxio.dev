@@ -4,6 +4,8 @@ import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolCallResult
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskAnalyzer
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskSnapshot
 import com.lamprism.stoxio.user.UserPreferenceProvider
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component
 @Component
 class PortfolioAdvisorTool(
     private val analyzer: PortfolioAnalyzer,
+    private val riskAnalyzer: PortfolioRiskAnalyzer,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
@@ -61,6 +64,18 @@ class PortfolioAdvisorTool(
                 totalProfitLoss = summary.total.profitLoss.toCompactString(),
             ),
         )
+    }
+
+    @Tool(
+        name = "portfolio_get_risk_analysis",
+        value = [
+            "Get fixed-policy portfolio risk metrics using up to 252 effective historical days: annualized volatility, maximum drawdown, Sharpe ratio with an assumed zero risk-free rate, top concentration and drawdown contributors, and pairwise correlations. Results explicitly report insufficient history or excluded days caused by missing historical FX rates.",
+        ],
+    )
+    fun getRiskAnalysis(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioRiskSnapshot> {
+        val userId = conversationUserResolver.resolveUserId(conversationId)
+            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+        return ToolCallResult.ok(riskAnalyzer.analyze(userId, displayCurrencyOf(userId)))
     }
 
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0

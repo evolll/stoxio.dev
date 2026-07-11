@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.schedule
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import java.util.Locale
 
 /**
  * How a fired task reaches the user. [channels] are push-channel names (matching the push module's
@@ -17,7 +18,24 @@ data class DeliverySpec(
 
     companion object {
         const val CHANNEL_SYSTEM_MESSAGE: String = "SYSTEM_MESSAGE"
+        const val CHANNEL_EMAIL: String = "EMAIL"
 
-        fun systemMessage(): DeliverySpec = DeliverySpec(listOf(CHANNEL_SYSTEM_MESSAGE))
+        fun systemMessage(): DeliverySpec = of(emptyList())
+
+        fun of(requestedChannels: Collection<String>?): DeliverySpec {
+            val channels = requestedChannels.orEmpty().map { channel ->
+                require(channel.isNotBlank()) { "Delivery channels must not be blank." }
+                channel.trim().uppercase(Locale.ROOT)
+            }.distinct()
+            val unsupportedChannels = channels.filter { channel ->
+                channel != CHANNEL_SYSTEM_MESSAGE && channel != CHANNEL_EMAIL
+            }
+            require(unsupportedChannels.isEmpty()) {
+                "Unsupported delivery channels: ${unsupportedChannels.joinToString(", ")}."
+            }
+            return DeliverySpec(
+                listOf(CHANNEL_SYSTEM_MESSAGE) + channels.filter { it != CHANNEL_SYSTEM_MESSAGE },
+            )
+        }
     }
 }

@@ -5,11 +5,11 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
-import type {BoardItem, CalendarPoint, Candle, FundConstituent, FundValuation, HoldingLot, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
+import type {BoardItem, Candle, FundConstituent, FundValuation, HoldingLot, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
-import {dateRangeEndingToday} from '@/lib/dateRanges'
+import {dateRangeEndingToday, dateRangeEndingTodayByMonths} from '@/lib/dateRanges'
 import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import NewsList from '@/components/NewsList.vue'
@@ -19,11 +19,14 @@ import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import FundConstituentTable from '@/components/instrument/FundConstituentTable.vue'
 import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
 import PositionLotsPanel from '@/components/instrument/PositionLotsPanel.vue'
+import TechnicalIndicatorPanel from '@/components/instrument/TechnicalIndicatorPanel.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
 
 import {instrumentTypeKey, splitInstrumentId} from '@/lib/instrument'
+import {useInstrumentCalendar} from '@/composables/useInstrumentCalendar'
+import {useInstrumentTechnicalAnalysis} from '@/composables/useInstrumentTechnicalAnalysis'
 
 const props = defineProps<{ instrumentId: string }>()
 const router = useRouter()
@@ -40,12 +43,12 @@ const position = ref<Position | null>(null)
 const positionLots = ref<HoldingLot[]>([])
 const showPositionLots = shallowRef(false)
 const positionLotsLoading = shallowRef(false)
-// Calendar points accumulate by date so paging the day-view heatmap into history adds months
-// without dropping ones already loaded. Week/month/year periods need server-side aggregation, so
-// those refetch-and-replace instead of accumulating (see loadCalendar).
-const calendarMap = ref<Map<string, CalendarPoint>>(new Map())
-const calendarPoints = computed(() => Array.from(calendarMap.value.values()))
-const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
+const {
+  entries: calendarPoints,
+  period: calendarPeriod,
+  selectPeriod: selectCalendarPeriod,
+  load: loadCalendar,
+} = useInstrumentCalendar(() => props.instrumentId)
 const loading = shallowRef(true)
 const secondaryLoading = shallowRef(false)
 const fundConstituents = ref<FundConstituent[]>([])
@@ -60,6 +63,18 @@ let loadedInstrumentId = ''
 // sections instead of the generic OHLCV statistics. Exchange-traded funds are typed ETF and
 // off-exchange ones FUND, so both count here.
 const isFund = computed(() => ['FUND', 'ETF'].includes(splitInstrumentId(props.instrumentId).type))
+const isTechnicalInstrument = computed(() => {
+  const split = splitInstrumentId(props.instrumentId)
+  return split.type === 'STOCK' && ['CN', 'HK', 'US'].includes(split.region)
+})
+const {
+  snapshot: technicalAnalysis,
+  loading: technicalLoading,
+} = useInstrumentTechnicalAnalysis({
+  instrumentId: () => props.instrumentId,
+  currency: () => prefs.displayCurrency,
+  enabled: isTechnicalInstrument,
+})
 const instrumentRegion = computed(() => instrument.value?.region || splitInstrumentId(props.instrumentId).region)
 
 // Quotes carry no name; the instrument's display name comes from the instrument record.
@@ -81,11 +96,9 @@ function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   if (calendarPeriod.value === p) {
     return
   }
-  calendarPeriod.value = p
-  // Different granularity can't share the day-keyed accumulation; start fresh on switch.
-  calendarMap.value = new Map()
+  selectCalendarPeriod(p)
   if (p === 'month' || p === 'year') {
-    loadCalendar()
+    void loadCalendar(dateRangeEndingTodayByMonths(p === 'month' ? 12 : 120), p)
   }
 }
 
@@ -123,7 +136,6 @@ function resetInstrumentState() {
   positionLots.value = []
   showPositionLots.value = false
   positionLotsLoading.value = false
-  calendarMap.value = new Map()
   fundConstituents.value = []
   fundValuation.value = null
   boards.value = []
@@ -292,33 +304,11 @@ async function addWatch() {
   } catch { /* Non-fatal */ }
 }
 
-// Fetches one explicit window. Day view accumulates navigated months; aggregate periods replace
-// the current map with the selected window.
-async function loadCalendar(start?: string, end?: string) {
-    const range = start && end ? {start, end} : dateRangeEndingToday(120)
-  if (calendarPeriod.value === 'day' && start && end) {
-      const points = await marketApi.calendar(props.instrumentId, 'day', range).catch(() => [])
-    const next = new Map(calendarMap.value)
-    for (const p of points) {
-      next.set(p.date, p)
-    }
-    calendarMap.value = next
-    return
-  }
-  if (calendarPeriod.value === 'week' && start && end) {
-      const points = await marketApi.calendar(props.instrumentId, 'week', range).catch(() => [])
-    calendarMap.value = new Map(points.map((p) => [p.date, p]))
-    return
-  }
-    const points = await marketApi.calendar(props.instrumentId, calendarPeriod.value, range).catch(() => [])
-  calendarMap.value = new Map(points.map((p) => [p.date, p]))
-}
-
 function onCalendarNavigate(payload: { start: string; end: string }) {
   if (calendarPeriod.value === 'month' || calendarPeriod.value === 'year') {
     return
   }
-  loadCalendar(payload.start, payload.end)
+  void loadCalendar(payload)
 }
 
 function openTrade(side: 'buy' | 'sell') {
@@ -509,6 +499,10 @@ onMounted(load)
               </div>
             </div>
             <div v-else-if="secondaryLoading" class="skeleton h-24 rounded-lg" />
+
+            <div v-if="isTechnicalInstrument" class="mt-6">
+              <TechnicalIndicatorPanel :analysis="technicalAnalysis" :loading="technicalLoading" />
+            </div>
 
             <!-- Boards this instrument belongs to -->
             <div v-if="hasBoardConcept" class="mt-6">

@@ -17,4 +17,7 @@ class ScheduleTaskRequest {
 
     @field:Description("What happens when the task fires: push a fixed notification or run the agent headless.")
     var action: ScheduleTaskAction = ScheduleTaskAction()
+
+    @field:Description("Optional extra delivery channels. Only EMAIL is supported; SYSTEM_MESSAGE is always retained.")
+    var channels: List<String> = emptyList()
 }

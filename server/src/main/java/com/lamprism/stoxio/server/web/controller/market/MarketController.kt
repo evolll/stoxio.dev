@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.market
 
+import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -19,13 +20,17 @@ import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
 import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.market.technical.BollingerBands
+import com.lamprism.stoxio.market.technical.Macd
+import com.lamprism.stoxio.market.technical.TechnicalAnalysisQuery
+import com.lamprism.stoxio.market.technical.TechnicalAnalysisSnapshot
 import com.lamprism.stoxio.server.web.controller.Api
 import com.lamprism.stoxio.server.web.controller.market.model.BoardDailyView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardMemberView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardRankingView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardView
 import com.lamprism.stoxio.server.web.controller.market.model.CandleView
-import com.lamprism.stoxio.server.web.controller.market.model.DailyChangeView
+import com.lamprism.stoxio.server.web.controller.market.model.CalendarBucketView
 import com.lamprism.stoxio.server.web.controller.market.model.FundConstituentView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
@@ -34,8 +39,10 @@ import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfiles
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import com.lamprism.stoxio.server.web.controller.market.model.QuoteView
 import com.lamprism.stoxio.server.web.controller.market.model.TradingDayView
+import com.lamprism.stoxio.server.web.controller.market.model.TechnicalAnalysisView
 import java.time.Clock
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -57,6 +64,7 @@ class MarketController(
     private val fundQuery: FundQuery,
     private val boardQuery: BoardQuery,
     private val instrumentProfileResolver: InstrumentProfileResolver,
+    private val technicalAnalysisQuery: TechnicalAnalysisQuery,
     private val clock: Clock,
 ) {
 
@@ -159,6 +167,19 @@ class MarketController(
     }
 
     /**
+     * Returns fixed-policy technical indicators for a supported stock instrument.
+     */
+    @GetMapping("/instruments/{instrumentId}/technical-indicators")
+    fun technicalAnalysis(
+        @PathVariable instrumentId: String,
+        @RequestParam(required = false) currency: String?,
+    ): HttpResponse<TechnicalAnalysisView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
+        val analysis = technicalAnalysisQuery.latest(id)
+        return HttpResponse.success(TechnicalAnalysisView.from(convertTechnicalAnalysis(analysis, currency)))
+    }
+
+    /**
      * Returns daily changes for the explicit date window, oldest first, backing the calendar heatmap.
      * Optional [period] aggregates daily data into week/month/year buckets.
      */
@@ -168,11 +189,11 @@ class MarketController(
         @RequestParam(defaultValue = "day") period: String,
         @RequestParam start: LocalDate,
         @RequestParam end: LocalDate,
-    ): HttpResponse<List<DailyChangeView>> {
+    ): HttpResponse<List<CalendarBucketView>> {
         val id = marketQuery.resolveInstrument(instrumentId)
         val daily = calendarChangesOf(id, start, end)
-        val aggregated = CalendarAggregator.aggregate(daily, period)
-        return HttpResponse.success(aggregated.map { DailyChangeView.from(it) })
+        val aggregated = CalendarAggregator.aggregate(daily, CalendarBucketPeriod.parse(period))
+        return HttpResponse.success(aggregated.map { CalendarBucketView.from(it) })
     }
 
     /**
@@ -402,6 +423,42 @@ class MarketController(
         val changes = toDailyChanges(candles)
             .filter { !it.date.isBefore(startDate) }
         return changes
+    }
+
+    private fun convertTechnicalAnalysis(
+        analysis: TechnicalAnalysisSnapshot,
+        currency: String?,
+    ): TechnicalAnalysisSnapshot {
+        if (currency == null) {
+            return analysis
+        }
+        val time = analysis.asOf?.atStartOfDay()?.atOffset(ZoneOffset.UTC)
+        return analysis.copy(
+            movingAverages = convertMoneyMap(analysis.movingAverages, currency, time),
+            exponentialMovingAverages = convertMoneyMap(analysis.exponentialMovingAverages, currency, time),
+            macd = analysis.macd?.let { value ->
+                Macd(
+                    line = exchangeRateProvider.convert(value.line, currency, time),
+                    signal = exchangeRateProvider.convert(value.signal, currency, time),
+                    histogram = exchangeRateProvider.convert(value.histogram, currency, time),
+                )
+            },
+            bollingerBands = analysis.bollingerBands?.let { value ->
+                BollingerBands(
+                    upper = exchangeRateProvider.convert(value.upper, currency, time),
+                    middle = exchangeRateProvider.convert(value.middle, currency, time),
+                    lower = exchangeRateProvider.convert(value.lower, currency, time),
+                )
+            },
+        )
+    }
+
+    private fun convertMoneyMap(
+        values: Map<Int, Money>,
+        currency: String,
+        time: OffsetDateTime?,
+    ): Map<Int, Money> = values.mapValues { (_, value) ->
+        exchangeRateProvider.convert(value, currency, time)
     }
 
     private fun toDailyChanges(candles: List<Candle>): List<DailyChange> =

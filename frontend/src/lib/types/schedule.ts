@@ -7,6 +7,25 @@ export type TaskActionType = 'STATIC_NOTIFY' | 'AGENT_RUN'
 
 export type TaskComparator = 'GTE' | 'LTE'
 
+export type TaskEventMetric =
+  | 'PRICE'
+  | 'DAILY_CHANGE_PERCENT'
+  | 'REALIZED_VOLATILITY_PERCENT'
+  | 'RSI_6'
+  | 'RSI_14'
+  | 'RSI_24'
+  | 'FUND_PURCHASE_OPEN'
+  | 'FUND_DAILY_PURCHASE_LIMIT'
+  | 'PORTFOLIO_CONCENTRATION_PERCENT'
+  | 'PORTFOLIO_MAX_DRAWDOWN_PERCENT'
+  | 'PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT'
+
+export interface TaskEventCondition {
+  metric: TaskEventMetric
+  comparator: TaskComparator
+  threshold: number
+}
+
 export type ScheduledTaskStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
 
 export interface TaskTrigger {
@@ -17,6 +36,8 @@ export interface TaskTrigger {
   intervalSeconds?: number | null
   eventType?: string | null
   instrumentId?: string | null
+  eventKey?: string | null
+  eventCondition?: TaskEventCondition | null
   comparator?: TaskComparator | null
   threshold?: number | null
 }

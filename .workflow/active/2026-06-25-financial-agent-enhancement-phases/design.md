@@ -112,7 +112,7 @@ Market/portfolio events -> JobEventMatcherRule -> Scheduled task action
 
 ### 5.4 标的详情页
 
-技术指标不是仅供 Agent 调用的数据，应直接展示在 `InstrumentView`。新增 REST 子资源 `GET /api/v1/instruments/{instrumentId}/technical-analysis`，由 server 依赖 `TechnicalAnalysisQuery` 映射为 View；Controller 不读取 K 线 Repository，也不重复计算任何指标。
+技术指标不是仅供 Agent 调用的数据，应直接展示在 `InstrumentView`。新增 REST 子资源 `GET /api/v1/instruments/{instrumentId}/technical-indicators`，由 server 依赖 `TechnicalAnalysisQuery` 映射为 View；Controller 不读取 K 线 Repository，也不重复计算任何指标。
 
 前端采用以下边界，保持路由页面为组合层:
 
@@ -143,7 +143,7 @@ Tool 返回不是 REST DTO 的镜像，而是面向模型下一步决策的事�
 | 领域 | 当前 Tool | 问题 | 设计动作 |
 |---|---|---|---|
 | 标的解析 | `market_resolve_instrument` | 返回规范 ID、类型、区域和名称，语义清楚。 | 保留。 |
-| 最新行情 | `market_get_quote` | `QuoteBrief` 丢失行情时间和数据状态；无数据时返回 `N/A` 加 `0.0`，模型可能将零涨跌当成事实。 | 保留名称，返回 `QuoteSnapshot`，增加 `asOf`、`status`、`lastPrice`、`changePercent` 和 `warning`。 |
+| 最新行情 | `market_get_quote` | `QuoteBrief` 丢失行情时间；无数据时返回 `N/A` 加 `0.0`，模型可能将零涨跌当成事实。 | 保留名称，返回 `QuoteSnapshot`，包含 `instrumentId`、名称、原始币种价格、涨跌幅和 `observedAt`；不可用时返回 Tool 错误。 |
 | 日收盘价 | `market_get_daily_closes` | 原始 30 个收盘价缺少窗口、复权基准和区间结论；与技术指标职责重叠。 | 由价格区间摘要替代。 |
 | 涨跌日历 | `market_get_gain_loss_calendar` | 原始 120 个逐日涨跌是 UI 热力图数据，缺少区间起止、收盘价、极值和数据质量。 | 从 Agent Tool 移除，前端 REST 日历保留。 |
 | 指定日收盘价 | `market_get_close_on_date` | 仅返回数字字符串，缺少标的、日期、币种和复权基准。 | 保留，返回 `HistoricalClose`。 |
@@ -160,8 +160,8 @@ Tool 返回不是 REST DTO 的镜像，而是面向模型下一步决策的事�
 以以下三个价格查询 Tool 覆盖价格分析需要，避免把 JSON 数组直接交给模型做统计:
 
 - `market_get_quote(instrumentId)`: 最新行情快照。
-- `market_get_price_range(instrumentId, startDate, endDate)`: 返回 `PriceRangeSnapshot`，含 `fromDate`、`toDate`、`tradingDays`、`firstClose`、`lastClose`、`periodChangePercent`、`highestClose`、`lowestClose`、复权基准、`asOf` 和状态。日期为直接参数，不使用包装请求对象。
-- `market_get_close_on_date(instrumentId, date)`: 返回 `HistoricalClose`，含请求日期、实际交易日期、收盘价、币种、复权基准和状态。
+- `market_get_price_range(instrumentId, startDate, endDate)`: 返回 `PriceRange`，含实际起止交易日、交易日数量、首末收盘价、区间涨跌幅、最高/最低收盘价及日期和复权基准。日期为直接参数，不使用包装请求对象。
+- `market_get_close_on_date(instrumentId, date)`: 返回 `HistoricalClose`，含标的、请求日期和原始币种收盘价。
 
 `market_get_technical_analysis(instrumentId)` 返回标准 `TechnicalAnalysisSnapshot`。若用户需要指标公式或完整原始 K 线，顾问应说明数据范围，并通过专用市场能力取数，而不是复用日历 Tool。
 
@@ -229,17 +229,17 @@ Tool 返回不是 REST DTO 的镜像，而是面向模型下一步决策的事�
 | 标的范围 | 数据 | 主源 | 备源或交叉核验 | 已确认的样本与字段 | 首版结论 |
 |---|---|---|---|---|---|
 | `STOCK.CN` | 报告期核心指标 | EastMoney `RPT_F10_FINANCE_MAINFINADATA` | EastMoney `RPT_DMSK_FN_INCOME`；Sina `CompanyFinanceService.getFinanceReport2022`；CNInfo 公告核验 | `600519.SH`、`000001.SZ`、`300750.SZ`、`688981.SH`、`920002.BJ` 均返回报告日、公告日、币种及核心指标；利润表返回营收、归母净利润 | 支持沪深主板、创业板、科创板、北交所。 |
-| `STOCK.CN` | PE(TTM)、PB、市值 | 百度股市通 `gushitong.baidu.com/opendata`, `market=ab` | 现有行情源只作价格日期交叉校验 | 已返回三类日序列；PE/PB 的最新日期可能与最新行情相差一个交易日 | 支持，按源返回的交易日建快照。 |
-| `STOCK.HK` | 报告期核心指标 | EastMoney `RPT_HKF10_FN_MAININDICATOR` | 无独立财务备源；公告/价格仅可交叉核验 | `00700.HK` 返回营收、归母净利润、毛利率、ROE、公告日和 `HKD` | 支持，但以来源可用状态降级。 |
-| `STOCK.HK` | PE(TTM)、PB、市值 | 百度股市通 `finance.baidu.com/opendata`, `market=hk` | 无 | `00700` 的 PE(TTM) 日序列实测可返回 | 支持，按源返回的交易日建快照。 |
+| `STOCK.CN` | PE(TTM)、PB、市值 | EastMoney 行情详情 | 百度股市通 `gushitong.baidu.com/opendata`, `market=ab` | EastMoney 支持当前快照；百度端点返回时可提供带日期的回退快照 | 支持，按源返回的交易日建快照。 |
+| `STOCK.HK` | 报告期核心指标 | EastMoney `RPT_HKF10_FN_MAININDICATOR` | 无 | `00700.HK` 返回营收、归母净利润、毛利率、ROE 和 `HKD`，但没有可信披露时间 | 不落库，不能将报告期或采集时间伪造为 `observed_at`；待取得带披露时间的来源后启用。 |
+| `STOCK.HK` | PE(TTM)、PB、市值 | EastMoney 行情详情 | 百度股市通 `finance.baidu.com/opendata`, `market=hk` | EastMoney 支持当前快照；百度端点可能受限流或反自动化策略影响 | 支持，按源返回的交易日建快照。 |
 | `STOCK.US` | 报告期核心指标 | EastMoney `RPT_USF10_FN_GMAININDICATOR`，先由 `RPT_USF10_INFO_ORGPROFILE` 映射 ticker 到 `SECUCODE` | SEC XBRL `companyfacts` 作为后续权威核验 | `AAPL -> AAPL.O` 映射及年报的营收、净利润、ROE、公告日和 `USD` 均实测返回 | 支持，但代码映射必须单独缓存和监控。 |
-| `STOCK.US` | PE(TTM)、PB、市值 | 百度股市通 `gushitong.baidu.com/opendata`, `market=us` | 无 | `AAPL` 的 PB 日序列实测返回；端点会重定向，Collector 必须显式处理 | 支持，按源返回的交易日建快照。 |
+| `STOCK.US` | PE(TTM)、PB、市值 | EastMoney 行情详情 | 百度股市通 `gushitong.baidu.com/opendata`, `market=us` | EastMoney 支持当前快照；百度端点会受网络策略影响 | 支持，按源返回的交易日建快照。 |
 | `FUND.CN` | 申购状态与日累计申购限额 | 天天基金 `fundf10.eastmoney.com/jjfl_{code}.html` | 无 | `015641` 页面实测有“申购状态”“赎回状态”“日累计申购限额” | 仅支持天天基金渠道的交易规则，不宣称全渠道或基金公司官方状态。 |
 
 AKShare `1.18.64`（调研提交 `fcdbf25aa864a218c54864c3f6ab6a2ed19cce28`）确认的上游映射如下:
 
 - A、港、美股的财务报告和核心指标分别来自 EastMoney 数据中心；A 股另有 Sina 财务摘要，A 股公告可查询 CNInfo。
-- A、港、美股的 PE(TTM)、PB、市值均通过百度股市通的 `opendata` 端点取得，港股使用 `finance.baidu.com`，A/美股使用 `gushitong.baidu.com`。
+- A、港、美股的 PE(TTM)、PB、市值优先使用 EastMoney 行情详情；百度股市通的 `opendata` 端点作为同范围回退，港股使用 `finance.baidu.com`，A/美股使用 `gushitong.baidu.com`。
 - A 股的日、周、月 K 线来自 EastMoney `push2his`，支持不复权、前复权和后复权。技术指标应基于项目已标准化的 K 线自行计算；AKShare 的同花顺“技术选股”是筛选页数据，依赖 HTML/JS 令牌，既不提供稳定的单标的 MA/EMA/MACD/RSI/KDJ/布林带契约，也不应作为本项目指标源。
 - 基金的交易规则来自天天基金 HTML 页面；AKShare 能解析申购状态和日累计申购限额。该页面代表天天基金销售渠道，不能替代基金合同、基金公司公告或其他代销渠道。
 
@@ -441,7 +441,7 @@ Agent 只暴露 `market_get_instrument_facts(instrumentId, reportCount)`，直�
 
 ### Phase C: 标的事实数据与申购限制事件
 
-- 为 A、港、美股票同时实现 EastMoney 核心指标和百度估值适配器；A 股接入 Sina/CNInfo 核验。已确认: 三市场同时上线，按市场、数据类型和来源独立健康降级，任一市场异常不阻塞其他市场。
+- 为 A、港、美股票实现 EastMoney 估值与百度估值回退；为 A、美股票实现带披露时间的 EastMoney 核心指标。CNInfo 保持 A 股披露与更正核验来源，不作为财务数值回退源。按市场、数据类型和来源独立健康降级，任一市场异常不阻塞其他市场。
 - 创建唯一的 `instrument_snapshot`，实现类型化 payload、标准化存储、新鲜度状态、统一的 `InstrumentFactsQuery` 与 `market_get_instrument_facts`。
 - 从天天基金刷新 `FUND.CN` 的标准化交易规则，明确标记渠道范围；仅在规则变化后写入快照并发布申购限制变更事件。
 

@@ -4,7 +4,7 @@ import type {
   BoardItem,
   BoardMember,
   BoardRankingItem,
-  CalendarPoint,
+  CalendarBucket,
   CandlePeriod,
   FundConstituent,
   FundValuation,
@@ -14,6 +14,7 @@ import type {
   InstrumentProfiles,
   InstrumentProfileType,
   Quote,
+  TechnicalAnalysis,
   TradingDay,
 } from '../types'
 
@@ -83,10 +84,15 @@ export const marketApi = {
         marketApi.candlesForInstruments([instrumentId], query)
             .then((results) => results[0]?.candles ?? []),
     calendar: (instrumentId: string, period: string, query: { start: string; end: string }) =>
-    apiGet<CalendarPoint[]>(`/instruments/${encodeURIComponent(instrumentId)}/calendar`, {
+    apiGet<CalendarBucket[]>(`/instruments/${encodeURIComponent(instrumentId)}/calendar`, {
       period,
         ...query,
     }),
+  technicalAnalysis: (instrumentId: string, currency?: string) =>
+    apiGet<TechnicalAnalysis>(
+      `/instruments/${encodeURIComponent(instrumentId)}/technical-indicators`,
+      queryOf({currency}),
+    ),
   search: (keyword: string, query: SearchQuery = {}) => {
     const params: Record<string, unknown> = {keyword, ...query}
     return apiGet<Instrument[]>('/instruments/search', params).then(rememberInstruments)

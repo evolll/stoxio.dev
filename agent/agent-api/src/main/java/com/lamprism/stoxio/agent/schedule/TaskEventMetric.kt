@@ -1,0 +1,25 @@
+package com.lamprism.stoxio.agent.schedule
+
+/**
+ * A numeric instrument value that can be observed by a one-shot event task.
+ *
+ * @author RollW
+ */
+enum class TaskEventMetric(
+    val eventType: String,
+) {
+    PRICE(TaskTrigger.EVENT_QUOTE_UPDATED),
+    DAILY_CHANGE_PERCENT(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    REALIZED_VOLATILITY_PERCENT(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    RSI_6(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    RSI_14(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    RSI_24(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    FUND_PURCHASE_OPEN(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    FUND_DAILY_PURCHASE_LIMIT(TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED),
+    PORTFOLIO_CONCENTRATION_PERCENT(TaskTrigger.EVENT_PORTFOLIO_RISK_UPDATED),
+    PORTFOLIO_MAX_DRAWDOWN_PERCENT(TaskTrigger.EVENT_PORTFOLIO_RISK_UPDATED),
+    PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT(TaskTrigger.EVENT_PORTFOLIO_RISK_UPDATED),
+    ;
+
+    fun isPortfolioMetric(): Boolean = eventType == TaskTrigger.EVENT_PORTFOLIO_RISK_UPDATED
+}

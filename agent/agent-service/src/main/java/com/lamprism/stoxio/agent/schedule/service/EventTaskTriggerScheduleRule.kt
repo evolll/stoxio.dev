@@ -16,5 +16,5 @@ class EventTaskTriggerScheduleRule : TaskTriggerScheduleRule {
 
     override fun nextFireAfter(trigger: TaskTrigger, from: Instant): Instant? = null
 
-    override fun eventKey(trigger: TaskTrigger): String? = trigger.instrumentId
+    override fun eventKey(trigger: TaskTrigger): String? = trigger.eventKey ?: trigger.instrumentId
 }

@@ -20,6 +20,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 
 /**
@@ -36,6 +37,7 @@ class DailyPnlRefresherImpl(
     private val marketQuery: MarketQuery,
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
+    private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) : DailyPnlRefresher {
 
@@ -52,6 +54,7 @@ class DailyPnlRefresherImpl(
         for (instrumentId in instrumentIds) {
             refreshInstrument(userId, instrumentId, tradesByInstrument[instrumentId] ?: emptyList())
         }
+        eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
     }
 
     private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, trades: List<Trade>) {
@@ -288,4 +291,5 @@ class DailyPnlRefresherImpl(
             return cashByDate.containsKey(date)
         }
     }
+
 }

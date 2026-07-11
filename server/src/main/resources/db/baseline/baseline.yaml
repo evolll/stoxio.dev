@@ -286,6 +286,61 @@ databaseChangeLog:
                   name: effective_date
 
         - createTable:
+            tableName: instrument_snapshot
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data_type
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: observed_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: instrument_snapshot
+            columnNames: instrument_id, data_type, observed_at
+            constraintName: uk_instrument_snapshot_observation
+        - createIndex:
+            indexName: idx_instrument_snapshot_lookup
+            tableName: instrument_snapshot
+            columns:
+              - column:
+                  name: instrument_id
+              - column:
+                  name: data_type
+              - column:
+                  name: observed_at
+
+        - createTable:
             tableName: quote
             columns:
               - column:
@@ -2518,6 +2573,8 @@ databaseChangeLog:
             tableName: composition_constituent
         - dropTable:
             tableName: composition_snapshot
+        - dropTable:
+            tableName: instrument_snapshot
         - dropTable:
             tableName: user_preference
         - dropTable:

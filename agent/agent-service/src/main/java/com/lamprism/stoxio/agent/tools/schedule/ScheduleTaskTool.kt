@@ -2,9 +2,12 @@ package com.lamprism.stoxio.agent.tools.schedule
 
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.schedule.CreateScheduledTaskCommand
+import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskService
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskView
 import com.lamprism.stoxio.agent.schedule.TaskAction
+import com.lamprism.stoxio.agent.schedule.TaskDeliveryChannelAvailability
+import com.lamprism.stoxio.agent.schedule.TaskEventCondition
 import com.lamprism.stoxio.agent.schedule.TaskTrigger
 import com.lamprism.stoxio.agent.schedule.TaskTriggerType
 import com.lamprism.stoxio.agent.tools.AdvisorTool
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Component
 class ScheduleTaskTool(
     private val scheduledTaskService: ScheduledTaskService,
     private val conversationUserResolver: ConversationUserResolver,
+    private val deliveryChannelAvailability: TaskDeliveryChannelAvailability,
 ) : AdvisorTool {
 
     @Tool(
@@ -57,12 +61,21 @@ class ScheduleTaskTool(
         if (actionError != null) {
             return ToolCallResult.fail(actionError)
         }
+        val delivery = try {
+            DeliverySpec.of(task.channels)
+        } catch (cause: IllegalArgumentException) {
+            return ToolCallResult.fail(cause.message ?: "Invalid delivery channels.")
+        }
+        delivery.channels.firstNotNullOfOrNull(deliveryChannelAvailability::unavailableReason)?.let { reason ->
+            return ToolCallResult.fail(reason)
+        }
         val command = CreateScheduledTaskCommand(
             userId = userId,
             title = safeTitle,
-            trigger = normalizeTrigger(task.trigger) ?: return ToolCallResult.fail("Invalid trigger."),
+            trigger = normalizeTrigger(task.trigger, userId) ?: return ToolCallResult.fail("Invalid trigger."),
             action = normalizeAction(safeTitle, task.trigger, task.action)
                 ?: return ToolCallResult.fail("Invalid action."),
+            delivery = delivery,
         )
         val created = scheduledTaskService.create(command)
         return ToolCallResult.ok(brief(created))
@@ -100,7 +113,7 @@ class ScheduleTaskTool(
 
     private fun validateTrigger(trigger: ScheduleTaskTrigger): String? {
         if (trigger.variantCount() != 1) {
-            return "Exactly one trigger variant is required: once, cron, interval, or priceAlert."
+            return "Exactly one trigger variant is required: once, cron, interval, priceAlert, instrumentMetricAlert, or portfolioRiskAlert."
         }
         trigger.once?.let {
             if (parseInstant(it.fireAt) == null) {
@@ -118,21 +131,52 @@ class ScheduleTaskTool(
                 return "trigger.interval.intervalSeconds must be positive."
             }
         }
-        trigger.priceAlert?.let {
-            if (it.instrumentId.isBlank()) {
+        trigger.priceAlert?.let { priceAlert ->
+            if (priceAlert.instrumentId.isBlank()) {
                 return "trigger.priceAlert.instrumentId is required."
             }
-            if (it.comparator == null) {
+            if (priceAlert.comparator == null) {
                 return "trigger.priceAlert.comparator is required."
             }
-            if (it.threshold == null) {
-                return "trigger.priceAlert.threshold is required."
+            val threshold = priceAlert.threshold
+            if (threshold == null || !threshold.isFinite()) {
+                return "trigger.priceAlert.threshold must be finite."
+            }
+        }
+        trigger.instrumentMetricAlert?.let {
+            if (it.instrumentId.isBlank()) {
+                return "trigger.instrumentMetricAlert.instrumentId is required."
+            }
+            if (it.metric == null) {
+                return "trigger.instrumentMetricAlert.metric is required."
+            }
+            if (it.metric?.isPortfolioMetric() == true) {
+                return "trigger.instrumentMetricAlert.metric must be an instrument metric."
+            }
+            if (it.comparator == null) {
+                return "trigger.instrumentMetricAlert.comparator is required."
+            }
+            val threshold = it.threshold
+            if (threshold == null || !threshold.isFinite()) {
+                return "trigger.instrumentMetricAlert.threshold must be finite."
+            }
+        }
+        trigger.portfolioRiskAlert?.let {
+            if (it.metric?.isPortfolioMetric() != true) {
+                return "trigger.portfolioRiskAlert.metric must be a portfolio risk metric."
+            }
+            if (it.comparator == null) {
+                return "trigger.portfolioRiskAlert.comparator is required."
+            }
+            val threshold = it.threshold
+            if (threshold == null || !threshold.isFinite()) {
+                return "trigger.portfolioRiskAlert.threshold must be finite."
             }
         }
         return null
     }
 
-    private fun normalizeTrigger(trigger: ScheduleTaskTrigger): TaskTrigger? {
+    private fun normalizeTrigger(trigger: ScheduleTaskTrigger, userId: Long): TaskTrigger? {
         trigger.once?.let { once ->
             return parseInstant(once.fireAt)?.let { TaskTrigger.once(it) }
         }
@@ -150,6 +194,21 @@ class ScheduleTaskTool(
                 comparator,
                 threshold,
             )
+        }
+        trigger.instrumentMetricAlert?.let { metricAlert ->
+            val metric = metricAlert.metric ?: return null
+            val comparator = metricAlert.comparator ?: return null
+            val threshold = metricAlert.threshold ?: return null
+            return TaskTrigger.instrumentMetric(
+                metricAlert.instrumentId.trim(),
+                TaskEventCondition(metric, comparator, threshold),
+            )
+        }
+        trigger.portfolioRiskAlert?.let { riskAlert ->
+            val metric = riskAlert.metric ?: return null
+            val comparator = riskAlert.comparator ?: return null
+            val threshold = riskAlert.threshold ?: return null
+            return TaskTrigger.portfolioMetric(userId, TaskEventCondition(metric, comparator, threshold))
         }
         return null
     }
@@ -191,6 +250,7 @@ class ScheduleTaskTool(
 
     private fun defaultLink(trigger: ScheduleTaskTrigger): String? =
         trigger.priceAlert?.instrumentId?.trim()?.ifEmpty { null }
+            ?: trigger.instrumentMetricAlert?.instrumentId?.trim()?.ifEmpty { null }
 
     private fun ScheduleTaskTrigger.variantCount(): Int {
         var count = 0
@@ -204,6 +264,12 @@ class ScheduleTaskTool(
             count += 1
         }
         if (priceAlert != null) {
+            count += 1
+        }
+        if (instrumentMetricAlert != null) {
+            count += 1
+        }
+        if (portfolioRiskAlert != null) {
             count += 1
         }
         return count
@@ -236,6 +302,15 @@ class ScheduleTaskTool(
         TaskTriggerType.ONCE -> "once at ${trigger.fireAt}"
         TaskTriggerType.CRON -> "cron ${trigger.cron}"
         TaskTriggerType.INTERVAL -> "every ${trigger.intervalSeconds}s"
-        TaskTriggerType.EVENT -> "when ${trigger.instrumentId} ${trigger.comparator} ${trigger.threshold}"
+        TaskTriggerType.EVENT -> describeEventTrigger(trigger)
+    }
+
+    private fun describeEventTrigger(trigger: TaskTrigger): String {
+        val condition = trigger.eventCondition
+        if (condition != null) {
+            val subject = trigger.instrumentId ?: if (condition.metric.isPortfolioMetric()) "portfolio" else "instrument"
+            return "when ${condition.metric.name} for $subject ${condition.comparator.name} ${condition.threshold}"
+        }
+        return "when ${trigger.instrumentId} ${trigger.comparator} ${trigger.threshold}"
     }
 }

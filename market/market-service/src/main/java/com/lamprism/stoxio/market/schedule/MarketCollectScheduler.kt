@@ -16,6 +16,7 @@ import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.candle.CollectedCandleWriter
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
+import com.lamprism.stoxio.market.event.DailyInstrumentMetricPublisher
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
 import com.lamprism.stoxio.market.quote.PriceDataCollector
@@ -46,6 +47,7 @@ class MarketCollectScheduler(
     private val watchedInstrumentQuery: WatchedInstrumentQuery,
     private val collectedQuoteWriter: CollectedQuoteWriter,
     private val collectedCandleWriter: CollectedCandleWriter,
+    private val dailyInstrumentMetricPublisher: DailyInstrumentMetricPublisher,
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) : JobRunner, JobScheduleContributor {
@@ -188,6 +190,12 @@ class MarketCollectScheduler(
                 }.getOrDefault(emptyList())
                 if (candles.isNotEmpty()) {
                     candles.forEach { candle -> storeCandle(id, candle) }
+                    candles.maxByOrNull(Candle::date)?.let { latest ->
+                        runCatching { dailyInstrumentMetricPublisher.publish(id, latest.date) }
+                            .onFailure { cause ->
+                                logger.warn("Failed to publish daily instrument metrics for {}", id.canonical, cause)
+                            }
+                    }
                     return@forEachIsolated
                 }
             }

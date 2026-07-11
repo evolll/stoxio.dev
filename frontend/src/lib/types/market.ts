@@ -37,11 +37,50 @@ export type CandlePeriod =
   | 'WEEKLY'
   | 'MONTHLY'
 
-export interface CalendarPoint {
+export interface CalendarBucket {
   date: string
+  period: 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+  startDate: string
+  endDate: string
   close: number
   changePercent: number
+  tradingDays: number
   currency: string
+}
+
+export type TechnicalAnalysisStatus = 'AVAILABLE' | 'INSUFFICIENT_HISTORY' | 'UNAVAILABLE' | 'UNSUPPORTED'
+
+export interface TechnicalMacd {
+  line: Money
+  signal: Money
+  histogram: Money
+}
+
+export interface TechnicalKdj {
+  k: number
+  d: number
+  j: number
+}
+
+export interface TechnicalBollingerBands {
+  upper: Money
+  middle: Money
+  lower: Money
+}
+
+export interface TechnicalAnalysis {
+  instrumentId: string
+  asOf: string | null
+  adjustmentBasis: 'FORWARD_ADJUSTED' | 'RAW'
+  status: TechnicalAnalysisStatus
+  availableCandles: number
+  warning: string | null
+  movingAverages: Record<string, Money>
+  exponentialMovingAverages: Record<string, Money>
+  macd: TechnicalMacd | null
+  rsi: Record<string, number>
+  kdj: TechnicalKdj | null
+  bollingerBands: TechnicalBollingerBands | null
 }
 
 export interface Instrument {

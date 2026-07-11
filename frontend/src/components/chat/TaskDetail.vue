@@ -27,6 +27,12 @@ function scheduleSummary(task: ScheduledTaskVo): string {
     case 'INTERVAL':
       return t('schedule.everyN', {n: task.trigger.intervalSeconds ?? 0})
     case 'EVENT':
+      if (task.trigger.eventCondition) {
+        const condition = task.trigger.eventCondition
+        const comparator = condition.comparator === 'GTE' ? '≥' : '≤'
+        const subject = task.trigger.instrumentId ?? t('schedule.portfolioSubject')
+        return `${condition.metric}: ${subject} ${comparator} ${condition.threshold}`
+      }
       return `${t('schedule.triggerPrice')}: ${task.trigger.instrumentId ?? ''} ${task.trigger.comparator === 'GTE' ? '≥' : '≤'} ${task.trigger.threshold ?? ''}`
     default:
       return ''
@@ -74,6 +80,12 @@ function fmt(instant: string | null): string {
       <div class="rounded-lg border border-border/60 p-3">
         <p class="text-[11px] text-muted-foreground">{{ t('schedule.runCount') }}</p>
         <p class="mt-1 text-sm font-medium text-foreground">{{ task.runCount }}</p>
+      </div>
+      <div class="rounded-lg border border-border/60 p-3">
+        <p class="text-[11px] text-muted-foreground">{{ t('schedule.deliveryLabel') }}</p>
+        <p class="mt-1 text-sm font-medium text-foreground">
+          {{ task.delivery.channels.includes('EMAIL') ? t('schedule.deliveryInAppAndEmail') : t('schedule.deliveryInApp') }}
+        </p>
       </div>
     </div>
 

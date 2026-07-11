@@ -7,6 +7,7 @@ import {onMounted, ref, computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {toast} from 'vue-sonner'
+import {ApiError} from '@/lib/api'
 import {scheduleApi} from '@/lib/services'
 import type {ScheduledTaskVo, ScheduledTaskRequest} from '@/lib/types'
 import SidebarModeSwitch from '@/components/chat/SidebarModeSwitch.vue'
@@ -78,8 +79,8 @@ async function create(request: ScheduledTaskRequest) {
     creating.value = false
     activeId.value = created.id
     toast.success(t('schedule.createOk'))
-  } catch {
-    toast.error(t('schedule.createFailed'))
+  } catch (error) {
+    toast.error(error instanceof ApiError ? error.message : t('schedule.createFailed'))
   }
 }
 

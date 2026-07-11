@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.schedule.service
 
 import com.lamprism.stoxio.agent.schedule.CreateScheduledTaskCommand
+import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskRun
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskService
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskStatus
@@ -44,7 +45,7 @@ class ScheduledTaskServiceImpl(
             triggerType = command.trigger.type
             eventKey = scheduleCalculator.eventKey(command.trigger)
             action = command.action
-            delivery = command.delivery
+            delivery = DeliverySpec.of(command.delivery.channels)
             status = ScheduledTaskStatus.PENDING
             // Time triggers get their first fire instant now; EVENT triggers have no timer (null).
             nextFireAt = scheduleCalculator.firstFire(command.trigger, now)
