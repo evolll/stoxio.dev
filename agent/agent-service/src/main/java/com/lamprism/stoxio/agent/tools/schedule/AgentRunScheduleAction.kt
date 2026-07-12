@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.agent.tools.schedule
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.lamprism.stoxio.agent.model.AiModelTier
 import dev.langchain4j.model.output.structured.Description
 
 /**
@@ -14,7 +13,7 @@ class AgentRunScheduleAction {
     @field:Description("Instruction the agent should carry out each time the task fires.")
     var instruction: String = ""
 
-    @field:Description("Optional model tier. Omit to use FREE.")
+    @field:Description("Optional AI model profile resource ID. Omit to use the current default model.")
     @field:JsonProperty(required = false)
-    var tier: AiModelTier? = null
+    var modelResourceId: String? = null
 }

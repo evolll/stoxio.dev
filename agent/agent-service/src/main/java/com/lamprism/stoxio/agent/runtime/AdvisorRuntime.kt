@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.agent.runtime
 
+import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.config.SystemPromptProvider
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
@@ -8,7 +9,6 @@ import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
-import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.GenerationCancelledException
 import dev.langchain4j.agent.tool.ReturnBehavior
 import dev.langchain4j.agent.tool.ToolExecutionRequest
@@ -26,7 +26,6 @@ import dev.langchain4j.model.output.TokenUsage
 import dev.langchain4j.service.tool.ToolErrorHandlerResult
 import dev.langchain4j.service.tool.ToolExecutionResult
 import dev.langchain4j.service.tool.ToolService
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 
 /**
@@ -36,8 +35,7 @@ import org.springframework.stereotype.Component
  */
 @Component
 class AdvisorRuntime(
-    @param:Qualifier("streamingChatModels")
-    private val streamingChatModels: Map<AiModelTier, StreamingChatModel>,
+    private val advisorFactory: DynamicAdvisorFactory,
     private val toolRegistry: AdvisorToolRegistry,
     pauseHandlers: List<ToolPauseHandler>,
     private val conversationWriter: ConversationWriter,
@@ -51,12 +49,11 @@ class AdvisorRuntime(
         conversationId: String,
         parentUserMessageId: String?,
         userMessageOverride: String? = null,
-        tier: AiModelTier,
+        modelResourceId: String,
         callbacks: AdvisorRunCallbacks,
     ) {
-        val model = streamingChatModels[tier]
-            ?: return callbacks.onError(IllegalStateException("No streaming model configured for tier $tier."))
-        val state = AdvisorRunState(parentUserMessageId, userMessageOverride, parentUserMessageId == null)
+        val model = advisorFactory.streamingModel(modelResourceId)
+        val state = AdvisorRunState(modelResourceId, parentUserMessageId, userMessageOverride, parentUserMessageId == null)
         requestNext(conversationId, model, state, callbacks)
     }
 
@@ -151,7 +148,7 @@ class AdvisorRuntime(
             return
         }
 
-        val metadata = metadata(state.tokenUsage)
+        val metadata = metadata(state)
         if (!aiMessage.hasToolExecutionRequests()) {
             completeFinalResponse(conversationId, state, callbacks, aiMessage, metadata)
             return
@@ -221,7 +218,7 @@ class AdvisorRuntime(
         state: AdvisorRunState,
         callbacks: AdvisorRunCallbacks,
         aiMessage: AiMessage,
-        metadata: ChatMessageMetadata?,
+        metadata: ChatMessageMetadata,
     ) {
         persistBlocks(conversationId, state, blocksOf(aiMessage), metadata)
         state.currentResponseBlocksPersisted = true
@@ -235,9 +232,9 @@ class AdvisorRuntime(
         state: AdvisorRunState,
         callbacks: AdvisorRunCallbacks,
         aiMessage: AiMessage,
-        metadata: ChatMessageMetadata?,
+        metadata: ChatMessageMetadata,
     ) {
-        persistBlocks(conversationId, state, blocksOf(aiMessage), null)
+        persistBlocks(conversationId, state, blocksOf(aiMessage), metadata)
         state.currentResponseBlocksPersisted = true
         val execution = executeTools(conversationId, state, aiMessage.toolExecutionRequests(), callbacks)
         chatMemoryStore.evict(conversationId)
@@ -347,6 +344,7 @@ class AdvisorRuntime(
         blocks: List<ContentBlock>,
         metadata: ChatMessageMetadata?,
     ) {
+        val effectiveMetadata = metadata ?: metadata(state)
         if (!state.assistantStarted) {
             val parentId = state.parentUserMessageId
                 ?: throw IllegalStateException("Cannot create an assistant message without a parent user message.")
@@ -354,12 +352,12 @@ class AdvisorRuntime(
                 conversationId,
                 parentId,
                 ChatMessageContent.assistantBlocks(blocks),
-                metadata,
+                effectiveMetadata,
             )
             state.assistantStarted = true
             return
         }
-        conversationWriter.appendAssistantBlocks(conversationId, blocks, metadata)
+        conversationWriter.appendAssistantBlocks(conversationId, blocks, effectiveMetadata)
     }
 
     private fun handleCancellation(
@@ -375,7 +373,7 @@ class AdvisorRuntime(
                     conversationId,
                     parentUserMessageId,
                     ChatMessageContent.assistantBlocks(partialBlocks),
-                    ChatMessageMetadata(incomplete = true),
+                    metadata(state, incomplete = true),
                     ChatMessageStatus.ABORTED,
                 )
             }
@@ -384,7 +382,7 @@ class AdvisorRuntime(
             conversationWriter.appendAssistantBlocks(
                 conversationId,
                 partialBlocks,
-                ChatMessageMetadata(incomplete = true),
+                metadata(state, incomplete = true),
             )
         }
         chatMemoryStore.evict(conversationId)
@@ -404,14 +402,14 @@ class AdvisorRuntime(
                     conversationId,
                     state.parentUserMessageId,
                     ChatMessageContent.assistantBlocks(partialBlocks),
-                    ChatMessageMetadata(incomplete = true),
+                    metadata(state, incomplete = true),
                 )
                 state.assistantStarted = true
             } else if (state.assistantStarted) {
                 conversationWriter.appendAssistantBlocks(
                     conversationId,
                     partialBlocks,
-                    ChatMessageMetadata(incomplete = true),
+                    metadata(state, incomplete = true),
                 )
             }
         }
@@ -466,16 +464,18 @@ class AdvisorRuntime(
         return blocks
     }
 
-    private fun metadata(tokenUsage: TokenUsage?): ChatMessageMetadata? {
-        if (tokenUsage == null) {
-            return null
-        }
-        return ChatMessageMetadata(
-            inputTokens = tokenUsage.inputTokenCount(),
-            outputTokens = tokenUsage.outputTokenCount(),
-            totalTokens = tokenUsage.totalTokenCount(),
+    private fun metadata(
+        state: AdvisorRunState,
+        tokenUsage: TokenUsage? = state.tokenUsage,
+        incomplete: Boolean? = null,
+    ): ChatMessageMetadata =
+        ChatMessageMetadata(
+            modelResourceId = state.modelResourceId,
+            inputTokens = tokenUsage?.inputTokenCount(),
+            outputTokens = tokenUsage?.outputTokenCount(),
+            totalTokens = tokenUsage?.totalTokenCount(),
+            incomplete = incomplete,
         )
-    }
 
     private fun truncatePreview(result: String): String =
         if (result.length <= PREVIEW_MAX_LENGTH) result else result.take(PREVIEW_MAX_LENGTH)

@@ -17,7 +17,7 @@ import {TooltipProvider, Tooltip, TooltipTrigger, TooltipContent} from '@/compon
 import AppNavbar from '@/components/AppNavbar.vue'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
 import ContextUsageBar from '@/components/chat/ContextUsageBar.vue'
-import TierSelector from '@/components/chat/TierSelector.vue'
+import ModelSelector from '@/components/chat/ModelSelector.vue'
 import GlobalBanner from '@/components/notification/GlobalBanner.vue'
 import {useNotificationsStore} from '@/stores/notifications'
 
@@ -148,8 +148,7 @@ const showAskBar = computed(() => {
   return !route.path.startsWith('/admin');
 })
 
-const selectedTier = computed(() => chat.tiers.find((item) => item.tier === chat.tier) ?? chat.tiers[0])
-const selectedContextWindow = computed(() => selectedTier.value?.contextWindow ?? 0)
+const selectedContextWindow = computed(() => chat.selectedModel?.contextWindow ?? 0)
 const copyrightYear = new Date().getFullYear()
 
 // Resizes the textarea to fit its content (capped at ASK_INPUT_MAX_HEIGHT, after which it scrolls).
@@ -342,7 +341,7 @@ watch(
   (ready) => {
     if (ready) {
       notifications.refresh()
-      chat.loadTiers()
+      chat.loadModels()
     }
   },
 )
@@ -440,7 +439,6 @@ function handleKeydown(e: KeyboardEvent) {
           <ContextUsageBar
             :tokens="chat.contextTokens"
             :context-window="selectedContextWindow"
-            :model="chat.tier"
           />
           <!-- Submit / stop -->
           <Tooltip v-if="chat.sending">
@@ -460,16 +458,16 @@ function handleKeydown(e: KeyboardEvent) {
             v-else
             type="submit"
             class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-40"
-            :disabled="!askInput.trim()"
+            :disabled="!askInput.trim() || !chat.modelResourceId || chat.modelUnavailable"
           >
             <Send class="size-3.5" />
           </button>
         </form>
         <div
-          v-if="chat.tiers.length > 1"
+          v-if="chat.models.length > 1 || chat.modelUnavailable"
           class="flex shrink-0"
         >
-          <TierSelector class="h-full" />
+          <ModelSelector class="h-full" />
         </div>
       </div>
       <footer class="mx-auto mt-2 flex w-fit max-w-full flex-col items-center justify-center gap-1 rounded-2xl bg-background/70 px-3 py-1 text-center text-[10px] text-muted-foreground shadow-lg backdrop-blur-xl sm:flex-row sm:gap-2 sm:rounded-full">

@@ -6,11 +6,9 @@ package com.lamprism.stoxio.agent.model
  * @author RollW
  */
 data class AiModelConfiguration(
-    val slug: String,
-    val displayName: String,
-    val provider: String,
-    val baseUrl: String,
-    val modelName: String,
-    val contextWindow: Int,
+    val labels: Map<String, String>,
+    val connection: AiModelConnection,
+    val execution: AiModelExecution,
+    val pricing: AiModelPricing,
     val enabled: Boolean,
 )

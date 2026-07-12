@@ -5,14 +5,11 @@ import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
-import com.lamprism.stoxio.agent.model.AiModelTier
+import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
+import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunResult
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
-import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
-import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.service.RuntimeModelContextRenderer
-import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
 
 /**
@@ -31,22 +28,21 @@ import org.springframework.stereotype.Service
  */
 @Service
 class HeadlessTaskAgentRunner(
-    @param:Qualifier("headlessAdvisors") private val advisors: Map<AiModelTier, InvestmentAdvisor>,
+    private val advisorFactory: DynamicAdvisorFactory,
+    private val aiModelProvider: AiModelProvider,
     private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
 ) : TaskAgentRunner {
 
-    private val logger = LoggerFactory.getLogger(HeadlessTaskAgentRunner::class.java)
-
     override fun run(
         userId: Long,
         conversationId: String,
         instruction: String,
-        tier: AiModelTier,
+        modelResourceId: String,
     ): TaskAgentRunResult {
-        val advisor = advisors[tier]
-            ?: throw TaskAgentUnavailableException("No headless advisor configured for tier $tier.")
+        aiModelProvider.requireEnabled(modelResourceId)
+        val advisor = advisorFactory.headlessAdvisor(modelResourceId)
         val userMessageId = conversationWriter.appendUser(
             conversationId = conversationId,
             text = instruction,
@@ -60,15 +56,15 @@ class HeadlessTaskAgentRunner(
             conversationId,
             userMessageId,
             ChatMessageContent.assistantBlocks(listOf(ContentBlocks.text(answer))),
-            ChatMessageMetadata(model = tier.name),
+            ChatMessageMetadata(modelResourceId = modelResourceId),
         )
         chatMemoryStore.evict(conversationId)
 
         return TaskAgentRunResult(summary = summarize(answer))
     }
 
-    /** 
-     * A short, single-paragraph summary for the notification body; the full answer is in the thread. 
+    /**
+     * A short, single-paragraph summary for the notification body; the full answer is in the thread.
      */
     private fun summarize(answer: String): String {
         val firstParagraph = answer.trim().substringBefore("\n\n").trim()
@@ -76,14 +72,9 @@ class HeadlessTaskAgentRunner(
         return if (candidate.length <= SUMMARY_MAX_LENGTH) {
             candidate
         } else {
-            candidate.take(SUMMARY_MAX_LENGTH).trimEnd() + "…"
+            candidate.take(SUMMARY_MAX_LENGTH).trimEnd() + "..."
         }
     }
-
-    private fun resolveTier(modelId: String?): AiModelTier =
-        modelId?.let {
-            runCatching { AiModelTier.valueOf(it) }.getOrDefault(AiModelTier.FREE)
-        } ?: AiModelTier.FREE
 
     companion object {
         private const val SUMMARY_MAX_LENGTH = 280

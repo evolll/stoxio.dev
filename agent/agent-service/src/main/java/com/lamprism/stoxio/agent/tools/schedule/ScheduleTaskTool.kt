@@ -243,7 +243,7 @@ class ScheduleTaskTool(
             )
         }
         action.agentRun?.let {
-            return TaskAction.agentRun(it.instruction.trim(), it.tier)
+            return TaskAction.agentRun(it.instruction.trim(), it.modelResourceId?.trim()?.ifEmpty { null })
         }
         return null
     }

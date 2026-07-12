@@ -7,12 +7,11 @@ package com.lamprism.stoxio.agent.model
  */
 data class AiModelCatalogEntry(
     val resourceId: String,
-    val slug: String,
-    val displayName: String,
-    val provider: String,
-    val baseUrl: String,
-    val modelName: String,
-    val tier: AiModelTier,
-    val contextWindow: Int,
+    val order: Int,
+    val isDefault: Boolean,
     val enabled: Boolean,
+    val labels: Map<String, String>,
+    val connection: AiModelConnectionInfo,
+    val execution: AiModelExecution,
+    val pricing: AiModelPricing,
 )

@@ -8,7 +8,6 @@ import com.lamprism.stoxio.agent.history.ConversationOrganizer
 import com.lamprism.stoxio.agent.history.ConversationReader
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.model.AiModelProvider
-import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.service.AdvisoryService
 import com.lamprism.stoxio.agent.service.ConversationContextUsageProvider
 import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshotProvider
@@ -26,7 +25,7 @@ import com.lamprism.stoxio.server.web.controller.advisor.model.ChatStreamEvent
 import com.lamprism.stoxio.server.web.controller.advisor.model.ContextUsageView
 import com.lamprism.stoxio.server.web.controller.advisor.model.ConversationView
 import com.lamprism.stoxio.server.web.controller.advisor.model.DirectiveSnapshotView
-import com.lamprism.stoxio.server.web.controller.advisor.model.ModelTierView
+import com.lamprism.stoxio.server.web.controller.advisor.model.ModelProfileView
 import com.lamprism.stoxio.server.web.controller.advisor.model.SwitchBranchRequest
 import com.lamprism.stoxio.server.web.controller.advisor.model.UpdateConversationRequest
 import jakarta.validation.Valid
@@ -88,7 +87,7 @@ class AdvisorController(
             conversationId = request.conversationId,
             context = request.context,
             parentMessageId = request.parentMessageId,
-            tier = parseTier(request.tier),
+            modelResourceId = resolveModelResourceId(request.modelResourceId),
         )
 
     /**
@@ -110,7 +109,7 @@ class AdvisorController(
                 user = user,
                 conversationId = conversationId,
                 request = request,
-                tier = parseTier(request.tier),
+                modelResourceId = resolveModelResourceId(request.modelResourceId),
             ),
         )
     }
@@ -119,7 +118,7 @@ class AdvisorController(
         user: PrivilegedUser,
         conversationId: String,
         request: AnswerRequest,
-        tier: AiModelTier,
+        modelResourceId: String,
     ): SseEmitter {
         val emitter = SseEmitter(STREAM_TIMEOUT_MS)
         var session: GenerationSession? = null
@@ -132,7 +131,7 @@ class AdvisorController(
             conversationId = conversationId,
             askId = request.askId,
             answers = request.answers,
-            tier = tier,
+            modelResourceId = modelResourceId,
             cancellation = { session?.isCancelled() ?: false },
             onConversationReady = { id ->
                 val newSession = generationRegistry.startOrReject(id, user.userId, emitter)
@@ -153,7 +152,7 @@ class AdvisorController(
                 session?.append(ChatStreamEvent.Tool("end", name, resultPreview = resultPreview))
             },
             onComplete = { id, metadata ->
-                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, tier)))
+                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, modelResourceId)))
                 generatingStatusPublisher.publishFor(user.userId)
             },
             onAsk = { ask ->
@@ -183,7 +182,7 @@ class AdvisorController(
         conversationId: String?,
         context: String?,
         parentMessageId: String?,
-        tier: AiModelTier? = null,
+        modelResourceId: String,
     ): SseEmitter {
         val emitter = SseEmitter(STREAM_TIMEOUT_MS)
         // The session is created inside onConversationReady (the conversation id is only known then).
@@ -194,14 +193,13 @@ class AdvisorController(
         emitter.onTimeout { session?.detach(emitter) }
         emitter.onError { session?.detach(emitter) }
 
-        val effectiveTier = tier ?: AiModelTier.FREE
         advisoryService.adviseStreaming(
             userId = user.userId,
             question = question,
             conversationId = conversationId,
             context = context,
             parentMessageId = parentMessageId,
-            tier = effectiveTier,
+            modelResourceId = modelResourceId,
             cancellation = { session?.isCancelled() ?: false },
             onConversationReady = { id ->
                 // Rejects with 409 if a generation for this conversation is already running.
@@ -225,7 +223,7 @@ class AdvisorController(
             },
             onComplete = { id, metadata ->
                 // append() marks the session terminal and completes the attached emitter.
-                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, effectiveTier)))
+                session?.append(ChatStreamEvent.Done(id, metadata, contextUsageView(id, modelResourceId)))
                 generatingStatusPublisher.publishFor(user.userId)
             },
             onAsk = { ask ->
@@ -321,24 +319,22 @@ class AdvisorController(
     @GetMapping("/advisor/conversations/{conversationId}/context-usage")
     fun contextUsage(
         @PathVariable conversationId: String,
-        @RequestParam(required = false) tier: String?,
+        @RequestParam(required = false) modelResourceId: String?,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<ContextUsageView> {
         if (!conversationReader.isOwner(conversationId, user.userId)) {
             return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
         }
-        return HttpResponse.success(contextUsageView(conversationId, parseTier(tier)))
+        return HttpResponse.success(contextUsageView(conversationId, resolveModelResourceId(modelResourceId)))
     }
 
     /**
-     * Returns the active tier and context window, so the client can render the context usage display
-     * (usage percentage = context tokens / context window). The tier is the user-facing label; the
-     * actual backing model is an operations-only detail.
+     * Returns enabled profiles and their context windows for model selection and usage display.
      */
     @GetMapping("/advisor/models")
-    fun models(): HttpResponse<List<ModelTierView>> {
-        val tiers = aiModelProvider.listEnabled()
-        return HttpResponse.success(tiers.map { ModelTierView.from(it) })
+    fun models(): HttpResponse<List<ModelProfileView>> {
+        val profiles = aiModelProvider.listEnabled()
+        return HttpResponse.success(profiles.map { ModelProfileView.from(it) })
     }
 
     /**
@@ -470,12 +466,17 @@ class AdvisorController(
     private fun visibleContent(content: ChatMessageContent): ChatMessageContent =
         ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })
 
-    private fun contextUsageView(conversationId: String, tier: AiModelTier): ContextUsageView =
-        ContextUsageView(contextUsageProvider.estimate(conversationId, tier))
+    private fun contextUsageView(conversationId: String, modelResourceId: String): ContextUsageView =
+        ContextUsageView(contextUsageProvider.estimate(conversationId, modelResourceId))
 
-    private fun parseTier(tier: String?): AiModelTier =
-        tier?.let { runCatching { AiModelTier.valueOf(it) }.getOrDefault(AiModelTier.FREE) }
-            ?: AiModelTier.FREE
+    private fun resolveModelResourceId(modelResourceId: String?): String {
+        if (!modelResourceId.isNullOrBlank()) {
+            return aiModelProvider.requireEnabled(modelResourceId).resourceId
+        }
+        return aiModelProvider.defaultEnabled()
+            ?.resourceId
+            ?: throw IllegalStateException("No enabled default AI model is configured.")
+    }
 
     companion object {
         private val logger = LoggerFactory.getLogger(AdvisorController::class.java)

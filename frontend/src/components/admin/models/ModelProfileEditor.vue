@@ -1,0 +1,273 @@
+<script setup lang="ts">
+import {computed, reactive, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {toast} from 'vue-sonner'
+import type {AdminAiModelRequest, AdminAiModelVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
+import {Checkbox} from '@/components/ui/checkbox'
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
+import {Input} from '@/components/ui/input'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
+
+type LabelLocale = 'zh-Hans' | 'en'
+
+interface LabelEntry {
+  locale: LabelLocale
+  value: string
+}
+
+interface ModelProfileForm {
+  labels: LabelEntry[]
+  provider: string
+  baseUrl: string
+  apiKey: string
+  modelName: string
+  contextWindow: number
+  reasoningEffort: string
+  inputCreditCostPer1k: number
+  outputCreditCostPer1k: number
+  enabled: boolean
+}
+
+const props = defineProps<{
+  open: boolean
+  model: AdminAiModelVo | null
+  saving: boolean
+}>()
+
+const emit = defineEmits<{
+  close: []
+  save: [request: AdminAiModelRequest]
+}>()
+
+const {t} = useI18n()
+
+const form = reactive<ModelProfileForm>(emptyForm())
+const isEditing = computed(() => props.model !== null)
+const title = computed(() => isEditing.value ? t('admin.edit') : t('admin.modelsNew'))
+
+function emptyForm(): ModelProfileForm {
+  return {
+    labels: [
+      {locale: 'zh-Hans', value: ''},
+      {locale: 'en', value: ''},
+    ],
+    provider: 'openai',
+    baseUrl: '',
+    apiKey: '',
+    modelName: '',
+    contextWindow: 128000,
+    reasoningEffort: '',
+    inputCreditCostPer1k: 0,
+    outputCreditCostPer1k: 0,
+    enabled: false,
+  }
+}
+
+function resetForm(model: AdminAiModelVo | null) {
+  const next = model ? formFor(model) : emptyForm()
+  form.labels = next.labels
+  form.provider = next.provider
+  form.baseUrl = next.baseUrl
+  form.apiKey = next.apiKey
+  form.modelName = next.modelName
+  form.contextWindow = next.contextWindow
+  form.reasoningEffort = next.reasoningEffort
+  form.inputCreditCostPer1k = next.inputCreditCostPer1k
+  form.outputCreditCostPer1k = next.outputCreditCostPer1k
+  form.enabled = next.enabled
+}
+
+function formFor(model: AdminAiModelVo): ModelProfileForm {
+  return {
+    labels: [
+      {locale: 'zh-Hans', value: model.labels['zh-Hans'] ?? ''},
+      {locale: 'en', value: model.labels.en ?? ''},
+    ],
+    provider: model.connection.provider,
+    baseUrl: model.connection.baseUrl,
+    apiKey: '',
+    modelName: model.connection.modelName,
+    contextWindow: model.execution.contextWindow,
+    reasoningEffort: model.execution.reasoningEffort ?? '',
+    inputCreditCostPer1k: model.pricing.inputCreditCostPer1k,
+    outputCreditCostPer1k: model.pricing.outputCreditCostPer1k,
+    enabled: model.enabled,
+  }
+}
+
+watch(() => props.open, (open) => {
+  if (open) {
+    resetForm(props.model)
+  }
+})
+
+watch(() => props.model, (model) => {
+  if (props.open) {
+    resetForm(model)
+  }
+})
+
+function close() {
+  if (!props.saving) {
+    emit('close')
+  }
+}
+
+function changeLabelLocale(index: number, value: unknown) {
+  if (value !== 'zh-Hans' && value !== 'en') {
+    return
+  }
+  const entry = form.labels[index]
+  if (entry.locale === value) {
+    return
+  }
+  const other = form.labels.find((candidate, candidateIndex) => candidateIndex !== index && candidate.locale === value)
+  if (other) {
+    const previousLocale = entry.locale
+    const previousValue = entry.value
+    entry.locale = value
+    entry.value = other.value
+    other.locale = previousLocale
+    other.value = previousValue
+    return
+  }
+  entry.locale = value
+}
+
+function localeLabel(locale: LabelLocale): string {
+  return locale === 'zh-Hans' ? t('admin.modelsLocaleZhHans') : t('admin.modelsLocaleEn')
+}
+
+function submit() {
+  const labels = labelsForRequest()
+  if (!labels || !isValid()) {
+    toast.error(t('admin.modelsValidationFailed'))
+    return
+  }
+  emit('save', {
+    labels,
+    connection: {
+      provider: form.provider.trim(),
+      baseUrl: form.baseUrl.trim(),
+      apiKey: form.apiKey.trim() || undefined,
+      modelName: form.modelName.trim(),
+    },
+    execution: {
+      contextWindow: form.contextWindow,
+      reasoningEffort: form.reasoningEffort.trim() || null,
+    },
+    pricing: {
+      inputCreditCostPer1k: form.inputCreditCostPer1k,
+      outputCreditCostPer1k: form.outputCreditCostPer1k,
+    },
+    enabled: isEditing.value && form.enabled,
+  })
+}
+
+function labelsForRequest(): Record<string, string> | null {
+  const labels: Record<string, string> = {}
+  for (const entry of form.labels) {
+    const value = entry.value.trim()
+    if (!value || labels[entry.locale]) {
+      return null
+    }
+    labels[entry.locale] = value
+  }
+  if (!labels['zh-Hans'] || !labels.en) {
+    return null
+  }
+  return labels
+}
+
+function isValid(): boolean {
+  return Boolean(form.provider.trim()) &&
+    Boolean(form.baseUrl.trim()) &&
+    Boolean(form.modelName.trim()) &&
+    Number.isFinite(form.contextWindow) && form.contextWindow > 0 &&
+    Number.isFinite(form.inputCreditCostPer1k) && form.inputCreditCostPer1k >= 0 &&
+    Number.isFinite(form.outputCreditCostPer1k) && form.outputCreditCostPer1k >= 0
+}
+</script>
+
+<template>
+  <Dialog :open="open" @update:open="(value) => !value && close()">
+    <DialogContent class="max-h-[calc(100vh-2rem)] max-w-3xl overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{{ title }}</DialogTitle>
+      </DialogHeader>
+
+      <form class="space-y-6" @submit.prevent="submit">
+        <section class="space-y-3">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div v-for="(label, index) in form.labels" :key="index" class="grid grid-cols-[9rem_minmax(0,1fr)] gap-2">
+              <Select :model-value="label.locale" @update:model-value="changeLabelLocale(index, $event)">
+                <SelectTrigger class="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="locale in ['zh-Hans', 'en']" :key="locale" :value="locale">
+                    {{ localeLabel(locale) }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <Input v-model="label.value" :aria-label="localeLabel(label.locale)" />
+            </div>
+          </div>
+        </section>
+
+        <section class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsProvider') }}</label>
+            <Input v-model="form.provider" class="mt-1" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsModelName') }}</label>
+            <Input v-model="form.modelName" class="mt-1" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsBaseUrl') }}</label>
+            <Input v-model="form.baseUrl" class="mt-1" type="url" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsApiKey') }}</label>
+            <Input v-model="form.apiKey" class="mt-1" type="password" autocomplete="new-password" :placeholder="isEditing ? t('admin.modelsApiKeyUnchanged') : undefined" />
+          </div>
+        </section>
+
+        <section class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsContextWindow') }}</label>
+            <Input v-model.number="form.contextWindow" class="mt-1" type="number" min="1" step="1" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsReasoningEffort') }}</label>
+            <Input v-model="form.reasoningEffort" class="mt-1" :placeholder="t('admin.modelsProviderDefault')" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsInputCredit') }}</label>
+            <Input v-model.number="form.inputCreditCostPer1k" class="mt-1" type="number" min="0" step="1" />
+          </div>
+          <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsOutputCredit') }}</label>
+            <Input v-model.number="form.outputCreditCostPer1k" class="mt-1" type="number" min="0" step="1" />
+          </div>
+        </section>
+
+        <label v-if="isEditing" class="flex items-center gap-2 text-sm text-foreground">
+          <Checkbox v-model="form.enabled" />
+          {{ t('admin.announcement.fieldEnabled') }}
+        </label>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" :disabled="saving" @click="close">
+            {{ t('common.cancel') }}
+          </Button>
+          <Button type="submit" :disabled="saving">
+            {{ saving ? t('common.loading') : t('admin.save') }}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>
+</template>

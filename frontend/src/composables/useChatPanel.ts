@@ -1,6 +1,7 @@
 import {computed, effectScope, nextTick, onActivated, onMounted, ref, shallowRef, watch, watchEffect, type EffectScope} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
+import {toast} from 'vue-sonner'
 import {advisorApi} from '@/lib/services'
 import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from '@/lib/services/advisor.service'
 import {useChatStore} from '@/stores/chat'
@@ -149,6 +150,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     directiveSnapshots.value = new Map()
     chat.conversationId = undefined
     chat.setContextTokens(null)
+    chat.selectDefaultModel()
     input.value = ''
     editingTurn.value = -1
     editingText.value = ''
@@ -171,6 +173,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     try {
       const history = await advisorApi.messages(id)
       turns.value = mapHistoryToTurns(history)
+      selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       chat.conversationId = id
       chat.setContextTokens(null)
@@ -212,7 +215,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       return
     }
     try {
-      const usage = await advisorApi.contextUsage(conversationId, chat.tier)
+      const usage = await advisorApi.contextUsage(conversationId, chat.modelResourceId)
       if (chat.conversationId === conversationId) {
         chat.setContextTokens(usage.tokens ?? null)
       }
@@ -266,6 +269,19 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       current = assistant ? nextActiveUser(assistant, history) : undefined
     }
     return result
+  }
+
+  function selectModelFromHistory(history: ChatMessageView[]) {
+    let latest: ChatMessageView | undefined
+    for (const message of history) {
+      if (message.role !== 'assistant' || !message.onActivePath || !message.usage?.modelResourceId) {
+        continue
+      }
+      if (!latest || message.createdAt > latest.createdAt) {
+        latest = message
+      }
+    }
+    chat.setModelResourceId(latest?.usage?.modelResourceId ?? chat.defaultModelResourceId())
   }
 
   function groupKey(message: ChatMessageView): string {
@@ -518,6 +534,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       try {
         const tree = await advisorApi.switchBranch(conversationId, targetId)
         turns.value = mapHistoryToTurns(tree)
+        selectModelFromHistory(tree)
         await refreshDirectiveSnapshots(conversationId)
         await refreshContextUsage(conversationId)
         return
@@ -536,6 +553,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     try {
       const history = await advisorApi.messages(id)
       turns.value = mapHistoryToTurns(history)
+      selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       await refreshContextUsage(id)
     } catch {
@@ -546,6 +564,10 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
   async function send(question?: string, context?: string) {
     const q = question?.trim() || input.value.trim()
     if (!q || chat.sending) {
+      return
+    }
+    if (!chat.modelResourceId || chat.modelUnavailable) {
+      toast.error(t('model.unavailable'))
       return
     }
     const wasNewConversation = !chat.conversationId
@@ -644,6 +666,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
         if (stopping) {
           return
         }
+        chat.loadModels(true)
         const response = streamingResponse()
         if (!response) {
           return
@@ -683,12 +706,24 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     abortController = new AbortController()
     chat.registerStopHandler(stopGeneration)
 
-    await advisorApi.chatStream(q, chat.conversationId, streamCallbacks(), abortController.signal, context, parentMessageId, chat.tier)
+    await advisorApi.chatStream(
+      q,
+      chat.conversationId,
+      streamCallbacks(),
+      abortController.signal,
+      context,
+      parentMessageId,
+      chat.modelResourceId,
+    )
   }
 
   async function submitAnswer(ask: AskMessage, answers: AskAnswer[]) {
     const conversationId = chat.conversationId
     if (!conversationId || chat.sending || answers.length === 0) {
+      return
+    }
+    if (!chat.modelResourceId || chat.modelUnavailable) {
+      toast.error(t('model.unavailable'))
       return
     }
     ask.answers = answers
@@ -698,7 +733,14 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     chat.sending = true
     abortController = new AbortController()
     chat.registerStopHandler(stopGeneration)
-    await advisorApi.answer(conversationId, answers, ask.askId, streamCallbacks(), abortController.signal, chat.tier)
+    await advisorApi.answer(
+      conversationId,
+      answers,
+      ask.askId,
+      streamCallbacks(),
+      abortController.signal,
+      chat.modelResourceId,
+    )
     await reloadTree()
   }
 
@@ -713,6 +755,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     try {
       const history = await advisorApi.messages(id)
       turns.value = mapHistoryToTurns(history)
+      selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       chat.conversationId = id
       chat.setContextTokens(null)
@@ -751,7 +794,9 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       chat.clearActiveStream()
       if (result === 'no-active-stream') {
         try {
-          turns.value = mapHistoryToTurns(await advisorApi.messages(id))
+          const history = await advisorApi.messages(id)
+          turns.value = mapHistoryToTurns(history)
+          selectModelFromHistory(history)
           await refreshDirectiveSnapshots(id)
           await scrollToBottom(true)
         } catch {
@@ -804,7 +849,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
         }
         consumeAndSend()
       })
-      watch(() => chat.tier, () => {
+      watch(() => chat.modelResourceId, () => {
         refreshContextUsage()
       })
     })

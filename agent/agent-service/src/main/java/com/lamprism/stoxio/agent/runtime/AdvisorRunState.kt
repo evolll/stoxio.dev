@@ -8,6 +8,7 @@ import dev.langchain4j.model.output.TokenUsage
  * @author RollW
  */
 internal class AdvisorRunState(
+    val modelResourceId: String,
     val parentUserMessageId: String?,
     val userMessageOverride: String?,
     var assistantStarted: Boolean,

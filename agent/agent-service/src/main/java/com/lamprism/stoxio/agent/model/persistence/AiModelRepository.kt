@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.agent.model.persistence
 
-import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.common.data.CommonRepository
 import java.util.Optional
 import org.springframework.data.domain.Sort
@@ -17,7 +16,7 @@ class AiModelRepository(
     fun findAllSorted(): List<AiModelEntity> =
         findAll(
             { root, _, cb -> cb.and(cb.conjunction()) },
-            Sort.by(Sort.Direction.ASC, AiModelEntity_.TIER),
+            Sort.by(Sort.Direction.ASC, AiModelEntity_.ORDER),
         )
 
     fun findEnabled(): List<AiModelEntity> =
@@ -25,7 +24,7 @@ class AiModelRepository(
             { root, _, cb ->
                 cb.and(cb.equal(root.get(AiModelEntity_.enabled), true))
             },
-            Sort.by(Sort.Direction.ASC, AiModelEntity_.TIER),
+            Sort.by(Sort.Direction.ASC, AiModelEntity_.ORDER),
         )
 
     fun findByResourceId(resourceId: String): Optional<AiModelEntity> =
@@ -33,8 +32,11 @@ class AiModelRepository(
             cb.equal(root.get(AiModelEntity_.resourceId), resourceId)
         }
 
-    fun findByTier(tier: AiModelTier): Optional<AiModelEntity> =
+    fun findDefaultEnabled(): Optional<AiModelEntity> =
         findOne { root, _, cb ->
-            cb.equal(root.get(AiModelEntity_.tier), tier)
+            cb.and(
+                cb.equal(root.get(AiModelEntity_.isDefault), true),
+                cb.equal(root.get(AiModelEntity_.enabled), true),
+            )
         }
 }

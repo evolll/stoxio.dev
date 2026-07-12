@@ -1,28 +1,29 @@
 package com.lamprism.stoxio.server.web.controller.admin.model
 
-import com.lamprism.stoxio.agent.model.AiModelCatalogEntry
 import com.lamprism.stoxio.agent.model.AiModelConfiguration
+import com.lamprism.stoxio.agent.model.AiModelConnection
+import com.lamprism.stoxio.agent.model.AiModelExecution
+import com.lamprism.stoxio.agent.model.AiModelPricing
 
 /**
+ * Complete editable configuration for one AI model profile. A null API key preserves the stored key
+ * when updating an existing profile.
+ *
  * @author RollW
  */
 data class AiModelRequest(
-    val slug: String?,
-    val displayName: String?,
-    val provider: String?,
-    val baseUrl: String?,
-    val apiKey: String?,
-    val modelName: String?,
-    val contextWindow: Int?,
-    val enabled: Boolean?,
+    val labels: Map<String, String>,
+    val connection: AiModelConnection,
+    val execution: AiModelExecution,
+    val pricing: AiModelPricing,
+    val enabled: Boolean,
 ) {
-    fun toConfiguration(current: AiModelCatalogEntry): AiModelConfiguration = AiModelConfiguration(
-        slug = slug ?: current.slug,
-        displayName = displayName ?: current.displayName,
-        provider = provider ?: current.provider,
-        baseUrl = baseUrl ?: current.baseUrl,
-        modelName = modelName ?: current.modelName,
-        contextWindow = contextWindow ?: current.contextWindow,
-        enabled = enabled ?: current.enabled,
+
+    fun toConfiguration(): AiModelConfiguration = AiModelConfiguration(
+        labels = labels,
+        connection = connection,
+        execution = execution,
+        pricing = pricing,
+        enabled = enabled,
     )
 }

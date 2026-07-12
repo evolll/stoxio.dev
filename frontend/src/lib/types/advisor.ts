@@ -76,7 +76,7 @@ export interface ChatMessageContent {
 }
 
 export interface TokenUsage {
-  model?: string
+  modelResourceId?: string
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
@@ -134,9 +134,11 @@ export interface ModelInfo {
   contextWindow: number
 }
 
-// A user-visible model tier from the catalog.
-export interface ModelTier {
+// A user-visible configured model profile.
+export interface ModelProfile {
   resourceId: string
-  tier: string
+  order: number
+  isDefault: boolean
+  labels: Record<string, string>
   contextWindow: number
 }

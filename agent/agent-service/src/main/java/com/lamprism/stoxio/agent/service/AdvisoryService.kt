@@ -6,7 +6,7 @@ import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
-import com.lamprism.stoxio.agent.model.AiModelTier
+import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.runtime.AdvisorRunCallbacks
 import com.lamprism.stoxio.agent.runtime.AdvisorRunPause
 import com.lamprism.stoxio.agent.runtime.AdvisorRuntime
@@ -27,6 +27,7 @@ class AdvisoryService(
     private val compactor: ConversationCompactor,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
     private val userContextSnapshotProvider: UserContextSnapshotProvider,
+    private val aiModelProvider: AiModelProvider,
     private val postTurnHooks: List<PostTurnHook>,
     private val objectMapper: ObjectMapper,
 ) {
@@ -36,7 +37,7 @@ class AdvisoryService(
         question: String,
         conversationId: String?,
         context: String?,
-        tier: AiModelTier = AiModelTier.FREE,
+        modelResourceId: String,
         parentMessageId: String? = null,
         cancellation: () -> Boolean,
         onConversationReady: (conversationId: String) -> Unit,
@@ -48,6 +49,7 @@ class AdvisoryService(
         onAsk: (ask: AskUserInterruptException) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
+        aiModelProvider.requireEnabled(modelResourceId)
         // A brand-new conversation (no id supplied) gets an auto-generated title from its first
         // exchange once this turn completes.
         val isNewConversation = conversationId == null
@@ -73,11 +75,11 @@ class AdvisoryService(
         // (synchronously) so THIS turn is not sent over the model's context window. Best effort: if it
         // cannot run (an async compaction is mid-flight, or data is insufficient) the turn proceeds and
         // the message-count backstop guards against a truly unbounded window.
-        runCatching { compactor.compactNowIfOverHardLimit(conversation, tier) }
+        runCatching { compactor.compactNowIfOverHardLimit(conversation, modelResourceId) }
         advisorRuntime.run(
             conversationId = conversation,
             parentUserMessageId = userMessageId,
-            tier = tier,
+            modelResourceId = modelResourceId,
             callbacks = object : AdvisorRunCallbacks {
                 override fun cancellation(): Boolean = cancellation()
 
@@ -104,7 +106,7 @@ class AdvisoryService(
                         question = question,
                         answerText = answerText,
                         metadata = metadata,
-                        tier = tier,
+                        modelResourceId = modelResourceId,
                     )
                     postTurnHooks.forEach { hook ->
                         runCatching { hook.onTurnComplete(turnContext) }
@@ -122,7 +124,7 @@ class AdvisoryService(
         conversationId: String,
         askId: String?,
         answers: List<AskAnswer>,
-        tier: AiModelTier = AiModelTier.FREE,
+        modelResourceId: String,
         cancellation: () -> Boolean,
         onConversationReady: (conversationId: String) -> Unit,
         onToken: (String) -> Unit,
@@ -133,6 +135,7 @@ class AdvisoryService(
         onAsk: (ask: AskUserInterruptException) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
+        aiModelProvider.requireEnabled(modelResourceId)
         onConversationReady(conversationId)
         val toolResult = objectMapper.writeValueAsString(AskUserToolResult(answers))
         if (!appendAskResult(conversationId, askId, toolResult)) {
@@ -143,7 +146,7 @@ class AdvisoryService(
         advisorRuntime.run(
             conversationId = conversationId,
             parentUserMessageId = null,
-            tier = tier,
+            modelResourceId = modelResourceId,
             callbacks = object : AdvisorRunCallbacks {
                 override fun cancellation(): Boolean = cancellation()
 
@@ -170,7 +173,7 @@ class AdvisoryService(
                         question = toolResult,
                         answerText = answerText,
                         metadata = metadata,
-                        tier = tier,
+                        modelResourceId = modelResourceId,
                     )
                     postTurnHooks.forEach { hook ->
                         runCatching { hook.onTurnComplete(turnContext) }

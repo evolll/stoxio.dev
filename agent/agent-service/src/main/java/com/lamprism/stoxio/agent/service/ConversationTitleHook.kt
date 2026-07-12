@@ -25,7 +25,12 @@ class ConversationTitleHook(
         }
         executor.execute {
             runCatching {
-                titleGenerator.generateAndStore(context.conversationId, context.question, context.answerText)
+                titleGenerator.generateAndStore(
+                    context.conversationId,
+                    context.question,
+                    context.answerText,
+                    context.modelResourceId,
+                )
             }.onFailure {
                 logger.warn("Title generation failed for {}: {}", context.conversationId, it.message)
             }

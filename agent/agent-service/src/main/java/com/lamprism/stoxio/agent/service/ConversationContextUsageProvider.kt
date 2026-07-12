@@ -3,7 +3,6 @@ package com.lamprism.stoxio.agent.service
 import com.lamprism.stoxio.agent.config.SystemPromptProvider
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelProvider
-import com.lamprism.stoxio.agent.model.AiModelTier
 import dev.langchain4j.data.message.ChatMessage
 import dev.langchain4j.data.message.SystemMessage
 import dev.langchain4j.model.openai.OpenAiTokenCountEstimator
@@ -25,13 +24,13 @@ class ConversationContextUsageProvider(
 
     private val estimators = ConcurrentHashMap<String, OpenAiTokenCountEstimator>()
 
-    fun estimate(conversationId: String, tier: AiModelTier): Int? {
+    fun estimate(conversationId: String, modelResourceId: String): Int? {
         val memoryMessages = chatMemoryStore.getProjectedMessages(conversationId)
         if (memoryMessages.isEmpty()) {
             return null
         }
         val messages = listOf(SystemMessage.from(systemPromptProvider.apply(conversationId))) + memoryMessages
-        val modelName = aiModelProvider.resolve(tier)?.modelName ?: DEFAULT_ESTIMATOR_MODEL
+        val modelName = aiModelProvider.resolve(modelResourceId)?.connection?.modelName ?: DEFAULT_ESTIMATOR_MODEL
         return estimate(modelName, messages) + TOOL_SPECIFICATION_TOKEN_BUFFER
     }
 

@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.history
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 
 /**
  * Extensible metadata attached to a chat message row. Stored as a separate column for efficient
@@ -12,8 +13,9 @@ import com.fasterxml.jackson.annotation.JsonInclude
  * @author RollW
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
 data class ChatMessageMetadata(
-    val model: String? = null,
+    val modelResourceId: String? = null,
     val inputTokens: Int? = null,
     val outputTokens: Int? = null,
     val totalTokens: Int? = null,

@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.agent.service
 
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
-import com.lamprism.stoxio.agent.model.AiModelTier
 
 /**
  * Context handed to a [PostTurnHook] after one conversation turn has completed and been persisted.
@@ -12,7 +11,7 @@ import com.lamprism.stoxio.agent.model.AiModelTier
  * @param question the user's question for this turn
  * @param answerText the assistant's final text answer for this turn (tool/thinking output excluded)
  * @param metadata token usage and flags for the turn, when available
- * @param tier the model tier used for this turn
+ * @param modelResourceId the model profile used for this turn
  *
  * @author RollW
  */
@@ -23,5 +22,5 @@ data class PostTurnContext(
     val question: String,
     val answerText: String,
     val metadata: ChatMessageMetadata?,
-    val tier: AiModelTier = AiModelTier.FREE,
+    val modelResourceId: String,
 )

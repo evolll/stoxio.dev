@@ -1,9 +1,7 @@
 package com.lamprism.stoxio.agent.service
 
-import com.lamprism.stoxio.agent.config.DynamicChatModel
+import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.history.ConversationOrganizer
-import com.lamprism.stoxio.agent.model.AiModelProvider
-import com.lamprism.stoxio.agent.model.AiModelTier
 import org.springframework.stereotype.Component
 
 /**
@@ -12,12 +10,10 @@ import org.springframework.stereotype.Component
 @Component
 class ConversationTitleGeneratorImpl(
     private val conversationOrganizer: ConversationOrganizer,
-    aiModelProvider: AiModelProvider,
+    private val advisorFactory: DynamicAdvisorFactory,
 ) : ConversationTitleGenerator {
 
-    private val titleModel = DynamicChatModel(aiModelProvider, AiModelTier.FREE)
-
-    override fun generateAndStore(conversationId: String, question: String, answer: String) {
+    override fun generateAndStore(conversationId: String, question: String, answer: String, modelResourceId: String) {
         val prompt = buildString {
             append(TITLE_INSTRUCTION)
             append("\n\nUser:\n")
@@ -25,7 +21,7 @@ class ConversationTitleGeneratorImpl(
             append("\n\nAssistant:\n")
             append(answer.take(EXCERPT_MAX))
         }
-        val title = sanitize(titleModel.chat(prompt))
+        val title = sanitize(advisorFactory.chatModel(modelResourceId).chat(prompt))
         if (title.isNotEmpty()) {
             conversationOrganizer.renameConversation(conversationId, title)
         }

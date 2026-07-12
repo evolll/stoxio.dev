@@ -1,40 +1,26 @@
 <script setup lang="ts">
-import {onMounted, ref} from 'vue'
+import {onMounted, ref, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
+import {Loader2, Plus} from 'lucide-vue-next'
 import {adminApi} from '@/lib/services'
-import type {AdminAiModelVo, AdminAiModelRequest} from '@/lib/types'
-import {Badge} from '@/components/ui/badge'
-import {Checkbox} from '@/components/ui/checkbox'
-import {Input} from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {Loader2, Save} from 'lucide-vue-next'
+import type {AdminAiModelRequest, AdminAiModelVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
+import ModelProfileEditor from '@/components/admin/models/ModelProfileEditor.vue'
+import ModelProfileList from '@/components/admin/models/ModelProfileList.vue'
 
 const {t} = useI18n()
 
 const models = ref<AdminAiModelVo[]>([])
-const loading = ref(false)
-const editing = ref<string | null>(null)
-
-// Per-tier edit state.
-const editForm = ref<Partial<AdminAiModelRequest>>({})
-
-const tierLabels: Record<string, string> = {
-  FREE: t('model.tierFree'),
-  STANDARD: t('model.tierStandard'),
-  PRO: t('model.tierPro'),
-}
+const loading = shallowRef(false)
+const saving = shallowRef(false)
+const editorOpen = shallowRef(false)
+const editingModel = shallowRef<AdminAiModelVo | null>(null)
 
 async function load() {
   loading.value = true
   try {
-    models.value = await adminApi.models()
+    models.value = sortModels(await adminApi.models())
   } catch {
     toast.error(t('admin.loadFailed'))
   } finally {
@@ -42,157 +28,138 @@ async function load() {
   }
 }
 
+function startCreate() {
+  editingModel.value = null
+  editorOpen.value = true
+}
+
 function startEdit(model: AdminAiModelVo) {
-  editing.value = model.tier
-  editForm.value = {
-    slug: model.slug,
-    displayName: model.displayName,
-    provider: model.provider,
-    baseUrl: model.baseUrl,
-    apiKey: '',
-    modelName: model.modelName,
-    contextWindow: model.contextWindow,
-    enabled: model.enabled,
-  }
+  editingModel.value = model
+  editorOpen.value = true
 }
 
-function cancelEdit() {
-  editing.value = null
-  editForm.value = {}
-}
-
-async function toggleEnabled(model: AdminAiModelVo) {
-  try {
-    const updated = await adminApi.updateModel(model.tier, { enabled: !model.enabled } as AdminAiModelRequest)
-    const idx = models.value.findIndex((m) => m.tier === model.tier)
-    if (idx >= 0) {
-      models.value[idx] = updated
-    }
-    toast.success(t('admin.saved'))
-  } catch {
-    toast.error(t('admin.saveFailed'))
-  }
-}
-
-async function save() {
-  const tier = editing.value
-  if (!tier) {
+function closeEditor() {
+  if (saving.value) {
     return
   }
-    const body: AdminAiModelRequest = {...editForm.value}
-    if (!body.apiKey?.trim()) {
-        delete body.apiKey
-    }
+  editorOpen.value = false
+  editingModel.value = null
+}
+
+async function save(request: AdminAiModelRequest) {
+  saving.value = true
   try {
-    const updated = await adminApi.updateModel(tier, body)
-    const idx = models.value.findIndex((m) => m.tier === tier)
-    if (idx >= 0) {
-      models.value[idx] = updated
-    }
-    editing.value = null
+    const current = editingModel.value
+    const updated = current
+      ? await adminApi.updateModel(current.resourceId, request)
+      : await adminApi.createModel(request)
+    replaceModel(updated)
+    editorOpen.value = false
+    editingModel.value = null
     toast.success(t('admin.saved'))
   } catch {
     toast.error(t('admin.saveFailed'))
+  } finally {
+    saving.value = false
   }
+}
+
+async function setEnabled(model: AdminAiModelVo, enabled: boolean) {
+  saving.value = true
+  try {
+    replaceModel(await adminApi.setModelEnabled(model.resourceId, enabled))
+    toast.success(t('admin.saved'))
+  } catch {
+    toast.error(t('admin.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function setDefault(model: AdminAiModelVo) {
+  saving.value = true
+  try {
+    await adminApi.setDefaultModel(model.resourceId)
+    await load()
+    toast.success(t('admin.saved'))
+  } catch {
+    toast.error(t('admin.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function disable(model: AdminAiModelVo) {
+  saving.value = true
+  try {
+    replaceModel(await adminApi.disableModel(model.resourceId))
+    toast.success(t('admin.saved'))
+  } catch {
+    toast.error(t('admin.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function reorder(resourceIds: string[]) {
+  saving.value = true
+  try {
+    models.value = sortModels(await adminApi.reorderModels(resourceIds))
+  } catch {
+    toast.error(t('admin.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function replaceModel(updated: AdminAiModelVo) {
+  const index = models.value.findIndex((model) => model.resourceId === updated.resourceId)
+  if (index < 0) {
+    models.value = sortModels([...models.value, updated])
+    return
+  }
+  const next = [...models.value]
+  next[index] = updated
+  models.value = sortModels(next)
+}
+
+function sortModels(values: AdminAiModelVo[]): AdminAiModelVo[] {
+  return [...values].sort((left, right) => left.order - right.order)
 }
 
 onMounted(load)
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
+    <div class="flex items-center justify-end">
+      <Button size="sm" @click="startCreate">
+        <Plus class="size-4" />
+        {{ t('admin.modelsNew') }}
+      </Button>
+    </div>
+
     <div v-if="loading" class="flex items-center justify-center py-16">
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
 
-    <div v-else class="space-y-3">
-      <div v-for="model in models" :key="model.tier" class="rounded-lg border border-border/40 p-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-sm font-medium">{{ tierLabels[model.tier] ?? model.tier }}</span>
-            <button
-              type="button"
-              class="cursor-pointer transition-opacity hover:opacity-80"
-              :title="model.enabled ? t('admin.announcement.disable') : t('admin.announcement.enable')"
-              @click.stop="toggleEnabled(model)"
-            >
-              <Badge :variant="model.enabled ? 'secondary' : 'outline'" class="text-[10px]">
-                {{ model.enabled ? t('schedule.on') : t('schedule.off') }}
-              </Badge>
-            </button>
-          </div>
-          <button
-            v-if="editing !== model.tier"
-            class="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            @click="startEdit(model)"
-          >
-            {{ t('admin.edit') }}
-          </button>
-        </div>
+    <ModelProfileList
+      v-else
+      :models="models"
+      :busy="saving"
+      @edit="startEdit"
+      @set-default="setDefault"
+      @set-enabled="setEnabled"
+      @disable="disable"
+      @reorder="reorder"
+    />
 
-        <!-- Read-only row -->
-        <div v-if="editing !== model.tier" class="mt-2 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
-          <div>
-            <span class="font-medium text-foreground">{{ model.modelName }}</span>
-            <span class="ml-1">{{ model.provider }}</span>
-          </div>
-          <div>{{ model.baseUrl }}</div>
-          <div class="text-right">{{ model.contextWindow }} tokens</div>
-        </div>
-
-        <!-- Edit form -->
-        <div v-else class="mt-3 space-y-3">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-[10px] text-muted-foreground">Slug</label>
-              <Input v-model="editForm.slug!" class="mt-0.5 h-8 text-xs" />
-            </div>
-            <div>
-              <label class="text-[10px] text-muted-foreground">{{ t('admin.modelsDisplayName') }}</label>
-              <Input v-model="editForm.displayName!" class="mt-0.5 h-8 text-xs" />
-            </div>
-            <div>
-              <label class="text-[10px] text-muted-foreground">Provider</label>
-              <Select v-model="editForm.provider!">
-                <SelectTrigger class="mt-0.5 h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="openai">OpenAI-compatible</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label class="text-[10px] text-muted-foreground">Model name</label>
-              <Input v-model="editForm.modelName!" class="mt-0.5 h-8 text-xs" />
-            </div>
-            <div class="col-span-2">
-              <label class="text-[10px] text-muted-foreground">Base URL</label>
-              <Input v-model="editForm.baseUrl!" class="mt-0.5 h-8 text-xs" />
-            </div>
-            <div>
-              <label class="text-[10px] text-muted-foreground">API Key</label>
-              <Input v-model="editForm.apiKey!" class="mt-0.5 h-8 text-xs" placeholder="(unchanged)" />
-            </div>
-            <div>
-              <label class="text-[10px] text-muted-foreground">Context window</label>
-              <Input v-model.number="editForm.contextWindow!" type="number" class="mt-0.5 h-8 text-xs" />
-            </div>
-          </div>
-          <label class="flex items-center gap-2 text-sm">
-            <Checkbox v-model="editForm.enabled!" />
-            {{ t('admin.announcement.fieldEnabled') }}
-          </label>
-          <div class="flex items-center gap-2">
-            <button class="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90" @click="save">
-              <Save class="size-3" />{{ t('admin.save') }}
-            </button>
-            <button class="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent" @click="cancelEdit">
-              {{ t('common.cancel') }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ModelProfileEditor
+      :open="editorOpen"
+      :model="editingModel"
+      :saving="saving"
+      @close="closeEditor"
+      @save="save"
+    />
   </div>
 </template>

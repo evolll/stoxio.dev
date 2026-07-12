@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.agent.schedule.service
 
-import com.lamprism.stoxio.agent.model.AiModelTier
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunResult
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
 import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
@@ -17,7 +16,7 @@ class UnavailableTaskAgentRunner : TaskAgentRunner {
         userId: Long,
         conversationId: String,
         instruction: String,
-        tier: AiModelTier,
+        modelResourceId: String,
     ): TaskAgentRunResult =
         throw TaskAgentUnavailableException(
             "AGENT_RUN tasks are not available: no headless advisor is wired yet.",

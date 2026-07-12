@@ -2047,48 +2047,38 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
-                  name: slug
-                  type: CIVARCHAR(64)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: display_name
-                  type: CIVARCHAR(128)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: provider
-                  type: CIVARCHAR(32)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: base_url
-                  type: CSVARCHAR(512)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: api_key
-                  type: CSVARCHAR(512)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: model_name
-                  type: CSVARCHAR(128)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: tier
-                  type: CIVARCHAR(16)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: context_window
+                  name: order
                   type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_default
+                  type: boolean
                   constraints:
                     nullable: false
               - column:
                   name: enabled
                   type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: labels
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: connection
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: execution
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: pricing
+                  type: text
                   constraints:
                     nullable: false
               - column:
@@ -2107,14 +2097,8 @@ databaseChangeLog:
             constraintName: uk_ai_model_resource_id
         - addUniqueConstraint:
             tableName: ai_model
-            columnNames: tier
-            constraintName: uk_ai_model_tier
-        - createIndex:
-            indexName: idx_ai_model_enabled
-            tableName: ai_model
-            columns:
-              - column:
-                  name: enabled
+            columnNames: order
+            constraintName: uk_ai_model_order
 
         - createTable:
             tableName: board

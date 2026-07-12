@@ -9,9 +9,15 @@ interface AiModelCatalog {
 
     fun list(): List<AiModelCatalogEntry>
 
-    fun find(tier: AiModelTier): AiModelCatalogEntry?
+    fun find(resourceId: String): AiModelCatalogEntry?
 
-    fun configure(tier: AiModelTier, configuration: AiModelConfiguration): AiModelCatalogEntry
+    fun create(configuration: AiModelConfiguration): AiModelCatalogEntry
 
-    fun changeApiKey(tier: AiModelTier, apiKey: String): AiModelCatalogEntry
+    fun update(resourceId: String, configuration: AiModelConfiguration): AiModelCatalogEntry
+
+    fun setDefault(resourceId: String): AiModelCatalogEntry
+
+    fun setEnabled(resourceId: String, enabled: Boolean): AiModelCatalogEntry
+
+    fun reorder(resourceIds: List<String>): List<AiModelCatalogEntry>
 }

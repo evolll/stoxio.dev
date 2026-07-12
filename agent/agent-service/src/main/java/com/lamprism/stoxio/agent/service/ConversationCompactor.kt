@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.agent.service
 
-import com.lamprism.stoxio.agent.model.AiModelTier
-
 /**
  * Compacts long conversations by folding their earlier messages into a summary, keeping the tokens
  * sent to the model bounded while the full transcript is preserved. The active summary is projected
@@ -15,7 +13,7 @@ interface ConversationCompactor {
      * Compacts [conversationId] asynchronously if its measured context tokens are over the soft
      * threshold. Best effort: a failure leaves the conversation uncompacted and is retried next turn.
      */
-    fun maybeCompactAsync(conversationId: String, tier: AiModelTier)
+    fun maybeCompactAsync(conversationId: String, modelResourceId: String)
 
     /**
      * If the measured context tokens are over the hard threshold, compacts synchronously on the
@@ -23,7 +21,7 @@ interface ConversationCompactor {
      * when under the threshold, when data is insufficient, or when an async compaction is already
      * running for this conversation.
      */
-    fun compactNowIfOverHardLimit(conversationId: String, tier: AiModelTier): Boolean
+    fun compactNowIfOverHardLimit(conversationId: String, modelResourceId: String): Boolean
 
     /**
      * Invalidates the active summary if the conversation's active path no longer matches what the

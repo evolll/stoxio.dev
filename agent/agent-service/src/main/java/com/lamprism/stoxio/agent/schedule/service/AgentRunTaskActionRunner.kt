@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.schedule.service
 
 import com.lamprism.stoxio.agent.history.ConversationWriter
-import com.lamprism.stoxio.agent.model.AiModelTier
+import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.schedule.TaskActionType
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
 import com.lamprism.stoxio.agent.schedule.TaskNotification
@@ -19,6 +19,7 @@ class AgentRunTaskActionRunner(
     private val conversationWriter: ConversationWriter,
     private val agentRunner: TaskAgentRunner,
     private val notifier: TaskNotifier,
+    private val aiModelProvider: AiModelProvider,
 ) : ScheduledTaskActionRunner {
     override val type: TaskActionType = TaskActionType.AGENT_RUN
 
@@ -28,8 +29,10 @@ class AgentRunTaskActionRunner(
         if (instruction.isBlank()) {
             throw IllegalArgumentException("AGENT_RUN task ${task.resourceId} has no instruction.")
         }
+        val modelResourceId = action.modelResourceId ?: defaultModelResourceId()
+        aiModelProvider.requireEnabled(modelResourceId)
         val conversationId = startConversation(task)
-        val result = agentRunner.run(task.userId, conversationId, instruction, action.tier ?: AiModelTier.FREE)
+        val result = agentRunner.run(task.userId, conversationId, instruction, modelResourceId)
         val notification = notifier.notify(
             TaskNotification(
                 userId = task.userId,
@@ -53,4 +56,8 @@ class AgentRunTaskActionRunner(
     private fun startConversation(task: ScheduledAgentTaskEntity): String {
         return conversationWriter.startConversation(task.userId, task.title).id
     }
+
+    private fun defaultModelResourceId(): String = aiModelProvider.defaultEnabled()
+        ?.resourceId
+        ?: throw IllegalStateException("No enabled default AI model is configured.")
 }

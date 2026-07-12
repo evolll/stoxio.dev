@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Agent configuration keys. Model connection details (provider, base URL, API key, model name) have
- * moved to the [AiModelEntity] catalog so each tier can be backed by a different model; the active
- * model is resolved from the catalog at call time.
+ * moved to the AI model catalog, where each profile can use a different model. The active profile is
+ * resolved at call time.
  *
  * @author RollW
  */

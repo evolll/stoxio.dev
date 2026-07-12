@@ -9,21 +9,18 @@ package com.lamprism.stoxio.agent.model
 interface AiModelProvider {
 
     /**
-     * Every user-visible enabled tier, ordered from cheapest to most capable. The result carries
-     * the resource-id, tier, and context window; the backing model's connection details
-     * (provider, key, model name) require an explicit {@link #resolve)} call and are never shown
-     * to users.
+     * Every user-visible enabled profile, ordered by the operator-maintained position. The backing
+     * connection details require an explicit {@link #resolve(String)} call and are never shown to
+     * users.
      */
     fun listEnabled(): List<AiModelInfo>
 
-    /**
-     * The info for a single tier, or {@code null} when the tier is absent or disabled.
-     */
-    fun listForTier(tier: AiModelTier): AiModelInfo?
+    fun defaultEnabled(): AiModelInfo?
+
+    fun requireEnabled(resourceId: String): AiModelInfo
 
     /**
-     * The connection details of the model backing {@code tier}, or {@code null} when the tier is
-     * not available or not enabled.
+     * The connection details of a profile, or {@code null} when it is not available or disabled.
      */
-    fun resolve(tier: AiModelTier): ModelConnection?
+    fun resolve(resourceId: String): AiModelRuntimeConfiguration?
 }

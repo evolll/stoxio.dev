@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotEmpty
  *
  * @param answers the answers for every question in the user_ask batch
  * @param askId the id of the question being answered, from the ask stream event
- * @param tier optional model tier used to resume the paused turn
+ * @param modelResourceId optional model profile used to resume the paused turn
  *
  * @author RollW
  */
@@ -17,5 +17,5 @@ data class AnswerRequest(
     @field:NotEmpty
     val answers: List<AskAnswer>,
     val askId: String? = null,
-    val tier: String? = null,
+    val modelResourceId: String? = null,
 )

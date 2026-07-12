@@ -1,5 +1,5 @@
 import {apiDelete, apiGet, apiPost, apiPut, getStoredToken} from '../api'
-import type {ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot, ModelTier, Page, TokenUsage} from '../types'
+import type {ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot, ModelProfile, Page, TokenUsage} from '../types'
 import {apiUrl} from '@/lib/runtimeConfig'
 
 export interface ToolEvent {
@@ -153,7 +153,7 @@ async function readSseStream(res: Response, callbacks: StreamCallbacks) {
 }
 
 export const advisorApi = {
-  chatStream: async (question: string, conversationId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal, context?: string, parentMessageId?: string, tier?: string) => {
+  chatStream: async (question: string, conversationId: string | undefined, callbacks: StreamCallbacks, signal?: AbortSignal, context?: string, parentMessageId?: string, modelResourceId?: string) => {
     const token = getStoredToken()
     const res = await fetch(apiUrl('/advisor/chat'), {
       method: 'POST',
@@ -161,7 +161,7 @@ export const advisorApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ question, conversationId, context: context || undefined, parentMessageId: parentMessageId || undefined, tier: tier || undefined }),
+      body: JSON.stringify({ question, conversationId, context: context || undefined, parentMessageId: parentMessageId || undefined, modelResourceId: modelResourceId || undefined }),
       signal,
     })
     if (!res.ok) {
@@ -180,7 +180,7 @@ export const advisorApi = {
     askId: string | undefined,
     callbacks: StreamCallbacks,
     signal?: AbortSignal,
-    tier?: string,
+    modelResourceId?: string,
   ) => {
     const token = getStoredToken()
     const res = await fetch(apiUrl(`/advisor/conversations/${conversationId}/answer`), {
@@ -189,7 +189,7 @@ export const advisorApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ answers, askId: askId || undefined, tier: tier || undefined }),
+      body: JSON.stringify({ answers, askId: askId || undefined, modelResourceId: modelResourceId || undefined }),
       signal,
     })
     if (!res.ok) {
@@ -251,10 +251,10 @@ export const advisorApi = {
       { noCache: true },
     ),
 
-  contextUsage: (conversationId: string, tier?: string) =>
+  contextUsage: (conversationId: string, modelResourceId?: string) =>
     apiGet<ContextUsage>(
       `/advisor/conversations/${conversationId}/context-usage`,
-      {tier: tier || undefined},
+      {modelResourceId: modelResourceId || undefined},
       {noCache: true},
     ),
 
@@ -267,7 +267,7 @@ export const advisorApi = {
   deleteConversation: (conversationId: string) =>
     apiDelete<void>(`/advisor/conversations/${conversationId}`),
 
-  // All enabled tiers with their context windows, for the tier selector and context-usage bar.
+  // All enabled profiles with localized labels and context windows.
   models: () =>
-    apiGet<ModelTier[]>('/advisor/models'),
+    apiGet<ModelProfile[]>('/advisor/models'),
 }

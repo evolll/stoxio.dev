@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.agent.model.persistence
 
-import com.lamprism.stoxio.agent.model.AiModelTier
+import com.lamprism.stoxio.agent.model.AiModelConnection
+import com.lamprism.stoxio.agent.model.AiModelExecution
+import com.lamprism.stoxio.agent.model.AiModelPricing
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -9,12 +11,11 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Seeds the model catalog with one row per [AiModelTier] if the tier row is absent. Idempotent: skips
- * any tier that already has a catalog entry, so a manually seeded or migrated catalog is never
- * overwritten.
+ * Seeds the catalog with one default profile when no profile exists. It never changes a configured or
+ * migrated catalog.
  *
  * Uses hardcoded defaults for the connection details (OpenAI endpoint, empty API key). Operators
- * customize each tier's backing model via the operations console after the first start.
+ * customize the backing model through the operations console after the first start.
  *
  * @author RollW
  */
@@ -36,24 +37,25 @@ class AiModelSeeder(
     @EventListener(ApplicationReadyEvent::class)
     @Transactional
     fun seed() {
-        for (tier in AiModelTier.entries) {
-            if (repository.findByTier(tier).isPresent) {
-                continue
-            }
-            val entity = AiModelEntity().apply {
-                resourceId = identifierGenerator.nextId()
-                slug = "default-${tier.name.lowercase()}"
-                displayName = tier.name.lowercase().replaceFirstChar { it.uppercase() }
-                provider = DEFAULT_PROVIDER
-                baseUrl = DEFAULT_BASE_URL
-                apiKey = DEFAULT_API_KEY
-                modelName = "gpt-4o-mini"
-                this.tier = tier
-                contextWindow = DEFAULT_CONTEXT_WINDOW
-                enabled = tier == AiModelTier.FREE
-            }
-            repository.save(entity)
-            logger.info("Seeded AI model catalog row for tier {}", tier)
+        if (repository.count() > 0) {
+            return
         }
+        val entity = AiModelEntity().apply {
+            resourceId = identifierGenerator.nextId()
+            order = 0
+            isDefault = true
+            enabled = true
+            labels = mapOf("zh-Hans" to "\u9ed8\u8ba4\u6a21\u578b", "en" to "Default model")
+            connection = AiModelConnection(
+                provider = DEFAULT_PROVIDER,
+                baseUrl = DEFAULT_BASE_URL,
+                apiKey = DEFAULT_API_KEY,
+                modelName = "gpt-4o-mini",
+            )
+            execution = AiModelExecution(contextWindow = DEFAULT_CONTEXT_WINDOW)
+            pricing = AiModelPricing()
+        }
+        repository.save(entity)
+        logger.info("Seeded default AI model catalog profile")
     }
 }

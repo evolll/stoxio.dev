@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.agent.schedule
 
-import com.lamprism.stoxio.agent.model.AiModelTier
-
 /**
  * Runs an AGENT_RUN task's instruction headless (no SSE, no user attached) and returns a short
  * summary suitable for a notification. The full answer is appended as a turn to [conversationId].
@@ -25,6 +23,6 @@ interface TaskAgentRunner {
         userId: Long,
         conversationId: String,
         instruction: String,
-        tier: AiModelTier,
+        modelResourceId: String,
     ): TaskAgentRunResult
 }

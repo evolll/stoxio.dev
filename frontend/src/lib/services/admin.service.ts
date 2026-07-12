@@ -43,7 +43,16 @@ export const adminApi = {
   collectionStatus: () => apiGet<CollectionStatusVo>('/admin/collection/status'),
   triggerCollection: () => apiPost<void>('/admin/collection/trigger'),
   models: () => apiGet<AdminAiModelVo[]>('/admin/models'),
-  getModel: (tier: string) => apiGet<AdminAiModelVo>(`/admin/models/${tier}`),
-  updateModel: (tier: string, body: AdminAiModelRequest) =>
-    apiPut<AdminAiModelVo>(`/admin/models/${tier}`, body),
+  createModel: (body: AdminAiModelRequest) => apiPost<AdminAiModelVo>('/admin/models', body),
+  getModel: (modelResourceId: string) => apiGet<AdminAiModelVo>(`/admin/models/${modelResourceId}`),
+  updateModel: (modelResourceId: string, body: AdminAiModelRequest) =>
+    apiPut<AdminAiModelVo>(`/admin/models/${modelResourceId}`, body),
+  setModelEnabled: (modelResourceId: string, enabled: boolean) =>
+    apiPut<AdminAiModelVo>(`/admin/models/${modelResourceId}/enabled`, {enabled}),
+  setDefaultModel: (modelResourceId: string) =>
+    apiPut<AdminAiModelVo>(`/admin/models/${modelResourceId}/default`, {}),
+  reorderModels: (resourceIds: string[]) =>
+    apiPut<AdminAiModelVo[]>('/admin/models/order', {resourceIds}),
+  disableModel: (modelResourceId: string) =>
+    apiDelete<AdminAiModelVo>(`/admin/models/${modelResourceId}`),
 }

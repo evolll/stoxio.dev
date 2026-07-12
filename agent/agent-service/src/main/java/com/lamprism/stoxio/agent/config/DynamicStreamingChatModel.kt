@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.agent.config
 
 import com.lamprism.stoxio.agent.model.AiModelProvider
-import com.lamprism.stoxio.agent.model.AiModelTier
 import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler
@@ -9,25 +8,26 @@ import dev.langchain4j.model.openai.OpenAiStreamingChatModel
 import java.time.Duration
 
 /**
- * A [StreamingChatModel] that resolves from the model catalog, pinned to one [tier]. The delegate
- * is cached keyed by (baseUrl, apiKey, modelName) and rebuilt only when the catalog row for this
- * tier changes, so admin edits take effect on the next turn. Missing connection details are rejected
+ * A [StreamingChatModel] that resolves one profile from the model catalog. The delegate is cached
+ * by its effective connection and execution settings and rebuilt when the profile changes, so admin
+ * edits take effect on the next turn. Missing connection details are rejected
  * locally instead of sending placeholder credentials to the provider.
  *
- * Immutable: [tier] is baked at construction time. No ThreadLocal, no mutable shared state — the
- * caller (the advisor factory) creates one per request.
+ * Immutable: [modelResourceId] is baked at construction time. No ThreadLocal or mutable shared
+ * profile selection is involved.
  *
  * @author RollW
  */
 class DynamicStreamingChatModel(
     private val provider: AiModelProvider,
-    private val tier: AiModelTier,
+    private val modelResourceId: String,
 ) : StreamingChatModel {
 
     private data class ModelKey(
         val baseUrl: String,
         val apiKey: String,
         val modelName: String,
+        val reasoningEffort: String?,
     )
 
     private val lock = Any()
@@ -57,28 +57,33 @@ class DynamicStreamingChatModel(
     }
 
     private fun currentKey(): ModelKey {
-        val conn = provider.resolve(tier)
-            ?: throw IllegalStateException("No enabled AI model configured for tier $tier.")
+        val configuration = provider.resolve(modelResourceId)
+            ?: throw IllegalStateException("No enabled AI model configured for resource ID $modelResourceId.")
+        val conn = configuration.connection
         if (conn.baseUrl.isBlank()) {
-            throw IllegalStateException("AI model for tier $tier has no base URL configured.")
+            throw IllegalStateException("AI model '$modelResourceId' has no base URL configured.")
         }
-        if (conn.apiKey.isBlank()) {
-            throw IllegalStateException("AI model '${conn.modelName}' for tier $tier has no API key configured.")
-        }
+        val apiKey = conn.apiKey?.trim()?.ifEmpty { null }
+            ?: throw IllegalStateException("AI model '${conn.modelName}' has no API key configured.")
         return ModelKey(
             baseUrl = conn.baseUrl.trim(),
-            apiKey = conn.apiKey.trim(),
+            apiKey = apiKey,
             modelName = conn.modelName.trim(),
+            reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
         )
     }
 
-    private fun build(key: ModelKey): StreamingChatModel =
-        OpenAiStreamingChatModel.builder()
+    private fun build(key: ModelKey): StreamingChatModel {
+        val builder = OpenAiStreamingChatModel.builder()
             .baseUrl(key.baseUrl)
             .apiKey(key.apiKey)
             .modelName(key.modelName)
             .timeout(Duration.ofMinutes(3))
             .returnThinking(true)
             .sendThinking(true)
-            .build()
+        if (key.reasoningEffort != null) {
+            builder.reasoningEffort(key.reasoningEffort)
+        }
+        return builder.build()
+    }
 }

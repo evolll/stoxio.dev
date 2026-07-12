@@ -2,15 +2,19 @@ package com.lamprism.stoxio.agent.model.service
 
 import com.lamprism.stoxio.agent.model.AiModelCatalog
 import com.lamprism.stoxio.agent.model.AiModelCatalogEntry
+import com.lamprism.stoxio.agent.model.AiModelConnection
+import com.lamprism.stoxio.agent.model.AiModelConnectionInfo
 import com.lamprism.stoxio.agent.model.AiModelConfiguration
+import com.lamprism.stoxio.agent.model.AiModelExecution
 import com.lamprism.stoxio.agent.model.AiModelInfo
+import com.lamprism.stoxio.agent.model.AiModelPricing
 import com.lamprism.stoxio.agent.model.AiModelProvider
-import com.lamprism.stoxio.agent.model.AiModelTier
-import com.lamprism.stoxio.agent.model.ModelConnection
+import com.lamprism.stoxio.agent.model.AiModelRuntimeConfiguration
 import com.lamprism.stoxio.agent.model.persistence.AiModelEntity
 import com.lamprism.stoxio.agent.model.persistence.AiModelRepository
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * @author RollW
@@ -24,79 +28,168 @@ class AiModelProviderImpl(
     override fun listEnabled(): List<AiModelInfo> =
         repository.findEnabled().map { it.toInfo() }
 
-    override fun listForTier(tier: AiModelTier): AiModelInfo? =
-        repository.findByTier(tier)
-            .filter { it.enabled }
-            .map { it.toInfo() }
-            .orElse(null)
+    override fun defaultEnabled(): AiModelInfo? = repository.findDefaultEnabled()
+        .map { it.toInfo() }
+        .orElse(null)
 
-    override fun resolve(tier: AiModelTier): ModelConnection? {
-        val entity = repository.findByTier(tier)
+    override fun requireEnabled(resourceId: String): AiModelInfo =
+        repository.findByResourceId(resourceId)
             .filter { it.enabled }
             .orElse(null)
-            ?: return null
-        return ModelConnection(
-            baseUrl = entity.baseUrl,
-            apiKey = entity.apiKey,
-            modelName = entity.modelName,
-        )
-    }
+            ?.toInfo()
+            ?: throw IllegalArgumentException("AI model '$resourceId' is not available.")
+
+    override fun resolve(resourceId: String): AiModelRuntimeConfiguration? =
+        repository.findByResourceId(resourceId)
+            .filter { it.enabled }
+            .map { AiModelRuntimeConfiguration(it.connection, it.execution) }
+            .orElse(null)
 
     override fun list(): List<AiModelCatalogEntry> =
         repository.findAllSorted().map { it.toCatalogEntry() }
 
-    override fun find(tier: AiModelTier): AiModelCatalogEntry? =
-        repository.findByTier(tier)
+    override fun find(resourceId: String): AiModelCatalogEntry? =
+        repository.findByResourceId(resourceId)
             .map { it.toCatalogEntry() }
             .orElse(null)
 
-    override fun configure(tier: AiModelTier, configuration: AiModelConfiguration): AiModelCatalogEntry {
-        val entity = modelForTier(tier)
+    @Transactional
+    override fun create(configuration: AiModelConfiguration): AiModelCatalogEntry {
+        validate(configuration)
+        val entity = AiModelEntity().apply {
+            resourceId = identifierGenerator.nextId()
+            order = repository.findAllSorted().size
+            enabled = false
+            isDefault = false
+        }
+        apply(entity, configuration)
+        entity.enabled = false
+        return repository.save(entity).toCatalogEntry()
+    }
+
+    @Transactional
+    override fun update(resourceId: String, configuration: AiModelConfiguration): AiModelCatalogEntry {
+        validate(configuration)
+        val entity = model(resourceId)
+        if (!configuration.enabled && entity.isDefault) {
+            throw IllegalStateException("The default AI model must be reassigned before disabling it.")
+        }
         apply(entity, configuration)
         return repository.save(entity).toCatalogEntry()
     }
 
-    override fun changeApiKey(tier: AiModelTier, apiKey: String): AiModelCatalogEntry {
-        val entity = modelForTier(tier)
-        entity.apiKey = apiKey
+    @Transactional
+    override fun setDefault(resourceId: String): AiModelCatalogEntry {
+        val target = model(resourceId)
+        if (!target.enabled) {
+            throw IllegalStateException("A disabled AI model cannot be the default.")
+        }
+        val models = repository.findAllSorted()
+        models.forEach { it.isDefault = it.resourceId == resourceId }
+        repository.saveAll(models)
+        return target.toCatalogEntry()
+    }
+
+    @Transactional
+    override fun setEnabled(resourceId: String, enabled: Boolean): AiModelCatalogEntry {
+        val entity = model(resourceId)
+        if (!enabled && entity.isDefault) {
+            throw IllegalStateException("The default AI model must be reassigned before disabling it.")
+        }
+        entity.enabled = enabled
         return repository.save(entity).toCatalogEntry()
     }
 
-    private fun modelForTier(tier: AiModelTier): AiModelEntity {
-        return repository.findByTier(tier)
-            .orElseGet {
-                AiModelEntity().apply {
-                    resourceId = identifierGenerator.nextId()
-                    this.tier = tier
-                }
-            }
+    @Transactional
+    override fun reorder(resourceIds: List<String>): List<AiModelCatalogEntry> {
+        val models = repository.findAllSorted()
+        validateOrder(resourceIds, models)
+        val modelsById = models.associateBy { it.resourceId }
+        val orderedModels = resourceIds.map { modelsById.getValue(it) }
+        val temporaryOffset = models.maxOfOrNull { it.order }?.plus(models.size + 1) ?: 0
+        orderedModels.forEachIndexed { index, entity -> entity.order = temporaryOffset + index }
+        repository.saveAllAndFlush(orderedModels)
+        orderedModels.forEachIndexed { index, entity -> entity.order = index }
+        return repository.saveAllAndFlush(orderedModels).map { it.toCatalogEntry() }
     }
 
+    private fun model(resourceId: String): AiModelEntity = repository.findByResourceId(resourceId)
+        .orElseThrow { NoSuchElementException("AI model '$resourceId' was not found.") }
+
     private fun apply(entity: AiModelEntity, configuration: AiModelConfiguration) {
-        entity.slug = configuration.slug
-        entity.displayName = configuration.displayName
-        entity.provider = configuration.provider
-        entity.baseUrl = configuration.baseUrl
-        entity.modelName = configuration.modelName
-        entity.contextWindow = configuration.contextWindow
+        entity.labels = configuration.labels.toMap()
+        entity.connection = AiModelConnection(
+            provider = configuration.connection.provider.trim(),
+            baseUrl = configuration.connection.baseUrl.trim(),
+            apiKey = configuration.connection.apiKey ?: entity.connection.apiKey,
+            modelName = configuration.connection.modelName.trim(),
+        )
+        entity.execution = AiModelExecution(
+            contextWindow = configuration.execution.contextWindow,
+            reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
+        )
+        entity.pricing = AiModelPricing(
+            inputCreditCostPer1k = configuration.pricing.inputCreditCostPer1k,
+            outputCreditCostPer1k = configuration.pricing.outputCreditCostPer1k,
+        )
         entity.enabled = configuration.enabled
+    }
+
+    private fun validate(configuration: AiModelConfiguration) {
+        if (configuration.labels.keys != REQUIRED_LABEL_LOCALES || configuration.labels.values.any { it.isBlank() }) {
+            throw IllegalArgumentException("AI model labels must contain non-empty zh-Hans and en values.")
+        }
+        if (configuration.connection.provider.isBlank()) {
+            throw IllegalArgumentException("AI model provider is required.")
+        }
+        if (configuration.connection.baseUrl.isBlank()) {
+            throw IllegalArgumentException("AI model base URL is required.")
+        }
+        if (configuration.connection.modelName.isBlank()) {
+            throw IllegalArgumentException("AI model name is required.")
+        }
+        if (configuration.execution.contextWindow <= 0) {
+            throw IllegalArgumentException("AI model context window must be positive.")
+        }
+        if (configuration.pricing.inputCreditCostPer1k < 0 || configuration.pricing.outputCreditCostPer1k < 0) {
+            throw IllegalArgumentException("AI model pricing cannot be negative.")
+        }
+    }
+
+    private fun validateOrder(resourceIds: List<String>, models: List<AiModelEntity>) {
+        if (resourceIds.size != models.size || resourceIds.toSet().size != resourceIds.size) {
+            throw IllegalArgumentException("AI model order must contain every model exactly once.")
+        }
+        val expectedIds = models.map { it.resourceId }.toSet()
+        if (resourceIds.toSet() != expectedIds) {
+            throw IllegalArgumentException("AI model order must contain every model exactly once.")
+        }
     }
 
     private fun AiModelEntity.toInfo(): AiModelInfo = AiModelInfo(
         resourceId = resourceId,
-        tier = tier,
-        contextWindow = contextWindow,
+        order = order,
+        isDefault = isDefault,
+        labels = labels,
+        contextWindow = execution.contextWindow,
     )
 
     private fun AiModelEntity.toCatalogEntry(): AiModelCatalogEntry = AiModelCatalogEntry(
         resourceId = resourceId,
-        slug = slug,
-        displayName = displayName,
-        provider = provider,
-        baseUrl = baseUrl,
-        modelName = modelName,
-        tier = tier,
-        contextWindow = contextWindow,
+        order = order,
+        isDefault = isDefault,
         enabled = enabled,
+        labels = labels,
+        connection = AiModelConnectionInfo(
+            provider = connection.provider,
+            baseUrl = connection.baseUrl,
+            modelName = connection.modelName,
+        ),
+        execution = execution,
+        pricing = pricing,
     )
+
+    companion object {
+        private val REQUIRED_LABEL_LOCALES = setOf("zh-Hans", "en")
+    }
 }

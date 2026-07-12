@@ -88,27 +88,37 @@ export interface GenerateInvitationCodeRequest {
   note?: string | null
 }
 
-export type AiModelTier = 'FREE' | 'STANDARD' | 'PRO'
-
-export interface AdminAiModelVo {
-  resourceId: string
-  slug: string
-  displayName: string
+export interface AdminAiModelConnection {
   provider: string
   baseUrl: string
   modelName: string
-  tier: AiModelTier
+}
+
+export interface AdminAiModelExecution {
   contextWindow: number
+  reasoningEffort?: string | null
+}
+
+export interface AdminAiModelPricing {
+  inputCreditCostPer1k: number
+  outputCreditCostPer1k: number
+}
+
+export interface AdminAiModelVo {
+  resourceId: string
+  order: number
+  isDefault: boolean
   enabled: boolean
+  labels: Record<string, string>
+  connection: AdminAiModelConnection
+  execution: AdminAiModelExecution
+  pricing: AdminAiModelPricing
 }
 
 export interface AdminAiModelRequest {
-  slug?: string | null
-  displayName?: string | null
-  provider?: string | null
-  baseUrl?: string | null
-  apiKey?: string | null
-  modelName?: string | null
-  contextWindow?: number | null
-  enabled?: boolean | null
+  labels: Record<string, string>
+  connection: AdminAiModelConnection & { apiKey?: string | null }
+  execution: AdminAiModelExecution
+  pricing: AdminAiModelPricing
+  enabled: boolean
 }

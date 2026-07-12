@@ -11,5 +11,5 @@ interface ConversationTitleGenerator {
      * Generates a title for [conversationId] from the first [question] and [answer] and stores it.
      * Implementations should be best effort (failure leaves the existing title untouched).
      */
-    fun generateAndStore(conversationId: String, question: String, answer: String)
+    fun generateAndStore(conversationId: String, question: String, answer: String, modelResourceId: String)
 }
