@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.board.classification
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import com.lamprism.stoxio.market.board.identity.BoardNameIndex
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingPayload
@@ -22,6 +23,7 @@ class BoardClassificationSeeder(
     private val boardRepository: BoardRepository,
     private val boardMappingRepository: BoardMappingRepository,
     private val identifierGenerator: IdentifierGenerator,
+    private val boardNameIndex: BoardNameIndex,
 ) {
 
     @EventListener(ApplicationReadyEvent::class)
@@ -61,7 +63,7 @@ class BoardClassificationSeeder(
         entity.type = definition.type
         entity.displayName = definition.displayName
         entity.labels = definition.labels
-        return boardRepository.save(entity)
+        return boardRepository.save(entity).also { board -> boardNameIndex.index(board) }
     }
 
     private fun ensureMapping(boardResourceId: String, provider: String, code: String) {

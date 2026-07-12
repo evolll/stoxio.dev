@@ -68,7 +68,7 @@ class ScheduledTaskServiceImpl(
     override fun get(userId: Long, taskId: String): ScheduledTaskView? =
         repository.findByIdOrNull(taskId)
             ?.takeIf { it.userId == userId }
-            ?.let { it.toView(runRepository.listForTask(taskId).firstOrNull()) }
+            ?.let { it.toView(runRepository.findLatestByTaskId(taskId)) }
 
     override fun listRuns(userId: Long, taskId: String): List<ScheduledTaskRun> {
         repository.findByIdOrNull(taskId)?.takeIf { it.userId == userId } ?: return emptyList()
@@ -83,7 +83,7 @@ class ScheduledTaskServiceImpl(
         val definition = jobScheduleFactory.createDefinition(saved)
         jobScheduleRegistry.create(definition)
         jobScheduleRegistry.setEnabled(definition.definitionKey, enabled)
-        return saved.toView(runRepository.listForTask(taskId).firstOrNull())
+        return saved.toView(runRepository.findLatestByTaskId(taskId))
     }
 
     @Transactional

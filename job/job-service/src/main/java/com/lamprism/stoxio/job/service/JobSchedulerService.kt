@@ -10,6 +10,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.scheduling.TaskScheduler
 import org.springframework.stereotype.Service
+import org.springframework.transaction.event.TransactionPhase
+import org.springframework.transaction.event.TransactionalEventListener
 
 /**
  * Arms the earliest pending time-triggered job schedule.
@@ -36,16 +38,20 @@ class JobSchedulerService(
         rearm()
     }
 
-    @EventListener(JobScheduleChangedEvent::class)
+    @TransactionalEventListener(
+        value = [JobScheduleChangedEvent::class],
+        phase = TransactionPhase.AFTER_COMMIT,
+        fallbackExecution = true,
+    )
     fun onScheduleChanged() {
         rearm()
     }
 
     fun rearm() {
         synchronized(lock) {
-            val currentEarliest = scheduleRepository.findArmable().firstOrNull()
+            val currentEarliest = scheduleRepository.findEarliestArmable()
             scheduleRegistry.materializeNextTimeDeclaration(currentEarliest?.nextFireAt)
-            val earliest = scheduleRepository.findArmable().firstOrNull()
+            val earliest = scheduleRepository.findEarliestArmable()
             val next = earliest?.nextFireAt
             if (next == null) {
                 cancelArmed()

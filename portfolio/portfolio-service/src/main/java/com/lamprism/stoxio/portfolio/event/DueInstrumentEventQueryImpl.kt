@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.event
 
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventRepository
 import java.time.LocalDate
 import org.springframework.stereotype.Service
@@ -13,7 +14,29 @@ import org.springframework.stereotype.Service
 class DueInstrumentEventQueryImpl(
     private val instrumentEventRepository: InstrumentEventRepository,
 ) : DueInstrumentEventQuery {
-    override fun dueOnOrBefore(date: LocalDate): List<InstrumentEvent> {
-        return instrumentEventRepository.findDueOnOrBefore(date).map { it.toInstrumentEvent() }
+    override fun dueBatchOnOrBefore(
+        date: LocalDate,
+        after: InstrumentEvent?,
+        limit: Int,
+    ): List<InstrumentEvent> {
+        return instrumentEventRepository.findDueBatch(
+            date = date,
+            afterEffectiveDate = after?.effectiveDate,
+            afterCreatedAt = after?.createdAt,
+            afterResourceId = after?.id,
+            limit = limit,
+        ).map { entity -> entity.toInstrumentEvent() }
     }
+
+    override fun dueBatchByInstrument(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+        after: InstrumentEvent?,
+        limit: Int,
+    ): List<InstrumentEvent> = instrumentEventRepository.findDueByInstrumentBatch(
+        instrumentId,
+        date,
+        after,
+        limit,
+    ).map { entity -> entity.toInstrumentEvent() }
 }

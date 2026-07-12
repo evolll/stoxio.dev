@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Admin backoffice shell: sidebar-based navigation, separate from the main app.
-import {computed} from 'vue'
+import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router'
 import {
@@ -12,6 +12,7 @@ import {
     Languages,
     LayoutGrid,
     LogOut,
+    Menu,
     Megaphone,
     MessageSquare,
     Moon,
@@ -21,6 +22,7 @@ import {
     Ticket,
     UserCog,
     Users,
+    X,
 } from 'lucide-vue-next'
 import {usePrefsStore} from '@/stores/prefs'
 import {useAuthStore} from '@/stores/auth'
@@ -40,6 +42,7 @@ const route = useRoute()
 const router = useRouter()
 const prefs = usePrefsStore()
 const auth = useAuthStore()
+const mobileNavigationOpen = shallowRef(false)
 
 const navItems = [
   { name: 'admin-overview', labelKey: 'admin.overview', icon: LayoutGrid },
@@ -70,9 +73,9 @@ function logout() {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-background text-foreground">
+  <div class="flex min-h-dvh bg-background text-foreground">
     <!-- Sidebar -->
-    <aside class="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-border/50 bg-sidebar">
+    <aside class="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-border/50 bg-sidebar md:flex">
       <!-- Sidebar header -->
       <div class="flex h-14 items-center gap-2 border-b border-border/50 px-4">
         <div class="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -82,7 +85,7 @@ function logout() {
       </div>
 
       <!-- Nav items -->
-      <nav class="flex-1 space-y-0.5 p-2">
+      <nav class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
         <RouterLink
           v-for="item in navItems"
           :key="item.name"
@@ -108,16 +111,27 @@ function logout() {
     </aside>
 
     <!-- Main content area -->
-    <div class="flex flex-1 flex-col">
+    <div class="flex min-w-0 flex-1 flex-col">
       <!-- Top bar -->
-      <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/50 bg-background/80 px-6 backdrop-blur-sm">
-        <h1 class="text-lg font-semibold tracking-tight">
-          {{ pageTitle }}
-        </h1>
+      <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm sm:px-6">
+        <div class="flex min-w-0 items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            class="size-10 md:hidden"
+            :aria-label="t('admin.title')"
+            @click="mobileNavigationOpen = true"
+          >
+            <Menu class="size-5" />
+          </Button>
+          <h1 class="truncate text-lg font-semibold tracking-tight">
+            {{ pageTitle }}
+          </h1>
+        </div>
         <div class="flex items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button variant="ghost" size="icon-sm" :aria-label="t('nav.settings')">
+              <Button variant="ghost" size="icon-sm" class="size-10 sm:size-8" :aria-label="t('nav.settings')">
                 <Settings class="size-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -159,9 +173,92 @@ function logout() {
       </header>
 
       <!-- Page content -->
-      <main class="flex-1 p-6">
+      <main class="min-w-0 flex-1 p-4 sm:p-6">
         <RouterView />
       </main>
     </div>
   </div>
+
+  <Teleport to="body">
+    <Transition name="admin-navigation">
+      <div
+        v-if="mobileNavigationOpen"
+        class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm md:hidden"
+        @click="mobileNavigationOpen = false"
+      />
+    </Transition>
+    <Transition name="admin-navigation-drawer">
+      <aside
+        v-if="mobileNavigationOpen"
+        class="fixed inset-y-0 left-0 z-50 flex w-[min(86vw,20rem)] flex-col border-r border-border/50 bg-sidebar md:hidden"
+      >
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/50 px-3">
+          <div class="flex min-w-0 items-center gap-2">
+            <div class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Shield class="size-4" />
+            </div>
+            <span class="truncate font-semibold tracking-tight">{{ t('admin.title') }}</span>
+          </div>
+          <button
+            type="button"
+            class="hover-surface flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors"
+            :aria-label="t('common.close')"
+            :title="t('common.close')"
+            @click="mobileNavigationOpen = false"
+          >
+            <X class="size-4" />
+          </button>
+        </div>
+
+        <nav class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+          <RouterLink
+            v-for="item in navItems"
+            :key="item.name"
+            :to="{ name: item.name }"
+            class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            active-class="bg-sidebar-accent text-sidebar-accent-foreground"
+            @click="mobileNavigationOpen = false"
+          >
+            <component :is="item.icon" class="size-4" />
+            <span>{{ t(item.labelKey) }}</span>
+          </RouterLink>
+        </nav>
+
+        <div class="border-t border-border/50 p-2">
+          <RouterLink
+            :to="{ name: 'agent' }"
+            class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            @click="mobileNavigationOpen = false"
+          >
+            <ArrowLeft class="size-4" />
+            <span>{{ t('admin.backToApp') }}</span>
+          </RouterLink>
+        </div>
+      </aside>
+    </Transition>
+  </Teleport>
 </template>
+
+<style scoped>
+.admin-navigation-enter-active,
+.admin-navigation-leave-active {
+  transition: opacity 0.15s ease;
+}
+
+.admin-navigation-enter-from,
+.admin-navigation-leave-to {
+  opacity: 0;
+}
+
+.admin-navigation-drawer-enter-active,
+.admin-navigation-drawer-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.admin-navigation-drawer-enter-from,
+.admin-navigation-drawer-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+</style>

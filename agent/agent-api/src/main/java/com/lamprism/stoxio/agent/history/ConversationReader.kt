@@ -9,8 +9,6 @@ import com.lamprism.stoxio.common.data.PageRequest
  * @author RollW
  */
 interface ConversationReader {
-    fun listConversations(userId: Long): List<ConversationSummary>
-
     fun listConversations(userId: Long, pageRequest: PageRequest): Page<ConversationSummary>
 
     /**

@@ -98,29 +98,29 @@ onMounted(load)
       <div
         v-for="u in users"
         :key="u.userId"
-        class="flex cursor-pointer items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
+        class="flex cursor-pointer flex-col gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-accent/50 sm:flex-row sm:items-center sm:gap-4 sm:px-4"
         @click="router.push({ name: 'admin-user-detail', params: { userId: u.userId } })"
       >
         <!-- User info -->
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="font-medium">{{ u.username }}</span>
             <Badge variant="outline" class="text-xs">{{ u.role }}</Badge>
             <Badge :variant="statusVariant(u.status)" class="text-xs">{{ statusText(u.status) }}</Badge>
           </div>
-          <div class="mt-0.5 flex items-center gap-3 text-sm text-muted-foreground">
-            <span>{{ u.email || '—' }}</span>
-            <span>{{ formatDate(u.createdAt) }}</span>
+          <div class="mt-0.5 flex flex-col gap-0.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-3">
+            <span class="truncate">{{ u.email || '—' }}</span>
+            <span class="shrink-0">{{ formatDate(u.createdAt) }}</span>
           </div>
         </div>
 
         <!-- Actions -->
-        <div class="flex shrink-0 items-center gap-2" @click.stop>
+        <div class="flex w-full shrink-0 items-center gap-2 sm:w-auto" @click.stop>
           <Select
             :model-value="u.role"
             @update:model-value="changeRole(u, $event as UserRole)"
           >
-            <SelectTrigger class="h-8 w-auto min-w-0 gap-1 px-2 text-sm">
+            <SelectTrigger class="h-10 min-w-0 flex-1 gap-1 px-2 text-sm sm:h-8 sm:w-auto sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -133,7 +133,7 @@ onMounted(load)
             :model-value="u.status"
             @update:model-value="changeStatus(u, $event as UserStatus)"
           >
-            <SelectTrigger class="h-8 w-auto min-w-0 gap-1 px-2 text-sm">
+            <SelectTrigger class="h-10 min-w-0 flex-1 gap-1 px-2 text-sm sm:h-8 sm:w-auto sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

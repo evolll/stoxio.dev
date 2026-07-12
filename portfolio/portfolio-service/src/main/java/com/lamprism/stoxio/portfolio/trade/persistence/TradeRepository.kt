@@ -4,11 +4,15 @@ import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeSide
 import com.lamprism.stoxio.portfolio.trade.TradeStatus
+import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
+import java.time.Instant
 import java.time.OffsetDateTime
 import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
@@ -24,6 +28,10 @@ import org.springframework.stereotype.Repository
 class TradeRepository(
     tradeDao: TradeDao,
 ) : CommonRepository<TradeEntity, Long>(tradeDao) {
+
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
     fun findByResourceIdAndUserId(resourceId: String, userId: Long): TradeEntity? {
         return findOne { root, _, cb ->
             cb.and(
@@ -87,19 +95,7 @@ class TradeRepository(
         )
     }
 
-    fun findSettledByUserId(userId: Long): List<TradeEntity> {
-        return findAll(
-            { root, _, cb ->
-                cb.and(
-                    cb.equal(root.get(TradeEntity_.userId), userId),
-                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
-                )
-            },
-            SETTLED_SORT,
-        )
-    }
-
-    fun findSettledByUserAndInstrument(userId: Long, instrumentId: InstrumentId): List<TradeEntity> {
+    fun findFirstSettledByUserAndInstrument(userId: Long, instrumentId: InstrumentId): TradeEntity? {
         return findAll(
             { root, _, cb ->
                 cb.and(
@@ -108,11 +104,31 @@ class TradeRepository(
                     cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
                 )
             },
-            SETTLED_SORT,
-        )
+            SpringPageRequest.of(0, 1, SETTLED_SORT),
+        ).content.firstOrNull()
     }
 
-    fun findSettledByInstrument(instrumentId: InstrumentId): List<TradeEntity> {
+    fun findSettledByUserAndInstrumentAfter(
+        userId: Long,
+        instrumentId: InstrumentId,
+        after: Trade?,
+        limit: Int,
+    ): List<TradeEntity> {
+        return findAll(
+            { root, _, cb ->
+                val predicates = mutableListOf(
+                    cb.equal(root.get(TradeEntity_.userId), userId),
+                    cb.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+                )
+                after?.let { cursor -> predicates.add(afterPredicate(root, cb, cursor)) }
+                cb.and(*predicates.toTypedArray())
+            },
+            SpringPageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT), SETTLED_SORT),
+        ).content
+    }
+
+    fun findFirstSettledByInstrument(instrumentId: InstrumentId): TradeEntity? {
         return findAll(
             { root, _, cb ->
                 cb.and(
@@ -120,17 +136,74 @@ class TradeRepository(
                     cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
                 )
             },
-            SETTLED_SORT,
-        )
+            SpringPageRequest.of(0, 1, SETTLED_SORT),
+        ).content.firstOrNull()
     }
 
-    fun findSettledInstrumentIds(): List<InstrumentId> {
-        return findAll(
-            { root, _, cb -> cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED) },
-            Sort.by(Sort.Direction.ASC, TradeEntity_.INSTRUMENT_ID),
+    fun findSettledInstrumentIdsByUserAfter(
+        userId: Long,
+        afterInstrumentId: String?,
+        limit: Int,
+    ): List<InstrumentId> {
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val query = criteriaBuilder.createQuery(String::class.java)
+        val root = query.from(TradeEntity::class.java)
+        val instrumentId = root.get<String>(TradeEntity_.instrumentId)
+        val predicates = mutableListOf(
+            criteriaBuilder.equal(root.get(TradeEntity_.userId), userId),
+            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
         )
-            .map { InstrumentId.parse(it.instrumentId) }
-            .distinctBy { it.canonical }
+        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
+        query.select(instrumentId)
+            .where(criteriaBuilder.and(*predicates.toTypedArray()))
+            .orderBy(criteriaBuilder.asc(instrumentId))
+            .distinct(true)
+        return entityManager.createQuery(query)
+            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
+            .resultList
+            .map { InstrumentId.parse(it) }
+    }
+
+    fun findSettledUserIdsByInstrumentAfter(
+        instrumentId: InstrumentId,
+        afterUserId: Long?,
+        limit: Int,
+    ): List<Long> {
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val query = criteriaBuilder.createQuery(Long::class.java)
+        val root = query.from(TradeEntity::class.java)
+        val userId = root.get<Long>(TradeEntity_.userId)
+        val predicates = mutableListOf(
+            criteriaBuilder.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
+            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+        )
+        afterUserId?.let { after -> predicates.add(criteriaBuilder.greaterThan(userId, after)) }
+        query.select(userId)
+            .where(criteriaBuilder.and(*predicates.toTypedArray()))
+            .orderBy(criteriaBuilder.asc(userId))
+            .distinct(true)
+        return entityManager.createQuery(query)
+            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
+            .resultList
+    }
+
+    fun findSettledInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val query = criteriaBuilder.createQuery(String::class.java)
+        val root = query.from(TradeEntity::class.java)
+        val instrumentId = root.get<String>(TradeEntity_.instrumentId)
+        val predicates = mutableListOf(
+            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+        )
+        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
+        query.select(instrumentId)
+            .where(criteriaBuilder.and(*predicates.toTypedArray()))
+            .orderBy(criteriaBuilder.asc(instrumentId))
+            .distinct(true)
+        return entityManager.createQuery(query)
+            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
+            .resultList
+            .map { InstrumentId.parse(it) }
     }
 
     private fun filter(
@@ -176,11 +249,38 @@ class TradeRepository(
         return cb.and(*predicates.toTypedArray())
     }
 
+    private fun afterPredicate(
+        root: Root<TradeEntity>,
+        cb: CriteriaBuilder,
+        cursor: Trade,
+    ): Predicate {
+        val tradedAt = root.get<OffsetDateTime>(TradeEntity_.tradedAt)
+        val createdAt = root.get<Instant>(TradeEntity_.createdAt)
+        val resourceId = root.get<String>(TradeEntity_.resourceId)
+        return cb.or(
+            cb.greaterThan(tradedAt, cursor.tradedAt),
+            cb.and(
+                cb.equal(tradedAt, cursor.tradedAt),
+                cb.greaterThan(createdAt, cursor.createdAt),
+            ),
+            cb.and(
+                cb.equal(tradedAt, cursor.tradedAt),
+                cb.equal(createdAt, cursor.createdAt),
+                cb.greaterThan(resourceId, cursor.id),
+            ),
+        )
+    }
+
     companion object {
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
         private val LIST_SORT = Sort.by(Sort.Direction.DESC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
         private val PENDING_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.UPDATED_AT, TradeEntity_.CREATED_AT)
-        private val SETTLED_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
+        private val SETTLED_SORT = Sort.by(
+            Sort.Direction.ASC,
+            TradeEntity_.TRADED_AT,
+            TradeEntity_.CREATED_AT,
+            TradeEntity_.RESOURCE_ID,
+        )
     }
 }

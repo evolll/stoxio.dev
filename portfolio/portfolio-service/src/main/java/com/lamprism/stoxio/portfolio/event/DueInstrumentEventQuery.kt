@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.event
 
+import com.lamprism.stoxio.market.InstrumentId
 import java.time.LocalDate
 
 /**
@@ -8,5 +9,16 @@ import java.time.LocalDate
  * @author RollW
  */
 interface DueInstrumentEventQuery {
-    fun dueOnOrBefore(date: LocalDate): List<InstrumentEvent>
+    fun dueBatchOnOrBefore(
+        date: LocalDate,
+        after: InstrumentEvent?,
+        limit: Int,
+    ): List<InstrumentEvent>
+
+    fun dueBatchByInstrument(
+        instrumentId: InstrumentId,
+        date: LocalDate,
+        after: InstrumentEvent?,
+        limit: Int,
+    ): List<InstrumentEvent>
 }

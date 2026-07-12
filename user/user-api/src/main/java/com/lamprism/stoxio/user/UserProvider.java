@@ -16,8 +16,6 @@
 
 package com.lamprism.stoxio.user;
 
-import java.util.List;
-
 /**
  * @author RollW
  */
@@ -30,5 +28,4 @@ public interface UserProvider {
 
     AttributedUserDetails getUser(UserTrait userTrait) throws UserViewException;
 
-    List<AttributedUserDetails> getUsers();
 }

@@ -16,6 +16,8 @@
 
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import java.time.Instant
 
 /**
@@ -50,12 +52,12 @@ interface InvitationCodeProvider {
     /**
      * Lists invitation codes, optionally filtered by the operator who created them.
      */
-    fun list(createdBy: Long? = null): List<InvitationCode>
+    fun list(createdBy: Long?, pageRequest: PageRequest): Page<InvitationCode>
 
     /**
      * Lists the redemption records of the code identified by [invitationCodeId].
      */
-    fun listUsages(invitationCodeId: Long): List<InvitationCodeUsage>
+    fun listUsages(invitationCodeId: Long, pageRequest: PageRequest): Page<InvitationCodeUsage>
 
     /**
      * Counts how many invitation codes the user identified by [userId] has redeemed.

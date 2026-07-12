@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.portfolio.event
 
 import com.lamprism.stoxio.market.InstrumentId
-import java.time.LocalDate
 
 /**
  * Read model for user-specific portfolio event facts.
@@ -11,13 +10,20 @@ import java.time.LocalDate
 interface PortfolioEventLog {
     fun byUser(userId: Long, instrumentId: InstrumentId? = null): List<PortfolioEvent>
 
-    fun byUserAndInstrumentOnOrBefore(
+    fun byUserAndInstrumentAfter(
         userId: Long,
         instrumentId: InstrumentId,
-        date: LocalDate,
+        after: PortfolioEvent?,
+        limit: Int,
     ): List<PortfolioEvent>
 
-    fun hasSourceImpact(sourceInstrumentEventId: String, userId: Long): Boolean
+    fun firstByUserAndInstrument(userId: Long, instrumentId: InstrumentId): PortfolioEvent?
 
-    fun bySourceImpact(sourceInstrumentEventId: String, userId: Long): List<PortfolioEvent>
+    fun firstByInstrument(instrumentId: InstrumentId): PortfolioEvent?
+
+    fun instrumentIdsByUserAfter(userId: Long, afterInstrumentId: String?, limit: Int): List<InstrumentId>
+
+    fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId>
+
+    fun userIdsBySourceImpactAfter(sourceInstrumentEventId: String, afterUserId: Long?, limit: Int): List<Long>
 }

@@ -12,12 +12,14 @@ import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.config.MarketSourceHealth
-import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
+import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
+import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
 import java.time.Clock
 import java.time.Instant
 import org.slf4j.LoggerFactory
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 
 /**
@@ -27,7 +29,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class InstrumentProfileCollectSchedulerImpl(
-    private val instrumentRepository: InstrumentRepository,
+    private val watchedInstrumentQuery: WatchedInstrumentQuery,
     private val collectorRegistry: InstrumentProfileCollectorRegistry,
     private val historyCollectorRegistry: InstrumentProfileHistoryCollectorRegistry,
     private val changeDetector: InstrumentProfileChangeDetector,
@@ -67,23 +69,20 @@ class InstrumentProfileCollectSchedulerImpl(
     }
 
     override fun collect() {
-        val instruments = instrumentRepository.findWatched()
-            .map { entity -> entity.code }
-        if (instruments.isEmpty()) {
-            return
-        }
-        collectProfileHistory(instruments, InstrumentProfileType.TRADE_CONSTRAINTS)
-        collectProfiles(instruments, InstrumentProfileType.TRADE_CONSTRAINTS)
-        collectProfiles(instruments, InstrumentProfileType.FEE_SCHEDULE)
+        collectProfileHistory(InstrumentProfileType.TRADE_CONSTRAINTS)
+        collectProfiles(InstrumentProfileType.TRADE_CONSTRAINTS)
+        collectProfiles(InstrumentProfileType.FEE_SCHEDULE)
     }
 
-    private fun collectProfiles(instruments: List<InstrumentId>, profileType: InstrumentProfileType) {
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = instruments,
-            label = { instrumentId -> "${profileType.name} profile for ${instrumentId.canonical}" },
-        ) { instrumentId ->
-            collectProfile(instrumentId, profileType)
+    private fun collectProfiles(profileType: InstrumentProfileType) {
+        forEachWatchedBatch { instruments ->
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = instruments,
+                label = { instrumentId -> "${profileType.name} profile for ${instrumentId.canonical}" },
+            ) { instrumentId ->
+                collectProfile(instrumentId, profileType)
+            }
         }
     }
 
@@ -145,13 +144,30 @@ class InstrumentProfileCollectSchedulerImpl(
         }
     }
 
-    private fun collectProfileHistory(instruments: List<InstrumentId>, profileType: InstrumentProfileType) {
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = instruments,
-            label = { instrumentId -> "${profileType.name} profile history for ${instrumentId.canonical}" },
-        ) { instrumentId ->
-            collectHistory(instrumentId, profileType)
+    private fun collectProfileHistory(profileType: InstrumentProfileType) {
+        forEachWatchedBatch { instruments ->
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = instruments,
+                label = { instrumentId -> "${profileType.name} profile history for ${instrumentId.canonical}" },
+            ) { instrumentId ->
+                collectHistory(instrumentId, profileType)
+            }
+        }
+    }
+
+    private fun forEachWatchedBatch(action: (List<InstrumentId>) -> Unit) {
+        var pageNumber = 0
+        while (true) {
+            val page = watchedInstrumentQuery.watchedIds(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
+            val instruments = page.content.filter(MarketDataStoragePolicy::shouldPersist)
+            if (instruments.isNotEmpty()) {
+                action(instruments)
+            }
+            if (!page.hasNext()) {
+                return
+            }
+            pageNumber++
         }
     }
 
@@ -205,5 +221,6 @@ class InstrumentProfileCollectSchedulerImpl(
         private const val DEFAULT_CRON = "0 30 9 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val HISTORY_LOOKBACK_DAYS = 730L
+        private const val COLLECTION_BATCH_SIZE = 100
     }
 }

@@ -29,7 +29,7 @@ function selectProfile(value: unknown) {
 <template>
   <Select :model-value="chat.modelResourceId" @update:model-value="selectProfile">
     <SelectTrigger
-      class="group h-full min-w-[7.75rem] gap-2 rounded-xl border border-border/60 bg-background/80 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-xl transition-[border-color,background-color] hover:border-primary/40 hover:bg-background/90 focus:ring-1 focus:ring-primary/20 [&>svg]:hidden"
+      class="group h-full min-w-[5.5rem] gap-1 rounded-xl border border-border/60 bg-background/80 px-2 py-1.5 text-left shadow-xl backdrop-blur-xl transition-[border-color,background-color] hover:border-primary/40 hover:bg-background/90 focus:ring-1 focus:ring-primary/20 sm:min-w-[7.75rem] sm:gap-2 sm:px-2.5 [&>svg]:hidden"
     >
       <span class="flex min-w-0 items-center gap-2">
         <span

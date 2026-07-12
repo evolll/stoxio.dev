@@ -16,6 +16,8 @@
 
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import java.time.Instant
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.stereotype.Service
@@ -91,17 +93,12 @@ class InvitationCodeProviderImpl(
         invitationCodeRepository.save(entity)
     }
 
-    override fun list(createdBy: Long?): List<InvitationCode> {
-        if (createdBy != null) {
-            return invitationCodeRepository.findAllByCreatedBy(createdBy).map { it.toInvitationCode() }
-        }
-        return invitationCodeRepository.findAll().map { it.toInvitationCode() }
-    }
+    override fun list(createdBy: Long?, pageRequest: PageRequest): Page<InvitationCode> =
+        invitationCodeRepository.findByCreatedBy(createdBy, pageRequest).map { it.toInvitationCode() }
 
-    override fun listUsages(invitationCodeId: Long): List<InvitationCodeUsage> {
-        return invitationCodeUsageRepository.findAllByInvitationCodeId(invitationCodeId)
+    override fun listUsages(invitationCodeId: Long, pageRequest: PageRequest): Page<InvitationCodeUsage> =
+        invitationCodeUsageRepository.findByInvitationCodeId(invitationCodeId, pageRequest)
             .map { it.toInvitationCodeUsage() }
-    }
 
     override fun countUsagesByUser(userId: Long): Long {
         return invitationCodeUsageRepository.countByUserId(userId)

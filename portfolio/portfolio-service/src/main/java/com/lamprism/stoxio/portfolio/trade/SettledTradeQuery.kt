@@ -8,11 +8,20 @@ import com.lamprism.stoxio.market.InstrumentId
  * @author RollW
  */
 interface SettledTradeQuery {
-    fun byUser(userId: Long): List<Trade>
+    fun byUserAndInstrumentAfter(
+        userId: Long,
+        instrumentId: InstrumentId,
+        after: Trade?,
+        limit: Int,
+    ): List<Trade>
 
-    fun byUserAndInstrument(userId: Long, instrumentId: InstrumentId): List<Trade>
+    fun firstByUserAndInstrument(userId: Long, instrumentId: InstrumentId): Trade?
 
-    fun byInstrument(instrumentId: InstrumentId): List<Trade>
+    fun firstByInstrument(instrumentId: InstrumentId): Trade?
 
-    fun instrumentIds(): Set<InstrumentId>
+    fun instrumentIdsByUserAfter(userId: Long, afterInstrumentId: String?, limit: Int): List<InstrumentId>
+
+    fun userIdsByInstrumentAfter(instrumentId: InstrumentId, afterUserId: Long?, limit: Int): List<Long>
+
+    fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId>
 }

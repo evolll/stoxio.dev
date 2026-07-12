@@ -63,11 +63,22 @@ class InstrumentEventSyncJob(
     }
 
     fun syncPortfolioInstrumentEvents(): Int {
-        val instruments = portfolioScope.instruments()
-        for (instrumentId in instruments) {
-            syncInstrument(instrumentId)
+        var afterInstrumentId: String? = null
+        var synchronizedInstruments = 0
+        while (true) {
+            val instruments = portfolioScope.instrumentsAfter(afterInstrumentId, INSTRUMENT_BATCH_SIZE)
+            if (instruments.isEmpty()) {
+                return synchronizedInstruments
+            }
+            for (instrumentId in instruments) {
+                syncInstrument(instrumentId)
+            }
+            synchronizedInstruments += instruments.size
+            if (instruments.size < INSTRUMENT_BATCH_SIZE) {
+                return synchronizedInstruments
+            }
+            afterInstrumentId = instruments.last().canonical
         }
-        return instruments.size
     }
 
     private fun syncInstrument(instrumentId: InstrumentId) {
@@ -102,5 +113,6 @@ class InstrumentEventSyncJob(
         private const val DEFAULT_SCHEDULE_KEY = "portfolio.instrument-event.sync.default"
         private const val DEFAULT_CRON = "0 5 7 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
+        private const val INSTRUMENT_BATCH_SIZE = 100
     }
 }

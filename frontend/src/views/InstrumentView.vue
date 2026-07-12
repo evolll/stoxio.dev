@@ -350,7 +350,7 @@ onMounted(load)
   <div class="h-full overflow-y-auto bg-background text-foreground">
 
     <!-- ═══ Content ═══ -->
-    <main class="px-6 py-6 pb-24 lg:px-12">
+    <main class="px-4 py-5 pb-32 sm:px-6 sm:py-6 sm:pb-24 lg:px-12">
       <p v-if="error" class="mb-4 text-sm text-destructive">{{ error }}</p>
 
       <div v-if="loading && !hasInstrumentContent" class="mb-6 space-y-6">

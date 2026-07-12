@@ -12,12 +12,17 @@ import org.springframework.stereotype.Service
 @Service
 class HoldingLotProviderImpl(
     private val holdingLotRepository: HoldingLotRepository,
+    private val holdingLotProjectionGate: HoldingLotProjectionGate,
 ) : HoldingLotProvider {
     override fun listLots(userId: Long): List<HoldingLot> {
-        return holdingLotRepository.findByUser(userId).map { it.toHoldingLot() }
+        return holdingLotProjectionGate.readCurrentForUser(userId) {
+            holdingLotRepository.findByUser(userId).map { it.toHoldingLot() }
+        }
     }
 
     override fun listLots(userId: Long, instrumentId: InstrumentId): List<HoldingLot> {
-        return holdingLotRepository.findActiveByUserAndInstrument(userId, instrumentId).map { it.toHoldingLot() }
+        return holdingLotProjectionGate.readCurrent(userId, instrumentId) {
+            holdingLotRepository.findActiveByUserAndInstrument(userId, instrumentId).map { it.toHoldingLot() }
+        }
     }
 }

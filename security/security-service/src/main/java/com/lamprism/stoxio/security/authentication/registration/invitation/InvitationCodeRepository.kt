@@ -16,8 +16,11 @@
 
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.data.CommonRepository
 import java.util.Optional
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
@@ -35,12 +38,25 @@ class InvitationCodeRepository(
         }
     }
 
-    fun findAllByCreatedBy(createdBy: Long): List<InvitationCodeEntity> {
-        return findAll(
+    fun findByCreatedBy(createdBy: Long?, pageRequest: PageRequest): Page<InvitationCodeEntity> {
+        val springPage = findAll(
             { root, _, cb ->
-                cb.equal(root.get(InvitationCodeEntity_.createdBy), createdBy)
+                if (createdBy == null) {
+                    cb.conjunction()
+                } else {
+                    cb.equal(root.get(InvitationCodeEntity_.createdBy), createdBy)
+                }
             },
-            Sort.by(Sort.Direction.DESC, InvitationCodeEntity_.CREATED_AT),
+            SpringPageRequest.of(pageRequest.page, pageRequest.size, LIST_SORT),
+        )
+        return Page(springPage.content, springPage.number, springPage.size, springPage.totalElements)
+    }
+
+    companion object {
+        private val LIST_SORT = Sort.by(
+            Sort.Direction.DESC,
+            InvitationCodeEntity_.CREATED_AT,
+            InvitationCodeEntity_.ID,
         )
     }
 }

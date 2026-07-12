@@ -11,9 +11,10 @@ import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
-import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
+import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 
 /**
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service
  */
 @Service
 class FundCompositionRefreshScheduler(
-    private val instrumentRepository: InstrumentRepository,
+    private val watchedInstrumentQuery: WatchedInstrumentQuery,
     private val fundCompositionRefresher: FundCompositionRefresher,
 ) : JobRunner, JobScheduleContributor {
 
@@ -67,17 +68,23 @@ class FundCompositionRefreshScheduler(
     }
 
     fun refresh() {
-        val funds = instrumentRepository.findWatchedByTypes(FUND_TYPES)
-        if (funds.isEmpty()) {
-            return
-        }
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = funds,
-            label = { fund -> "fund composition for ${fund.code}" },
-        ) { fund ->
-            // Storage is keyed by the fund's canonical id, which is what instrument.code holds.
-            fundCompositionRefresher.refresh(fund.code)
+        var pageNumber = 0
+        while (true) {
+            val page = watchedInstrumentQuery.watchedIds(
+                FUND_TYPES,
+                PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE),
+            )
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = page.content,
+                label = { fund -> "fund composition for ${fund.canonical}" },
+            ) { fund ->
+                fundCompositionRefresher.refresh(fund)
+            }
+            if (!page.hasNext()) {
+                return
+            }
+            pageNumber++
         }
     }
 
@@ -86,6 +93,7 @@ class FundCompositionRefreshScheduler(
         private const val DEFAULT_SCHEDULE_KEY = "market.fund.composition.refresh.default"
         private const val DEFAULT_CRON = "0 0 7 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
+        private const val COLLECTION_BATCH_SIZE = 100
 
         private val FUND_TYPES = listOf(InstrumentType.FUND, InstrumentType.ETF)
     }

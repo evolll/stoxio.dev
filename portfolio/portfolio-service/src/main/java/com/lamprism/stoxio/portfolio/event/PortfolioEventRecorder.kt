@@ -3,6 +3,7 @@ package com.lamprism.stoxio.portfolio.event
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -38,4 +39,17 @@ interface PortfolioEventRecorder {
         source: InstrumentEvent,
         payload: PortfolioEventPayload,
     ): PortfolioEvent
+
+    fun reconcileFromInstrumentEvent(
+        userId: Long,
+        source: InstrumentEvent,
+        payload: PortfolioEventPayload?,
+    ): PortfolioEvent?
+
+    fun reconcileFromInstrumentEvent(
+        userId: Long,
+        source: InstrumentEvent,
+        payload: PortfolioEventPayload?,
+        expectedSourceVersion: Instant,
+    ): PortfolioEvent?
 }

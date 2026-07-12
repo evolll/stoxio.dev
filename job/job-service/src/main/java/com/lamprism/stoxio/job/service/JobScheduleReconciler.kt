@@ -36,7 +36,7 @@ class JobScheduleReconciler(
     }
 
     fun reconcile() {
-        val overdue = scheduleRepository.findOverdue(Instant.now())
+        val overdue = scheduleRepository.findOverdueBatch(Instant.now(), RECONCILE_BATCH_SIZE)
         if (overdue.isEmpty()) {
             return
         }
@@ -62,6 +62,7 @@ class JobScheduleReconciler(
     }
 
     companion object {
+        private const val RECONCILE_BATCH_SIZE = 100
         private val RECONCILE_INTERVAL: Duration = Duration.ofMinutes(5)
     }
 }

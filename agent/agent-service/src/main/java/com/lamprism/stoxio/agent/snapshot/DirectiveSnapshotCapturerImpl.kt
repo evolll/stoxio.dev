@@ -8,7 +8,6 @@ import com.lamprism.stoxio.agent.snapshot.persistence.DirectiveSnapshotRepositor
 import java.security.MessageDigest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * Captures snapshot rows from a terminal assistant message.
@@ -25,7 +24,6 @@ class DirectiveSnapshotCapturerImpl(
 
     private val logger = LoggerFactory.getLogger(DirectiveSnapshotCapturerImpl::class.java)
 
-    @Transactional
     override fun capture(message: ChatMessage) {
         val userId = conversationUserResolver.resolveUserId(message.conversationId) ?: return
         val text = assistantText(message)

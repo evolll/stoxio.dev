@@ -17,12 +17,6 @@ class ConversationRepository(
     conversationDao: ConversationDao,
 ) : CommonRepository<ConversationEntity, Long>(conversationDao) {
 
-    fun findByUser(userId: Long): List<ConversationEntity> =
-        findAll(
-            { root, _, cb -> activeOfUser(root, cb, userId) },
-            LIST_SORT,
-        )
-
     fun findByUser(userId: Long, pageRequest: PageRequest): Page<ConversationEntity> {
         val spec =
             { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->

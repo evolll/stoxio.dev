@@ -21,6 +21,7 @@ import com.lamprism.stoxio.user.AttributedUserDetails;
 import com.lamprism.stoxio.user.Role;
 import com.lamprism.stoxio.user.UserManageService;
 import com.lamprism.stoxio.user.UserProvider;
+import com.lamprism.stoxio.user.UserDataRevision;
 import com.lamprism.stoxio.user.UserSearchService;
 import com.lamprism.stoxio.user.UserSignatureProvider;
 import com.lamprism.stoxio.user.UserStatus;
@@ -35,6 +36,7 @@ import com.lamprism.stoxio.user.repository.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import space.lingu.NonNull;
 import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.UserErrorCode;
@@ -54,15 +56,18 @@ public class UserServiceImpl implements UserSignatureProvider,
     private final PasswordEncoder passwordEncoder;
     private final UserInfoFilter userInfoFilter;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserDataRevision userDataRevision;
 
     public UserServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            UserInfoFilter userInfoFilter,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher,
+                           UserDataRevision userDataRevision) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.userInfoFilter = userInfoFilter;
         this.eventPublisher = eventPublisher;
+        this.userDataRevision = userDataRevision;
     }
 
     @Override
@@ -103,24 +108,26 @@ public class UserServiceImpl implements UserSignatureProvider,
     }
 
     @Override
+    @Transactional
     public AttributedUser setUserStatus(long userId, UserStatus status) {
-        UserEntity user = userRepository.findById(userId).orElse(null);
+        UserEntity user = userRepository.findByIdForUpdate(userId);
         if (user == null) {
             throw new UserViewException(UserErrorCode.ERROR_USER_NOT_EXIST);
         }
         user.setStatus(status);
-        user.setUpdateTime(Instant.now());
+        userDataRevision.advanceLocked(userId);
         return userRepository.save(user);
     }
 
     @Override
+    @Transactional
     public AttributedUser setUserRole(long userId, Role role) {
-        UserEntity user = userRepository.findById(userId).orElse(null);
+        UserEntity user = userRepository.findByIdForUpdate(userId);
         if (user == null) {
             throw new UserViewException(UserErrorCode.ERROR_USER_NOT_EXIST);
         }
         user.setRole(role);
-        user.setUpdateTime(Instant.now());
+        userDataRevision.advanceLocked(userId);
         return userRepository.save(user);
     }
 
@@ -171,13 +178,6 @@ public class UserServiceImpl implements UserSignatureProvider,
     public AttributedUserDetails getUser(UserTrait userTrait)
             throws UserViewException {
         return getUser(userTrait.getUserId());
-    }
-
-    @Override
-    public List<AttributedUserDetails> getUsers() {
-        return Collections.unmodifiableList(
-                userRepository.findAll()
-        );
     }
 
     @Override

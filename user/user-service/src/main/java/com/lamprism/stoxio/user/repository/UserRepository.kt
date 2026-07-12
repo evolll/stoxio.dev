@@ -17,7 +17,11 @@
 package com.lamprism.stoxio.user.repository
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
+import jakarta.persistence.PersistenceContext
 import java.util.Optional
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Repository
 
@@ -29,8 +33,14 @@ class UserRepository(
     userDao: UserDao
 ) : CommonRepository<UserEntity, Long>(userDao) {
 
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
+    fun findByIdForUpdate(userId: Long): UserEntity? =
+        entityManager.find(UserEntity::class.java, userId, LockModeType.PESSIMISTIC_WRITE)
+
     fun searchBy(keyword: String): List<UserEntity> {
-        return findAll(createSearchBySpec(keyword))
+        return findAll(createSearchBySpec(keyword), PageRequest.of(0, MAX_SEARCH_RESULTS)).content
     }
 
     fun findByUsername(username: String): Optional<UserEntity> {
@@ -61,4 +71,8 @@ class UserRepository(
         Specification<UserEntity> { root, _, builder ->
             builder.like(root.get(UserEntity_.username), keyword)
         }
+
+    companion object {
+        private const val MAX_SEARCH_RESULTS = 50
+    }
 }

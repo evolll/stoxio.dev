@@ -96,7 +96,7 @@ onMounted(loadPreferences)
   <div class="flex h-full flex-col">
 
     <main class="min-h-0 flex-1 overflow-y-auto">
-      <div class="mx-auto max-w-xl px-6 py-6">
+      <div class="mx-auto max-w-xl px-4 py-5 pb-32 sm:px-6 sm:py-6 sm:pb-24">
         <h1 class="text-xl font-bold">{{ t('settings.title') }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{{ t('settings.subtitle') }}</p>
 

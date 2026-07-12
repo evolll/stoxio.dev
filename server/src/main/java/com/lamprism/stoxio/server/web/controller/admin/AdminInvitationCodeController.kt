@@ -17,6 +17,8 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
 import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeRules
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
@@ -73,9 +75,13 @@ class AdminInvitationCodeController(
     @GetMapping("/invitation-codes")
     fun list(
         @RequestParam(required = false) createdBy: Long?,
-    ): HttpResponse<List<InvitationCodeView>> {
-        val codes = invitationCodeProvider.list(createdBy)
-        return HttpResponse.success(codes.map { InvitationCodeView.from(it) })
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+    ): HttpResponse<Page<InvitationCodeView>> {
+        return HttpResponse.success(
+            invitationCodeProvider.list(createdBy, PageRequest(page, size))
+                .map { InvitationCodeView.from(it) },
+        )
     }
 
     /**
@@ -84,17 +90,18 @@ class AdminInvitationCodeController(
     @GetMapping("/invitation-codes/{invitationCodeId}/usages")
     fun usages(
         @PathVariable invitationCodeId: Long,
-    ): HttpResponse<List<InvitationCodeUsageView>> {
-        val usages = invitationCodeProvider.listUsages(invitationCodeId)
-        val views = usages.map { usage ->
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+    ): HttpResponse<Page<InvitationCodeUsageView>> {
+        val usages = invitationCodeProvider.listUsages(invitationCodeId, PageRequest(page, size))
+        return HttpResponse.success(usages.map { usage ->
             val user = try {
                 userProvider.getUser(usage.userId)
             } catch (e: UserViewException) {
                 null
             }
             InvitationCodeUsageView.from(usage, user)
-        }
-        return HttpResponse.success(views)
+        })
     }
 
     /**

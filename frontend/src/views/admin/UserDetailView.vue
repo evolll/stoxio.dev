@@ -107,7 +107,7 @@ onMounted(load)
             {{ detail.user.username.charAt(0).toUpperCase() }}
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="text-lg font-semibold">{{ detail.user.username }}</span>
               <Badge variant="outline" class="text-xs">{{ detail.user.role }}</Badge>
               <Badge :variant="statusVariant(detail.user.status)" class="text-xs">
@@ -122,7 +122,7 @@ onMounted(load)
         </div>
 
         <!-- Token usage -->
-        <div class="mt-4 grid grid-cols-4 gap-3 rounded-md border border-border/40 p-3">
+        <div class="mt-4 grid grid-cols-2 gap-3 rounded-md border border-border/40 p-3 sm:grid-cols-4">
           <div>
             <p class="text-[10px] uppercase tracking-wide text-muted-foreground">{{ t('admin.userDetail.inputTokens') }}</p>
             <p class="text-base font-semibold tabular-nums">{{ formatTokens(detail.tokenUsage.inputTokens) }}</p>

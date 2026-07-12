@@ -88,12 +88,12 @@ onMounted(load)
 <template>
   <div>
     <!-- Tab bar -->
-    <div class="mb-4 flex gap-1 border-b border-border/60">
+    <div class="mb-4 flex gap-1 overflow-x-auto border-b border-border/60">
       <button
         v-for="tab in tabs"
         :key="tab.key"
         type="button"
-        class="border-b-2 px-3 py-2 text-sm font-medium transition-colors"
+        class="shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors"
         :class="activeTab === tab.key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
         @click="switchTab(tab.key)"
       >
@@ -109,7 +109,7 @@ onMounted(load)
 
     <!-- Instruments tab -->
     <div v-if="activeTab === 'instruments' && !loading" class="space-y-2">
-      <div v-for="item in instruments" :key="item.code" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
+      <div v-for="item in instruments" :key="item.code" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-b border-border/20 px-3 py-2.5 last:border-b-0 sm:px-4">
         <code class="text-sm font-medium">{{ item.code }}</code>
         <span class="text-sm">{{ item.name }}</span>
         <Badge variant="secondary" class="text-[10px]">{{ t(instrumentTypeKey(item.type)) }}</Badge>
@@ -120,7 +120,7 @@ onMounted(load)
 
     <!-- Quotes tab -->
     <div v-if="activeTab === 'quotes' && !loading" class="space-y-2">
-      <div v-for="item in quotes" :key="`${item.code}-${item.tradeDate}`" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
+      <div v-for="item in quotes" :key="`${item.code}-${item.tradeDate}`" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-b border-border/20 px-3 py-2.5 last:border-b-0 sm:px-4">
         <code class="text-sm font-medium">{{ item.code }}</code>
         <span class="text-sm tabular-nums">{{ item.last }}</span>
         <span class="text-xs tabular-nums" :class="item.changePercent >= 0 ? 'text-green-600' : 'text-red-600'">{{ item.changePercent >= 0 ? '+' : '' }}{{ item.changePercent }}%</span>
@@ -131,7 +131,7 @@ onMounted(load)
     <!-- News tab -->
     <div v-if="activeTab === 'news' && !loading" class="space-y-2">
       <div v-for="item in news" :key="item.title" class="rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
-        <div class="flex items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2">
           <span class="text-sm font-medium truncate">{{ item.title }}</span>
           <Badge variant="secondary" class="shrink-0 text-[10px]">{{ item.category }}</Badge>
         </div>
@@ -141,7 +141,7 @@ onMounted(load)
 
     <!-- Macro tab -->
     <div v-if="activeTab === 'macro' && !loading" class="space-y-2">
-      <div v-for="item in macroData" :key="`${item.indicator}-${item.dataDate}`" class="flex items-center gap-3 rounded-lg px-4 py-2.5 border-b border-border/20 last:border-b-0">
+      <div v-for="item in macroData" :key="`${item.indicator}-${item.dataDate}`" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-b border-border/20 px-3 py-2.5 last:border-b-0 sm:px-4">
         <code class="text-sm font-medium">{{ item.indicator }}</code>
         <span class="text-sm tabular-nums">{{ item.value }}</span>
         <Badge variant="outline" class="text-[10px]">{{ t(instrumentRegionKey(item.region)) }}</Badge>

@@ -179,6 +179,7 @@ class PortfolioRiskAnalyzerImpl(
             }
         }
         return factors.entries
+            .asSequence()
             .map { entry -> entry.key to (entry.value - 1.0) * PERCENT_SCALE }
             .filter { (_, value) -> value < 0.0 }
             .sortedBy { (_, value) -> value }
@@ -186,6 +187,7 @@ class PortfolioRiskAnalyzerImpl(
             .map { (instrumentId, value) ->
                 PortfolioRiskContributor(instrumentId, PortfolioRiskContributorRole.DRAWDOWN, value)
             }
+            .toList()
     }
 
     private fun correlations(days: List<RiskDay>): List<PortfolioCorrelation> {

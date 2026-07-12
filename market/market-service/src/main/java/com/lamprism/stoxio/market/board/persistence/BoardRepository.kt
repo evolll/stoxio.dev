@@ -1,6 +1,9 @@
 package com.lamprism.stoxio.market.board.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import jakarta.persistence.criteria.Predicate
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 
@@ -14,11 +17,17 @@ class BoardRepository(
     boardDao: BoardDao,
 ) : CommonRepository<BoardEntity, Long>(boardDao) {
 
-    /**
-     * Returns every stored board, for the scheduler that refreshes each board's daily close.
-     */
-    fun findAllBoards(): List<BoardEntity> =
-        findAll(Sort.by(Sort.Direction.ASC, BoardEntity_.DISPLAY_NAME))
+    fun findAllBoardsPaged(pageRequest: PageRequest): Page<BoardEntity> =
+        findAll(
+            PageRequest.of(
+                pageRequest.pageNumber,
+                pageRequest.pageSize,
+                Sort.by(
+                    Sort.Order.asc(BoardEntity_.DISPLAY_NAME),
+                    Sort.Order.asc(BoardEntity_.RESOURCE_ID),
+                ),
+            ),
+        )
 
     /**
      * Returns the board with canonical [id], or null when not stored.
@@ -37,6 +46,18 @@ class BoardRepository(
         findAll(
             { root, _, cb -> cb.equal(root.get(BoardEntity_.displayName), name) },
         )
+
+    fun findAllBoardsAfter(afterResourceId: String?, limit: Int): List<BoardEntity> =
+        findAll(
+            { root, _, cb ->
+                val predicates = mutableListOf<Predicate>()
+                afterResourceId?.let { after ->
+                    predicates.add(cb.greaterThan(root.get(BoardEntity_.resourceId), after))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            PageRequest.of(0, limit.coerceIn(MIN_BATCH_SIZE, MAX_BATCH_SIZE), RESOURCE_ID_SORT),
+        ).content
 
     /**
      * Returns the boards with the given canonical [ids], for resolving an instrument's memberships
@@ -58,5 +79,11 @@ class BoardRepository(
         return findAll(
             { root, _, _ -> root.get(BoardEntity_.resourceId).`in`(ids) },
         )
+    }
+
+    companion object {
+        private const val MIN_BATCH_SIZE = 1
+        private const val MAX_BATCH_SIZE = 500
+        private val RESOURCE_ID_SORT = Sort.by(Sort.Order.asc(BoardEntity_.RESOURCE_ID))
     }
 }

@@ -11,6 +11,7 @@ import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import java.time.Clock
 import java.time.ZoneOffset
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
@@ -21,9 +22,11 @@ import org.springframework.stereotype.Component
 @Component
 class InstrumentEventImpactJob(
     private val dueInstrumentEventQuery: DueInstrumentEventQuery,
-    private val instrumentEventImpactRecorder: InstrumentEventImpactRecorder,
+    private val instrumentEventImpactProcessor: InstrumentEventImpactProcessor,
     private val clock: Clock,
 ) : JobRunner, JobScheduleContributor {
+
+    private val logger = LoggerFactory.getLogger(InstrumentEventImpactJob::class.java)
 
     override val definition: JobDefinition = JobDefinition(
         key = JOB_KEY,
@@ -59,11 +62,32 @@ class InstrumentEventImpactJob(
 
     fun recordDueImpacts(): Int {
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
-        val events = dueInstrumentEventQuery.dueOnOrBefore(today)
-        for (event in events) {
-            instrumentEventImpactRecorder.recordImpacts(event)
+        var cursor: InstrumentEvent? = null
+        var recorded = 0
+        while (true) {
+            val events = dueInstrumentEventQuery.dueBatchOnOrBefore(
+                date = today,
+                after = cursor,
+                limit = EVENT_BATCH_SIZE,
+            )
+            if (events.isEmpty()) {
+                return recorded
+            }
+            for (event in events) {
+                val completed = runCatching {
+                    instrumentEventImpactProcessor.process(event, force = false)
+                }.onFailure { cause ->
+                    logger.warn("Failed to record impacts for instrument event {}", event.id, cause)
+                }.getOrDefault(false)
+                if (completed) {
+                    recorded++
+                }
+            }
+            cursor = events.last()
+            if (events.size < EVENT_BATCH_SIZE) {
+                return recorded
+            }
         }
-        return events.size
     }
 
     companion object {
@@ -71,5 +95,6 @@ class InstrumentEventImpactJob(
         private const val DEFAULT_SCHEDULE_KEY = "portfolio.instrument-event.impact-record.default"
         private const val DEFAULT_CRON = "0 20 7 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
+        private const val EVENT_BATCH_SIZE = 100
     }
 }

@@ -53,7 +53,7 @@ const hasTasks = computed(() => props.tasks.length > 0)
 </script>
 
 <template>
-  <div class="flex w-72 shrink-0 flex-col border-r border-border/60">
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     <div class="flex items-center justify-between px-3 py-3">
       <span class="text-sm font-semibold text-foreground">{{ t('schedule.tasksTitle') }}</span>
       <button

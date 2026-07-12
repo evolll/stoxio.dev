@@ -21,6 +21,7 @@ import com.lamprism.stoxio.market.calendar.MarketRegion
 import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 
 /**
@@ -73,17 +74,21 @@ class BoardDailyScheduler(
     }
 
     fun collect() {
-        val boards = boardRepository.findAllBoards()
-        if (boards.isEmpty()) {
-            return
-        }
         val today = MarketRegion.tradeDateOf(Region.CN, Instant.now())
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = boards,
-            label = { board -> "board daily for ${board.resourceId}" },
-        ) { board ->
-            storeClose(board, today)
+        var pageNumber = 0
+        while (true) {
+            val page = boardRepository.findAllBoardsPaged(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = page.content,
+                label = { board -> "board daily for ${board.resourceId}" },
+            ) { board ->
+                storeClose(board, today)
+            }
+            if (!page.hasNext()) {
+                return
+            }
+            pageNumber++
         }
     }
 
@@ -129,5 +134,6 @@ class BoardDailyScheduler(
         private const val DEFAULT_SCHEDULE_KEY = "market.board.daily-close.collect.default"
         private const val DEFAULT_CRON = "0 30 15 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
+        private const val COLLECTION_BATCH_SIZE = 100
     }
 }

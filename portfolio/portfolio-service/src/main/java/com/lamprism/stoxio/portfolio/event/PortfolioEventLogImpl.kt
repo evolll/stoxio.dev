@@ -2,7 +2,6 @@ package com.lamprism.stoxio.portfolio.event
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
-import java.time.LocalDate
 import org.springframework.stereotype.Service
 
 /**
@@ -18,22 +17,43 @@ class PortfolioEventLogImpl(
         return portfolioEventRepository.findByUser(userId, instrumentId).map { it.toPortfolioEvent() }
     }
 
-    override fun byUserAndInstrumentOnOrBefore(
+    override fun byUserAndInstrumentAfter(
         userId: Long,
         instrumentId: InstrumentId,
-        date: LocalDate,
+        after: PortfolioEvent?,
+        limit: Int,
     ): List<PortfolioEvent> {
-        return portfolioEventRepository.findByUserAndInstrumentOnOrBefore(userId, instrumentId, date)
+        return portfolioEventRepository.findByUserAndInstrumentAfter(userId, instrumentId, after, limit)
             .map { it.toPortfolioEvent() }
     }
 
-    override fun hasSourceImpact(sourceInstrumentEventId: String, userId: Long): Boolean {
-        return portfolioEventRepository.existsBySourceInstrumentEventAndUser(sourceInstrumentEventId, userId)
-    }
+    override fun firstByUserAndInstrument(userId: Long, instrumentId: InstrumentId): PortfolioEvent? =
+        portfolioEventRepository.findFirstByUserAndInstrument(userId, instrumentId)?.toPortfolioEvent()
 
-    override fun bySourceImpact(sourceInstrumentEventId: String, userId: Long): List<PortfolioEvent> {
-        val event = portfolioEventRepository.findBySourceInstrumentEventAndUser(sourceInstrumentEventId, userId)
-            ?: return emptyList()
-        return listOf(event.toPortfolioEvent())
-    }
+    override fun firstByInstrument(instrumentId: InstrumentId): PortfolioEvent? =
+        portfolioEventRepository.findFirstByInstrument(instrumentId)?.toPortfolioEvent()
+
+    override fun instrumentIdsByUserAfter(
+        userId: Long,
+        afterInstrumentId: String?,
+        limit: Int,
+    ): List<InstrumentId> = portfolioEventRepository.findInstrumentIdsByUserAfter(
+        userId,
+        afterInstrumentId,
+        limit,
+    )
+
+    override fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> =
+        portfolioEventRepository.findInstrumentIdsAfter(afterInstrumentId, limit)
+
+    override fun userIdsBySourceImpactAfter(
+        sourceInstrumentEventId: String,
+        afterUserId: Long?,
+        limit: Int,
+    ): List<Long> = portfolioEventRepository.findUserIdsBySourceInstrumentEventAfter(
+        sourceInstrumentEventId,
+        afterUserId,
+        limit,
+    )
+
 }

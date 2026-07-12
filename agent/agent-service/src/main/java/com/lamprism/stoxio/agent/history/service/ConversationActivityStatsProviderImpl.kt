@@ -41,30 +41,60 @@ class ConversationActivityStatsProviderImpl(
     }
 
     override fun userAgentStats(userId: Long): UserAgentStats {
-        val conversations = conversationRepository.findByUser(userId)
-        if (conversations.isEmpty()) {
-            return UserAgentStats(0, 0, TokenUsageSummary.EMPTY)
-        }
-        val conversationIds = conversations.map { it.resourceId }
-        val messages = chatMessageRepository.findByConversationIds(conversationIds)
+        var conversationPageNumber = 0
+        var conversationCount = 0L
+        var messageCount = 0L
         var input = 0L
         var output = 0L
         var total = 0L
         var measured = 0L
-        for (message in messages) {
-            val usage = message.metadata ?: continue
-            if (usage.inputTokens == null && usage.outputTokens == null && usage.totalTokens == null) {
-                continue
+        while (true) {
+            val conversationPage = conversationRepository.findByUser(
+                userId,
+                PageRequest(conversationPageNumber, CONVERSATION_BATCH_SIZE),
+            )
+            if (conversationPageNumber == 0) {
+                conversationCount = conversationPage.total
             }
-            input += (usage.inputTokens ?: 0).toLong()
-            output += (usage.outputTokens ?: 0).toLong()
-            total += (usage.totalTokens ?: 0).toLong()
-            measured++
+            if (conversationPage.content.isEmpty()) {
+                break
+            }
+            var messagePageNumber = 0
+            while (true) {
+                val messagePage = chatMessageRepository.findByConversationIds(
+                    conversationPage.content.map { it.resourceId },
+                    PageRequest(messagePageNumber, MESSAGE_BATCH_SIZE),
+                )
+                for (message in messagePage.content) {
+                    messageCount++
+                    val usage = message.metadata ?: continue
+                    if (usage.inputTokens == null && usage.outputTokens == null && usage.totalTokens == null) {
+                        continue
+                    }
+                    input += (usage.inputTokens ?: 0).toLong()
+                    output += (usage.outputTokens ?: 0).toLong()
+                    total += (usage.totalTokens ?: 0).toLong()
+                    measured++
+                }
+                if (messagePage.content.size < MESSAGE_BATCH_SIZE) {
+                    break
+                }
+                messagePageNumber++
+            }
+            if (conversationPage.content.size < CONVERSATION_BATCH_SIZE) {
+                break
+            }
+            conversationPageNumber++
         }
         return UserAgentStats(
-            conversationCount = conversations.size.toLong(),
-            messageCount = messages.size.toLong(),
+            conversationCount = conversationCount,
+            messageCount = messageCount,
             tokenUsage = TokenUsageSummary(input, output, total, measured),
         )
+    }
+
+    companion object {
+        private const val CONVERSATION_BATCH_SIZE = 100
+        private const val MESSAGE_BATCH_SIZE = 500
     }
 }

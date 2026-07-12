@@ -9,7 +9,7 @@ import java.time.LocalDate
  * @author RollW
  */
 interface InstrumentEventPortfolioScope {
-    fun instruments(): Set<InstrumentId>
+    fun instrumentsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId>
 
     fun firstDate(instrumentId: InstrumentId): LocalDate?
 }

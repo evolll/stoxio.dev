@@ -1,12 +1,8 @@
 package com.lamprism.stoxio.portfolio.event
 
-import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.portfolio.holding.HoldingLotProjectionStaleException
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
-import com.lamprism.stoxio.portfolio.trade.Trade
-import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
-import com.lamprism.stoxio.portfolio.trade.TradeSide
-import java.math.BigDecimal
-import java.time.LocalDate
+import com.lamprism.stoxio.user.UserDataRevision
 import org.springframework.stereotype.Service
 
 /**
@@ -18,70 +14,98 @@ import org.springframework.stereotype.Service
 class InstrumentEventImpactRecorderImpl(
     private val settledTradeQuery: SettledTradeQuery,
     private val portfolioEventLog: PortfolioEventLog,
+    private val portfolioQuantityTimeline: PortfolioQuantityTimeline,
     private val portfolioEventRecorder: PortfolioEventRecorder,
-    private val tradeDateResolver: TradeDateResolver,
+    private val userDataRevision: UserDataRevision,
 ) : InstrumentEventImpactRecorder {
     override fun recordImpacts(source: InstrumentEvent) {
-        val tradesByUser = settledTradeQuery.byInstrument(source.instrumentId).groupBy { it.userId }
-        for ((userId, trades) in tradesByUser) {
-            val portfolioEvent = portfolioEventForUser(userId, source, trades) ?: continue
-            portfolioEventRecorder.recordFromInstrumentEvent(userId, source, portfolioEvent)
+        val tradeUsers = UserIdIterator { afterUserId ->
+            settledTradeQuery.userIdsByInstrumentAfter(source.instrumentId, afterUserId, USER_BATCH_SIZE)
+        }
+        val impactedUsers = UserIdIterator { afterUserId ->
+            portfolioEventLog.userIdsBySourceImpactAfter(source.id, afterUserId, USER_BATCH_SIZE)
+        }
+        var nextTradeUserId = tradeUsers.nextOrNull()
+        var nextImpactedUserId = impactedUsers.nextOrNull()
+        while (nextTradeUserId != null || nextImpactedUserId != null) {
+            val userId = nextUserId(nextTradeUserId, nextImpactedUserId)
+            if (nextTradeUserId == userId) {
+                nextTradeUserId = tradeUsers.nextOrNull()
+            }
+            if (nextImpactedUserId == userId) {
+                nextImpactedUserId = impactedUsers.nextOrNull()
+            }
+            recordImpactForUser(userId, source)
         }
     }
 
-    private fun portfolioEventForUser(
+    private fun recordImpactForUser(
         userId: Long,
         source: InstrumentEvent,
-        trades: List<Trade>,
-    ): PortfolioEventPayload? {
-        val quantity = eligibleQuantityOn(userId, source.instrumentId, source.eligibilityDate, trades)
-        if (quantity.signum() <= 0) {
+    ) {
+        repeat(MAX_RECONCILIATION_ATTEMPTS) {
+            val sourceVersion = userDataRevision.currentVersion(userId)
+            val quantity = portfolioQuantityTimeline.quantityOn(
+                userId,
+                source.instrumentId,
+                source.eligibilityDate,
+                source.id,
+            )
+            val impact = quantity.takeIf { it.signum() > 0 }
+                ?.let { eligibleQuantity -> source.payload.portfolioImpacts(eligibleQuantity).firstOrNull() }
+            try {
+                portfolioEventRecorder.reconcileFromInstrumentEvent(userId, source, impact, sourceVersion)
+                return
+            } catch (_: HoldingLotProjectionStaleException) {
+                // A source mutation committed while the eligible quantity was being calculated.
+            }
+        }
+        throw HoldingLotProjectionStaleException(userId, source.instrumentId)
+    }
+
+    private fun nextUserId(tradeUserId: Long?, impactedUserId: Long?): Long = when {
+        tradeUserId == null -> requireNotNull(impactedUserId)
+        impactedUserId == null -> tradeUserId
+        else -> minOf(tradeUserId, impactedUserId)
+    }
+
+    private fun <T> Iterator<T>.nextOrNull(): T? {
+        if (!hasNext()) {
             return null
         }
-        if (existsRecordedImpact(source.id, userId)) {
-            return null
-        }
-        return source.payload.portfolioImpacts(quantity).firstOrNull()
+        return next()
     }
 
-    private fun eligibleQuantityOn(
-        userId: Long,
-        instrumentId: InstrumentId,
-        eligibilityDate: LocalDate,
-        trades: List<Trade>,
-    ): BigDecimal {
-        var quantity = BigDecimal.ZERO
-        for (trade in trades) {
-            quantity = applyTradeQuantity(quantity, instrumentId, eligibilityDate, trade)
+    private class UserIdIterator(
+        private val batchLoader: (Long?) -> List<Long>,
+    ) : Iterator<Long> {
+        private var currentBatch: List<Long> = emptyList()
+        private var currentIndex = 0
+        private var cursor: Long? = null
+        private var exhausted = false
+
+        override fun hasNext(): Boolean {
+            while (currentIndex >= currentBatch.size && !exhausted) {
+                currentBatch = batchLoader(cursor)
+                currentIndex = 0
+                if (currentBatch.size < USER_BATCH_SIZE) {
+                    exhausted = true
+                }
+                cursor = currentBatch.lastOrNull()
+            }
+            return currentIndex < currentBatch.size
         }
-        val events = portfolioEventLog.byUserAndInstrumentOnOrBefore(userId, instrumentId, eligibilityDate)
-        for (event in events) {
-            quantity = quantity.add(event.payload.quantityChange())
+
+        override fun next(): Long {
+            if (!hasNext()) {
+                throw NoSuchElementException()
+            }
+            return currentBatch[currentIndex++]
         }
-        return quantity
     }
 
-    private fun applyTradeQuantity(
-        current: BigDecimal,
-        instrumentId: InstrumentId,
-        eligibilityDate: LocalDate,
-        trade: Trade,
-    ): BigDecimal {
-        val quantity = trade.quantity ?: return current
-        val marketDate = tradeDateResolver.resolve(instrumentId, trade.tradedAt)
-        if (marketDate.isAfter(eligibilityDate)) {
-            return current
-        }
-        if (trade.side == TradeSide.SELL) {
-            return current.subtract(quantity)
-        }
-        return current.add(quantity)
-    }
-
-    private fun existsRecordedImpact(
-        sourceInstrumentEventId: String,
-        userId: Long,
-    ): Boolean {
-        return portfolioEventLog.hasSourceImpact(sourceInstrumentEventId, userId)
+    companion object {
+        private const val USER_BATCH_SIZE = 100
+        private const val MAX_RECONCILIATION_ATTEMPTS = 3
     }
 }

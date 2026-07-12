@@ -9,16 +9,18 @@ import com.lamprism.stoxio.job.JobScheduleDefinition
 import com.lamprism.stoxio.job.JobScheduleMetadata
 import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotProvider
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotType
 import com.lamprism.stoxio.market.facts.FundSubscriptionRuleSnapshotPayload
 import com.lamprism.stoxio.market.event.FundSubscriptionRuleUpdatedEvent
-import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
+import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Service
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
 
 /**
  * Refreshes source-backed instrument snapshots for watched instruments.
@@ -27,7 +29,7 @@ import org.springframework.context.ApplicationEventPublisher
  */
 @Service
 class InstrumentSnapshotCollectScheduler(
-    private val instrumentRepository: InstrumentRepository,
+    private val watchedInstrumentQuery: WatchedInstrumentQuery,
     private val collectorRegistry: InstrumentSnapshotCollectorRegistry,
     private val instrumentSnapshotProvider: InstrumentSnapshotProvider,
     private val eventPublisher: ApplicationEventPublisher,
@@ -65,58 +67,78 @@ class InstrumentSnapshotCollectScheduler(
     }
 
     private fun collectFinancialReports() {
-        val instruments = instrumentRepository.findWatchedByTypes(listOf(InstrumentType.STOCK))
-            .map { entity -> entity.code }
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = instruments,
-            label = { instrumentId -> "financial report for ${instrumentId.canonical}" },
-        ) { instrumentId ->
-            collectorRegistry.collectAll(instrumentId, InstrumentSnapshotType.FINANCIAL_REPORT)
-                .forEach { snapshot -> instrumentSnapshotProvider.save(snapshot) }
+        forEachWatchedBatch(STOCK_TYPES) { instruments ->
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = instruments,
+                label = { instrumentId -> "financial report for ${instrumentId.canonical}" },
+            ) { instrumentId ->
+                collectorRegistry.collectAll(instrumentId, InstrumentSnapshotType.FINANCIAL_REPORT)
+                    .forEach { snapshot -> instrumentSnapshotProvider.save(snapshot) }
+            }
         }
     }
 
     private fun collectValuations() {
-        val instruments = instrumentRepository.findWatchedByTypes(listOf(InstrumentType.STOCK))
-            .map { entity -> entity.code }
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = instruments,
-            label = { instrumentId -> "valuation for ${instrumentId.canonical}" },
-        ) { instrumentId ->
-            val snapshot = collectorRegistry.collect(instrumentId, InstrumentSnapshotType.VALUATION)
-                ?: return@forEachIsolated
-            instrumentSnapshotProvider.save(snapshot)
+        forEachWatchedBatch(STOCK_TYPES) { instruments ->
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = instruments,
+                label = { instrumentId -> "valuation for ${instrumentId.canonical}" },
+            ) { instrumentId ->
+                val snapshot = collectorRegistry.collect(instrumentId, InstrumentSnapshotType.VALUATION)
+                    ?: return@forEachIsolated
+                instrumentSnapshotProvider.save(snapshot)
+            }
         }
     }
 
     private fun collectFundSubscriptionRules() {
-        val instruments = instrumentRepository.findWatchedByTypes(listOf(InstrumentType.FUND))
-            .map { entity -> entity.code }
-        IsolatedCollection.forEachIsolated(
-            logger = logger,
-            items = instruments,
-            label = { instrumentId -> "fund subscription rule for ${instrumentId.canonical}" },
-        ) { instrumentId ->
-            val previous = instrumentSnapshotProvider.findLatest(
-                instrumentId,
-                InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE,
-            )?.payload as? FundSubscriptionRuleSnapshotPayload
-            val snapshot = collectorRegistry.collect(
-                instrumentId,
-                InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE,
-            ) ?: return@forEachIsolated
-            val saved = instrumentSnapshotProvider.saveIfChanged(snapshot) ?: return@forEachIsolated
-            val current = saved.payload as? FundSubscriptionRuleSnapshotPayload ?: return@forEachIsolated
-            eventPublisher.publishEvent(
-                FundSubscriptionRuleUpdatedEvent(
-                    instrumentId = instrumentId.canonical,
-                    previous = previous,
-                    current = current,
-                    observedAt = saved.observedAt,
-                ),
+        forEachWatchedBatch(FUND_TYPES) { instruments ->
+            IsolatedCollection.forEachIsolated(
+                logger = logger,
+                items = instruments,
+                label = { instrumentId -> "fund subscription rule for ${instrumentId.canonical}" },
+            ) { instrumentId ->
+                val previous = instrumentSnapshotProvider.findLatest(
+                    instrumentId,
+                    InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE,
+                )?.payload as? FundSubscriptionRuleSnapshotPayload
+                val snapshot = collectorRegistry.collect(
+                    instrumentId,
+                    InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE,
+                ) ?: return@forEachIsolated
+                val saved = instrumentSnapshotProvider.saveIfChanged(snapshot) ?: return@forEachIsolated
+                val current = saved.payload as? FundSubscriptionRuleSnapshotPayload ?: return@forEachIsolated
+                eventPublisher.publishEvent(
+                    FundSubscriptionRuleUpdatedEvent(
+                        instrumentId = instrumentId.canonical,
+                        previous = previous,
+                        current = current,
+                        observedAt = saved.observedAt,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun forEachWatchedBatch(
+        types: Collection<InstrumentType>,
+        action: (List<InstrumentId>) -> Unit,
+    ) {
+        var pageNumber = 0
+        while (true) {
+            val page = watchedInstrumentQuery.watchedIds(
+                types,
+                PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE),
             )
+            if (page.content.isNotEmpty()) {
+                action(page.content)
+            }
+            if (!page.hasNext()) {
+                return
+            }
+            pageNumber++
         }
     }
 
@@ -125,5 +147,9 @@ class InstrumentSnapshotCollectScheduler(
         private const val DEFAULT_SCHEDULE_KEY = "market.instrument-snapshot.collect.default"
         private const val DEFAULT_CRON = "0 30 8 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
+        private const val COLLECTION_BATCH_SIZE = 100
+
+        private val STOCK_TYPES = listOf(InstrumentType.STOCK)
+        private val FUND_TYPES = listOf(InstrumentType.FUND)
     }
 }

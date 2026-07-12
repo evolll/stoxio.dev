@@ -5,23 +5,20 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
-import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
+import com.lamprism.stoxio.portfolio.PortfolioSourceChangeNotifier
+import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventRepository
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventEntity
 import com.lamprism.stoxio.portfolio.event.persistence.PortfolioEventRepository
 import com.lamprism.stoxio.portfolio.holding.HoldablePolicy
-import com.lamprism.stoxio.portfolio.holding.HoldingLotRefresher
-import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
-import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
-import com.lamprism.stoxio.portfolio.trade.TradeSide
+import com.lamprism.stoxio.portfolio.holding.HoldingLotProjectionGate
+import com.lamprism.stoxio.portfolio.holding.HoldingLotProjectionStaleException
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Repository-backed writer for portfolio event facts.
@@ -31,15 +28,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 class PortfolioEventRecorderImpl(
     private val portfolioEventRepository: PortfolioEventRepository,
-    private val settledTradeQuery: SettledTradeQuery,
-    private val portfolioEventLog: PortfolioEventLog,
+    private val instrumentEventRepository: InstrumentEventRepository,
+    private val portfolioQuantityTimeline: PortfolioQuantityTimeline,
     private val identifierGenerator: IdentifierGenerator,
-    private val dailyPnlRefresher: DailyPnlRefresher,
-    private val holdingLotRefresher: HoldingLotRefresher,
-    private val tradeDateResolver: TradeDateResolver,
+    private val holdingLotProjectionGate: HoldingLotProjectionGate,
+    private val portfolioSourceChangeNotifier: PortfolioSourceChangeNotifier,
     private val clock: Clock,
+    private val transactionTemplate: TransactionTemplate,
 ) : PortfolioEventRecorder {
-    @Transactional
     override fun recordCashAdjustment(
         userId: Long,
         instrumentId: InstrumentId,
@@ -55,7 +51,6 @@ class PortfolioEventRecorderImpl(
         )
     }
 
-    @Transactional
     override fun recordQuantityAdjustment(
         userId: Long,
         instrumentId: InstrumentId,
@@ -71,7 +66,6 @@ class PortfolioEventRecorderImpl(
         )
     }
 
-    @Transactional
     override fun recordManualCorrection(
         userId: Long,
         instrumentId: InstrumentId,
@@ -88,19 +82,53 @@ class PortfolioEventRecorderImpl(
         )
     }
 
-    @Transactional
     override fun recordFromInstrumentEvent(
         userId: Long,
         source: InstrumentEvent,
         payload: PortfolioEventPayload,
     ): PortfolioEvent {
+        return reconcileFromInstrumentEvent(userId, source, payload)
+            ?: error("Instrument event impact was removed instead of recorded.")
+    }
+
+    override fun reconcileFromInstrumentEvent(
+        userId: Long,
+        source: InstrumentEvent,
+        payload: PortfolioEventPayload?,
+    ): PortfolioEvent? = reconcileSourceImpact(userId, source, payload, null)
+
+    override fun reconcileFromInstrumentEvent(
+        userId: Long,
+        source: InstrumentEvent,
+        payload: PortfolioEventPayload?,
+        expectedSourceVersion: Instant,
+    ): PortfolioEvent? = reconcileSourceImpact(userId, source, payload, expectedSourceVersion)
+
+    private fun reconcileSourceImpact(
+        userId: Long,
+        source: InstrumentEvent,
+        payload: PortfolioEventPayload?,
+        expectedSourceVersion: Instant?,
+    ): PortfolioEvent? {
+        val existing = portfolioEventRepository.findBySourceInstrumentEventAndUser(source.id, userId)
+        val existingInstrumentId = existing?.instrumentId?.let { InstrumentId.parse(it) }
+        if (existingInstrumentId != null && existingInstrumentId != source.instrumentId) {
+            removeSourceImpact(userId, existingInstrumentId, source, expectedSourceVersion)
+        }
+        if (payload == null) {
+            if (existingInstrumentId != null && existingInstrumentId == source.instrumentId) {
+                removeSourceImpact(userId, source.instrumentId, source, expectedSourceVersion)
+            }
+            return null
+        }
         return record(
             userId = userId,
             instrumentId = source.instrumentId,
             type = payload.type,
             eventDate = source.effectiveDate,
-            sourceInstrumentEventId = source.id,
+            source = source,
             payload = payload,
+            expectedSourceVersion = expectedSourceVersion,
         )
     }
 
@@ -111,18 +139,24 @@ class PortfolioEventRecorderImpl(
         eventDate: LocalDate,
         payload: PortfolioEventPayload,
     ): PortfolioEvent {
-        validateManualEvent(userId, instrumentId, eventDate, type, payload)
-        val event = createEvent(
+        return mutate(
             userId = userId,
             instrumentId = instrumentId,
-            type = type,
-            eventDate = eventDate,
-            sourceInstrumentEventId = null,
-            payload = payload,
-        )
-        holdingLotRefresher.refresh(userId, instrumentId)
-        refreshDailyPnlAfterCommit(userId)
-        return event
+            validate = { validateManualEvent(userId, instrumentId, eventDate, type, payload) },
+            reprocessInstrumentEvents = payload.quantityChange().signum() != 0,
+        ) {
+            SourceMutation(
+                value = createEvent(
+                    userId = userId,
+                    instrumentId = instrumentId,
+                    type = type,
+                    eventDate = eventDate,
+                    sourceInstrumentEventId = null,
+                    payload = payload,
+                ),
+                changed = true,
+            )
+        }
     }
 
     private fun record(
@@ -130,27 +164,69 @@ class PortfolioEventRecorderImpl(
         instrumentId: InstrumentId,
         type: PortfolioEventType,
         eventDate: LocalDate,
-        sourceInstrumentEventId: String,
+        source: InstrumentEvent,
         payload: PortfolioEventPayload,
+        expectedSourceVersion: Instant?,
     ): PortfolioEvent {
-        validate(type, payload)
-        val existing = existingBySource(userId, sourceInstrumentEventId)
-        if (existing != null) {
-            return existing
+        return mutate(
+            userId = userId,
+            instrumentId = instrumentId,
+            validate = { validate(type, payload) },
+            reprocessInstrumentEvents = payload.quantityChange().signum() != 0,
+            expectedSourceVersion = expectedSourceVersion,
+        ) {
+            requireCurrentSource(source)
+            val existing = portfolioEventRepository.findBySourceInstrumentEventAndUser(source.id, userId)
+            if (existing != null) {
+                if (existing.instrumentId != instrumentId.canonical) {
+                    throw IllegalStateException("Source instrument event is linked to a different instrument.")
+                }
+                if (matches(existing, type, eventDate, payload)) {
+                    SourceMutation(existing.toPortfolioEvent(), false)
+                } else {
+                    existing.type = type
+                    existing.eventDate = eventDate
+                    existing.payload = payload
+                    SourceMutation(portfolioEventRepository.save(existing).toPortfolioEvent(), true)
+                }
+            } else {
+                SourceMutation(
+                    value = createEvent(
+                        userId = userId,
+                        instrumentId = instrumentId,
+                        type = type,
+                        eventDate = eventDate,
+                        sourceInstrumentEventId = source.id,
+                        payload = payload,
+                    ),
+                    changed = true,
+                )
+            }
         }
-        val entity = PortfolioEventEntity().apply {
-            resourceId = identifierGenerator.nextId()
-            this.userId = userId
-            this.instrumentId = instrumentId.canonical
-            this.type = type
-            this.eventDate = eventDate
-            this.sourceInstrumentEventId = sourceInstrumentEventId
-            this.payload = payload
+    }
+
+    private fun removeSourceImpact(
+        userId: Long,
+        instrumentId: InstrumentId,
+        source: InstrumentEvent,
+        expectedSourceVersion: Instant?,
+    ) {
+        mutate(
+            userId = userId,
+            instrumentId = instrumentId,
+            validate = {},
+            reprocessInstrumentEvents = true,
+            expectedSourceVersion = expectedSourceVersion,
+        ) {
+            requireCurrentSource(source)
+            val existing = portfolioEventRepository.findBySourceInstrumentEventAndUser(source.id, userId)
+            if (existing == null || existing.instrumentId != instrumentId.canonical) {
+                SourceMutation(Unit, false)
+            } else {
+                portfolioEventRepository.delete(existing)
+                SourceMutation(Unit, true)
+            }
         }
-        val event = save(entity, userId, sourceInstrumentEventId)
-        holdingLotRefresher.refresh(userId, instrumentId)
-        refreshDailyPnlAfterCommit(userId)
-        return event
     }
 
     private fun createEvent(
@@ -174,22 +250,50 @@ class PortfolioEventRecorderImpl(
         return portfolioEventRepository.save(entity).toPortfolioEvent()
     }
 
-    private fun save(
-        entity: PortfolioEventEntity,
-        userId: Long,
-        sourceInstrumentEventId: String,
-    ): PortfolioEvent {
-        return runCatching { portfolioEventRepository.savePortfolioEvent(entity).toPortfolioEvent() }
-            .getOrElse { cause ->
-                if (cause !is DataIntegrityViolationException) {
-                    throw cause
-                }
-                existingBySource(userId, sourceInstrumentEventId) ?: throw cause
-            }
+    private fun matches(
+        existing: PortfolioEventEntity,
+        type: PortfolioEventType,
+        eventDate: LocalDate,
+        payload: PortfolioEventPayload,
+    ): Boolean =
+        existing.type == type && existing.eventDate == eventDate && existing.payload == payload
+
+    private fun requireCurrentSource(source: InstrumentEvent) {
+        val current = instrumentEventRepository.findByResourceIdForUpdate(source.id)?.toInstrumentEvent()
+        if (current != source) {
+            throw InstrumentEventImpactStaleException(source.id)
+        }
     }
 
-    private fun existingBySource(userId: Long, sourceInstrumentEventId: String): PortfolioEvent? {
-        return portfolioEventLog.bySourceImpact(sourceInstrumentEventId, userId).firstOrNull()
+    private fun <T> mutate(
+        userId: Long,
+        instrumentId: InstrumentId,
+        validate: () -> Unit,
+        reprocessInstrumentEvents: Boolean,
+        expectedSourceVersion: Instant? = null,
+        write: () -> SourceMutation<T>,
+    ): T {
+        val attempts = if (expectedSourceVersion == null) MAX_PROJECTION_RETRIES else 1
+        repeat(attempts) {
+            val sourceVersion = expectedSourceVersion ?: holdingLotProjectionGate.ensureCurrent(userId, instrumentId)
+            validate()
+            try {
+                return transactionTemplate.execute {
+                    holdingLotProjectionGate.lockForMutation(userId, instrumentId, sourceVersion)
+                    val mutation = write()
+                    if (mutation.changed) {
+                        portfolioSourceChangeNotifier.publish(userId, instrumentId, reprocessInstrumentEvents)
+                    }
+                    mutation.value
+                } ?: error("Portfolio event transaction did not return a result.")
+            } catch (_: HoldingLotProjectionStaleException) {
+                if (expectedSourceVersion != null) {
+                    throw HoldingLotProjectionStaleException(userId, instrumentId)
+                }
+                // A source mutation committed between validation and the projection lock.
+            }
+        }
+        throw HoldingLotProjectionStaleException(userId, instrumentId)
     }
 
     private fun validateManualEvent(
@@ -234,66 +338,21 @@ class PortfolioEventRecorderImpl(
         if (quantityDelta.signum() == 0) {
             return
         }
-        val actions = quantityActions(userId, instrumentId)
-        val newAction = QuantityAction(eventDate, EVENT_PRIORITY, quantityDelta)
-        if (!remainsNonNegative(actions, newAction)) {
+        if (!portfolioQuantityTimeline.remainsNonNegative(userId, instrumentId, eventDate, quantityDelta)) {
             throw StoxioException(PortfolioErrorCode.ERROR_INSUFFICIENT_QUANTITY)
         }
-    }
-
-    private fun remainsNonNegative(existingActions: List<QuantityAction>, newAction: QuantityAction): Boolean {
-        val actions = ArrayList<QuantityAction>(existingActions.size + 1)
-        actions.addAll(existingActions)
-        actions.add(newAction)
-        actions.sortWith(compareBy<QuantityAction> { it.date }.thenBy { it.priority })
-        var quantity = BigDecimal.ZERO
-        for (action in actions) {
-            quantity = quantity.add(action.quantityDelta)
-            if (quantity.signum() < 0) {
-                return false
-            }
-        }
-        return true
-    }
-
-    private fun quantityActions(userId: Long, instrumentId: InstrumentId): MutableList<QuantityAction> {
-        val actions = ArrayList<QuantityAction>()
-        settledTradeQuery.byUserAndInstrument(userId, instrumentId)
-            .mapTo(actions) { trade ->
-                val quantity = trade.quantity ?: BigDecimal.ZERO
-                val signedQuantity = if (trade.side == TradeSide.SELL) {
-                    quantity.negate()
-                } else {
-                    quantity
-                }
-                QuantityAction(tradeDateResolver.resolve(instrumentId, trade.tradedAt), TRADE_PRIORITY, signedQuantity)
-            }
-        portfolioEventLog.byUser(userId, instrumentId)
-            .mapTo(actions) { event ->
-                val quantityDelta = event.payload.quantityChange()
-                QuantityAction(event.eventDate, EVENT_PRIORITY, quantityDelta)
-            }
-        return actions
     }
 
     private fun invalidEvent(): Nothing {
         throw StoxioException(PortfolioErrorCode.ERROR_INVALID_PORTFOLIO_EVENT)
     }
 
-    private fun refreshDailyPnlAfterCommit(userId: Long) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            dailyPnlRefresher.refresh(userId)
-            return
-        }
-        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
-            override fun afterCommit() {
-                dailyPnlRefresher.refresh(userId)
-            }
-        })
+    companion object {
+        private const val MAX_PROJECTION_RETRIES = 3
     }
 
-    companion object {
-        private const val EVENT_PRIORITY = 0
-        private const val TRADE_PRIORITY = 1
-    }
+    private data class SourceMutation<T>(
+        val value: T,
+        val changed: Boolean,
+    )
 }

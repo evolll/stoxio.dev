@@ -17,8 +17,12 @@
 package com.lamprism.stoxio.push.notification.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
+import java.time.Instant
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 
 /**
  * Stores per-user notifications. Queries are always scoped to one user (the feed, the unread count),
@@ -30,6 +34,9 @@ import org.springframework.stereotype.Repository
 class UserNotificationRepository(
     userNotificationDao: UserNotificationDao,
 ) : CommonRepository<UserNotificationEntity, Long>(userNotificationDao) {
+
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
 
     fun findByResourceId(resourceId: String): UserNotificationEntity? =
         findOne { root, _, cb ->
@@ -52,15 +59,18 @@ class UserNotificationRepository(
             )
         }
 
-    /** The user's unread notifications, used to mark all read in one pass. */
-    fun listUnreadForUser(userId: Long): List<UserNotificationEntity> =
-        findAll(
-            { root, _, cb ->
-                cb.and(
-                    cb.equal(root.get(UserNotificationEntity_.userId), userId),
-                    cb.isNull(root.get(UserNotificationEntity_.readAt)),
-                )
-            },
-            Sort.by(Sort.Direction.DESC, UserNotificationEntity_.CREATED_AT),
+    @Transactional
+    fun markAllRead(userId: Long, readAt: Instant): Int {
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val update = criteriaBuilder.createCriteriaUpdate(UserNotificationEntity::class.java)
+        val root = update.from(UserNotificationEntity::class.java)
+        update.set(root.get<Instant>(UserNotificationEntity_.readAt), readAt)
+        update.where(
+            criteriaBuilder.and(
+                criteriaBuilder.equal(root.get(UserNotificationEntity_.userId), userId),
+                criteriaBuilder.isNull(root.get(UserNotificationEntity_.readAt)),
+            ),
         )
+        return entityManager.createQuery(update).executeUpdate()
+    }
 }

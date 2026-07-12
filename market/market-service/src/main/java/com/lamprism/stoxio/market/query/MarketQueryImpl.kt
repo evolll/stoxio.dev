@@ -401,9 +401,7 @@ class MarketQueryImpl(
         if (parsed != null) {
             return parsed
         }
-        val stored = instrumentRepository.findAllInstruments()
-            .map { it.code }
-            .firstOrNull { it.code == symbol }
+        val stored = instrumentRepository.findStoredByBareCode(symbol)?.code
         if (stored != null) {
             return stored
         }

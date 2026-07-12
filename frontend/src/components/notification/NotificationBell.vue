@@ -77,7 +77,7 @@ onUnmounted(() => {
 <template>
   <DropdownMenu :open="open" @update:open="onOpenChange">
     <DropdownMenuTrigger as-child>
-      <Button variant="ghost" size="icon-sm" class="relative" :aria-label="t('notification.title')">
+      <Button variant="ghost" size="icon-sm" class="relative size-10 sm:size-8" :aria-label="t('notification.title')">
         <Bell class="size-4" />
         <span
           v-if="notifications.unreadCount > 0"
@@ -87,7 +87,7 @@ onUnmounted(() => {
         </span>
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-80 p-0">
+    <DropdownMenuContent align="end" class="w-[min(20rem,calc(100vw-2rem))] p-0">
       <!-- Header: title + mark-all-read -->
       <div class="flex items-center justify-between border-b border-border/60 px-3 py-2">
         <span class="text-sm font-semibold">{{ t('notification.title') }}</span>

@@ -4,6 +4,7 @@ import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentEntity.Companion.toEntity
 import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
 import org.springframework.data.domain.Page
@@ -34,10 +35,6 @@ class InstrumentRepository(
                 Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)
             )
         )
-
-    fun findAllInstruments(): List<InstrumentEntity> =
-        findAll(Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE))
-            .filterPersistent()
 
     /**
      * Returns the instruments on a watchlist, which are the ones the scheduler collects. Rows that
@@ -72,12 +69,14 @@ class InstrumentRepository(
         ).filterPersistent()
 
     /**
-     * Returns the watched instruments whose type is one of [types], which the per-type collectors
-     * (for example fund holdings) iterate over. An empty [types] yields no rows.
+     * Returns one page of watched instruments whose type is one of [types].
      */
-    fun findWatchedByTypes(types: Collection<InstrumentType>): List<InstrumentEntity> {
+    fun findWatchedByTypesPaged(
+        types: Collection<InstrumentType>,
+        pageRequest: PageRequest,
+    ): Page<InstrumentEntity> {
         if (types.isEmpty()) {
-            return emptyList()
+            return Page.empty(pageRequest)
         }
         return findAll(
             { root, _, cb ->
@@ -86,8 +85,12 @@ class InstrumentRepository(
                     root.get<InstrumentType>(InstrumentEntity_.type).`in`(types),
                 )
             },
-            Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
-        ).filterPersistent()
+            PageRequest.of(
+                pageRequest.pageNumber,
+                pageRequest.pageSize,
+                Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
+            ),
+        )
     }
 
     /**
@@ -100,6 +103,22 @@ class InstrumentRepository(
         return findAll(
             { root, _, cb -> cb.equal(root.get(InstrumentEntity_.code), code) },
         ).firstOrNull()
+    }
+
+    /**
+     * Finds a stored persistent instrument by its bare market code without scanning all instruments.
+     */
+    fun findStoredByBareCode(code: String): InstrumentEntity? {
+        if (code.isBlank()) {
+            return null
+        }
+        val candidates = InstrumentType.entries.flatMap { type ->
+            Region.entries.map { region -> InstrumentId.of(type, region, code) }
+        }.filter(MarketDataStoragePolicy::shouldPersist)
+        return findAll(
+            { root, _, _ -> root.get<InstrumentId>(InstrumentEntity_.code).`in`(candidates) },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)),
+        ).content.firstOrNull()
     }
 
     /**

@@ -139,13 +139,7 @@ class BoardQueryImpl(
         if (limit <= 0) {
             return emptyList()
         }
-        val rows = boardDailyRepository.findByBoardOrderByDate(boardId)
-        val tail = if (rows.size > limit) {
-            rows.subList(rows.size - limit, rows.size)
-        } else {
-            rows
-        }
-        return tail.map { row ->
+        return boardDailyRepository.findRecentByBoard(boardId, limit).map { row ->
             BoardDailyPoint(
                 date = row.date,
                 closeValue = Money.of(row.closeValue, row.currency),
@@ -160,19 +154,10 @@ class BoardQueryImpl(
         if (limit <= 0) {
             return emptyList()
         }
-        // The stored board set is small (it grows only as stock memberships are resolved), so taking the
-        // whole daily table once and reducing it in memory avoids a per-board query. Keep only each
-        // board's latest stored day, since a ranking compares boards on their most recent close.
-        val latestPerBoard = boardDailyRepository.findAll()
-            .groupBy { it.boardResourceId }
-            .mapNotNull { (_, rows) -> rows.maxByOrNull { it.date } }
-        if (latestPerBoard.isEmpty()) {
+        val ordered = boardDailyRepository.findLatestRanked(limit, direction)
+        if (ordered.isEmpty()) {
             return emptyList()
         }
-        val ordered = when (direction) {
-            RankingDirection.UP -> latestPerBoard.sortedByDescending { it.changePercent }
-            RankingDirection.DOWN -> latestPerBoard.sortedBy { it.changePercent }
-        }.take(limit)
 
         // One batch lookup resolves the board metadata (name/type) for the ranked rows.
         val boards = boardRepository.findByBoardIds(ordered.map { it.boardResourceId }.toSet())

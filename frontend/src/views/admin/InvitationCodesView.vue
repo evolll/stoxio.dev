@@ -4,7 +4,7 @@
 import {onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
-import {Loader2, Ticket, Trash2, Users} from 'lucide-vue-next'
+import {ChevronLeft, ChevronRight, Loader2, Ticket, Trash2, Users} from 'lucide-vue-next'
 import {invitationApi} from '@/lib/services'
 import type {InvitationCodeUsageVo, InvitationCodeVo} from '@/lib/types'
 import {Button} from '@/components/ui/button'
@@ -19,10 +19,14 @@ import {
 } from '@/components/ui/dialog'
 
 const { t } = useI18n()
+const PAGE_SIZE = 25
 
 const codes = ref<InvitationCodeVo[]>([])
 const loading = ref(false)
 const error = ref('')
+const page = ref(0)
+const total = ref(0)
+const totalPages = ref(0)
 
 const form = ref({ count: 10, maxUses: 1, expiresInDays: 0, note: '' })
 const generating = ref(false)
@@ -32,12 +36,18 @@ const usagesOpen = ref(false)
 const usagesLoading = ref(false)
 const usages = ref<InvitationCodeUsageVo[]>([])
 const activeCode = ref<InvitationCodeVo | null>(null)
+const usagePage = ref(0)
+const usageTotal = ref(0)
+const usageTotalPages = ref(0)
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    codes.value = (await invitationApi.list()) ?? []
+    const result = await invitationApi.list(page.value, PAGE_SIZE)
+    codes.value = result?.content ?? []
+    total.value = result?.total ?? 0
+    totalPages.value = result?.totalPages ?? 0
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('admin.loadFailed')
   } finally {
@@ -64,6 +74,7 @@ async function generate() {
       note: form.value.note || null,
     })
     toast.success(t('admin.invitation.generated'))
+    page.value = 0
     await load()
   } catch (e) {
     toast.error(e instanceof Error ? e.message : t('admin.invitation.generateFailed'))
@@ -89,7 +100,10 @@ async function remove(code: InvitationCodeVo) {
   try {
     await invitationApi.remove(code.id)
     toast.success(t('admin.invitation.deleted'))
-    codes.value = codes.value.filter((c) => c.id !== code.id)
+    if (codes.value.length === 1 && page.value > 0) {
+      page.value--
+    }
+    await load()
   } catch (e) {
     toast.error(e instanceof Error ? e.message : t('admin.invitation.deleteFailed'))
   }
@@ -98,15 +112,58 @@ async function remove(code: InvitationCodeVo) {
 async function openUsages(code: InvitationCodeVo) {
   activeCode.value = code
   usagesOpen.value = true
+  usagePage.value = 0
+  await loadUsages(code)
+}
+
+async function loadUsages(code: InvitationCodeVo) {
   usagesLoading.value = true
   usages.value = []
   try {
-    usages.value = (await invitationApi.usages(code.id)) ?? []
+    const result = await invitationApi.usages(code.id, usagePage.value, PAGE_SIZE)
+    if (activeCode.value?.id !== code.id) {
+      return
+    }
+    usages.value = result?.content ?? []
+    usageTotal.value = result?.total ?? 0
+    usageTotalPages.value = result?.totalPages ?? 0
   } catch (e) {
     toast.error(e instanceof Error ? e.message : t('admin.loadFailed'))
   } finally {
     usagesLoading.value = false
   }
+}
+
+function previousPage() {
+  if (page.value <= 0) {
+    return
+  }
+  page.value--
+  load()
+}
+
+function nextPage() {
+  if (page.value >= totalPages.value - 1) {
+    return
+  }
+  page.value++
+  load()
+}
+
+function previousUsagePage() {
+  if (usagePage.value <= 0 || activeCode.value == null) {
+    return
+  }
+  usagePage.value--
+  loadUsages(activeCode.value)
+}
+
+function nextUsagePage() {
+  if (usagePage.value >= usageTotalPages.value - 1 || activeCode.value == null) {
+    return
+  }
+  usagePage.value++
+  loadUsages(activeCode.value)
 }
 
 function usesText(code: InvitationCodeVo): string {
@@ -202,6 +259,20 @@ onMounted(load)
       <p v-if="!codes.length" class="py-8 text-center text-muted-foreground">
         {{ t('admin.invitation.noCodes') }}
       </p>
+
+      <div v-if="total > PAGE_SIZE" class="mt-3 flex items-center justify-between">
+        <span class="text-xs text-muted-foreground">
+          {{ page * PAGE_SIZE + 1 }}-{{ Math.min((page + 1) * PAGE_SIZE, total) }} / {{ total }}
+        </span>
+        <div class="flex gap-1">
+          <Button size="icon-sm" variant="outline" :disabled="page <= 0" @click="previousPage">
+            <ChevronLeft class="size-3.5" />
+          </Button>
+          <Button size="icon-sm" variant="outline" :disabled="page >= totalPages - 1" @click="nextPage">
+            <ChevronRight class="size-3.5" />
+          </Button>
+        </div>
+      </div>
     </div>
 
     <!-- Usage trace dialog -->
@@ -229,6 +300,19 @@ onMounted(load)
           <p v-if="!usages.length" class="py-6 text-center text-muted-foreground">
             {{ t('admin.invitation.noUsages') }}
           </p>
+          <div v-if="usageTotal > PAGE_SIZE" class="flex items-center justify-between pt-2">
+            <span class="text-xs text-muted-foreground">
+              {{ usagePage * PAGE_SIZE + 1 }}-{{ Math.min((usagePage + 1) * PAGE_SIZE, usageTotal) }} / {{ usageTotal }}
+            </span>
+            <div class="flex gap-1">
+              <Button size="icon-sm" variant="outline" :disabled="usagePage <= 0" @click="previousUsagePage">
+                <ChevronLeft class="size-3.5" />
+              </Button>
+              <Button size="icon-sm" variant="outline" :disabled="usagePage >= usageTotalPages - 1" @click="nextUsagePage">
+                <ChevronRight class="size-3.5" />
+              </Button>
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

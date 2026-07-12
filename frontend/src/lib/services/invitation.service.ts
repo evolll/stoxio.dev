@@ -3,16 +3,18 @@ import type {
   GenerateInvitationCodeRequest,
   InvitationCodeUsageVo,
   InvitationCodeVo,
+  Page,
 } from '../types'
 
 export const invitationApi = {
-  list: (createdBy?: number) =>
-    apiGet<InvitationCodeVo[]>('/admin/invitation-codes', createdBy ? { createdBy } : undefined),
+  list: (page = 0, size = 25, createdBy?: number) =>
+    apiGet<Page<InvitationCodeVo>>('/admin/invitation-codes', { page, size, createdBy }),
   generate: (body: GenerateInvitationCodeRequest) =>
     apiPost<InvitationCodeVo[]>('/admin/invitation-codes', body),
-  usages: (invitationCodeId: number) =>
-    apiGet<InvitationCodeUsageVo[]>(
+  usages: (invitationCodeId: number, page = 0, size = 25) =>
+    apiGet<Page<InvitationCodeUsageVo>>(
       `/admin/invitation-codes/${invitationCodeId}/usages`,
+      { page, size },
     ),
   setEnabled: (invitationCodeId: number, enabled: boolean) =>
     apiPut<InvitationCodeVo>(

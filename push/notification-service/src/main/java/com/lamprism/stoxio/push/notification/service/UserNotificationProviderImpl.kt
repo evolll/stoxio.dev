@@ -66,14 +66,7 @@ class UserNotificationProviderImpl(
         repository.save(entity)
     }
 
-    @Transactional
     override fun markAllRead(userId: Long) {
-        val unread = repository.listUnreadForUser(userId)
-        if (unread.isEmpty()) {
-            return
-        }
-        val now = Instant.now()
-        unread.forEach { it.readAt = now }
-        repository.saveAll(unread)
+        repository.markAllRead(userId, Instant.now())
     }
 }

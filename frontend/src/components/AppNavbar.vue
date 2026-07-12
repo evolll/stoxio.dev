@@ -85,16 +85,16 @@ function logout() {
 </script>
 
 <template>
-  <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm">
+  <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 px-3 backdrop-blur-sm sm:gap-3 sm:px-4">
     <!-- Logo -->
-    <RouterLink :to="{ name: 'agent' }" class="flex items-center gap-2">
+    <RouterLink :to="{ name: 'agent' }" class="flex shrink-0 items-center gap-2">
       <img src="/logo-icon.svg" alt="Stoxio" class="size-7" />
       <span class="font-display text-base font-semibold tracking-tight">Stoxio</span>
     </RouterLink>
 
     <!-- Search trigger -->
     <button
-      class="ml-4 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+      class="ml-1 flex size-10 items-center justify-center gap-2 rounded-lg border border-border/60 bg-muted/50 text-sm text-muted-foreground transition-colors hover:border-border hover:text-foreground sm:ml-4 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
       :aria-label="t('market.searchPlaceholder')"
       @click="openSearch"
     >
@@ -107,17 +107,19 @@ function logout() {
     <MarketMarquee class="mx-4 hidden min-w-0 flex-1 md:block" />
 
     <!-- Right side: currency + extra slot + settings dropdown -->
-    <div class="ml-auto flex shrink-0 items-center gap-1">
+    <div class="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
       <!-- Currency switcher -->
-      <Select :model-value="prefs.displayCurrency" :disabled="updatingCurrency" @update:model-value="changeCurrency">
-        <SelectTrigger class="h-8 w-20 border-border/60 text-xs" :aria-label="t('portfolio.displayCurrency')">
-          <Loader2 v-if="updatingCurrency" class="size-3 animate-spin" />
-          <SelectValue v-else />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="c in CURRENCY_OPTIONS" :key="c" :value="c">{{ c }}</SelectItem>
-        </SelectContent>
-      </Select>
+      <div class="hidden sm:block">
+        <Select :model-value="prefs.displayCurrency" :disabled="updatingCurrency" @update:model-value="changeCurrency">
+          <SelectTrigger class="h-8 w-20 border-border/60 text-xs" :aria-label="t('portfolio.displayCurrency')">
+            <Loader2 v-if="updatingCurrency" class="size-3 animate-spin" />
+            <SelectValue v-else />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="c in CURRENCY_OPTIONS" :key="c" :value="c">{{ c }}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       <slot name="extra" />
 
@@ -127,7 +129,7 @@ function logout() {
       <!-- Settings dropdown -->
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="icon-sm" :aria-label="t('nav.settings')">
+          <Button variant="ghost" size="icon-sm" class="size-10 sm:size-8" :aria-label="t('nav.settings')">
             <Settings class="size-4" />
           </Button>
         </DropdownMenuTrigger>

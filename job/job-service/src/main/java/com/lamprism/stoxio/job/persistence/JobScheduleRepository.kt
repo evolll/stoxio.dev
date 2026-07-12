@@ -62,7 +62,7 @@ class JobScheduleRepository(
         )
     }
 
-    fun findArmable(): List<JobScheduleEntity> =
+    fun findEarliestArmable(): JobScheduleEntity? =
         findAll(
             { root, _, cb ->
                 cb.and(
@@ -72,10 +72,10 @@ class JobScheduleRepository(
                     cb.isNotNull(root.get(JobScheduleEntity_.nextFireAt)),
                 )
             },
-            Sort.by(Sort.Direction.ASC, JobScheduleEntity_.NEXT_FIRE_AT),
-        )
+            SpringPageRequest.of(0, 1, DUE_SORT),
+        ).content.firstOrNull()
 
-    fun findOverdue(now: Instant): List<JobScheduleEntity> =
+    fun findOverdueBatch(now: Instant, limit: Int): List<JobScheduleEntity> =
         findAll(
             { root, _, cb ->
                 cb.and(
@@ -85,12 +85,18 @@ class JobScheduleRepository(
                     cb.lessThanOrEqualTo(root.get(JobScheduleEntity_.nextFireAt), now),
                 )
             },
-            Sort.by(Sort.Direction.ASC, JobScheduleEntity_.NEXT_FIRE_AT),
-        )
+            SpringPageRequest.of(0, limit, DUE_SORT),
+        ).content
 
-    fun findEventSchedules(eventType: String, eventKey: String?): List<JobScheduleEntity> =
+    fun findEventScheduleBatch(
+        eventType: String,
+        eventKey: String?,
+        after: JobScheduleEntity?,
+        limit: Int,
+    ): List<JobScheduleEntity> =
         findAll(
             { root, _, cb ->
+                val predicates = mutableListOf<Predicate>()
                 val eventKeyPath = root.get(JobScheduleEntity_.eventKey)
                 val eventKeyPredicate = if (eventKey == null) {
                     cb.isNull(eventKeyPath)
@@ -100,16 +106,32 @@ class JobScheduleRepository(
                         cb.equal(eventKeyPath, eventKey),
                     )
                 }
-                cb.and(
-                    cb.isTrue(root.get(JobScheduleEntity_.enabled)),
-                    cb.equal(root.get(JobScheduleEntity_.status), JobScheduleStatus.PENDING),
-                    cb.equal(root.get(JobScheduleEntity_.triggerType), JobTriggerType.EVENT),
-                    cb.equal(root.get(JobScheduleEntity_.eventType), eventType),
-                    eventKeyPredicate,
+                predicates.addAll(
+                    listOf(
+                        cb.isTrue(root.get(JobScheduleEntity_.enabled)),
+                        cb.equal(root.get(JobScheduleEntity_.status), JobScheduleStatus.PENDING),
+                        cb.equal(root.get(JobScheduleEntity_.triggerType), JobTriggerType.EVENT),
+                        cb.equal(root.get(JobScheduleEntity_.eventType), eventType),
+                        eventKeyPredicate,
+                    ),
                 )
+                if (after != null) {
+                    val createdAtPath = root.get<Instant>(JobScheduleEntity_.createdAt)
+                    val resourceIdPath = root.get<String>(JobScheduleEntity_.resourceId)
+                    predicates.add(
+                        cb.or(
+                            cb.greaterThan(createdAtPath, after.createdAt),
+                            cb.and(
+                                cb.equal(createdAtPath, after.createdAt),
+                                cb.greaterThan(resourceIdPath, after.resourceId),
+                            ),
+                        ),
+                    )
+                }
+                cb.and(*predicates.toTypedArray())
             },
-            Sort.by(Sort.Direction.ASC, JobScheduleEntity_.CREATED_AT),
-        )
+            SpringPageRequest.of(0, limit, EVENT_SORT),
+        ).content
 
     @Transactional
     fun claim(resourceId: String): Boolean {
@@ -163,6 +185,16 @@ class JobScheduleRepository(
     )
 
     companion object {
+        private val DUE_SORT: Sort = Sort.by(
+            Sort.Order.asc(JobScheduleEntity_.NEXT_FIRE_AT),
+            Sort.Order.asc(JobScheduleEntity_.RESOURCE_ID),
+        )
+
+        private val EVENT_SORT: Sort = Sort.by(
+            Sort.Order.asc(JobScheduleEntity_.CREATED_AT),
+            Sort.Order.asc(JobScheduleEntity_.RESOURCE_ID),
+        )
+
         private val LIST_SORT: Sort = Sort.by(
             Sort.Order.asc(JobScheduleEntity_.JOB_KEY),
             Sort.Order.asc(JobScheduleEntity_.DEFINITION_KEY),

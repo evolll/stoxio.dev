@@ -78,7 +78,6 @@ class ConversationHistoryStore(
             parentId = null,
         )
         val saved = chatMessageRepository.save(entity)
-        recomputeWindow(conversationId)
         return saved.toMessage()
     }
 
@@ -89,12 +88,12 @@ class ConversationHistoryStore(
         parentMessageId: String?,
         modelContext: String?,
     ): ChatMessage {
-        val all = chatMessageRepository.findAllByConversation(conversationId)
+        val activeWindow = chatMessageRepository.findWindow(conversationId)
         // A null parent means "extend the active path": hang the new turn off the current active leaf.
         // An explicit parent (an edit) branches off that message, creating a sibling version. Edit
         // versions of one turn are simply the user messages sharing a parent, which the transcript
         // groups by parentId, so no separate group key is stored.
-        val parentId = parentMessageId ?: activePath(conversationId, all).lastOrNull()?.resourceId
+        val parentId = parentMessageId ?: activePath(conversationId, activeWindow).lastOrNull()?.resourceId
 
         val resourceId = identifierGenerator.nextId()
         val entity = ChatMessageEntity.create(
@@ -110,9 +109,9 @@ class ConversationHistoryStore(
         if (parentId == null) {
             updateConversation(conversationId) { it.activeRootMessageId = resourceId }
         } else {
-            updateMessage(all, parentId) { it.activeChildId = resourceId }
+            updateMessage(parentId) { it.activeChildId = resourceId }
         }
-        recomputeWindow(conversationId)
+        recomputeWindow(conversationId, activeWindow + saved)
         // Bump the conversation's activity time so a continued (older) conversation rises to the top of
         // the list. chat_message rows have no updated_at; the conversation row carries last-activity.
         updateConversation(conversationId) { it.updatedAt = Instant.now() }
@@ -167,6 +166,11 @@ class ConversationHistoryStore(
         metadata: ChatMessageMetadata?,
         status: ChatMessageStatus,
     ): ChatMessage {
+        val activeWindow = if (status == ChatMessageStatus.ACTIVE) {
+            chatMessageRepository.findWindow(conversationId)
+        } else {
+            emptyList()
+        }
         val resourceId = identifierGenerator.nextId()
         val entity = ChatMessageEntity.create(
             resourceId = resourceId,
@@ -183,15 +187,11 @@ class ConversationHistoryStore(
         // Link the answer as the active child of its user message, but only for an ACTIVE answer; an
         // aborted partial answer stays off the active path so it never shows nor reaches the model.
         if (status == ChatMessageStatus.ACTIVE) {
-            val all = chatMessageRepository.findAllByConversation(conversationId)
-            updateMessage(all, parentUserMessageId) { it.activeChildId = resourceId }
-            recomputeWindow(conversationId)
+            updateMessage(parentUserMessageId) { it.activeChildId = resourceId }
+            recomputeWindow(conversationId, activeWindow + saved)
         }
         return saved.toMessage()
     }
-
-    override fun listConversations(userId: Long): List<ConversationSummary> =
-        conversationRepository.findByUser(userId).map { it.toSummary() }
 
     override fun listConversations(userId: Long, pageRequest: PageRequest): Page<ConversationSummary> {
         val page = conversationRepository.findByUser(userId, pageRequest)
@@ -244,7 +244,7 @@ class ConversationHistoryStore(
         // selector back to the newest still-ACTIVE sibling so the active path does not dead-end on it.
         val remaining = chatMessageRepository.findAllByConversation(conversationId)
         healSelectors(conversationId, remaining)
-        recomputeWindow(conversationId)
+        recomputeWindow(conversationId, remaining)
         // Aborting may have changed the active path; invalidate a now-mismatched summary.
         compactor.invalidateIfStale(conversationId)
     }
@@ -273,7 +273,7 @@ class ConversationHistoryStore(
      */
     private fun activePath(
         conversationId: String,
-        rows: List<ChatMessageEntity> = chatMessageRepository.findAllByConversation(conversationId),
+        rows: List<ChatMessageEntity>,
     ): List<ChatMessageEntity> {
         val byId = rows.associateBy { it.resourceId }
         val rootId = conversationRepository.findByResourceId(conversationId)?.activeRootMessageId
@@ -289,7 +289,7 @@ class ConversationHistoryStore(
     }
 
     private fun activeAssistant(conversationId: String): ChatMessageEntity? =
-        activePath(conversationId)
+        activePath(conversationId, chatMessageRepository.findWindow(conversationId))
             .lastOrNull()
             ?.takeIf { it.role == ChatMessageRole.ASSISTANT }
 
@@ -352,10 +352,7 @@ class ConversationHistoryStore(
     }
 
     /** Recomputes `included_in_window` so it equals "ACTIVE and on the active path". */
-    private fun recomputeWindow(
-        conversationId: String,
-        rows: List<ChatMessageEntity> = chatMessageRepository.findAllByConversation(conversationId),
-    ) {
+    private fun recomputeWindow(conversationId: String, rows: List<ChatMessageEntity>) {
         val pathIds = (activePath(conversationId, rows) + pinnedPrefix(rows))
             .map { it.resourceId }
             .toSet()
@@ -374,6 +371,12 @@ class ConversationHistoryStore(
         mutate: (ChatMessageEntity) -> Unit,
     ) {
         val row = rows.firstOrNull { it.resourceId == messageId } ?: return
+        mutate(row)
+        chatMessageRepository.save(row)
+    }
+
+    private inline fun updateMessage(messageId: String, mutate: (ChatMessageEntity) -> Unit) {
+        val row = chatMessageRepository.findByResourceId(messageId) ?: return
         mutate(row)
         chatMessageRepository.save(row)
     }

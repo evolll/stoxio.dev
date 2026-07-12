@@ -368,7 +368,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 <template>
   <TooltipProvider :delay-duration="300">
-  <div class="flex h-screen flex-col">
+  <div class="flex h-dvh flex-col">
     <div v-if="showBanner" class="sticky top-0 z-30">
       <GlobalBanner />
     </div>
@@ -381,7 +381,7 @@ function handleKeydown(e: KeyboardEvent) {
       >
         <ChatPanel v-if="renderChatPanel" v-show="showDesktopChatPanel" mode="side" />
       </div>
-      <div class="min-w-0 flex-1">
+      <div class="min-h-0 min-w-0 flex-1">
         <RouterView v-slot="{ Component }">
           <Transition name="page-fade" mode="out-in">
             <component :is="Component" />
@@ -396,12 +396,12 @@ function handleKeydown(e: KeyboardEvent) {
   <Transition name="ask-bar">
     <div
       v-if="showAskBar"
-      class="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 transition-all duration-300"
-      :class="inputFocused ? 'w-full max-w-2xl' : 'w-full max-w-lg'"
+      class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-2rem)] -translate-x-1/2 transition-all duration-300"
+      :class="inputFocused ? 'max-w-2xl' : 'max-w-lg'"
     >
       <div class="flex items-stretch gap-2">
         <form
-          class="flex flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-background/80 px-3 py-1.5 shadow-xl backdrop-blur-xl transition-[border-color,box-shadow,background-color]"
+          class="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-background/80 px-3 py-1.5 shadow-xl backdrop-blur-xl transition-[border-color,box-shadow,background-color]"
           :class="inputFocused ? 'border-primary/30 bg-background/90 ring-1 ring-primary/20' : ''"
           @submit.prevent="submitAsk"
         >
@@ -425,7 +425,7 @@ function handleKeydown(e: KeyboardEvent) {
             ref="askInputEl"
             v-model="askInput"
             rows="1"
-            class="max-h-35 flex-1 resize-none self-center bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+            class="max-h-35 min-w-0 flex-1 resize-none self-center bg-transparent text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
             :placeholder="t('common.askPlaceholder')"
             :disabled="chat.sending"
             @focus="inputFocused = true"
@@ -491,7 +491,7 @@ function handleKeydown(e: KeyboardEvent) {
   <Transition name="back-btn">
     <button
       v-if="showBackButton"
-      class="fixed bottom-6 left-6 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl"
+      class="fixed bottom-[calc(7rem+env(safe-area-inset-bottom))] left-4 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl md:bottom-6 md:left-6"
       :aria-label="t('instrument.back')"
       :title="t('instrument.back')"
       @click="goBack"
@@ -503,7 +503,7 @@ function handleKeydown(e: KeyboardEvent) {
   <Transition name="back-btn">
     <button
       v-if="showMobileChatButton && !mobileChatOpen"
-      class="fixed bottom-20 left-4 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl md:hidden"
+      class="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] left-4 z-40 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background/95 shadow-lg backdrop-blur-md transition-all hover:bg-accent hover:shadow-xl md:hidden"
       :aria-label="t('chat.askAdvisor')"
       :title="t('chat.askAdvisor')"
       @click="mobileChatOpen = true"
@@ -548,7 +548,7 @@ function handleKeydown(e: KeyboardEvent) {
     <Transition name="slide-down">
       <div
         v-if="searchOpen"
-        class="fixed left-1/2 top-[10vh] z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-border bg-popover"
+        class="fixed left-1/2 top-[max(1rem,env(safe-area-inset-top))] z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover"
       >
         <div class="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search class="size-4 shrink-0 text-muted-foreground" />
@@ -590,7 +590,7 @@ function handleKeydown(e: KeyboardEvent) {
             </SelectContent>
           </Select>
         </div>
-        <div ref="searchScroll" class="max-h-[50vh] overflow-y-auto p-2">
+        <div ref="searchScroll" class="max-h-[50dvh] overflow-y-auto p-2">
           <RouterLink
             v-for="r in searchResults"
             :key="r.id"

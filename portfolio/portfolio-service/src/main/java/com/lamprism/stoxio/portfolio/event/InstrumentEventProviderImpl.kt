@@ -9,6 +9,7 @@ import com.lamprism.stoxio.portfolio.event.persistence.InstrumentEventRepository
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -21,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional
 class InstrumentEventProviderImpl(
     private val instrumentEventRepository: InstrumentEventRepository,
     private val identifierGenerator: IdentifierGenerator,
-    private val instrumentEventImpactRecorder: InstrumentEventImpactRecorder,
+    private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) : InstrumentEventProvider {
     @Transactional
@@ -36,20 +37,35 @@ class InstrumentEventProviderImpl(
         payload: InstrumentEventPayload,
     ): InstrumentEvent {
         validate(type, payload)
-        val entity = instrumentEventRepository.findBySourceEvent(source, sourceEventKey)
+        val existing = instrumentEventRepository.findBySourceEvent(source, sourceEventKey)
+        val entity = existing
             ?: InstrumentEventEntity().apply {
                 resourceId = identifierGenerator.nextId()
                 this.source = source
                 this.sourceEventKey = sourceEventKey
             }
-        entity.instrumentId = instrumentId.canonical
-        entity.type = type
-        entity.eventDate = eventDate
-        entity.eligibilityDate = eligibilityDate
-        entity.effectiveDate = effectiveDate
-        entity.payload = payload
-        val event = instrumentEventRepository.save(entity).toInstrumentEvent()
-        recordImpactIfDue(event)
+        val changed = existing == null || hasChanged(
+            entity = entity,
+            instrumentId = instrumentId,
+            type = type,
+            eventDate = eventDate,
+            eligibilityDate = eligibilityDate,
+            effectiveDate = effectiveDate,
+            payload = payload,
+        )
+        if (changed) {
+            entity.instrumentId = instrumentId.canonical
+            entity.type = type
+            entity.eventDate = eventDate
+            entity.eligibilityDate = eligibilityDate
+            entity.effectiveDate = effectiveDate
+            entity.payload = payload
+        }
+        val saved = if (changed) instrumentEventRepository.saveAndFlush(entity) else entity
+        val event = saved.toInstrumentEvent()
+        if (changed) {
+            publishImpactIfDue(event)
+        }
         return event
     }
 
@@ -63,10 +79,27 @@ class InstrumentEventProviderImpl(
         }
     }
 
-    private fun recordImpactIfDue(event: InstrumentEvent) {
+    private fun hasChanged(
+        entity: InstrumentEventEntity,
+        instrumentId: InstrumentId,
+        type: InstrumentEventType,
+        eventDate: LocalDate,
+        eligibilityDate: LocalDate,
+        effectiveDate: LocalDate,
+        payload: InstrumentEventPayload,
+    ): Boolean {
+        return entity.instrumentId != instrumentId.canonical ||
+            entity.type != type ||
+            entity.eventDate != eventDate ||
+            entity.eligibilityDate != eligibilityDate ||
+            entity.effectiveDate != effectiveDate ||
+            entity.payload != payload
+    }
+
+    private fun publishImpactIfDue(event: InstrumentEvent) {
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         if (!event.effectiveDate.isAfter(today)) {
-            instrumentEventImpactRecorder.recordImpacts(event)
+            eventPublisher.publishEvent(InstrumentEventImpactRequestedEvent(event))
         }
     }
 }

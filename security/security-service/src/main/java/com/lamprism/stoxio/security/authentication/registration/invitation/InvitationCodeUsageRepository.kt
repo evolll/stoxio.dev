@@ -16,7 +16,10 @@
 
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.data.CommonRepository
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
@@ -34,13 +37,14 @@ class InvitationCodeUsageRepository(
         }
     }
 
-    fun findAllByInvitationCodeId(invitationCodeId: Long): List<InvitationCodeUsageEntity> {
-        return findAll(
+    fun findByInvitationCodeId(invitationCodeId: Long, pageRequest: PageRequest): Page<InvitationCodeUsageEntity> {
+        val springPage = findAll(
             { root, _, cb ->
                 cb.equal(root.get(InvitationCodeUsageEntity_.invitationCodeId), invitationCodeId)
             },
-            Sort.by(Sort.Direction.DESC, InvitationCodeUsageEntity_.CREATED_AT),
+            SpringPageRequest.of(pageRequest.page, pageRequest.size, USAGE_SORT),
         )
+        return Page(springPage.content, springPage.number, springPage.size, springPage.totalElements)
     }
 
     fun findAllByUserId(userId: Long): List<InvitationCodeUsageEntity> {
@@ -56,5 +60,13 @@ class InvitationCodeUsageRepository(
         return count { root, _, cb ->
             cb.equal(root.get(InvitationCodeUsageEntity_.userId), userId)
         }
+    }
+
+    companion object {
+        private val USAGE_SORT = Sort.by(
+            Sort.Direction.DESC,
+            InvitationCodeUsageEntity_.CREATED_AT,
+            InvitationCodeUsageEntity_.ID,
+        )
     }
 }

@@ -13,19 +13,38 @@ import org.springframework.stereotype.Service
 class SettledTradeQueryImpl(
     private val tradeRepository: TradeRepository,
 ) : SettledTradeQuery {
-    override fun byUser(userId: Long): List<Trade> {
-        return tradeRepository.findSettledByUserId(userId).map { it.toTrade() }
+    override fun byUserAndInstrumentAfter(
+        userId: Long,
+        instrumentId: InstrumentId,
+        after: Trade?,
+        limit: Int,
+    ): List<Trade> {
+        return tradeRepository.findSettledByUserAndInstrumentAfter(userId, instrumentId, after, limit)
+            .map { it.toTrade() }
     }
 
-    override fun byUserAndInstrument(userId: Long, instrumentId: InstrumentId): List<Trade> {
-        return tradeRepository.findSettledByUserAndInstrument(userId, instrumentId).map { it.toTrade() }
-    }
+    override fun firstByUserAndInstrument(userId: Long, instrumentId: InstrumentId): Trade? =
+        tradeRepository.findFirstSettledByUserAndInstrument(userId, instrumentId)?.toTrade()
 
-    override fun byInstrument(instrumentId: InstrumentId): List<Trade> {
-        return tradeRepository.findSettledByInstrument(instrumentId).map { it.toTrade() }
-    }
+    override fun firstByInstrument(instrumentId: InstrumentId): Trade? =
+        tradeRepository.findFirstSettledByInstrument(instrumentId)?.toTrade()
 
-    override fun instrumentIds(): Set<InstrumentId> {
-        return tradeRepository.findSettledInstrumentIds().toCollection(LinkedHashSet())
-    }
+    override fun instrumentIdsByUserAfter(
+        userId: Long,
+        afterInstrumentId: String?,
+        limit: Int,
+    ): List<InstrumentId> = tradeRepository.findSettledInstrumentIdsByUserAfter(
+        userId,
+        afterInstrumentId,
+        limit,
+    )
+
+    override fun userIdsByInstrumentAfter(
+        instrumentId: InstrumentId,
+        afterUserId: Long?,
+        limit: Int,
+    ): List<Long> = tradeRepository.findSettledUserIdsByInstrumentAfter(instrumentId, afterUserId, limit)
+
+    override fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> =
+        tradeRepository.findSettledInstrumentIdsAfter(afterInstrumentId, limit)
 }

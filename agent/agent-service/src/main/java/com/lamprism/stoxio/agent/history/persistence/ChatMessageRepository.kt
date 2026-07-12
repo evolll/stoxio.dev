@@ -1,7 +1,12 @@
 package com.lamprism.stoxio.agent.history.persistence
 
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.data.CommonRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -16,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional
 class ChatMessageRepository(
     chatMessageDao: ChatMessageDao,
 ) : CommonRepository<ChatMessageEntity, Long>(chatMessageDao) {
+
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
 
     /**
      * Returns the user-visible transcript for [conversationId], oldest first. Aborted rows are kept
@@ -33,23 +41,23 @@ class ChatMessageRepository(
         )
 
     /**
-     * Returns every ACTIVE row across the given [conversationIds] in one query. Used by the admin
-     * token aggregation, which sums message metadata over all of a user's conversations; returns an
-     * empty list for an empty input rather than issuing a degenerate query.
+     * Returns an ACTIVE message page across the given [conversationIds]. Used by token aggregation
+     * so long-lived accounts are summarized without materializing their entire message history.
      */
-    fun findByConversationIds(conversationIds: Collection<String>): List<ChatMessageEntity> {
+    fun findByConversationIds(conversationIds: Collection<String>, pageRequest: PageRequest): Page<ChatMessageEntity> {
         if (conversationIds.isEmpty()) {
-            return emptyList()
+            return Page(emptyList(), pageRequest.page, pageRequest.size, 0)
         }
-        return findAll(
+        val springPage = findAll(
             { root, _, cb ->
                 cb.and(
                     root.get(ChatMessageEntity_.conversationId).`in`(conversationIds),
                     cb.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
                 )
             },
-            Sort.by(Sort.Direction.ASC, ChatMessageEntity_.CREATED_AT),
+            SpringPageRequest.of(pageRequest.page, pageRequest.size, MESSAGE_SORT),
         )
+        return Page(springPage.content, springPage.number, springPage.size, springPage.totalElements)
     }
 
     /**
@@ -75,12 +83,7 @@ class ChatMessageRepository(
      */
     @Transactional
     fun clearWindow(conversationId: String) {
-        val window = findWindow(conversationId)
-        if (window.isEmpty()) {
-            return
-        }
-        window.forEach { it.includedInWindow = false }
-        saveAll(window)
+        setWindow(conversationId, emptySet())
     }
 
     /**
@@ -107,12 +110,8 @@ class ChatMessageRepository(
      */
     @Transactional
     fun setWindow(conversationId: String, activePathIds: Set<String>) {
-        val rows = findAllByConversation(conversationId)
-        if (rows.isEmpty()) {
-            return
-        }
-        rows.forEach { it.includedInWindow = it.resourceId in activePathIds }
-        saveAll(rows)
+        excludeInactiveWindowRows(conversationId, activePathIds)
+        includeActivePathRows(conversationId, activePathIds)
     }
 
     /**
@@ -145,4 +144,48 @@ class ChatMessageRepository(
         findAll { root, _, _ ->
             root.get(ChatMessageEntity_.resourceId).`in`(resourceIds)
         }
+
+    private fun excludeInactiveWindowRows(conversationId: String, activePathIds: Set<String>) {
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val update = criteriaBuilder.createCriteriaUpdate(ChatMessageEntity::class.java)
+        val root = update.from(ChatMessageEntity::class.java)
+        update.set(root.get<Boolean>(ChatMessageEntity_.includedInWindow), false)
+        val predicates = mutableListOf(
+            criteriaBuilder.equal(root.get(ChatMessageEntity_.conversationId), conversationId),
+            criteriaBuilder.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
+            criteriaBuilder.isTrue(root.get(ChatMessageEntity_.includedInWindow)),
+        )
+        if (activePathIds.isNotEmpty()) {
+            predicates.add(criteriaBuilder.not(root.get<String>(ChatMessageEntity_.resourceId).`in`(activePathIds)))
+        }
+        update.where(criteriaBuilder.and(*predicates.toTypedArray()))
+        entityManager.createQuery(update).executeUpdate()
+    }
+
+    private fun includeActivePathRows(conversationId: String, activePathIds: Set<String>) {
+        if (activePathIds.isEmpty()) {
+            return
+        }
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val update = criteriaBuilder.createCriteriaUpdate(ChatMessageEntity::class.java)
+        val root = update.from(ChatMessageEntity::class.java)
+        update.set(root.get<Boolean>(ChatMessageEntity_.includedInWindow), true)
+        update.where(
+            criteriaBuilder.and(
+                criteriaBuilder.equal(root.get(ChatMessageEntity_.conversationId), conversationId),
+                criteriaBuilder.equal(root.get(ChatMessageEntity_.status), ChatMessageStatus.ACTIVE),
+                criteriaBuilder.isFalse(root.get(ChatMessageEntity_.includedInWindow)),
+                root.get<String>(ChatMessageEntity_.resourceId).`in`(activePathIds),
+            ),
+        )
+        entityManager.createQuery(update).executeUpdate()
+    }
+
+    companion object {
+        private val MESSAGE_SORT = Sort.by(
+            Sort.Direction.ASC,
+            ChatMessageEntity_.CREATED_AT,
+            ChatMessageEntity_.ID,
+        )
+    }
 }

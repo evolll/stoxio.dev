@@ -7,9 +7,9 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
+import com.lamprism.stoxio.portfolio.PortfolioInstrumentCursor
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
 import com.lamprism.stoxio.portfolio.event.PortfolioEventLog
-import com.lamprism.stoxio.portfolio.holding.ActiveHoldingLotQuery
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
@@ -18,6 +18,7 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
 import org.springframework.context.ApplicationEventPublisher
@@ -31,9 +32,9 @@ import org.springframework.stereotype.Service
 @Service
 class DailyPnlRefresherImpl(
     private val dailyPnlSeriesStore: DailyPnlSeriesStore,
+    private val portfolioInstrumentCursor: PortfolioInstrumentCursor,
     private val settledTradeQuery: SettledTradeQuery,
     private val portfolioEventLog: PortfolioEventLog,
-    private val activeHoldingLotQuery: ActiveHoldingLotQuery,
     private val marketQuery: MarketQuery,
     private val tradeDateResolver: TradeDateResolver,
     private val exchangeRateProvider: ExchangeRateProvider,
@@ -42,68 +43,109 @@ class DailyPnlRefresherImpl(
 ) : DailyPnlRefresher {
 
     private val log = LoggerFactory.getLogger(DailyPnlRefresherImpl::class.java)
+    private val refreshStates = ConcurrentHashMap<Long, RefreshState>()
 
     @Async
     override fun refresh(userId: Long) {
-        val trades = settledTradeQuery.byUser(userId)
-        val instrumentIds = affectedInstrumentIds(userId, trades)
-        if (instrumentIds.isEmpty()) {
+        val state = refreshStates.computeIfAbsent(userId) { RefreshState() }
+        val shouldRun = synchronized(state) {
+            state.requestedVersion++
+            if (state.running) {
+                false
+            } else {
+                state.running = true
+                true
+            }
+        }
+        if (!shouldRun) {
             return
         }
-        val tradesByInstrument = trades.groupBy { it.instrumentId }
-        for (instrumentId in instrumentIds) {
-            refreshInstrument(userId, instrumentId, tradesByInstrument[instrumentId] ?: emptyList())
+        runCatching {
+            if (refreshUntilCurrent(userId, state)) {
+                eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
+            }
+        }.onFailure { cause ->
+            log.warn("Failed to refresh daily P/L for user {}", userId, cause)
+            synchronized(state) {
+                state.running = false
+                refreshStates.remove(userId, state)
+            }
         }
-        eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
     }
 
-    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, trades: List<Trade>) {
-        val portfolioEvents = portfolioEventLog.byUser(userId, instrumentId)
-        val firstDate = firstDateOf(instrumentId, trades, portfolioEvents) ?: return
+    private fun refreshUntilCurrent(userId: Long, state: RefreshState): Boolean {
+        var refreshedAny = false
+        while (true) {
+            val requestedVersion = synchronized(state) { state.requestedVersion }
+            refreshedAny = refreshUser(userId) || refreshedAny
+            val needsAnotherPass = synchronized(state) {
+                if (state.requestedVersion > requestedVersion) {
+                    true
+                } else {
+                    state.running = false
+                    refreshStates.remove(userId, state)
+                    false
+                }
+            }
+            if (!needsAnotherPass) {
+                return refreshedAny
+            }
+        }
+    }
+
+    private fun refreshUser(userId: Long): Boolean {
+        val instrumentIds = portfolioInstrumentCursor.forUser(userId)
+        if (!instrumentIds.hasNext()) {
+            return false
+        }
+        while (instrumentIds.hasNext()) {
+            val instrumentId = instrumentIds.next()
+            refreshInstrument(userId, instrumentId)
+        }
+        return true
+    }
+
+    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId) {
+        val firstDate = firstDateOf(userId, instrumentId) ?: return
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         if (firstDate.isAfter(today)) {
             return
         }
 
-        val inputs = eventInputsOf(instrumentId, trades, portfolioEvents)
-        val rows = projectRows(userId, instrumentId, firstDate, today, inputs)
+        val inputs = eventInputsOf(userId, instrumentId)
+        val candles = candlesSince(instrumentId, firstDate, today)
+        val rows = projectRows(userId, instrumentId, firstDate, today, inputs, candles)
 
         dailyPnlSeriesStore.replaceFrom(userId, instrumentId, firstDate, rows)
         log.info("Refreshed daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstDate, today)
     }
 
-    private fun affectedInstrumentIds(userId: Long, trades: List<Trade>): Set<InstrumentId> {
-        val ids = LinkedHashSet<InstrumentId>()
-        trades.mapTo(ids) { it.instrumentId }
-        activeHoldingLotQuery.byUser(userId).mapTo(ids) { it.instrumentId }
-        portfolioEventLog.byUser(userId).mapTo(ids) { it.instrumentId }
-        return ids
-    }
-
     private fun firstDateOf(
+        userId: Long,
         instrumentId: InstrumentId,
-        trades: List<Trade>,
-        portfolioEvents: List<PortfolioEvent>,
     ): LocalDate? {
-        val dates = ArrayList<LocalDate>()
-        trades.mapTo(dates) { marketDateOf(instrumentId, it) }
-        portfolioEvents.mapTo(dates) { it.eventDate }
-        return dates.minOrNull()
+        val firstTradeDate = settledTradeQuery.firstByUserAndInstrument(userId, instrumentId)
+            ?.let { trade -> marketDateOf(instrumentId, trade) }
+        val firstEventDate = portfolioEventLog.firstByUserAndInstrument(userId, instrumentId)?.eventDate
+        return listOfNotNull(firstTradeDate, firstEventDate).minOrNull()
     }
 
     private fun eventInputsOf(
+        userId: Long,
         instrumentId: InstrumentId,
-        trades: List<Trade>,
-        portfolioEvents: List<PortfolioEvent>,
     ): DailyPnlInputs {
         val inputs = DailyPnlInputs()
-        applyTrades(instrumentId, trades, inputs)
-        applyPortfolioEvents(portfolioEvents, inputs)
+        applyTrades(userId, instrumentId, inputs)
+        applyPortfolioEvents(userId, instrumentId, inputs)
         return inputs
     }
 
-    private fun applyTrades(instrumentId: InstrumentId, trades: List<Trade>, inputs: DailyPnlInputs) {
-        for (trade in trades) {
+    private fun applyTrades(userId: Long, instrumentId: InstrumentId, inputs: DailyPnlInputs) {
+        val trades = CursorIterator<Trade> { cursor ->
+            settledTradeQuery.byUserAndInstrumentAfter(userId, instrumentId, cursor, SOURCE_BATCH_SIZE)
+        }
+        while (trades.hasNext()) {
+            val trade = trades.next()
             val quantity = trade.quantity ?: continue
             val signedQuantity = if (trade.side == TradeSide.SELL) {
                 quantity.negate()
@@ -114,9 +156,12 @@ class DailyPnlRefresherImpl(
         }
     }
 
-    private fun applyPortfolioEvents(events: List<PortfolioEvent>, inputs: DailyPnlInputs) {
-        for (event in events) {
-            applyPortfolioEvent(event, inputs)
+    private fun applyPortfolioEvents(userId: Long, instrumentId: InstrumentId, inputs: DailyPnlInputs) {
+        val events = CursorIterator<PortfolioEvent> { cursor ->
+            portfolioEventLog.byUserAndInstrumentAfter(userId, instrumentId, cursor, SOURCE_BATCH_SIZE)
+        }
+        while (events.hasNext()) {
+            applyPortfolioEvent(events.next(), inputs)
         }
     }
 
@@ -136,30 +181,34 @@ class DailyPnlRefresherImpl(
         firstDate: LocalDate,
         today: LocalDate,
         inputs: DailyPnlInputs,
+        candles: List<Candle>,
     ): List<DailyPnlDraft> {
-        val candles = candlesSince(instrumentId, firstDate, today)
         val candleMap = candles.associateBy { it.date }
-        val tradingDates = candles.map { it.date }.sorted()
         val rows = ArrayList<DailyPnlDraft>()
         var runningQuantity = BigDecimal.ZERO
+        var previousClose: BigDecimal? = null
         var date = firstDate
         while (!date.isAfter(today)) {
             val openingQuantity = runningQuantity
             val tradeQuantityDelta = inputs.tradeQuantity(date)
             val eventQuantityDelta = inputs.eventQuantity(date)
             runningQuantity = nextQuantity(openingQuantity, tradeQuantityDelta, eventQuantityDelta)
-            rowForDate(
-                userId,
-                instrumentId,
-                date,
-                openingQuantity,
-                runningQuantity,
-                tradeQuantityDelta,
-                eventQuantityDelta,
-                candleMap,
-                tradingDates,
-                inputs,
-            )?.let { rows.add(it) }
+            val candle = candleMap[date]
+            if (candle != null) {
+                rowForDate(
+                    userId,
+                    instrumentId,
+                    date,
+                    openingQuantity,
+                    runningQuantity,
+                    tradeQuantityDelta,
+                    eventQuantityDelta,
+                    candle,
+                    previousClose,
+                    inputs,
+                )?.let { row -> rows.add(row) }
+                previousClose = candle.close.amount
+            }
             date = date.plusDays(1)
         }
         return rows
@@ -191,19 +240,16 @@ class DailyPnlRefresherImpl(
         runningQuantity: BigDecimal,
         tradeQuantityDelta: BigDecimal,
         eventQuantityDelta: BigDecimal,
-        candleMap: Map<LocalDate, Candle>,
-        tradingDates: List<LocalDate>,
+        todayCandle: Candle,
+        previousClose: BigDecimal?,
         inputs: DailyPnlInputs,
     ): DailyPnlDraft? {
-        val todayCandle = candleMap[date] ?: return null
         if (runningQuantity.signum() == 0 && !inputs.hasCash(date)) {
             return null
         }
         val close = todayCandle.close.amount
         val priceProfitLoss = priceProfitLoss(
-            tradingDates,
-            candleMap,
-            date,
+            previousClose,
             close,
             openingQuantity,
             runningQuantity,
@@ -223,22 +269,20 @@ class DailyPnlRefresherImpl(
     }
 
     private fun priceProfitLoss(
-        tradingDates: List<LocalDate>,
-        candleMap: Map<LocalDate, Candle>,
-        date: LocalDate,
+        previousClose: BigDecimal?,
         close: BigDecimal,
         openingQuantity: BigDecimal,
         runningQuantity: BigDecimal,
         tradeQuantityDelta: BigDecimal,
         eventQuantityDelta: BigDecimal,
     ): BigDecimal {
-        val previousClose = previousClose(tradingDates, candleMap, date) ?: return BigDecimal.ZERO
+        val priorClose = previousClose ?: return BigDecimal.ZERO
         if (eventQuantityDelta.signum() == 0) {
-            return close.subtract(previousClose).multiply(runningQuantity)
+            return close.subtract(priorClose).multiply(runningQuantity)
         }
         val carriedQuantity = openingQuantity.add(eventQuantityDelta)
-        val carriedValueChange = close.multiply(carriedQuantity).subtract(previousClose.multiply(openingQuantity))
-        val tradePriceChange = close.subtract(previousClose).multiply(tradeQuantityDelta)
+        val carriedValueChange = close.multiply(carriedQuantity).subtract(priorClose.multiply(openingQuantity))
+        val tradePriceChange = close.subtract(priorClose).multiply(tradeQuantityDelta)
         return carriedValueChange.add(tradePriceChange)
     }
 
@@ -249,17 +293,36 @@ class DailyPnlRefresherImpl(
         return cash.amount.multiply(exchangeRateProvider.rateOnDate(cash.currency, targetCurrency, date))
     }
 
-    private fun previousClose(
-        tradingDates: List<LocalDate>,
-        candleMap: Map<LocalDate, Candle>,
-        date: LocalDate,
-    ): BigDecimal? {
-        val prior = tradingDates.lastOrNull { it.isBefore(date) } ?: return null
-        return candleMap[prior]?.close?.amount
-    }
-
     private fun marketDateOf(instrumentId: InstrumentId, trade: Trade): LocalDate {
         return tradeDateResolver.resolve(instrumentId, trade.tradedAt)
+    }
+
+    private class CursorIterator<T>(
+        private val batchLoader: (T?) -> List<T>,
+    ) : Iterator<T> {
+        private var currentBatch: List<T> = emptyList()
+        private var currentIndex = 0
+        private var cursor: T? = null
+        private var exhausted = false
+
+        override fun hasNext(): Boolean {
+            while (currentIndex >= currentBatch.size && !exhausted) {
+                currentBatch = batchLoader(cursor)
+                currentIndex = 0
+                if (currentBatch.size < SOURCE_BATCH_SIZE) {
+                    exhausted = true
+                }
+                cursor = currentBatch.lastOrNull()
+            }
+            return currentIndex < currentBatch.size
+        }
+
+        override fun next(): T {
+            if (!hasNext()) {
+                throw NoSuchElementException()
+            }
+            return currentBatch[currentIndex++]
+        }
     }
 
     private class DailyPnlInputs {
@@ -290,6 +353,15 @@ class DailyPnlRefresherImpl(
         fun hasCash(date: LocalDate): Boolean {
             return cashByDate.containsKey(date)
         }
+    }
+
+    companion object {
+        private const val SOURCE_BATCH_SIZE = 100
+    }
+
+    private class RefreshState {
+        var requestedVersion: Long = 0L
+        var running: Boolean = false
     }
 
 }
