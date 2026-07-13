@@ -10,7 +10,7 @@ import com.lamprism.stoxio.portfolio.analysis.fx.FxProjection
 import com.lamprism.stoxio.portfolio.analysis.fx.PortfolioFxValuator
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlTimeline
 import com.lamprism.stoxio.portfolio.holding.HoldingLot
-import com.lamprism.stoxio.portfolio.holding.HoldingLotBook
+import com.lamprism.stoxio.portfolio.holding.read.HoldingLotBook
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate

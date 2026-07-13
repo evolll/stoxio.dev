@@ -3,9 +3,9 @@ package com.lamprism.stoxio.agent.tools.web
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
-import com.lamprism.stoxio.agent.websearch.WebFetchException
-import com.lamprism.stoxio.agent.websearch.WebFetchedPage
-import com.lamprism.stoxio.agent.websearch.WebPageFetcher
+import com.lamprism.stoxio.agent.websearch.fetch.WebFetchException
+import com.lamprism.stoxio.agent.websearch.fetch.WebFetchedPage
+import com.lamprism.stoxio.agent.websearch.fetch.WebPageFetcher
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import org.springframework.stereotype.Component

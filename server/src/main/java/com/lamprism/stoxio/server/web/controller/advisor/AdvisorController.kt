@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.advisor
 
 import com.lamprism.stoxio.agent.context.InternalContextBlocks
+import com.lamprism.stoxio.agent.context.usage.ConversationContextUsageEstimator
 import com.lamprism.stoxio.agent.history.ChatMessage
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ContentBlockType
@@ -9,7 +10,6 @@ import com.lamprism.stoxio.agent.history.ConversationReader
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.service.AdvisoryService
-import com.lamprism.stoxio.agent.service.ConversationContextUsageProvider
 import com.lamprism.stoxio.agent.snapshot.DirectiveSnapshotProvider
 import com.lamprism.stoxio.common.StoxioErrorCode
 import com.lamprism.stoxio.common.data.Page
@@ -61,7 +61,7 @@ class AdvisorController(
     private val generationRegistry: ActiveGenerationRegistry,
     private val generatingStatusPublisher: GeneratingStatusPublisher,
     private val aiModelProvider: AiModelProvider,
-    private val contextUsageProvider: ConversationContextUsageProvider,
+    private val contextUsageEstimator: ConversationContextUsageEstimator,
     private val directiveSnapshotProvider: DirectiveSnapshotProvider,
     private val objectMapper: ObjectMapper,
 ) {
@@ -467,7 +467,7 @@ class AdvisorController(
         ChatMessageContent(content.blocks.filterNot { it.type == ContentBlockType.MODEL_CONTEXT })
 
     private fun contextUsageView(conversationId: String, modelResourceId: String): ContextUsageView =
-        ContextUsageView(contextUsageProvider.estimate(conversationId, modelResourceId))
+        ContextUsageView(contextUsageEstimator.estimate(conversationId, modelResourceId))
 
     private fun resolveModelResourceId(modelResourceId: String?): String {
         if (!modelResourceId.isNullOrBlank()) {

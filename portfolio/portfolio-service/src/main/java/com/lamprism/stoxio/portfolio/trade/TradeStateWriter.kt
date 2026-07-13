@@ -2,11 +2,11 @@ package com.lamprism.stoxio.portfolio.trade
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.PortfolioSourceChangeNotifier
-import com.lamprism.stoxio.portfolio.holding.HoldingLotProjectionGate
-import com.lamprism.stoxio.portfolio.holding.HoldingLotProjectionStaleException
-import com.lamprism.stoxio.portfolio.holding.PositionAvailability
-import com.lamprism.stoxio.portfolio.holding.TradePriceResolution
+import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionGate
+import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
+import com.lamprism.stoxio.portfolio.holding.availability.PositionAvailability
+import com.lamprism.stoxio.portfolio.holding.pricing.TradePriceResolution
+import com.lamprism.stoxio.portfolio.projection.PortfolioSourceChangePublisher
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeEntity
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
@@ -25,7 +25,7 @@ class TradeStateWriter(
     private val identifierGenerator: IdentifierGenerator,
     private val holdingLotProjectionGate: HoldingLotProjectionGate,
     private val positionAvailability: PositionAvailability,
-    private val portfolioSourceChangeNotifier: PortfolioSourceChangeNotifier,
+    private val portfolioSourceChangePublisher: PortfolioSourceChangePublisher,
     private val transactionTemplate: TransactionTemplate,
 ) {
     fun recordPending(draft: TradeDraft): Trade {
@@ -115,7 +115,7 @@ class TradeStateWriter(
         holdingLotProjectionGate.lockForMutation(draft.userId, draft.instrumentId, sourceVersion)
         requireSellable(draft.userId, draft.instrumentId, draft.side, quantity)
         val trade = saveSettled(draft, quantity, priceResolution, nativeCurrency, fxRate)
-        portfolioSourceChangeNotifier.publish(draft.userId, draft.instrumentId, true)
+        portfolioSourceChangePublisher.publish(draft.userId, draft.instrumentId, true)
         return trade
     }
 
@@ -133,7 +133,7 @@ class TradeStateWriter(
         entity.priceSource = settlement.priceResolution.source
         entity.fxRate = settlement.fxRate
         tradeRepository.save(entity)
-        portfolioSourceChangeNotifier.publish(settlement.userId, settlement.instrumentId, true)
+        portfolioSourceChangePublisher.publish(settlement.userId, settlement.instrumentId, true)
         return true
     }
 

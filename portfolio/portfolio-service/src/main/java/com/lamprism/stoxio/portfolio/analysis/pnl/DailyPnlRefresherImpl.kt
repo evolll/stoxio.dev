@@ -7,9 +7,10 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
-import com.lamprism.stoxio.portfolio.PortfolioInstrumentCursor
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
-import com.lamprism.stoxio.portfolio.event.PortfolioEventLog
+import com.lamprism.stoxio.portfolio.event.ledger.PortfolioEventLog
+import com.lamprism.stoxio.portfolio.projection.CoalescingRequestProcessor
+import com.lamprism.stoxio.portfolio.projection.PortfolioInstrumentCursor
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeDateResolver
@@ -18,7 +19,6 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.util.concurrent.ConcurrentHashMap
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Async
 import org.springframework.context.ApplicationEventPublisher
@@ -43,53 +43,19 @@ class DailyPnlRefresherImpl(
 ) : DailyPnlRefresher {
 
     private val log = LoggerFactory.getLogger(DailyPnlRefresherImpl::class.java)
-    private val refreshStates = ConcurrentHashMap<Long, RefreshState>()
+    private val refreshRequests = CoalescingRequestProcessor<Long>()
 
     @Async
     override fun refresh(userId: Long) {
-        val state = refreshStates.computeIfAbsent(userId) { RefreshState() }
-        val shouldRun = synchronized(state) {
-            state.requestedVersion++
-            if (state.running) {
-                false
-            } else {
-                state.running = true
-                true
-            }
-        }
-        if (!shouldRun) {
-            return
-        }
         runCatching {
-            if (refreshUntilCurrent(userId, state)) {
+            val refreshed = refreshRequests.process(userId, { refreshUser(userId) }) { previous, current ->
+                previous || current
+            }
+            if (refreshed == true) {
                 eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
             }
         }.onFailure { cause ->
             log.warn("Failed to refresh daily P/L for user {}", userId, cause)
-            synchronized(state) {
-                state.running = false
-                refreshStates.remove(userId, state)
-            }
-        }
-    }
-
-    private fun refreshUntilCurrent(userId: Long, state: RefreshState): Boolean {
-        var refreshedAny = false
-        while (true) {
-            val requestedVersion = synchronized(state) { state.requestedVersion }
-            refreshedAny = refreshUser(userId) || refreshedAny
-            val needsAnotherPass = synchronized(state) {
-                if (state.requestedVersion > requestedVersion) {
-                    true
-                } else {
-                    state.running = false
-                    refreshStates.remove(userId, state)
-                    false
-                }
-            }
-            if (!needsAnotherPass) {
-                return refreshedAny
-            }
         }
     }
 
@@ -357,11 +323,6 @@ class DailyPnlRefresherImpl(
 
     companion object {
         private const val SOURCE_BATCH_SIZE = 100
-    }
-
-    private class RefreshState {
-        var requestedVersion: Long = 0L
-        var running: Boolean = false
     }
 
 }

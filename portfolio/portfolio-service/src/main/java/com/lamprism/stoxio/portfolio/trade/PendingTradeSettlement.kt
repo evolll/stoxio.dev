@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.portfolio.trade
 
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.holding.TradePriceResolution
+import com.lamprism.stoxio.portfolio.holding.pricing.TradePriceResolution
 import java.math.BigDecimal
 
 /**

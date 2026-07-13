@@ -19,7 +19,7 @@ class BoardIdentityResolverImpl(
     private val boardRepository: BoardRepository,
     private val boardMappingRepository: BoardMappingRepository,
     private val boardNameNormalizer: BoardNameNormalizer,
-    private val boardNameIndex: BoardNameIndex,
+    private val boardNameLookup: BoardNameLookup,
     private val identifierGenerator: IdentifierGenerator,
 ) : BoardIdentityResolver {
 
@@ -46,7 +46,7 @@ class BoardIdentityResolverImpl(
             labels = labelsOf(raw.name)
         }
         val saved = boardRepository.save(entity)
-        boardNameIndex.index(saved)
+        boardNameLookup.index(saved)
         associateProviderCode(saved.resourceId, provider, raw.code, existingMapping)
         return saved
     }
@@ -64,7 +64,7 @@ class BoardIdentityResolverImpl(
         if (normalizedName == raw.name.trim()) {
             return null
         }
-        return compatibleByType(raw, boardNameIndex.find(normalizedName))
+        return compatibleByType(raw, boardNameLookup.find(normalizedName))
     }
 
     private fun compatibleByType(raw: RawBoardMembership, candidates: List<BoardEntity>): BoardEntity? {

@@ -2,7 +2,7 @@ package com.lamprism.stoxio.server.service
 
 import com.lamprism.stoxio.agent.history.ConversationActivityStatsProvider
 import com.lamprism.stoxio.market.collection.MarketCollectionOperations
-import com.lamprism.stoxio.portfolio.holding.HoldingLotStatistics
+import com.lamprism.stoxio.portfolio.holding.read.HoldingLotStatistics
 import com.lamprism.stoxio.user.UserAccountStatistics
 import org.springframework.stereotype.Service
 

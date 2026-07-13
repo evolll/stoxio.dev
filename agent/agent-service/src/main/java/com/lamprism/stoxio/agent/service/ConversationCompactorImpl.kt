@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.service
 
 import com.lamprism.stoxio.agent.context.InternalContextBlocks
+import com.lamprism.stoxio.agent.context.usage.ConversationContextUsageEstimator
 import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.history.ChatMessageRole
 import com.lamprism.stoxio.agent.history.TextContentBlock
@@ -39,7 +40,7 @@ open class ConversationCompactorImpl(
     private val chatMemoryStore: DatabaseChatMemoryStore,
     private val aiModelProvider: AiModelProvider,
     private val advisorFactory: DynamicAdvisorFactory,
-    private val contextUsageProvider: ConversationContextUsageProvider,
+    private val contextUsageEstimator: ConversationContextUsageEstimator,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : ConversationCompactor {
 
@@ -70,7 +71,7 @@ open class ConversationCompactorImpl(
         }
         try {
             val window = chatMessageRepository.findWindow(conversationId)
-            val used = contextUsageProvider.estimate(conversationId, modelResourceId)
+            val used = contextUsageEstimator.estimate(conversationId, modelResourceId)
                 ?: lastInputTokens(window)
                 ?: return false
             val contextWindow = aiModelProvider.requireEnabled(modelResourceId).contextWindow

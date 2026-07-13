@@ -3,10 +3,10 @@ package com.lamprism.stoxio.agent.tools.web
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
-import com.lamprism.stoxio.agent.websearch.WebSearchFreshness
-import com.lamprism.stoxio.agent.websearch.WebSearchProvider
-import com.lamprism.stoxio.agent.websearch.WebSearchRequest
-import com.lamprism.stoxio.agent.websearch.WebSearchResult
+import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
+import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
+import com.lamprism.stoxio.agent.websearch.model.WebSearchResult
+import com.lamprism.stoxio.agent.websearch.provider.WebSearchProvider
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import org.springframework.stereotype.Component
