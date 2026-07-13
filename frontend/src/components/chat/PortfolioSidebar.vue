@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onActivated, onMounted, ref} from 'vue'
+import {computed, onActivated, onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
 import {marketApi, portfolioApi} from '@/lib/services'
@@ -13,11 +13,20 @@ import {ArrowRight, Newspaper} from 'lucide-vue-next'
 
 const { t } = useI18n()
 const prefs = usePrefsStore()
+const props = withDefaults(defineProps<{
+  embedded?: boolean
+}>(), {
+  embedded: false,
+})
 const summary = ref<PortfolioSummary | null>(null)
 const positions = ref<Position[]>([])
 const watchlistItems = ref<WatchlistItem[]>([])
 const watchlistQuotes = ref<Map<string, Quote>>(new Map())
 const contextLoading = ref(true)
+const sidebarClasses = computed(() => props.embedded
+  ? 'w-full'
+  : 'hidden w-[22rem] shrink-0 overflow-y-auto border-l border-border/50 lg:block',
+)
 
 async function loadContext() {
   contextLoading.value = true
@@ -57,7 +66,7 @@ onActivated(loadContext)
 </script>
 
 <template>
-  <div class="hidden w-[22rem] shrink-0 overflow-y-auto border-l border-border/50 lg:block">
+  <div :class="sidebarClasses">
     <div class="p-4">
       <!-- Portfolio summary -->
       <div class="pb-3">
@@ -90,7 +99,7 @@ onActivated(loadContext)
         </div>
       </div>
 
-      <div class="border-t border-border/50 pt-3">
+      <div class="mt-3 pt-3">
         <!-- Market indices -->
         <IndexBoard class="mb-4" />
 
@@ -154,7 +163,7 @@ onActivated(loadContext)
         <!-- News link -->
         <RouterLink
           :to="{ name: 'news' }"
-          class="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          class="hover-surface flex w-full items-center justify-center gap-2 rounded-md py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
         >
           <Newspaper class="size-3.5" />
           {{ t('nav.news') }}

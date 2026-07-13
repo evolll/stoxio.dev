@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {Brain, GripVertical, Pencil, Power, Sparkles, Star, Trash2} from 'lucide-vue-next'
+import {ArrowDown, ArrowUp, Brain, GripVertical, Pencil, Power, Sparkles, Star, Trash2} from 'lucide-vue-next'
 import type {AdminAiModelVo} from '@/lib/types'
 import {Badge} from '@/components/ui/badge'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
@@ -73,7 +73,25 @@ function onDrop(event: DragEvent, target: AdminAiModelVo) {
     return
   }
   resourceIds.splice(sourceIndex, 1)
-  resourceIds.splice(targetIndex, 0, sourceId)
+  const insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
+  resourceIds.splice(insertionIndex, 0, sourceId)
+  emit('reorder', resourceIds)
+}
+
+function canMove(model: AdminAiModelVo, offset: number): boolean {
+  const index = orderedModels.value.findIndex((candidate) => candidate.resourceId === model.resourceId)
+  const targetIndex = index + offset
+  return index >= 0 && targetIndex >= 0 && targetIndex < orderedModels.value.length
+}
+
+function move(model: AdminAiModelVo, offset: number) {
+  if (props.busy || !canMove(model, offset)) {
+    return
+  }
+  const resourceIds = orderedModels.value.map((candidate) => candidate.resourceId)
+  const sourceIndex = resourceIds.indexOf(model.resourceId)
+  const [resourceId] = resourceIds.splice(sourceIndex, 1)
+  resourceIds.splice(sourceIndex + offset, 0, resourceId)
   emit('reorder', resourceIds)
 }
 
@@ -84,15 +102,15 @@ function resetDragState() {
 </script>
 
 <template>
-  <div class="space-y-2">
+  <div class="divide-y divide-border/35">
     <div
       v-for="model in orderedModels"
       :key="model.resourceId"
       draggable="true"
-      class="grid gap-3 rounded-lg border border-border/60 bg-background p-3 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
+      class="grid gap-3 py-3 transition-colors first:pt-0 last:pb-0 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
       :class="[
         draggingId === model.resourceId ? 'opacity-50' : '',
-        dropTargetId === model.resourceId ? 'border-primary bg-primary/5' : '',
+        dropTargetId === model.resourceId ? 'bg-primary/5' : '',
       ]"
       @dragstart="onDragStart($event, model)"
       @dragover="onDragOver($event, model)"
@@ -100,7 +118,7 @@ function resetDragState() {
       @dragend="resetDragState"
     >
       <div class="flex items-start gap-2 sm:items-center">
-        <span class="mt-0.5 cursor-grab text-muted-foreground active:cursor-grabbing sm:mt-0" :title="t('admin.modelsReorder')">
+        <span class="mt-0.5 hidden cursor-grab text-muted-foreground active:cursor-grabbing sm:mt-0 sm:inline-flex" :title="t('admin.modelsReorder')">
           <GripVertical class="size-4" />
         </span>
         <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -126,7 +144,39 @@ function resetDragState() {
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-1">
+      <div class="flex flex-wrap items-center justify-start gap-1 sm:flex-nowrap sm:justify-end">
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="hover-surface flex size-8 items-center justify-center rounded-md text-muted-foreground disabled:opacity-40 sm:hidden"
+              :aria-label="t('admin.modelsMoveUp')"
+              :title="t('admin.modelsMoveUp')"
+              :disabled="busy || !canMove(model, -1)"
+              @click="move(model, -1)"
+            >
+              <ArrowUp class="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('admin.modelsMoveUp') }}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="hover-surface flex size-8 items-center justify-center rounded-md text-muted-foreground disabled:opacity-40 sm:hidden"
+              :aria-label="t('admin.modelsMoveDown')"
+              :title="t('admin.modelsMoveDown')"
+              :disabled="busy || !canMove(model, 1)"
+              @click="move(model, 1)"
+            >
+              <ArrowDown class="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('admin.modelsMoveDown') }}</TooltipContent>
+        </Tooltip>
+
         <Tooltip>
           <TooltipTrigger as-child>
             <button

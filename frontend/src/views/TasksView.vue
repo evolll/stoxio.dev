@@ -121,7 +121,7 @@ onMounted(load)
           <SidebarModeSwitch class="min-w-0 flex-1" />
           <button
             type="button"
-            class="hover-surface flex size-10 shrink-0 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition-colors"
+            class="hover-surface flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors"
             :aria-label="t('schedule.tasksTitle')"
             :title="t('schedule.tasksTitle')"
             @click="mobileTaskListOpen = true"
@@ -165,7 +165,7 @@ onMounted(load)
         v-if="mobileTaskListOpen"
         class="fixed inset-y-0 left-0 z-50 flex w-[min(92vw,24rem)] flex-col bg-background md:hidden"
       >
-        <div class="flex h-14 shrink-0 items-center justify-between border-b border-border/60 px-3">
+        <div class="flex h-14 shrink-0 items-center justify-between px-3">
           <span class="text-base font-semibold text-foreground">{{ t('schedule.tasksTitle') }}</span>
           <button
             type="button"

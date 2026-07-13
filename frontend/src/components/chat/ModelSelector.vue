@@ -29,12 +29,13 @@ function selectProfile(value: unknown) {
 <template>
   <Select :model-value="chat.modelResourceId" @update:model-value="selectProfile">
     <SelectTrigger
-      class="group h-full min-w-[5.5rem] gap-1 rounded-xl border border-border/60 bg-background/80 px-2 py-1.5 text-left shadow-xl backdrop-blur-xl transition-[border-color,background-color] hover:border-primary/40 hover:bg-background/90 focus:ring-1 focus:ring-primary/20 sm:min-w-[7.75rem] sm:gap-2 sm:px-2.5 [&>svg]:hidden"
+      class="group h-full w-[5.5rem] min-w-0 gap-1 rounded-lg bg-muted/50 px-1.5 py-1.5 text-left transition-colors hover:bg-accent focus:ring-1 focus:ring-primary/20 sm:w-auto sm:min-w-[7.75rem] sm:gap-2 sm:px-2.5 [&>svg]:hidden"
+      :aria-label="`${t('model.selectorLabel')}: ${currentLabel}`"
     >
-      <span class="flex min-w-0 items-center gap-2">
+      <span class="flex min-w-0 items-center gap-1 sm:gap-2">
         <span
-          class="flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 transition-colors"
-          :class="chat.modelUnavailable ? 'bg-destructive/10 text-destructive ring-destructive/15' : 'bg-primary/10 text-primary ring-primary/15 group-hover:bg-primary/15'"
+          class="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
+          :class="chat.modelUnavailable ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary group-hover:bg-primary/15'"
         >
           <AlertTriangle v-if="chat.modelUnavailable" class="size-3.5" />
           <Sparkles v-else class="size-3.5" />
@@ -45,7 +46,7 @@ function selectProfile(value: unknown) {
           </span>
           <span class="mt-0.5 truncate text-xs font-semibold text-foreground">{{ currentLabel }}</span>
         </span>
-        <span class="truncate text-xs font-semibold text-foreground sm:hidden">{{ currentLabel }}</span>
+        <span class="max-w-8 truncate text-xs font-semibold text-foreground sm:hidden">{{ currentLabel }}</span>
         <ChevronDown class="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
       </span>
     </SelectTrigger>

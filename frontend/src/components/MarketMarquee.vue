@@ -8,7 +8,7 @@
 //  - The latest news headlines
 // All data is fetched best-effort; any failing source is silently skipped.
 // Flipping pauses on hover. Respects prefers-reduced-motion (static display).
-import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink} from 'vue-router'
 import type {RouteLocationRaw} from 'vue-router'
@@ -19,6 +19,11 @@ import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
 const prefs = usePrefsStore()
+const props = withDefaults(defineProps<{
+  includePortfolio?: boolean
+}>(), {
+  includePortfolio: true,
+})
 
 // Headline indices to surface. These are canonical ids in `TYPE.code` form,
 // which the backend resolves directly (a bare "000001" would be ambiguous).
@@ -33,7 +38,7 @@ interface Item {
 }
 
 const items = ref<Item[]>([])
-const currentIndex = ref(0)
+const currentIndex = shallowRef(0)
 
 // How long each item stays visible before flipping to the next one.
 const FLIP_INTERVAL_MS = 3500
@@ -59,17 +64,19 @@ function stopTimer() {
 async function load() {
   const collected: Item[] = []
 
-  // Portfolio total value.
-  try {
-    const summary = await portfolioApi.summary()
-    if (summary?.totalValue != null) {
-      collected.push({
-        kind: 'portfolio',
-        label: `${t('marquee.portfolioValue')} ${formatMoney(summary.totalValue)}`,
-        percent: summary.total?.percent ?? null,
-      })
-    }
-  } catch { /* silent */ }
+  if (props.includePortfolio) {
+    // Portfolio total value.
+    try {
+      const summary = await portfolioApi.summary()
+      if (summary?.totalValue != null) {
+        collected.push({
+          kind: 'portfolio',
+          label: `${t('marquee.portfolioValue')} ${formatMoney(summary.totalValue)}`,
+          percent: summary.total?.percent ?? null,
+        })
+      }
+    } catch { /* silent */ }
+  }
 
   // Index quotes (canonical ids; a failing one is silently skipped).
   try {
@@ -132,7 +139,7 @@ function linkFor(item: Item): RouteLocationRaw {
 onMounted(load)
 onBeforeUnmount(stopTimer)
 // Re-fetch when the display currency changes so the marquee reflects the new currency immediately.
-watch(() => prefs.displayCurrency, load)
+watch([() => prefs.displayCurrency, () => props.includePortfolio], load)
 </script>
 
 <template>
@@ -140,7 +147,7 @@ watch(() => prefs.displayCurrency, load)
     v-if="items.length"
     class="marquee-flip relative h-8 min-w-0 overflow-hidden"
     role="marquee"
-    :aria-label="t('marquee.portfolioValue')"
+    :aria-label="props.includePortfolio ? t('marquee.portfolioValue') : t('market.title')"
     @mouseenter="stopTimer"
     @mouseleave="startTimer"
   >

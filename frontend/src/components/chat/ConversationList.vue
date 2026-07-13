@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {computed, nextTick, onMounted, ref} from 'vue'
+import {computed, nextTick, onMounted, ref, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Loader2, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Trash2, X} from 'lucide-vue-next'
 import {advisorApi} from '@/lib/services'
-import type {ConversationView} from '@/lib/types'
+import type {ConversationView, Page} from '@/lib/types'
+import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,9 +33,15 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const loading = ref(true)
+const HISTORY_PAGE_SIZE = 50
+
+const loading = shallowRef(true)
 const conversations = ref<ConversationView[]>([])
 const titleHints = ref<Record<string, string>>({})
+const nextPage = shallowRef(0)
+const hasMore = shallowRef(false)
+const listScroll = shallowRef<HTMLElement | null>(null)
+const listSentinel = shallowRef<HTMLElement | null>(null)
 
 // Newest by activity (the list is already sorted pinned-first then updatedAt-desc by the server);
 // used by the empty-state "continue last conversation" prompt, which wants the most recent one.
@@ -92,26 +99,59 @@ function applyTitleHint(id: string, title: string) {
   ]
 }
 
+function resolveTitles(items: ConversationView[]): ConversationView[] {
+  let nextHints = titleHints.value
+  const result = items.map((conversation) => {
+    if (conversation.title.trim()) {
+      if (nextHints[conversation.id]) {
+        const copy = { ...nextHints }
+        delete copy[conversation.id]
+        nextHints = copy
+      }
+      return conversation
+    }
+    const hint = nextHints[conversation.id]
+    return hint ? { ...conversation, title: hint } : conversation
+  })
+  titleHints.value = nextHints
+  return result
+}
+
+function applyPage(page: Page<ConversationView>, append: boolean) {
+  const resolved = resolveTitles(page.content)
+  if (!append) {
+    conversations.value = resolved
+  } else {
+    const merged = [...conversations.value]
+    const indexes = new Map(merged.map((conversation, index) => [conversation.id, index]))
+    for (const conversation of resolved) {
+      const index = indexes.get(conversation.id)
+      if (index === undefined) {
+        indexes.set(conversation.id, merged.length)
+        merged.push(conversation)
+      } else {
+        merged[index] = conversation
+      }
+    }
+    conversations.value = merged
+  }
+  nextPage.value = page.page + 1
+  hasMore.value = nextPage.value * page.size < page.total
+}
+
+async function requestPage(pageNumber: number, append: boolean) {
+  const page = await advisorApi.conversations(pageNumber, HISTORY_PAGE_SIZE)
+  applyPage(page, append)
+}
+
 async function load(options: LoadOptions = {}) {
   if (!options.silent) {
     loading.value = true
   }
+  nextPage.value = 0
+  hasMore.value = false
   try {
-    const page = await advisorApi.conversations(0, 50)
-    let nextHints = titleHints.value
-    conversations.value = page.content.map((conversation) => {
-      if (conversation.title.trim()) {
-        if (nextHints[conversation.id]) {
-          const copy = { ...nextHints }
-          delete copy[conversation.id]
-          nextHints = copy
-        }
-        return conversation
-      }
-      const hint = nextHints[conversation.id]
-      return hint ? { ...conversation, title: hint } : conversation
-    })
-    titleHints.value = nextHints
+    await requestPage(0, false)
   } catch {
     // silently ignore - sidebar is non-critical
   } finally {
@@ -120,6 +160,24 @@ async function load(options: LoadOptions = {}) {
     }
   }
 }
+
+async function loadMore() {
+  if (!hasMore.value) {
+    return
+  }
+  try {
+    await requestPage(nextPage.value, true)
+  } catch {
+    hasMore.value = false
+  }
+}
+
+const { loading: loadingMore } = useInfiniteScroll({
+  sentinel: listSentinel,
+  hasMore,
+  root: listScroll,
+  onLoadMore: loadMore,
+})
 
 // -- Time-based grouping (ChatGPT-style) --
 // Pinned conversations form their own top group; the rest are bucketed by last-activity day.
@@ -308,7 +366,7 @@ defineExpose({ load, applyTitleHint, lastConversation })
       </div>
 
       <!-- Grouped list (ChatGPT-style: single-line titles, hover actions, time buckets) -->
-      <div v-else class="flex-1 overflow-y-auto px-2 py-2">
+      <div v-else ref="listScroll" class="flex-1 overflow-y-auto px-2 py-2">
         <div v-for="g in groups" :key="g.key" class="mb-2">
           <div class="flex items-center gap-1 px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             <Pin v-if="g.key === 'pinned'" class="size-3" />
@@ -349,7 +407,7 @@ defineExpose({ load, applyTitleHint, lastConversation })
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
                   <button
-                    class="hover-surface mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/item:opacity-100 data-[state=open]:opacity-100"
+                    class="hover-surface mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover/item:opacity-100 data-[state=open]:opacity-100"
                     :aria-label="t('common.more')"
                     @click.stop
                   >
@@ -374,6 +432,9 @@ defineExpose({ load, applyTitleHint, lastConversation })
               </DropdownMenu>
             </template>
           </div>
+        </div>
+        <div v-if="hasMore" ref="listSentinel" class="flex justify-center py-3">
+          <Loader2 v-if="loadingMore" class="size-4 animate-spin text-muted-foreground" />
         </div>
       </div>
     </div>

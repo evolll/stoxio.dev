@@ -643,6 +643,8 @@ export default {
     modelsEnabled: 'Enabled',
     modelsDisabled: 'Disabled',
     modelsReorder: 'Reorder model',
+    modelsMoveUp: 'Move model up',
+    modelsMoveDown: 'Move model down',
     modelsSetDefault: 'Set as default',
     modelsEnable: 'Enable model',
     modelsDisable: 'Disable model',

@@ -192,15 +192,15 @@ function isValid(): boolean {
 
 <template>
   <Dialog :open="open" @update:open="(value) => !value && close()">
-    <DialogContent class="max-h-[calc(100vh-2rem)] max-w-3xl overflow-y-auto">
+    <DialogContent class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto p-4 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:p-6">
       <DialogHeader>
         <DialogTitle>{{ title }}</DialogTitle>
       </DialogHeader>
 
-      <form class="space-y-6" @submit.prevent="submit">
+      <form class="space-y-5" @submit.prevent="submit">
         <section class="space-y-3">
           <div class="grid gap-3 sm:grid-cols-2">
-            <div v-for="(label, index) in form.labels" :key="index" class="grid grid-cols-[9rem_minmax(0,1fr)] gap-2">
+            <div v-for="(label, index) in form.labels" :key="index" class="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
               <Select :model-value="label.locale" @update:model-value="changeLabelLocale(index, $event)">
                 <SelectTrigger class="h-9">
                   <SelectValue />

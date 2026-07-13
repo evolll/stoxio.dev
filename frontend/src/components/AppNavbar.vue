@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Unified app navigation bar used across all main pages.
-// All sections are always visible: logo, search, marquee, currency, settings menu.
-import {onMounted, ref} from 'vue'
+import {onMounted, onUnmounted, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {
@@ -29,6 +27,8 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -45,15 +45,28 @@ const localeOptions: { value: AppLocale; label: string }[] = [
 ]
 
 const CURRENCY_OPTIONS = ['USD', 'CNY', 'HKD', 'EUR', 'JPY', 'GBP']
-const updatingCurrency = ref(false)
+const updatingCurrency = shallowRef(false)
+const showDesktopMarquee = shallowRef(false)
+const showMobileMarquee = shallowRef(false)
+
+function updateMarqueeViewport() {
+  showDesktopMarquee.value = window.matchMedia('(min-width: 768px)').matches
+  showMobileMarquee.value = !showDesktopMarquee.value
+}
 
 onMounted(async () => {
+  updateMarqueeViewport()
+  window.addEventListener('resize', updateMarqueeViewport)
   try {
     const p = await userApi.getPreferences()
     if (p?.currency) {
         prefs.setDisplayCurrency(p.currency)
     }
   } catch { /* Non-fatal */ }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updateMarqueeViewport)
 })
 
 async function changeCurrency(value: AcceptableValue) {
@@ -104,7 +117,7 @@ function logout() {
     </button>
 
     <!-- Market marquee ticker -->
-    <MarketMarquee class="mx-4 hidden min-w-0 flex-1 md:block" />
+    <MarketMarquee v-if="showDesktopMarquee" class="mx-4 min-w-0 flex-1" />
 
     <!-- Right side: currency + extra slot + settings dropdown -->
     <div class="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -145,6 +158,19 @@ function logout() {
             <Languages class="size-4" />
             {{ opt.label }}
           </DropdownMenuItem>
+
+          <DropdownMenuSeparator class="sm:hidden" />
+
+          <DropdownMenuLabel class="sm:hidden">{{ t('portfolio.displayCurrency') }}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            class="sm:hidden"
+            :model-value="prefs.displayCurrency"
+            @update:model-value="changeCurrency"
+          >
+            <DropdownMenuRadioItem v-for="currency in CURRENCY_OPTIONS" :key="currency" :value="currency">
+              {{ currency }}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
 
           <DropdownMenuSeparator />
 
@@ -187,4 +213,9 @@ function logout() {
       </DropdownMenu>
     </div>
   </header>
+  <MarketMarquee
+    v-if="showMobileMarquee"
+    class="border-b border-border/50 bg-background/80 px-3 md:hidden"
+    :include-portfolio="false"
+  />
 </template>

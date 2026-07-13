@@ -643,6 +643,8 @@ export default {
     modelsEnabled: '已启用',
     modelsDisabled: '已停用',
     modelsReorder: '拖拽排序',
+    modelsMoveUp: '上移模型',
+    modelsMoveDown: '下移模型',
     modelsSetDefault: '设为默认',
     modelsEnable: '启用模型',
     modelsDisable: '停用模型',

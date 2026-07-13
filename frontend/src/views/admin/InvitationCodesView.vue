@@ -191,33 +191,33 @@ onMounted(load)
     <p v-if="error" class="mb-4 text-destructive">{{ error }}</p>
 
     <!-- Generate form -->
-    <div class="mb-6 rounded-lg border border-border/30 p-4">
-      <div class="mb-3 flex items-center gap-2 text-base font-medium">
+    <section class="mb-6 space-y-3">
+      <div class="flex items-center gap-2 text-base font-medium">
         <Ticket class="size-4" />{{ t('admin.invitation.generate') }}
       </div>
-      <div class="flex flex-wrap items-end gap-3">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[6rem_6rem_7rem_minmax(12rem,1fr)_auto]">
         <div class="space-y-1.5">
           <label class="text-sm font-medium">{{ t('admin.invitation.count') }}</label>
-          <Input v-model.number="form.count" type="number" min="1" class="w-24" />
+          <Input v-model.number="form.count" type="number" min="1" class="w-full" />
         </div>
         <div class="space-y-1.5">
           <label class="text-sm font-medium">{{ t('admin.invitation.maxUses') }}</label>
-          <Input v-model.number="form.maxUses" type="number" min="-1" class="w-24" />
+          <Input v-model.number="form.maxUses" type="number" min="-1" class="w-full" />
         </div>
         <div class="space-y-1.5">
           <label class="text-sm font-medium">{{ t('admin.invitation.expiresInDays') }}</label>
-          <Input v-model.number="form.expiresInDays" type="number" min="0" class="w-28" />
+          <Input v-model.number="form.expiresInDays" type="number" min="0" class="w-full" />
         </div>
-        <div class="min-w-48 flex-1 space-y-1.5">
+        <div class="col-span-2 space-y-1.5 sm:col-span-3 xl:col-span-1">
           <label class="text-sm font-medium">{{ t('admin.invitation.note') }}</label>
           <Input v-model="form.note" :placeholder="t('admin.invitation.notePlaceholder')" />
         </div>
-        <Button :disabled="generating" @click="generate">
+        <Button class="col-span-2 w-full sm:col-span-3 sm:w-fit xl:col-span-1 xl:self-end" :disabled="generating" @click="generate">
           <Loader2 v-if="generating" class="size-4 animate-spin" />
           {{ t('admin.invitation.generate') }}
         </Button>
       </div>
-    </div>
+    </section>
 
     <div v-if="loading" class="flex items-center justify-center py-16">
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
@@ -227,23 +227,23 @@ onMounted(load)
       <div
         v-for="code in codes"
         :key="code.id"
-        class="flex items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
+        class="flex flex-col gap-3 px-3 py-3 transition-colors hover:bg-accent/50 sm:flex-row sm:items-center sm:gap-4 sm:px-4"
       >
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="font-mono font-medium">{{ code.code }}</span>
             <Badge :variant="code.enabled ? 'secondary' : 'destructive'" class="text-xs">
               {{ code.enabled ? t('admin.invitation.enabled') : t('admin.invitation.disabled') }}
             </Badge>
             <span v-if="code.metadata?.note" class="text-xs text-muted-foreground">{{ code.metadata.note }}</span>
           </div>
-          <div class="mt-0.5 flex items-center gap-3 text-sm text-muted-foreground">
+          <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
             <span>{{ t('admin.invitation.uses') }}: {{ usesText(code) }}</span>
             <span>{{ t('admin.invitation.expiresAt') }}: {{ expiresText(code) }}</span>
           </div>
         </div>
 
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 self-start sm:shrink-0 sm:self-auto sm:flex-nowrap sm:gap-2">
           <Button size="sm" variant="ghost" @click="openUsages(code)">
             <Users class="size-4" />{{ t('admin.invitation.viewUsages') }}
           </Button>
@@ -289,9 +289,9 @@ onMounted(load)
           <div
             v-for="usage in usages"
             :key="usage.id"
-            class="rounded-lg px-3 py-2 border-b border-border/20 last:border-b-0"
+            class="border-b border-border/30 px-1 py-2.5 last:border-b-0"
           >
-            <div class="flex items-center justify-between">
+            <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
               <span class="font-medium">{{ usage.username ?? `#${usage.userId}` }}</span>
               <span class="text-sm text-muted-foreground">{{ formatDate(usage.registeredAt) }}</span>
             </div>
