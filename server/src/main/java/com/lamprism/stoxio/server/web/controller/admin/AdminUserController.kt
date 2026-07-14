@@ -1,13 +1,14 @@
 package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.RoleRequest
 import com.lamprism.stoxio.server.web.controller.admin.model.UserStatusRequest
 import com.lamprism.stoxio.server.web.controller.user.model.UserView
 import com.lamprism.stoxio.user.Role
 import com.lamprism.stoxio.user.UserManageService
-import com.lamprism.stoxio.user.UserProvider
 import com.lamprism.stoxio.user.UserSearchService
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -22,18 +23,20 @@ import org.springframework.web.bind.annotation.RequestParam
 @AdminApi
 class AdminUserController(
     private val userManageService: UserManageService,
-    private val userProvider: UserProvider,
     private val userSearchService: UserSearchService,
 ) {
 
     @GetMapping("/users")
     fun list(
         @RequestParam(defaultValue = "") keyword: String,
-    ): HttpResponse<List<UserView>> {
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+    ): HttpResponse<Page<UserView>> {
+        val pageRequest = PageRequest(page, size)
         val users = if (keyword.isBlank()) {
-            userProvider.users
+            userSearchService.listUsers(pageRequest)
         } else {
-            userSearchService.findUsers(keyword)
+            userSearchService.findUsers(keyword, pageRequest)
         }
         return HttpResponse.success(users.map { UserView.from(it) })
     }

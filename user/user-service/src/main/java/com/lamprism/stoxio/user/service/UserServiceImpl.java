@@ -33,6 +33,8 @@ import com.lamprism.stoxio.user.filter.UserFilteringInfoType;
 import com.lamprism.stoxio.user.filter.UserInfoFilter;
 import com.lamprism.stoxio.user.repository.UserEntity;
 import com.lamprism.stoxio.user.repository.UserRepository;
+import com.lamprism.stoxio.common.data.Page;
+import com.lamprism.stoxio.common.data.PageRequest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -181,25 +183,25 @@ public class UserServiceImpl implements UserSignatureProvider,
     }
 
     @Override
-    public List<AttributedUser> findUsers(@NonNull String keyword) {
-        List<AttributedUser> res = new ArrayList<>();
-        AttributedUser user = tryGetUserById(keyword);
-        if (user != null) {
-            res.add(user);
-        }
-        res.addAll(userRepository.searchBy(keyword));
-
-        return res.stream()
-                .distinct()
-                .toList();
+    public Page<AttributedUser> listUsers(@NonNull PageRequest pageRequest) {
+        return toUserPage(userRepository.findAllPaged(pageRequest));
     }
 
-    private AttributedUser tryGetUserById(String s) {
-        try {
-            return getUser(Long.parseLong(s));
-        } catch (NumberFormatException | UserViewException e) {
-            return null;
-        }
+    @Override
+    public Page<AttributedUser> findUsers(@NonNull String keyword,
+                                          @NonNull PageRequest pageRequest) {
+        return toUserPage(userRepository.searchBy(keyword, pageRequest));
+    }
+
+    private Page<AttributedUser> toUserPage(Page<UserEntity> page) {
+        return new Page<>(
+                page.getContent().stream()
+                        .map(user -> (AttributedUser) user)
+                        .toList(),
+                page.getPage(),
+                page.getSize(),
+                page.getTotal()
+        );
     }
 
     @Override

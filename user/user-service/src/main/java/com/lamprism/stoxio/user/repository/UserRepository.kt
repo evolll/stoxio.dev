@@ -17,11 +17,14 @@
 package com.lamprism.stoxio.user.repository
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import jakarta.persistence.PersistenceContext
 import java.util.Optional
-import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.PageRequest as SpringPageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Repository
 
@@ -39,9 +42,11 @@ class UserRepository(
     fun findByIdForUpdate(userId: Long): UserEntity? =
         entityManager.find(UserEntity::class.java, userId, LockModeType.PESSIMISTIC_WRITE)
 
-    fun searchBy(keyword: String): List<UserEntity> {
-        return findAll(createSearchBySpec(keyword), PageRequest.of(0, MAX_SEARCH_RESULTS)).content
-    }
+    fun findAllPaged(pageRequest: PageRequest): Page<UserEntity> =
+        findPage(null, pageRequest)
+
+    fun searchBy(keyword: String, pageRequest: PageRequest): Page<UserEntity> =
+        findPage(createSearchBySpec(keyword), pageRequest)
 
     fun findByUsername(username: String): Optional<UserEntity> {
         return findOne { root, _, criteriaBuilder ->
@@ -67,12 +72,36 @@ class UserRepository(
         return count() > 0
     }
 
+    private fun findPage(
+        specification: Specification<UserEntity>?,
+        pageRequest: PageRequest,
+    ): Page<UserEntity> {
+        val page = if (specification == null) {
+            findAll(createSpringPageRequest(pageRequest))
+        } else {
+            findAll(specification, createSpringPageRequest(pageRequest))
+        }
+        return Page(page.content, page.number, page.size, page.totalElements)
+    }
+
+    private fun createSpringPageRequest(pageRequest: PageRequest): SpringPageRequest =
+        SpringPageRequest.of(pageRequest.page, pageRequest.size, LIST_SORT)
+
     private fun createSearchBySpec(keyword: String): Specification<UserEntity> =
         Specification<UserEntity> { root, _, builder ->
-            builder.like(root.get(UserEntity_.username), keyword)
+            val usernameMatches = builder.like(root.get(UserEntity_.username), keyword)
+            val userId = keyword.toLongOrNull()
+            if (userId == null) {
+                usernameMatches
+            } else {
+                builder.or(builder.equal(root.get(UserEntity_.id), userId), usernameMatches)
+            }
         }
 
     companion object {
-        private const val MAX_SEARCH_RESULTS = 50
+        private val LIST_SORT: Sort = Sort.by(
+            Sort.Order.desc(UserEntity_.REGISTERED_AT),
+            Sort.Order.desc(UserEntity_.ID),
+        )
     }
 }

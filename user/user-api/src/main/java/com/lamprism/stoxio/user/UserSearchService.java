@@ -16,6 +16,8 @@
 
 package com.lamprism.stoxio.user;
 
+import com.lamprism.stoxio.common.data.Page;
+import com.lamprism.stoxio.common.data.PageRequest;
 import space.lingu.NonNull;
 
 import java.util.List;
@@ -25,7 +27,9 @@ import java.util.List;
  * @author RollW
  */
 public interface UserSearchService {
-    List<AttributedUser> findUsers(@NonNull String keyword);
+    Page<AttributedUser> listUsers(@NonNull PageRequest pageRequest);
+
+    Page<AttributedUser> findUsers(@NonNull String keyword, @NonNull PageRequest pageRequest);
 
     List<AttributedUser> findUsers(List<Long> ids);
 }
