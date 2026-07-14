@@ -1,6 +1,9 @@
 package com.lamprism.stoxio.market.corporate.collector.eastmoney
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import java.time.Duration
 import java.time.Year
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
@@ -16,6 +19,10 @@ class EastMoneyFundCorporateActionClient(
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val indexCache: Cache<String, String> = Caffeine.newBuilder()
+        .maximumSize(MAXIMUM_INDEX_CACHE_SIZE)
+        .expireAfterWrite(Duration.ofHours(INDEX_CACHE_HOURS))
+        .build()
 
     fun getFundActionPage(code: String): String {
         return rateLimiter.throttled {
@@ -35,6 +42,13 @@ class EastMoneyFundCorporateActionClient(
     }
 
     private fun getFundActionIndex(year: Year, type: String): String {
+        val cacheKey = "$type:${year.value}"
+        return indexCache.get(cacheKey) {
+            fetchFundActionIndex(year, type)
+        }
+    }
+
+    private fun fetchFundActionIndex(year: Year, type: String): String {
         return rateLimiter.throttled {
             restClient.get()
                 .uri(FUND_ACTION_INDEX_URL) { builder ->
@@ -60,5 +74,7 @@ class EastMoneyFundCorporateActionClient(
         private const val SPLIT_TYPE = "9"
         private const val MIN_REQUEST_INTERVAL_MS = 300L
         private const val REQUEST_JITTER_MS = 150L
+        private const val MAXIMUM_INDEX_CACHE_SIZE = 16L
+        private const val INDEX_CACHE_HOURS = 12L
     }
 }

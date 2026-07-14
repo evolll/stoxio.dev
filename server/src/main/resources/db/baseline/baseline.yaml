@@ -212,6 +212,21 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: catalog_status
+                  type: CIVARCHAR(16)
+                  defaultValue: 'ACTIVE'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_cataloged_at
+                  type: timestamp(6)
+              - column:
+                  name: catalog_metadata
+                  type: text
+                  defaultValue: '{"schemaVersion":1,"observations":[]}'
+                  constraints:
+                    nullable: false
+              - column:
                   name: created_at
                   type: timestamp(6)
                   constraints:
@@ -1855,6 +1870,126 @@ databaseChangeLog:
               - column:
                   name: started_at
 
+        - createSequence:
+            sequenceName: recommendation_generation_seq
+            startValue: 1
+            incrementBy: 1
+
+        - createTable:
+            tableName: recommendation_state
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: instrument_type
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: generation
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model_version
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: recommendation_state
+            columnNames: instrument_type
+            constraintName: uk_recommendation_state_type
+
+        - createTable:
+            tableName: recommendation_edition
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_type
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model_version
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: lock_version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: snapshot_payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: evaluation_payload
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: recommendation_edition
+            columnNames: resource_id
+            constraintName: uk_recommendation_edition_resource_id
+        - addUniqueConstraint:
+            tableName: recommendation_edition
+            columnNames: instrument_type, data_date, model_version
+            constraintName: uk_recommendation_edition_business_key
+
         - createTable:
             tableName: announcement
             columns:
@@ -2539,6 +2674,12 @@ databaseChangeLog:
               - column:
                   name: user_id
       rollback:
+        - dropTable:
+            tableName: recommendation_edition
+        - dropTable:
+            tableName: recommendation_state
+        - dropSequence:
+            sequenceName: recommendation_generation_seq
         - dropTable:
             tableName: agent_scheduled_task_run
         - dropTable:

@@ -29,7 +29,6 @@ class InstrumentRegistryImpl(
     }
 
     override fun recordObserved(id: InstrumentId, name: String?) {
-        // TODO: cannot use name here
         runCatching { instrumentRepository.upsertName(id, name) }
             .onFailure { cause ->
                 log.debug(

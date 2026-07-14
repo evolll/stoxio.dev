@@ -34,10 +34,11 @@ class EastMoneyFundCatalog(
         .build()
 
     /**
-     * Whether [code] is a known open-ended fund code.
+     * Whether [code] is a known off-exchange fund code.
      */
     fun isFund(code: String): Boolean {
-        return entries().containsKey(code)
+        val entry = entries()[code] ?: return false
+        return segmentOf(entry) == FundCatalogSegment.OPEN_ENDED
     }
 
     /**
@@ -57,9 +58,39 @@ class EastMoneyFundCatalog(
         }
         val needle = keyword.trim()
         return entries().values.asSequence()
+            .filter { entry -> segmentOf(entry) == FundCatalogSegment.OPEN_ENDED }
             .filter { it.code.contains(needle) || it.name.contains(needle) }
             .take(limit)
             .toList()
+    }
+
+    fun page(
+        segment: FundCatalogSegment,
+        offset: Int,
+        limit: Int,
+    ): List<FundCatalogEntry> {
+        if (offset < 0 || limit <= 0) {
+            return emptyList()
+        }
+        return entries().values.asSequence()
+            .filter { entry -> segmentOf(entry) == segment }
+            .drop(offset)
+            .take(limit)
+            .toList()
+    }
+
+    fun size(segment: FundCatalogSegment): Int = entries().values.count { entry -> segmentOf(entry) == segment }
+
+    private fun segmentOf(entry: FundCatalogEntry): FundCatalogSegment {
+        val isExchangeCode = entry.code.startsWith(SHENZHEN_EXCHANGE_FUND_PREFIX) ||
+            entry.code.startsWith(SHANGHAI_EXCHANGE_FUND_PREFIX)
+        val isEtfName = entry.name.contains(ETF_MARKER, ignoreCase = true) &&
+            !entry.name.contains(ETF_FEEDER_MARKER)
+        return if (isExchangeCode && isEtfName) {
+            FundCatalogSegment.EXCHANGE_TRADED
+        } else {
+            FundCatalogSegment.OPEN_ENDED
+        }
     }
 
     private fun entries(): Map<String, FundCatalogEntry> {
@@ -139,6 +170,10 @@ class EastMoneyFundCatalog(
         private const val FUND_LIST_URL = "https://fund.eastmoney.com/js/fundcode_search.js"
         private const val CACHE_KEY = "all"
         private const val CACHE_TTL_HOURS = 12L
+        private const val SHENZHEN_EXCHANGE_FUND_PREFIX = "1"
+        private const val SHANGHAI_EXCHANGE_FUND_PREFIX = "5"
+        private const val ETF_MARKER = "ETF"
+        private const val ETF_FEEDER_MARKER = "联接"
         private val CACHE_TTL = Duration.ofHours(CACHE_TTL_HOURS)
     }
 }

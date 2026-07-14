@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market
 
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandleCoverage
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.LocalDate
@@ -94,4 +95,15 @@ interface MarketQuery {
         endDate: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis,
     ): List<Candle>
+
+    /**
+     * Returns current persisted coverage for a candle window without fetching upstream data.
+     */
+    fun dailyCandleCoverage(
+        id: InstrumentId,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): CandleCoverage
+
 }

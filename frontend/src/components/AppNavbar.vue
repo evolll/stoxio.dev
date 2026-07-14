@@ -4,6 +4,7 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {
     ArrowUpDown,
+    ChartNoAxesCombined,
     Check,
     Languages,
     Loader2,
@@ -33,6 +34,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -135,6 +137,21 @@ function logout() {
       </div>
 
       <slot name="extra" />
+
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="size-10 sm:size-8"
+            :aria-label="t('nav.recommendations')"
+            @click="router.push({name: 'recommendations'})"
+          >
+            <ChartNoAxesCombined class="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('nav.recommendations') }}</TooltipContent>
+      </Tooltip>
 
       <!-- Notification bell + center -->
       <NotificationBell />

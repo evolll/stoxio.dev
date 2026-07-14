@@ -17,6 +17,8 @@ import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.market.fund.FundQuery
 import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.market.instrument.InstrumentWatchlist
+import com.lamprism.stoxio.market.performance.InstrumentPerformanceQuery
+import com.lamprism.stoxio.market.performance.InstrumentPerformanceWindow
 import com.lamprism.stoxio.market.profile.InstrumentProfileResolver
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.quote.Quote
@@ -34,6 +36,7 @@ import com.lamprism.stoxio.server.web.controller.market.model.CalendarBucketView
 import com.lamprism.stoxio.server.web.controller.market.model.FundConstituentView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
+import com.lamprism.stoxio.server.web.controller.market.model.InstrumentPerformanceView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfilesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
@@ -65,6 +68,7 @@ class MarketController(
     private val boardQuery: BoardQuery,
     private val instrumentProfileResolver: InstrumentProfileResolver,
     private val technicalAnalysisQuery: TechnicalAnalysisQuery,
+    private val instrumentPerformanceQuery: InstrumentPerformanceQuery,
     private val clock: Clock,
 ) {
 
@@ -177,6 +181,18 @@ class MarketController(
         val id = marketQuery.resolveInstrument(instrumentId)
         val analysis = technicalAnalysisQuery.latest(id)
         return HttpResponse.success(TechnicalAnalysisView.from(convertTechnicalAnalysis(analysis, currency)))
+    }
+
+    /**
+     * Returns exact performance metrics from a persisted total-return series.
+     */
+    @GetMapping("/instruments/{instrumentId}/performance")
+    fun performance(
+        @PathVariable instrumentId: String,
+        @RequestParam(defaultValue = "ONE_YEAR") window: InstrumentPerformanceWindow,
+    ): HttpResponse<InstrumentPerformanceView> {
+        val id = marketQuery.resolveInstrument(instrumentId)
+        return HttpResponse.success(InstrumentPerformanceView.from(instrumentPerformanceQuery.latest(id, window)))
     }
 
     /**

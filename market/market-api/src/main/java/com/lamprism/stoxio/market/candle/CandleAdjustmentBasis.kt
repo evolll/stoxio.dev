@@ -8,4 +8,6 @@ package com.lamprism.stoxio.market.candle
 enum class CandleAdjustmentBasis {
     FORWARD_ADJUSTED,
     RAW,
+    UNIT_NAV,
+    TOTAL_RETURN,
 }

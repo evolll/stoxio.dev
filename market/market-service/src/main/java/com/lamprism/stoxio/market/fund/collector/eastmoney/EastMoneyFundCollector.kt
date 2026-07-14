@@ -51,7 +51,7 @@ class EastMoneyFundCollector(
     override fun supportsCandles(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): Boolean {
         return id.type == InstrumentType.FUND &&
                 id.region == Region.CN &&
-                adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED &&
+                adjustmentBasis in SUPPORTED_CANDLE_BASES &&
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
@@ -116,5 +116,9 @@ class EastMoneyFundCollector(
 
     companion object {
         private const val SOURCE_NAME = "eastmoney-fund"
+        private val SUPPORTED_CANDLE_BASES = setOf(
+            CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            CandleAdjustmentBasis.UNIT_NAV,
+        )
     }
 }

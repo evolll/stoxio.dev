@@ -18,6 +18,7 @@ import TradeDialog from '@/components/TradeDialog.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import FundConstituentTable from '@/components/instrument/FundConstituentTable.vue'
 import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
+import InstrumentPerformancePanel from '@/components/instrument/InstrumentPerformancePanel.vue'
 import PositionLotsPanel from '@/components/instrument/PositionLotsPanel.vue'
 import TechnicalIndicatorPanel from '@/components/instrument/TechnicalIndicatorPanel.vue'
 import {Button} from '@/components/ui/button'
@@ -499,6 +500,10 @@ onMounted(load)
               </div>
             </div>
             <div v-else-if="secondaryLoading" class="skeleton h-24 rounded-lg" />
+
+            <div class="mt-6">
+              <InstrumentPerformancePanel :instrument-id="instrumentId" />
+            </div>
 
             <div v-if="isTechnicalInstrument" class="mt-6">
               <TechnicalIndicatorPanel :analysis="technicalAnalysis" :loading="technicalLoading" />

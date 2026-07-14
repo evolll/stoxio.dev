@@ -10,8 +10,7 @@ import type {
 
 export const adminApi = {
   overview: () => apiGet<OverviewVo>('/admin/overview'),
-  // Backend returns a flat list (no pagination).
-  users: () => apiGet<UserVo[]>('/admin/users'),
+  users: (page = 0, size = 25) => apiGet<Page<UserVo>>('/admin/users', {page, size}),
   setUserStatus: (userId: number, status: UserStatus) =>
     apiPut<UserVo>(`/admin/users/${userId}/status`, {status}),
   setUserRole: (userId: number, role: UserRole) =>

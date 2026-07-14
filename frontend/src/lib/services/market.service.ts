@@ -8,8 +8,10 @@ import type {
   CandlePeriod,
   FundConstituent,
   FundValuation,
-  InstrumentCandles,
   Instrument,
+  InstrumentCandles,
+  InstrumentPerformance,
+  InstrumentPerformanceWindow,
   InstrumentProfile,
   InstrumentProfiles,
   InstrumentProfileType,
@@ -22,8 +24,8 @@ import type {
 export interface CandlesQuery {
   /** Aggregation period; omit for the default daily series. */
   period?: CandlePeriod
-    /** Inclusive range start (YYYY-MM-DD). */
-    start: string
+  /** Inclusive range start (YYYY-MM-DD). */
+  start: string
   /** Inclusive range end (YYYY-MM-DD). */
   end: string
 }
@@ -93,6 +95,15 @@ export const marketApi = {
       `/instruments/${encodeURIComponent(instrumentId)}/technical-indicators`,
       queryOf({currency}),
     ),
+  instrumentPerformance: (
+    instrumentId: string,
+    window: InstrumentPerformanceWindow,
+    signal?: AbortSignal,
+  ) => apiGet<InstrumentPerformance>(
+    `/instruments/${encodeURIComponent(instrumentId)}/performance`,
+    {window},
+    signal ? {signal} : undefined,
+  ),
   search: (keyword: string, query: SearchQuery = {}) => {
     const params: Record<string, unknown> = {keyword, ...query}
     return apiGet<Instrument[]>('/instruments/search', params).then(rememberInstruments)

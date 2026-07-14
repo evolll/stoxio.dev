@@ -5,6 +5,7 @@ import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
 import {adminApi} from '@/lib/services'
 import type {UserRole, UserStatus, UserVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
 import {Badge} from '@/components/ui/badge'
 import {
     Select,
@@ -13,22 +14,29 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
-import {Loader2} from 'lucide-vue-next'
+import {ChevronLeft, ChevronRight, Loader2} from 'lucide-vue-next'
 
 const { t } = useI18n()
 const router = useRouter()
+const PAGE_SIZE = 25
 
 const STATUS_OPTIONS: UserStatus[] = ['ACTIVE', 'DISABLED', 'LOCKED', 'CANCELED']
 
 const users = ref<UserVo[]>([])
 const loading = ref(false)
 const error = ref('')
+const page = ref(0)
+const total = ref(0)
+const totalPages = ref(0)
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    users.value = (await adminApi.users()) ?? []
+    const result = await adminApi.users(page.value, PAGE_SIZE)
+    users.value = result?.content ?? []
+    total.value = result?.total ?? 0
+    totalPages.value = result?.totalPages ?? 0
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('admin.loadFailed')
   } finally {
@@ -81,6 +89,22 @@ async function changeRole(u: UserVo, role: UserRole) {
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString()
+}
+
+function previousPage() {
+  if (page.value <= 0) {
+    return
+  }
+  page.value--
+  load()
+}
+
+function nextPage() {
+  if (page.value >= totalPages.value - 1) {
+    return
+  }
+  page.value++
+  load()
 }
 
 onMounted(load)
@@ -140,6 +164,20 @@ onMounted(load)
               <SelectItem v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ statusText(s) }}</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+      </div>
+
+      <div v-if="total > PAGE_SIZE" class="flex items-center justify-between pt-2">
+        <span class="text-xs text-muted-foreground">
+          {{ page * PAGE_SIZE + 1 }}-{{ Math.min((page + 1) * PAGE_SIZE, total) }} / {{ total }}
+        </span>
+        <div class="flex gap-1">
+          <Button size="icon-sm" variant="outline" :disabled="page <= 0" @click="previousPage">
+            <ChevronLeft class="size-3.5" />
+          </Button>
+          <Button size="icon-sm" variant="outline" :disabled="page >= totalPages - 1" @click="nextPage">
+            <ChevronRight class="size-3.5" />
+          </Button>
         </div>
       </div>
 

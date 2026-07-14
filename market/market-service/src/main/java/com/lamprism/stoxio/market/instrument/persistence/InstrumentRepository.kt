@@ -5,8 +5,13 @@ import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogItem
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogScope
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
+import com.lamprism.stoxio.market.instrument.catalog.InstrumentCatalogMetadataUpdater
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentEntity.Companion.toEntity
 import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
+import java.time.Instant
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -23,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional
 class InstrumentRepository(
     instrumentDao: InstrumentDao,
 ) : CommonRepository<InstrumentEntity, Long>(instrumentDao) {
+
+    private val catalogMetadataUpdater = InstrumentCatalogMetadataUpdater()
 
     /**
      * Returns all stored instruments.
@@ -67,6 +74,86 @@ class InstrumentRepository(
             { root, _, cb -> cb.equal(root.get(InstrumentEntity_.type), type) },
             Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
         ).filterPersistent()
+
+    fun findCatalogScopePaged(
+        scope: InstrumentCatalogScope,
+        pageRequest: PageRequest,
+    ): Page<InstrumentEntity> = findAll(
+        { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(InstrumentEntity_.type), scope.type),
+                cb.equal(root.get(InstrumentEntity_.region), scope.region),
+            )
+        },
+        PageRequest.of(
+            pageRequest.pageNumber,
+            pageRequest.pageSize,
+            Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
+        ),
+    )
+
+    fun findActiveCatalogPaged(
+        type: InstrumentType,
+        region: Region,
+        pageRequest: PageRequest,
+    ): Page<InstrumentEntity> = findAll(
+        { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(InstrumentEntity_.type), type),
+                cb.equal(root.get(InstrumentEntity_.region), region),
+                cb.equal(root.get(InstrumentEntity_.catalogStatus), InstrumentCatalogStatus.ACTIVE),
+            )
+        },
+        PageRequest.of(
+            pageRequest.pageNumber,
+            pageRequest.pageSize,
+            Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE),
+        ),
+    )
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun upsertCatalogItem(
+        item: InstrumentCatalogItem,
+        source: String,
+        observedAt: Instant,
+    ) {
+        val instrument = item.instrument
+        val id = InstrumentId.of(instrument.type, instrument.region, instrument.code)
+        if (!MarketDataStoragePolicy.shouldPersist(id)) {
+            return
+        }
+        val entity = findByCode(id) ?: instrument.toEntity()
+        entity.name = instrument.name
+        entity.type = instrument.type
+        entity.region = instrument.region
+        entity.catalogMetadata = catalogMetadataUpdater.observe(
+            entity.catalogMetadata,
+            source,
+            item.evidence,
+            observedAt,
+            item.details,
+        )
+        entity.catalogStatus = catalogMetadataUpdater.aggregateStatus(entity.catalogStatus, entity.catalogMetadata)
+        entity.lastCatalogedAt = observedAt
+        save(entity)
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun markCatalogMissing(
+        id: InstrumentId,
+        source: String,
+        observedAt: Instant,
+    ): Boolean {
+        val entity = findByCode(id) ?: return false
+        val metadata = catalogMetadataUpdater.markMissing(entity.catalogMetadata, source, observedAt)
+        if (metadata == entity.catalogMetadata) {
+            return false
+        }
+        entity.catalogMetadata = metadata
+        entity.catalogStatus = catalogMetadataUpdater.aggregateStatus(entity.catalogStatus, metadata)
+        save(entity)
+        return true
+    }
 
     /**
      * Returns one page of watched instruments whose type is one of [types].

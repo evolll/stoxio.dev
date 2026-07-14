@@ -10,8 +10,13 @@ import java.time.LocalDate
  */
 interface CorporateActionFeed {
 
+    fun fetchCorporateActionsWithStatus(
+        id: InstrumentId,
+        fromDate: LocalDate?,
+    ): CorporateActionFeedResult
+
     fun fetchCorporateActions(
         id: InstrumentId,
         fromDate: LocalDate?,
-    ): List<CorporateAction>
+    ): List<CorporateAction> = fetchCorporateActionsWithStatus(id, fromDate).actions
 }

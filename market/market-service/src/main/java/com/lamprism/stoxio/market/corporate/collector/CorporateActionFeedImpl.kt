@@ -3,6 +3,8 @@ package com.lamprism.stoxio.market.corporate.collector
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.corporate.CorporateAction
 import com.lamprism.stoxio.market.corporate.CorporateActionFeed
+import com.lamprism.stoxio.market.corporate.CorporateActionFeedResult
+import com.lamprism.stoxio.market.corporate.CorporateActionFeedStatus
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -19,27 +21,43 @@ class CorporateActionFeedImpl(
 
     private val log = LoggerFactory.getLogger(CorporateActionFeedImpl::class.java)
 
-    override fun fetchCorporateActions(
+    override fun fetchCorporateActionsWithStatus(
         id: InstrumentId,
         fromDate: LocalDate?,
-    ): List<CorporateAction> {
+    ): CorporateActionFeedResult {
         val result = LinkedHashMap<String, CorporateAction>()
         val collectors = registry.collectors(id.type, id.region)
+        var successfulSourceCount = 0
         for (collector in collectors) {
-            val actions = runCatching {
+            val actions = try {
                 collector.fetchCorporateActions(id, fromDate)
-            }.onFailure { cause ->
+            } catch (cause: Exception) {
                 log.info(
                     "Corporate action source {} skipped for {}: {}",
                     collector.sourceName,
                     id.canonical,
                     cause.message,
                 )
-            }.getOrDefault(emptyList())
+                continue
+            }
+            successfulSourceCount += 1
             for (action in actions) {
                 result["${action.source}:${action.sourceEventKey}"] = action
             }
         }
-        return result.values.sortedWith(compareBy<CorporateAction> { it.effectiveDate }.thenBy { it.sourceEventKey })
+        val status = when {
+            collectors.isEmpty() || successfulSourceCount == 0 -> CorporateActionFeedStatus.UNAVAILABLE
+            successfulSourceCount < collectors.size -> CorporateActionFeedStatus.PARTIAL
+            else -> CorporateActionFeedStatus.COMPLETE
+        }
+        return CorporateActionFeedResult(
+            status = status,
+            actions = result.values.sortedWith(
+                compareBy<CorporateAction> { action -> action.effectiveDate }
+                    .thenBy { action -> action.sourceEventKey },
+            ),
+            attemptedSourceCount = collectors.size,
+            successfulSourceCount = successfulSourceCount,
+        )
     }
 }

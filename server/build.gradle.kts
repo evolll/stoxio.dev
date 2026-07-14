@@ -10,6 +10,7 @@ dependencies {
     implementation(project(":security:security-service"))
     implementation(project(":market:market-service"))
     implementation(project(":portfolio:portfolio-service"))
+    implementation(project(":recommendation:recommendation-service"))
     implementation(project(":agent:agent-service"))
     implementation(project(":job:job-service"))
     implementation(project(":push:push-api"))

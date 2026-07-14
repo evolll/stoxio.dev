@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.market
 
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
+import java.time.Instant
 
 /**
  * A unified financial instrument model.
@@ -17,6 +19,8 @@ data class Instrument(
     val name: String,
     val type: InstrumentType,
     val region: Region,
+    val catalogStatus: InstrumentCatalogStatus = InstrumentCatalogStatus.ACTIVE,
+    val lastCatalogedAt: Instant? = null,
 ) {
 
     /**

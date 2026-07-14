@@ -115,4 +115,9 @@ ALTER TABLE ai_model
     DROP COLUMN tier,
     DROP COLUMN context_window;
 
+UPDATE candle
+SET adjustment_basis = 'UNIT_NAV'
+WHERE adjustment_basis = 'FORWARD_ADJUSTED'
+  AND code LIKE 'FUND.%';
+
 COMMIT;

@@ -78,6 +78,8 @@ export interface ApiGetOptions {
   noCache?: boolean
   /** Override the cache time-to-live in milliseconds for this call. */
   ttl?: number
+  /** Abort this caller's request when its owning reactive effect is invalidated. */
+  signal?: AbortSignal
 }
 
 // ── GET dedup + short-TTL cache ──────────────────────────────────────────────
@@ -118,8 +120,8 @@ export async function apiGet<T>(
   params?: Record<string, unknown>,
   options?: ApiGetOptions,
 ): Promise<T> {
-  if (options?.noCache) {
-    const res = await api.get<T>(url, { params })
+  if (options?.noCache || options?.signal) {
+    const res = await api.get<T>(url, { params, signal: options.signal })
     return res.data
   }
 
