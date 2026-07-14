@@ -1,5 +1,5 @@
 import {apiGet, apiPut} from '../api'
-import type {ChangePasswordRequest, UpdateEmailRequest, UserPreferences, UserVo,} from '../types'
+import type {ChangePasswordRequest, InvestmentPreference, UpdateEmailRequest, UserPreferences, UserVo,} from '../types'
 
 export const userApi = {
   me: () => apiGet<UserVo>('/user'),
@@ -8,4 +8,8 @@ export const userApi = {
   getPreferences: () => apiGet<UserPreferences>('/user/preferences'),
   updatePreferences: (prefs: UserPreferences) =>
     apiPut<UserPreferences>('/user/preferences', prefs),
+  getInvestmentPreference: () =>
+    apiGet<InvestmentPreference>('/user/investment-preference'),
+  updateInvestmentPreference: (preference: InvestmentPreference) =>
+    apiPut<InvestmentPreference>('/user/investment-preference', preference),
 }

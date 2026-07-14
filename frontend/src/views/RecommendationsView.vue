@@ -4,7 +4,12 @@ import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {useRecommendations} from '@/composables/useRecommendations'
 import {useChatStore} from '@/stores/chat'
-import type {AnalysisHorizon, RecommendationCandidate, RecommendationInstrumentType} from '@/lib/types'
+import type {
+  AnalysisHorizon,
+  RecommendationCandidate,
+  RecommendationInstrumentType,
+  RecommendationViewMode,
+} from '@/lib/types'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import RecommendationToolbar from '@/components/recommendation/RecommendationToolbar.vue'
@@ -16,12 +21,14 @@ const chat = useChatStore()
 const {
   instrumentType,
   horizon,
+  view,
   result,
   candidates,
   loading,
   error,
   selectInstrumentType,
   selectHorizon,
+  selectView,
   reload,
 } = useRecommendations()
 
@@ -31,7 +38,9 @@ function openCandidate(candidate: RecommendationCandidate) {
 
 function askCandidate(candidate: RecommendationCandidate) {
   const reference = {
-    editionResourceId: result.value?.editionResourceId,
+    ...(result.value?.view === 'PERSONALIZED'
+      ? {stateGeneration: result.value.stateGeneration}
+      : {editionResourceId: result.value?.editionResourceId}),
     instrumentId: candidate.instrumentId,
     horizon: candidate.horizon,
   }
@@ -47,6 +56,10 @@ function handleInstrumentType(value: RecommendationInstrumentType) {
 
 function handleHorizon(value: AnalysisHorizon) {
   selectHorizon(value)
+}
+
+function handleView(value: RecommendationViewMode) {
+  selectView(value)
 }
 </script>
 
@@ -76,8 +89,10 @@ function handleHorizon(value: AnalysisHorizon) {
         <RecommendationToolbar
           :instrument-type="instrumentType"
           :horizon="horizon"
+          :view="view"
           @select-instrument-type="handleInstrumentType"
           @select-horizon="handleHorizon"
+          @select-view="handleView"
         />
 
         <p v-if="error" class="py-4 text-sm text-destructive">

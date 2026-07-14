@@ -7,4 +7,6 @@ dependencies {
     implementation(project(":common-data"))
     implementation(project(":job:job-api"))
     implementation(project(":market:market-api"))
+    implementation(project(":portfolio:portfolio-api"))
+    implementation(project(":user:user-api"))
 }

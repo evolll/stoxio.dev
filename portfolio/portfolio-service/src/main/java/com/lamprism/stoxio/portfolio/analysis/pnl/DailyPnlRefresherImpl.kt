@@ -210,7 +210,11 @@ class DailyPnlRefresherImpl(
         previousClose: BigDecimal?,
         inputs: DailyPnlInputs,
     ): DailyPnlDraft? {
-        if (runningQuantity.signum() == 0 && !inputs.hasCash(date)) {
+        if (runningQuantity.signum() == 0 &&
+            tradeQuantityDelta.signum() == 0 &&
+            eventQuantityDelta.signum() == 0 &&
+            !inputs.hasCash(date)
+        ) {
             return null
         }
         val close = todayCandle.close.amount

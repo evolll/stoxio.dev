@@ -4,11 +4,13 @@ import type {
   AnalysisHorizon,
   RecommendationInstrumentType,
   RecommendationList,
+  RecommendationViewMode,
 } from '@/lib/types'
 
 export function useRecommendations() {
   const instrumentType = shallowRef<RecommendationInstrumentType>('STOCK')
   const horizon = shallowRef<AnalysisHorizon>('MEDIUM')
+  const view = shallowRef<RecommendationViewMode>('PERSONALIZED')
   const result = shallowRef<RecommendationList | null>(null)
   const loading = shallowRef(false)
   const error = shallowRef('')
@@ -17,14 +19,14 @@ export function useRecommendations() {
   const candidates = computed(() => result.value?.candidates ?? [])
 
   watch(
-    [instrumentType, horizon, reloadToken],
-    async ([nextType, nextHorizon], _previous, onCleanup) => {
+    [instrumentType, horizon, view, reloadToken],
+    async ([nextType, nextHorizon, nextView], _previous, onCleanup) => {
       const controller = new AbortController()
       onCleanup(() => controller.abort())
       loading.value = true
       error.value = ''
       try {
-        result.value = await recommendationApi.list(nextType, nextHorizon, controller.signal)
+        result.value = await recommendationApi.list(nextType, nextHorizon, nextView, controller.signal)
       } catch {
         if (!controller.signal.aborted) {
           result.value = null
@@ -47,6 +49,10 @@ export function useRecommendations() {
     horizon.value = value
   }
 
+  function selectView(value: RecommendationViewMode) {
+    view.value = value
+  }
+
   function reload() {
     reloadToken.value += 1
   }
@@ -54,12 +60,14 @@ export function useRecommendations() {
   return {
     instrumentType: readonly(instrumentType),
     horizon: readonly(horizon),
+    view: readonly(view),
     result: readonly(result),
     candidates,
     loading: readonly(loading),
     error: readonly(error),
     selectInstrumentType,
     selectHorizon,
+    selectView,
     reload,
   }
 }

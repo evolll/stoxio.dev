@@ -2,6 +2,16 @@ import type {PerformanceMetricStatus, PerformanceSnapshot} from './performance'
 
 export type RecommendationInstrumentType = 'STOCK' | 'ETF' | 'FUND'
 export type AnalysisHorizon = 'SHORT' | 'MEDIUM' | 'LONG'
+export type RecommendationViewMode = 'BASE' | 'PERSONALIZED'
+
+export interface RecommendationPersonalization {
+  baseRank: number
+  baseScore: number
+  riskAdjustment: number
+  diversificationAdjustment: number
+  existingPositionWeight: number
+  categoryExposure: number
+}
 
 export interface RecommendationFactor {
   name: string
@@ -52,6 +62,7 @@ export interface RecommendationCandidate {
   performance: PerformanceSnapshot
   factors: RecommendationFactor[]
   quality: RecommendationDataQuality
+  personalization: RecommendationPersonalization | null
 }
 
 export interface RecommendationList {
@@ -59,7 +70,8 @@ export interface RecommendationList {
   horizon: AnalysisHorizon
   dataDate: string
   modelVersion: string
+  view: RecommendationViewMode
   stateGeneration: number
-  editionResourceId: string
+  editionResourceId: string | null
   candidates: RecommendationCandidate[]
 }

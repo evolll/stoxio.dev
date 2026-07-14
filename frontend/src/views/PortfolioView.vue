@@ -26,6 +26,8 @@ import IndexBoard from '@/components/IndexBoard.vue'
 import StockListItem from '@/components/StockListItem.vue'
 import NewsList from '@/components/NewsList.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
+import PortfolioPerformancePanel from '@/components/portfolio/PortfolioPerformancePanel.vue'
+import {usePortfolioPerformance} from '@/composables/usePortfolioPerformance'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -40,6 +42,13 @@ const positions = ref<Position[]>([])
 const pnlMode = ref<'today' | 'total'>('today')
 
 const summaryCurrency = computed(() => prefs.displayCurrency)
+const {
+  selectedWindow: performanceWindow,
+  result: performanceResult,
+  loading: performanceLoading,
+  failed: performanceFailed,
+  selectWindow: selectPerformanceWindow,
+} = usePortfolioPerformance(summaryCurrency)
 const watchlistItems = ref<WatchlistItem[]>([])
 const watchlistQuotes = ref<Map<string, Quote>>(new Map())
 const positionCandles = ref<Map<string, Candle[]>>(new Map())
@@ -303,6 +312,14 @@ onMounted(load)
             :height="320"
           />
         </div>
+
+        <PortfolioPerformancePanel
+          :result="performanceResult"
+          :selected-window="performanceWindow"
+          :loading="performanceLoading"
+          :failed="performanceFailed"
+          @select-window="selectPerformanceWindow"
+        />
 
         <!-- P/L Calendar -->
         <div v-if="positions.length" class="mb-8">

@@ -12,4 +12,9 @@ interface RecommendationEvaluationWriter {
         editionResourceId: String,
         evaluation: RecommendationEvaluationSnapshot,
     ): RecommendationEvaluationWriteStatus
+
+    fun updateAll(
+        editionResourceId: String,
+        evaluations: List<RecommendationEvaluationSnapshot>,
+    ): RecommendationEvaluationWriteStatus
 }

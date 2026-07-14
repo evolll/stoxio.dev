@@ -1,16 +1,24 @@
 package com.lamprism.stoxio.agent.tools.recommendation
 
+import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolCallResult
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
+import com.lamprism.stoxio.recommendation.PersonalizedRecommendationQuery
+import com.lamprism.stoxio.recommendation.PersonalizedRecommendationResultSet
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationCandidateResultStatus
 import com.lamprism.stoxio.recommendation.RecommendationQuery
 import com.lamprism.stoxio.recommendation.RecommendationReference
+import com.lamprism.stoxio.user.InvestmentPreference
+import com.lamprism.stoxio.user.InvestmentPreferenceProvider
+import com.lamprism.stoxio.user.PreferenceKeys
+import com.lamprism.stoxio.user.UserPreferenceProvider
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
+import dev.langchain4j.agent.tool.ToolMemoryId
 import org.springframework.stereotype.Component
 
 /**
@@ -21,20 +29,27 @@ import org.springframework.stereotype.Component
 @Component
 class RecommendationAdvisorTool(
     private val recommendationQuery: RecommendationQuery,
+    private val personalizedRecommendationQuery: PersonalizedRecommendationQuery,
+    private val investmentPreferenceProvider: InvestmentPreferenceProvider,
+    private val userPreferenceProvider: UserPreferenceProvider,
+    private val conversationUserResolver: ConversationUserResolver,
 ) : HeadlessAdvisorTool {
 
     @Tool(
         name = "recommendation_list_candidates",
         value = [
-            "List published deterministic recommendation candidates for one instrument type and horizon. Returns the edition and state references plus ranked evidence including score, performance metrics, factor contributions, and data quality. The numeric ranking is computed outside the model.",
+            "List deterministic recommendation candidates personalized for the current user's explicit preference and portfolio. Returns the exact state generation plus base evidence and transparent score adjustments. The numeric ranking is computed outside the model and is never changed by the agent.",
         ],
     )
     fun listCandidates(
+        @ToolMemoryId conversationId: String,
         @P(name = "instrumentType", description = "Instrument type: STOCK, ETF, or FUND") instrumentType: String,
         @P(name = "horizon", description = "Analysis horizon: SHORT, MEDIUM, or LONG") horizon: String,
         @P(name = "limit", description = "Maximum candidates to return, from 1 to 20", defaultValue = "10")
         limit: Int,
-    ): ToolCallResult<List<RecommendationCandidateSnapshot>> {
+    ): ToolCallResult<PersonalizedRecommendationResultSet> {
+        val userId = conversationUserResolver.resolveUserId(conversationId)
+            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
         val type = parseInstrumentType(instrumentType)
             ?: return ToolCallResult.fail("Invalid instrumentType '$instrumentType'. Expected STOCK, ETF, or FUND.")
         val parsedHorizon = parseHorizon(horizon)
@@ -42,9 +57,27 @@ class RecommendationAdvisorTool(
         if (limit !in 1..MAX_LIST_SIZE) {
             return ToolCallResult.fail("limit must be from 1 to $MAX_LIST_SIZE.")
         }
-        val result = recommendationQuery.list(type, parsedHorizon)
-            ?: return ToolCallResult.fail("No published recommendation is available for $type $parsedHorizon.")
-        return ToolCallResult.ok(result.candidates.take(limit))
+        val result = personalizedRecommendationQuery.list(
+            userId = userId,
+            displayCurrency = displayCurrencyOf(userId),
+            instrumentType = type,
+            horizon = parsedHorizon,
+        ) ?: return ToolCallResult.fail("No current recommendation state is available for $type $parsedHorizon.")
+        return ToolCallResult.ok(result.copy(candidates = result.candidates.take(limit)))
+    }
+
+    @Tool(
+        name = "recommendation_get_investment_preference",
+        value = [
+            "Read the current user's explicit investment preference used for recommendation personalization. Suggest changes conversationally, but do not claim the preference changed until the user confirms and updates it.",
+        ],
+    )
+    fun getInvestmentPreference(
+        @ToolMemoryId conversationId: String,
+    ): ToolCallResult<InvestmentPreference> {
+        val userId = conversationUserResolver.resolveUserId(conversationId)
+            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+        return ToolCallResult.ok(investmentPreferenceProvider.get(userId))
     }
 
     @Tool(
@@ -101,8 +134,12 @@ class RecommendationAdvisorTool(
     private fun parseHorizon(value: String): AnalysisHorizon? =
         runCatching { AnalysisHorizon.valueOf(value.uppercase()) }.getOrNull()
 
+    private fun displayCurrencyOf(userId: Long): String =
+        userPreferenceProvider.get(userId, PreferenceKeys.CURRENCY, DEFAULT_CURRENCY) ?: DEFAULT_CURRENCY
+
     companion object {
         private const val MAX_LIST_SIZE = 20
+        private const val DEFAULT_CURRENCY = "CNY"
         private val SUPPORTED_TYPES = setOf(InstrumentType.STOCK, InstrumentType.ETF, InstrumentType.FUND)
     }
 }

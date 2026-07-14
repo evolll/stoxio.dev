@@ -7,6 +7,7 @@ package com.lamprism.stoxio.recommendation.evaluation
  */
 enum class RecommendationEvaluationWriteStatus {
     UPDATED,
+    UNCHANGED,
     NOT_FOUND,
     CANDIDATE_NOT_FOUND,
     CONCURRENT_UPDATE_FAILED,

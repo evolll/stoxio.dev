@@ -22,8 +22,7 @@ class UserPreferenceController(
 
     @GetMapping("/user/preferences")
     fun preferences(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<Map<String, String>> {
-        val prefs = userPreferenceProvider.getAll(user.userId)
-        return HttpResponse.success(prefs)
+        return HttpResponse.success(publicPreferences(user.userId))
     }
 
     @PutMapping("/user/preferences")
@@ -36,8 +35,11 @@ class UserPreferenceController(
                 userPreferenceProvider.set(user.userId, key, value)
             }
         }
-        return HttpResponse.success(userPreferenceProvider.getAll(user.userId))
+        return HttpResponse.success(publicPreferences(user.userId))
     }
+
+    private fun publicPreferences(userId: Long): Map<String, String> =
+        userPreferenceProvider.getAll(userId).filterKeys { key -> key in ALLOWED_KEYS }
 
     companion object {
         private val ALLOWED_KEYS = setOf(

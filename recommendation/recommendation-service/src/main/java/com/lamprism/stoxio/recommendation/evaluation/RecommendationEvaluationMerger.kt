@@ -13,14 +13,17 @@ class RecommendationEvaluationMerger {
     fun merge(
         payload: RecommendationEvaluationPayload,
         evaluation: RecommendationEvaluationSnapshot,
+    ): RecommendationEvaluationPayload = mergeAll(payload, listOf(evaluation))
+
+    fun mergeAll(
+        payload: RecommendationEvaluationPayload,
+        evaluations: List<RecommendationEvaluationSnapshot>,
     ): RecommendationEvaluationPayload {
-        val retained = payload.evaluations.filterNot { existing ->
-            existing.instrumentId == evaluation.instrumentId &&
-                existing.horizon == evaluation.horizon &&
-                existing.maturityMonths == evaluation.maturityMonths
-        }
+        val merged = LinkedHashMap<EvaluationKey, RecommendationEvaluationSnapshot>()
+        payload.evaluations.forEach { evaluation -> merged[EvaluationKey.from(evaluation)] = evaluation }
+        evaluations.forEach { evaluation -> merged[EvaluationKey.from(evaluation)] = evaluation }
         return payload.copy(
-            evaluations = (retained + evaluation).sortedWith(
+            evaluations = merged.values.sortedWith(
                 compareBy<RecommendationEvaluationSnapshot>(
                     { item -> item.instrumentId },
                     { item -> item.horizon.ordinal },
@@ -28,5 +31,19 @@ class RecommendationEvaluationMerger {
                 ),
             ),
         )
+    }
+
+    private data class EvaluationKey(
+        val instrumentId: String,
+        val horizonOrdinal: Int,
+        val maturityMonths: Int,
+    ) {
+        companion object {
+            fun from(evaluation: RecommendationEvaluationSnapshot): EvaluationKey = EvaluationKey(
+                instrumentId = evaluation.instrumentId,
+                horizonOrdinal = evaluation.horizon.ordinal,
+                maturityMonths = evaluation.maturityMonths,
+            )
+        }
     }
 }

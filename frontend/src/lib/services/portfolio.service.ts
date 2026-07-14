@@ -7,6 +7,8 @@ import type {
   ManualCorrectionRequest,
   PortfolioCalendarEntry,
   PortfolioEventView,
+  PortfolioPerformance,
+  PortfolioPerformanceWindow,
   PortfolioSummary,
   Position,
   QuantityAdjustmentRequest,
@@ -29,6 +31,12 @@ export interface TradeHistoryQuery extends Record<string, unknown> {
 
 export const portfolioApi = {
   summary: () => apiGet<PortfolioSummary>('/user/portfolio/summary'),
+  performance: (window: PortfolioPerformanceWindow, signal?: AbortSignal) =>
+    apiGet<PortfolioPerformance>(
+      '/user/portfolio/performance',
+      {window},
+      signal ? {signal} : undefined,
+    ),
   positions: () => apiGet<Position[]>('/user/portfolio/positions'),
   position: (instrumentId: string) =>
     apiGet<Position>(`/user/portfolio/positions/${encodeURIComponent(instrumentId)}`),

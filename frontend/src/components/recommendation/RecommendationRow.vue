@@ -45,6 +45,11 @@ function formatContribution(value: number | null): string {
   return value == null ? '--' : value.toFixed(2)
 }
 
+function formatSignedScore(value: number): string {
+  const sign = value > 0 ? '+' : ''
+  return `${sign}${value.toFixed(2)}`
+}
+
 function qualityReason(reason: string | null): string {
   return reason == null ? '' : t(`recommendation.qualityReason.${reason}`)
 }
@@ -76,6 +81,9 @@ function qualityReason(reason: string | null): string {
       <div class="hidden text-right sm:block">
         <div class="text-base font-semibold tabular-nums">{{ candidate.score.toFixed(1) }}</div>
         <div class="text-[10px] uppercase text-muted-foreground">{{ t('recommendation.score') }}</div>
+        <div v-if="candidate.personalization" class="text-[10px] tabular-nums text-muted-foreground">
+          {{ t('recommendation.baseScore', {score: candidate.personalization.baseScore.toFixed(1)}) }}
+        </div>
       </div>
 
       <div class="hidden text-right sm:block">
@@ -139,7 +147,7 @@ function qualityReason(reason: string | null): string {
       </div>
     </div>
 
-    <div v-if="expanded" class="grid gap-6 bg-muted/20 px-4 py-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-if="expanded" class="grid gap-6 bg-muted/20 px-4 py-5 sm:grid-cols-2 lg:grid-cols-4">
       <section>
         <h3 class="text-xs font-semibold uppercase text-muted-foreground">{{ t('recommendation.performance') }}</h3>
         <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
@@ -166,6 +174,40 @@ function qualityReason(reason: string | null): string {
           <div>
             <dt class="text-xs text-muted-foreground">{{ t('recommendation.beta') }}</dt>
             <dd class="mt-0.5 text-sm font-medium tabular-nums">{{ formatRatio(candidate.performance.beta) }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section v-if="candidate.personalization">
+        <h3 class="text-xs font-semibold uppercase text-muted-foreground">{{ t('recommendation.personalization') }}</h3>
+        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.baseRank') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">{{ candidate.personalization.baseRank }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.riskAdjustment') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ formatSignedScore(candidate.personalization.riskAdjustment) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.diversificationAdjustment') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ formatSignedScore(candidate.personalization.diversificationAdjustment) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.positionExposure') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ (candidate.personalization.existingPositionWeight * 100).toFixed(1) }}%
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.categoryExposure') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ (candidate.personalization.categoryExposure * 100).toFixed(1) }}%
+            </dd>
           </div>
         </dl>
       </section>

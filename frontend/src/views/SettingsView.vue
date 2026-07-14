@@ -8,8 +8,8 @@ import {useAuthStore} from '@/stores/auth'
 import {usePrefsStore} from '@/stores/prefs'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
-import {Separator} from '@/components/ui/separator'
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,} from '@/components/ui/dropdown-menu'
+import InvestmentPreferenceSettings from '@/components/settings/InvestmentPreferenceSettings.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -124,7 +124,9 @@ onMounted(loadPreferences)
             </DropdownMenu>
           </div>
 
-          <Separator />
+          <div class="pt-3">
+            <InvestmentPreferenceSettings />
+          </div>
 
           <!-- Account info -->
           <div>

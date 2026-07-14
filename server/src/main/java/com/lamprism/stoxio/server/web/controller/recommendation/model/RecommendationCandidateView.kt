@@ -5,6 +5,7 @@ import com.lamprism.stoxio.recommendation.AnalysisHorizon
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationDataQuality
 import com.lamprism.stoxio.recommendation.RecommendationFactorSnapshot
+import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
 import com.lamprism.stoxio.recommendation.RecommendationRecallReason
 
 /**
@@ -23,6 +24,7 @@ data class RecommendationCandidateView(
     val performance: PerformanceSnapshot,
     val factors: List<RecommendationFactorSnapshot>,
     val quality: RecommendationDataQuality,
+    val personalization: RecommendationPersonalizationView? = null,
 ) {
     companion object {
         @JvmStatic
@@ -38,5 +40,23 @@ data class RecommendationCandidateView(
             factors = candidate.factors,
             quality = candidate.quality,
         )
+
+        @JvmStatic
+        fun from(candidate: PersonalizedRecommendationCandidate): RecommendationCandidateView {
+            val base = candidate.candidate
+            return RecommendationCandidateView(
+                instrumentId = base.instrumentId,
+                instrumentName = base.instrumentName,
+                category = base.category,
+                horizon = base.horizon,
+                rank = candidate.rank,
+                score = candidate.score,
+                recallReasons = base.recallReasons,
+                performance = base.performance,
+                factors = base.factors,
+                quality = base.quality,
+                personalization = RecommendationPersonalizationView.from(candidate.personalization),
+            )
+        }
     }
 }

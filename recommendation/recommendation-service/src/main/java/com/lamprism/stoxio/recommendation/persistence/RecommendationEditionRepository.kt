@@ -24,4 +24,11 @@ class RecommendationEditionRepository(
         modelVersion: String,
     ): RecommendationEditionEntity? =
         editionDao.findByInstrumentTypeAndDataDateAndModelVersion(instrumentType, dataDate, modelVersion).orElse(null)
+
+    fun findByDataDateRange(
+        instrumentType: InstrumentType,
+        startDate: LocalDate,
+        endDate: LocalDate,
+    ): List<RecommendationEditionEntity> =
+        editionDao.findByInstrumentTypeAndDataDateBetweenOrderByDataDateAsc(instrumentType, startDate, endDate)
 }

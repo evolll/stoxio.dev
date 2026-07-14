@@ -6,6 +6,8 @@ import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
+import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioPerformanceQuery
+import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioPerformanceWindow
 import com.lamprism.stoxio.portfolio.event.InstrumentEventProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEventProvider
 import com.lamprism.stoxio.portfolio.holding.HoldingLotProvider
@@ -22,6 +24,7 @@ import com.lamprism.stoxio.server.web.controller.portfolio.model.InstrumentEvent
 import com.lamprism.stoxio.server.web.controller.portfolio.model.ManualCorrectionRequest
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioCalendarEntryView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioEventView
+import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPerformanceView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioPositionView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.PortfolioSummaryView
 import com.lamprism.stoxio.server.web.controller.portfolio.model.QuantityAdjustmentRequest
@@ -57,6 +60,7 @@ class PortfolioController(
     private val portfolioEventProvider: PortfolioEventProvider,
     private val holdingLotProvider: HoldingLotProvider,
     private val portfolioAnalyzer: PortfolioAnalyzer,
+    private val portfolioPerformanceQuery: PortfolioPerformanceQuery,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val instrumentRegistry: InstrumentRegistry,
     private val clock: Clock,
@@ -272,6 +276,22 @@ class PortfolioController(
     fun summary(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<PortfolioSummaryView> {
         val summary = portfolioAnalyzer.summary(user.userId, displayCurrencyOf(user.userId))
         return HttpResponse.success(PortfolioSummaryView.from(summary))
+    }
+
+    /**
+     * Returns time-weighted, money-weighted, and risk metrics for the requested historical window.
+     */
+    @GetMapping("/user/portfolio/performance")
+    fun performance(
+        @AuthenticationPrincipal user: PrivilegedUser,
+        @RequestParam(defaultValue = "ONE_YEAR") window: PortfolioPerformanceWindow,
+    ): HttpResponse<PortfolioPerformanceView> {
+        val snapshot = portfolioPerformanceQuery.analyze(
+            userId = user.userId,
+            displayCurrency = displayCurrencyOf(user.userId),
+            window = window,
+        )
+        return HttpResponse.success(PortfolioPerformanceView.from(snapshot))
     }
 
     /**

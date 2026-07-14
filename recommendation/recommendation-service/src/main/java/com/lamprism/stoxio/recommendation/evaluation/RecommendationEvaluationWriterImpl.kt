@@ -22,17 +22,25 @@ class RecommendationEvaluationWriterImpl(
     override fun update(
         editionResourceId: String,
         evaluation: RecommendationEvaluationSnapshot,
+    ): RecommendationEvaluationWriteStatus = updateAll(editionResourceId, listOf(evaluation))
+
+    override fun updateAll(
+        editionResourceId: String,
+        evaluations: List<RecommendationEvaluationSnapshot>,
     ): RecommendationEvaluationWriteStatus {
         require(editionResourceId.isNotBlank()) {
             "Edition resource ID must not be blank."
         }
-        require(evaluation.maturityMonths in MATURITY_MONTHS) {
+        require(evaluations.isNotEmpty()) {
+            "At least one recommendation evaluation is required."
+        }
+        require(evaluations.all { evaluation -> evaluation.maturityMonths in MATURITY_MONTHS }) {
             "Unsupported recommendation evaluation maturity."
         }
         repeat(MAX_ATTEMPTS) { attempt ->
             try {
                 return transactionTemplate.execute {
-                    updateOnce(editionResourceId, evaluation)
+                    updateOnce(editionResourceId, evaluations)
                 }
             } catch (_: OptimisticLockingFailureException) {
                 if (attempt == MAX_ATTEMPTS - 1) {
@@ -45,17 +53,21 @@ class RecommendationEvaluationWriterImpl(
 
     private fun updateOnce(
         editionResourceId: String,
-        evaluation: RecommendationEvaluationSnapshot,
+        evaluations: List<RecommendationEvaluationSnapshot>,
     ): RecommendationEvaluationWriteStatus {
         val edition = editionRepository.findByResourceId(editionResourceId)
             ?: return RecommendationEvaluationWriteStatus.NOT_FOUND
-        val candidateExists = edition.snapshotPayload.candidates.any { candidate ->
-            candidate.instrumentId == evaluation.instrumentId && candidate.horizon == evaluation.horizon
+        val candidates = edition.snapshotPayload.candidates.mapTo(hashSetOf()) { candidate ->
+            candidate.instrumentId to candidate.horizon
         }
-        if (!candidateExists) {
+        if (evaluations.any { evaluation -> (evaluation.instrumentId to evaluation.horizon) !in candidates }) {
             return RecommendationEvaluationWriteStatus.CANDIDATE_NOT_FOUND
         }
-        edition.evaluationPayload = evaluationMerger.merge(edition.evaluationPayload, evaluation)
+        val merged = evaluationMerger.mergeAll(edition.evaluationPayload, evaluations)
+        if (merged == edition.evaluationPayload) {
+            return RecommendationEvaluationWriteStatus.UNCHANGED
+        }
+        edition.evaluationPayload = merged
         editionRepository.saveAndFlush(edition)
         return RecommendationEvaluationWriteStatus.UPDATED
     }

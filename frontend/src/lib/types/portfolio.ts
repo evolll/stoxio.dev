@@ -1,4 +1,5 @@
 import type {Money} from './market'
+import type {PerformanceSnapshot} from './performance'
 
 export interface ProfitLoss {
   profitLoss: Money
@@ -23,6 +24,41 @@ export interface PortfolioSummary {
   totalValue: Money
   today: ProfitLoss
   total: ProfitLoss
+}
+
+export type PortfolioPerformanceWindow = 'ONE_YEAR' | 'THREE_YEARS' | 'ALL'
+
+export type PortfolioPerformanceStatus =
+  | 'AVAILABLE'
+  | 'FX_INCOMPLETE'
+  | 'INSUFFICIENT_HISTORY'
+  | 'NO_VALUATION'
+
+export type MoneyWeightedReturnStatus =
+  | 'AVAILABLE'
+  | 'INSUFFICIENT_CASH_FLOWS'
+  | 'INCOMPLETE_CASH_FLOWS'
+  | 'NO_SOLUTION'
+  | 'MULTIPLE_SOLUTIONS'
+  | 'INVALID_INPUT'
+
+export interface MoneyWeightedReturn {
+  value: number | null
+  status: MoneyWeightedReturnStatus
+}
+
+export interface PortfolioPerformance {
+  displayCurrency: string
+  window: PortfolioPerformanceWindow
+  dataDate: string | null
+  status: PortfolioPerformanceStatus
+  returnMethod: 'MODIFIED_DIETZ_DAILY'
+  performance: PerformanceSnapshot
+  moneyWeightedReturn: MoneyWeightedReturn
+  valuationCount: number
+  cashFlowCount: number
+  skippedFxValuationCount: number
+  skippedFxCashFlowCount: number
 }
 
 export interface HoldingLot {
