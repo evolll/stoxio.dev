@@ -14,7 +14,6 @@ data class InstrumentProfile(
     val type: InstrumentProfileType,
     val effectiveDate: LocalDate,
     val payload: InstrumentProfilePayload,
-    val collectedAt: Instant,
     val createdAt: Instant,
     val updatedAt: Instant,
 )

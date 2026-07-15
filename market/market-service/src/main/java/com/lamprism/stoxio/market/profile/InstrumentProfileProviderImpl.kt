@@ -55,7 +55,6 @@ class InstrumentProfileProviderImpl(
             return instrumentProfileRepository.save(InstrumentProfileEntity.from(profile)).toProfile()
         }
         existing.payload = profile.payload
-        existing.collectedAt = profile.collectedAt
         return instrumentProfileRepository.save(existing).toProfile()
     }
 

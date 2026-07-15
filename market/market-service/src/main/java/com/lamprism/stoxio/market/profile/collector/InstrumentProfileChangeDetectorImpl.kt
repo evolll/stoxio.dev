@@ -33,9 +33,8 @@ class InstrumentProfileChangeDetectorImpl(
                 type = candidate.type,
                 effectiveDate = candidate.effectiveDate,
                 payload = candidate.payload,
-                collectedAt = candidate.collectedAt,
-                createdAt = Instant.EPOCH,
-                updatedAt = Instant.EPOCH,
+                createdAt = candidate.collectedAt,
+                updatedAt = candidate.collectedAt,
             ),
         )
     }

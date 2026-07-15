@@ -62,9 +62,6 @@ class InstrumentProfileEntity : DataEntity<Long> {
     @Column(name = "payload", nullable = false, columnDefinition = "text")
     var payload: InstrumentProfilePayload = InstrumentTradeConstraintsProfile(TradeUnknownConstraints())
 
-    @Column(name = "collected_at", nullable = false)
-    var collectedAt: Instant = Instant.EPOCH
-
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH
 
@@ -93,7 +90,6 @@ class InstrumentProfileEntity : DataEntity<Long> {
             type = profileType,
             effectiveDate = effectiveDate,
             payload = payload,
-            collectedAt = collectedAt,
             createdAt = createdAt,
             updatedAt = updatedAt,
         )
@@ -106,7 +102,6 @@ class InstrumentProfileEntity : DataEntity<Long> {
                 entity.profileType = profile.type
                 entity.effectiveDate = profile.effectiveDate
                 entity.payload = profile.payload
-                entity.collectedAt = profile.collectedAt
                 entity.createdAt = profile.createdAt
                 entity.updatedAt = profile.updatedAt
             }
