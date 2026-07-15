@@ -308,6 +308,7 @@ onMounted(load)
         <!-- Chart -->
         <div class="mb-8">
           <PriceChart
+            bare
             :candles="portfolioTrendCandles"
             :height="320"
           />
@@ -457,7 +458,7 @@ onMounted(load)
         </div>
 
         <!-- Recent trades + news -->
-        <div class="mb-8 grid gap-8 lg:grid-cols-2">
+        <div class="mb-8 grid gap-8 2xl:grid-cols-[minmax(48rem,1.5fr)_minmax(22rem,0.7fr)]">
           <TradeHistoryPanel :title="t('tradeHistory.portfolioTitle')" />
           <NewsList
             :items="news"

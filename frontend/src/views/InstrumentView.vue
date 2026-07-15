@@ -393,7 +393,7 @@ onMounted(load)
 
         <!-- Chart (self-loads candles by period + range) -->
         <div class="mb-8">
-          <PriceChart :instrument-id="instrumentId" :height="400" />
+          <PriceChart bare :instrument-id="instrumentId" :height="400" />
         </div>
 
         <!-- Position + Stats + News: 2-column on wide screens -->
@@ -505,7 +505,11 @@ onMounted(load)
             </div>
 
             <div v-if="isTechnicalInstrument" class="mt-6">
-              <TechnicalIndicatorPanel :analysis="technicalAnalysis" :loading="technicalLoading" />
+              <TechnicalIndicatorPanel
+                :analysis="technicalAnalysis"
+                :loading="technicalLoading"
+                :current-price="quote?.last?.amount"
+              />
             </div>
 
             <!-- Boards this instrument belongs to -->

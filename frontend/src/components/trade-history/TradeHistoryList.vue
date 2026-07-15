@@ -79,10 +79,10 @@ function tradeTime(trade: TradeView): string {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-border/60">
+  <div class="@container overflow-hidden rounded-lg border border-border/60">
     <div
-      class="hidden items-center gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:grid"
-      :class="showInstrument ? 'md:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'md:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
+      class="hidden items-center gap-4 border-b border-border/60 bg-muted/30 px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground @3xl:grid"
+      :class="showInstrument ? '@3xl:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : '@3xl:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
     >
       <span v-if="showInstrument">{{ t('tradeHistory.instrument') }}</span>
       <span v-else>{{ t('tradeHistory.direction') }}</span>
@@ -99,10 +99,10 @@ function tradeTime(trade: TradeView): string {
       <div
         v-for="trade in sortedTrades"
         :key="trade.id"
-        class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-border/40 px-3 py-2 last:border-b-0 md:items-center md:gap-4"
-        :class="showInstrument ? 'md:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : 'md:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
+        class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-border/40 px-3 py-2 last:border-b-0 @3xl:items-center @3xl:gap-4"
+        :class="showInstrument ? '@3xl:grid-cols-[minmax(12rem,1fr)_9.5rem_6rem_7.5rem]' : '@3xl:grid-cols-[8rem_minmax(10rem,1fr)_6rem_7.5rem]'"
       >
-        <div v-if="showInstrument" class="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
+        <div v-if="showInstrument" class="col-start-1 row-start-1 min-w-0 @3xl:col-auto @3xl:row-auto">
           <div class="flex items-center gap-2">
             <RouterLink
               :to="{ name: 'instrument', params: { instrumentId: trade.instrumentId } }"
@@ -122,7 +122,7 @@ function tradeTime(trade: TradeView): string {
             </span>
           </div>
         </div>
-        <div v-else class="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
+        <div v-else class="col-start-1 row-start-1 min-w-0 @3xl:col-auto @3xl:row-auto">
           <div class="flex items-center gap-1 text-sm font-semibold" :class="directionClass(trade)">
             <TrendingUp v-if="trade.direction === 'BUY'" class="size-4" />
             <TrendingDown v-else class="size-4" />
@@ -131,14 +131,14 @@ function tradeTime(trade: TradeView): string {
           <div class="text-xs text-muted-foreground">{{ statusText(trade) }}</div>
         </div>
 
-        <div class="col-span-2 row-start-2 min-w-0 text-left md:col-auto md:row-auto">
+        <div class="col-span-2 row-start-2 min-w-0 text-left @3xl:col-auto @3xl:row-auto">
           <div class="truncate text-sm tabular-nums text-foreground">{{ tradeTime(trade) }}</div>
           <div class="text-xs tabular-nums text-muted-foreground">{{ tradePrice(trade) }}</div>
         </div>
 
-        <span class="hidden truncate text-right text-sm tabular-nums text-foreground md:block">{{ tradeQuantity(trade) }}</span>
-        <span class="col-start-2 row-start-1 truncate text-right text-sm font-semibold tabular-nums text-foreground md:col-auto md:row-auto">{{ tradeAmount(trade) }}</span>
-        <span class="col-span-2 row-start-3 text-xs tabular-nums text-muted-foreground md:hidden">
+        <span class="hidden truncate text-right text-sm tabular-nums text-foreground @3xl:block">{{ tradeQuantity(trade) }}</span>
+        <span class="col-start-2 row-start-1 truncate text-right text-sm font-semibold tabular-nums text-foreground @3xl:col-auto @3xl:row-auto">{{ tradeAmount(trade) }}</span>
+        <span class="col-span-2 row-start-3 text-xs tabular-nums text-muted-foreground @3xl:hidden">
           {{ t('tradeHistory.quantity') }}: {{ tradeQuantity(trade) }}
         </span>
       </div>

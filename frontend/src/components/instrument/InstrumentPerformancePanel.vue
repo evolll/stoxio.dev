@@ -4,6 +4,8 @@ import {useI18n} from 'vue-i18n'
 import {marketApi} from '@/lib/services'
 import type {InstrumentPerformance, InstrumentPerformanceWindow, PerformanceMetric} from '@/lib/types'
 import {trendClass} from '@/lib/format'
+import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
+import PerformanceProfile from '@/components/performance/PerformanceProfile.vue'
 
 const props = defineProps<{
   instrumentId: string
@@ -87,45 +89,75 @@ function formatPercentage(metric: PerformanceMetric, signed = false): string {
     </div>
 
     <div v-else-if="result" class="mt-4">
-      <div class="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+      <PerformanceProfile :performance="result.performance" />
+
+      <div class="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.totalReturn') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('instrument.performance.totalReturn')"
+              :description="t('analytics.descriptions.totalReturn')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums" :class="trendClass(result.performance.totalReturn.value)">
             {{ formatPercentage(result.performance.totalReturn, true) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.annualizedReturn') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('instrument.performance.annualizedReturn')"
+              :description="t('analytics.descriptions.annualizedReturn')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums" :class="trendClass(result.performance.annualizedReturn.value)">
             {{ formatPercentage(result.performance.annualizedReturn, true) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.volatility') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('instrument.performance.volatility')"
+              :description="t('analytics.descriptions.volatility')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatPercentage(result.performance.volatility) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.maxDrawdown') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('instrument.performance.maxDrawdown')"
+              :description="t('analytics.descriptions.maximumDrawdown')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums text-[var(--trend-down)]">
             {{ formatPercentage(result.performance.drawdown.maximumDrawdown) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.sharpe') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('instrument.performance.sharpe')" :description="t('analytics.descriptions.sharpe')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">{{ formatRatio(result.performance.sharpeRatio) }}</div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.sortino') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('instrument.performance.sortino')" :description="t('analytics.descriptions.sortino')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">{{ formatRatio(result.performance.sortinoRatio) }}</div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.calmar') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('instrument.performance.calmar')" :description="t('analytics.descriptions.calmar')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">{{ formatRatio(result.performance.calmarRatio) }}</div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('instrument.performance.cvar95') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('instrument.performance.cvar95')" :description="t('analytics.descriptions.cvar95')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatPercentage(result.performance.conditionalValueAtRisk95) }}
           </div>

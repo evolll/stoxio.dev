@@ -8,6 +8,9 @@ import type {
   PortfolioRiskContributorRole,
 } from '@/lib/types'
 import {trendClass} from '@/lib/format'
+import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
+import PerformanceProfile from '@/components/performance/PerformanceProfile.vue'
+import CorrelationHeatmap from '@/components/portfolio/CorrelationHeatmap.vue'
 
 const props = defineProps<{
   result: PortfolioPerformance | null
@@ -46,6 +49,21 @@ function contributors(role: PortfolioRiskContributorRole): PortfolioRiskContribu
 
 function instrumentCode(instrumentId: string): string {
   return instrumentId.split('.', 3)[2] ?? instrumentId
+}
+
+function contributorWidth(role: PortfolioRiskContributorRole, valuePercent: number): string {
+  const maximum = Math.max(...contributors(role).map(contributor => Math.abs(contributor.valuePercent)), 0.01)
+  return `${Math.max((Math.abs(valuePercent) / maximum) * 100, 2)}%`
+}
+
+function contributorBarClass(role: PortfolioRiskContributorRole): string {
+  if (role === 'DRAWDOWN') {
+    return 'bg-destructive/75'
+  }
+  if (role === 'VOLATILITY') {
+    return 'bg-amber-500/70'
+  }
+  return 'bg-primary/70'
 }
 </script>
 
@@ -91,9 +109,21 @@ function instrumentCode(instrumentId: string): string {
     </div>
 
     <template v-else-if="props.result">
-      <div class="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="mt-5">
+        <PerformanceProfile
+          :performance="props.result.performance"
+          :money-weighted-return="props.result.moneyWeightedReturn.value"
+        />
+      </div>
+
+      <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.totalReturn') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('portfolio.performance.totalReturn')"
+              :description="t('analytics.descriptions.timeWeightedReturn')"
+            />
+          </div>
           <div
             class="mt-0.5 text-base font-semibold tabular-nums"
             :class="trendClass(props.result.performance.totalReturn.value)"
@@ -102,7 +132,12 @@ function instrumentCode(instrumentId: string): string {
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.annualizedReturn') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('portfolio.performance.annualizedReturn')"
+              :description="t('analytics.descriptions.annualizedTimeWeightedReturn')"
+            />
+          </div>
           <div
             class="mt-0.5 text-base font-semibold tabular-nums"
             :class="trendClass(props.result.performance.annualizedReturn.value)"
@@ -111,7 +146,12 @@ function instrumentCode(instrumentId: string): string {
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.xirr') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('portfolio.performance.xirr')"
+              :description="t('analytics.descriptions.moneyWeightedReturn')"
+            />
+          </div>
           <div
             class="mt-0.5 text-base font-semibold tabular-nums"
             :class="trendClass(props.result.moneyWeightedReturn.value)"
@@ -120,37 +160,55 @@ function instrumentCode(instrumentId: string): string {
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.volatility') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('portfolio.performance.volatility')"
+              :description="t('analytics.descriptions.volatility')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatPercentage(props.result.performance.volatility) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.maxDrawdown') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel
+              :label="t('portfolio.performance.maxDrawdown')"
+              :description="t('analytics.descriptions.maximumDrawdown')"
+            />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums text-[var(--trend-down)]">
             {{ formatPercentage(props.result.performance.drawdown.maximumDrawdown) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.sharpe') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('portfolio.performance.sharpe')" :description="t('analytics.descriptions.sharpe')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.sharpeRatio) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.sortino') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('portfolio.performance.sortino')" :description="t('analytics.descriptions.sortino')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.sortinoRatio) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.calmar') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('portfolio.performance.calmar')" :description="t('analytics.descriptions.calmar')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.calmarRatio) }}
           </div>
         </div>
         <div>
-          <div class="text-xs text-muted-foreground">{{ t('portfolio.performance.cvar95') }}</div>
+          <div class="text-xs text-muted-foreground">
+            <MetricHelpLabel :label="t('portfolio.performance.cvar95')" :description="t('analytics.descriptions.cvar95')" />
+          </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatPercentage(props.result.performance.conditionalValueAtRisk95) }}
           </div>
@@ -172,50 +230,44 @@ function instrumentCode(instrumentId: string): string {
         v-if="props.result.riskContributors.length || props.result.correlations.length"
         class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
       >
-        <section>
+        <section v-if="props.result.riskContributors.length">
           <h3 class="text-xs font-semibold uppercase text-muted-foreground">
-            {{ t('portfolio.performance.riskContributors') }}
+            <MetricHelpLabel
+              :label="t('portfolio.performance.riskContributors')"
+              :description="t('analytics.descriptions.riskContributors')"
+            />
           </h3>
-          <div class="mt-3 space-y-3">
+          <div class="mt-3 space-y-4">
             <template v-for="role in (['CONCENTRATION', 'VOLATILITY', 'DRAWDOWN'] as PortfolioRiskContributorRole[])" :key="role">
               <div v-if="contributors(role).length">
                 <div class="text-xs text-muted-foreground">
                   {{ t(`portfolio.performance.contributorRole.${role}`) }}
                 </div>
-                <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                  <span
+                <div class="mt-1.5 space-y-1.5">
+                  <div
                     v-for="contributor in contributors(role)"
                     :key="`${role}-${contributor.instrumentId}`"
-                    class="text-sm tabular-nums"
+                    class="grid grid-cols-[4.5rem_minmax(0,1fr)_4rem] items-center gap-2"
                   >
-                    <span class="font-mono">{{ instrumentCode(contributor.instrumentId) }}</span>
-                    <span class="ml-1 text-muted-foreground">{{ contributor.valuePercent.toFixed(2) }}%</span>
-                  </span>
+                    <span class="truncate font-mono text-xs text-foreground">{{ instrumentCode(contributor.instrumentId) }}</span>
+                    <span class="h-1.5 bg-muted/55">
+                      <span
+                        class="block h-full"
+                        :class="contributorBarClass(role)"
+                        :style="{width: contributorWidth(role, contributor.valuePercent)}"
+                      />
+                    </span>
+                    <span class="text-right text-xs tabular-nums text-muted-foreground">
+                      {{ contributor.valuePercent.toFixed(2) }}%
+                    </span>
+                  </div>
                 </div>
               </div>
             </template>
           </div>
         </section>
 
-        <section v-if="props.result.correlations.length">
-          <h3 class="text-xs font-semibold uppercase text-muted-foreground">
-            {{ t('portfolio.performance.correlations') }}
-          </h3>
-          <div class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            <div
-              v-for="pair in props.result.correlations"
-              :key="`${pair.firstInstrumentId}-${pair.secondInstrumentId}`"
-              class="flex items-center justify-between gap-3 text-sm"
-            >
-              <span class="min-w-0 truncate font-mono">
-                {{ instrumentCode(pair.firstInstrumentId) }} / {{ instrumentCode(pair.secondInstrumentId) }}
-              </span>
-              <span class="shrink-0 tabular-nums text-muted-foreground">
-                {{ pair.correlation.toFixed(3) }}
-              </span>
-            </div>
-          </div>
-        </section>
+        <CorrelationHeatmap v-if="props.result.correlations.length" :correlations="props.result.correlations" />
       </div>
     </template>
 
