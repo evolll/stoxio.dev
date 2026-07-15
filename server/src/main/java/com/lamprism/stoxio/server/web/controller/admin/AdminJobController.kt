@@ -7,6 +7,7 @@ import com.lamprism.stoxio.job.JobExecutionStatus
 import com.lamprism.stoxio.job.JobRetentionReport
 import com.lamprism.stoxio.job.JobScheduleStatus
 import com.lamprism.stoxio.job.JobSupervisor
+import com.lamprism.stoxio.server.service.BackgroundJobLauncher
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.AdminJobExecutionView
 import com.lamprism.stoxio.server.web.controller.admin.model.AdminJobScheduleView
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam
 @AdminApi
 class AdminJobController(
     private val jobSupervisor: JobSupervisor,
+    private val backgroundJobLauncher: BackgroundJobLauncher,
 ) {
 
     @GetMapping("/jobs/schedules")
@@ -95,6 +97,16 @@ class AdminJobController(
     ): ResponseEntity<HttpResponse<AdminJobExecutionView>> {
         val execution = jobSupervisor.runSchedule(scheduleId) ?: return ResponseEntity.notFound().build()
         return ResponseEntity.ok(HttpResponse.success(AdminJobExecutionView.from(execution)))
+    }
+
+    @PostMapping("/jobs/schedules/{scheduleId}/executions/background")
+    fun runScheduleInBackground(
+        @PathVariable scheduleId: String,
+    ): ResponseEntity<HttpResponse<Unit>> {
+        if (!backgroundJobLauncher.launch(scheduleId)) {
+            return ResponseEntity.notFound().build()
+        }
+        return ResponseEntity.accepted().body(HttpResponse.success(null))
     }
 
     @GetMapping("/jobs/executions/{executionId}")

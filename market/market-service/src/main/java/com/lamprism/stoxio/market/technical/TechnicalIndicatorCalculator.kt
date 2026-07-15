@@ -16,13 +16,19 @@ import org.springframework.stereotype.Component
 @Component
 class TechnicalIndicatorCalculator {
 
-    fun calculate(instrumentId: String, candles: List<Candle>): TechnicalAnalysisSnapshot {
+    fun calculate(
+        instrumentId: String,
+        candles: List<Candle>,
+        adjustmentBasis: CandleAdjustmentBasis,
+        includeRangeIndicators: Boolean = true,
+    ): TechnicalAnalysisSnapshot {
+        validate(candles)
         val closes = candles.map { candle -> candle.close.amount }
         val currency = candles.last().close.currency
         return TechnicalAnalysisSnapshot(
             instrumentId = instrumentId,
             asOf = candles.last().date,
-            adjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            adjustmentBasis = adjustmentBasis,
             status = TechnicalAnalysisStatus.AVAILABLE,
             availableCandles = candles.size,
             warning = null,
@@ -38,7 +44,7 @@ class TechnicalIndicatorCalculator {
             },
             macd = macd(closes, currency),
             rsi = TechnicalIndicatorPolicy.rsiPeriods.associateWith { period -> rsi(closes, period) },
-            kdj = kdj(candles),
+            kdj = if (includeRangeIndicators) kdj(candles) else null,
             bollingerBands = bollingerBands(closes, currency),
         )
     }
@@ -60,14 +66,18 @@ class TechnicalIndicatorCalculator {
         return Macd(
             line = money(currentLine, currency),
             signal = money(signal, currency),
-            histogram = money(currentLine.subtract(signal), currency),
+            histogram = money(
+                currentLine.subtract(signal).multiply(BigDecimal(TechnicalIndicatorPolicy.macdHistogramMultiplier)),
+                currency,
+            ),
         )
     }
 
     private fun kdj(candles: List<Candle>): Kdj {
         var k = BigDecimal("50")
         var d = BigDecimal("50")
-        val oneThird = BigDecimal.ONE.divide(BigDecimal(3), MathContext.DECIMAL64)
+        val smoothingPeriod = BigDecimal(TechnicalIndicatorPolicy.kdjSmoothingPeriod)
+        val retainedPeriods = BigDecimal(TechnicalIndicatorPolicy.kdjSmoothingPeriod - 1)
         for (index in TechnicalIndicatorPolicy.kdjPeriod - 1..candles.lastIndex) {
             val window = candles.subList(index - TechnicalIndicatorPolicy.kdjPeriod + 1, index + 1)
             val highest = window.maxOf { candle -> candle.high.amount }
@@ -80,8 +90,8 @@ class TechnicalIndicatorCalculator {
                     .multiply(BigDecimal("100"))
                     .divide(range, MathContext.DECIMAL64)
             }
-            k = k.multiply(BigDecimal(2)).add(rsv).multiply(oneThird)
-            d = d.multiply(BigDecimal(2)).add(k).multiply(oneThird)
+            k = k.multiply(retainedPeriods).add(rsv).divide(smoothingPeriod, MathContext.DECIMAL64)
+            d = d.multiply(retainedPeriods).add(k).divide(smoothingPeriod, MathContext.DECIMAL64)
         }
         return Kdj(
             k = k.toDouble(),
@@ -107,10 +117,9 @@ class TechnicalIndicatorCalculator {
     }
 
     private fun rsi(closes: List<BigDecimal>, period: Int): Double {
-        val start = closes.size - period - 1
         var gains = BigDecimal.ZERO
         var losses = BigDecimal.ZERO
-        for (index in start + 1..start + period) {
+        for (index in 1..period) {
             val change = closes[index].subtract(closes[index - 1])
             if (change.signum() > 0) {
                 gains = gains.add(change)
@@ -120,7 +129,7 @@ class TechnicalIndicatorCalculator {
         }
         var averageGain = gains.divide(BigDecimal(period), MathContext.DECIMAL64)
         var averageLoss = losses.divide(BigDecimal(period), MathContext.DECIMAL64)
-        for (index in start + period + 1..closes.lastIndex) {
+        for (index in period + 1..closes.lastIndex) {
             val change = closes[index].subtract(closes[index - 1])
             val gain = if (change.signum() > 0) change else BigDecimal.ZERO
             val loss = if (change.signum() < 0) change.abs() else BigDecimal.ZERO
@@ -163,4 +172,35 @@ class TechnicalIndicatorCalculator {
         .divide(BigDecimal(values.size), MathContext.DECIMAL64)
 
     private fun money(amount: BigDecimal, currency: String): Money = Money.of(amount, currency)
+
+    private fun validate(candles: List<Candle>) {
+        require(candles.size >= TechnicalIndicatorPolicy.minimumCandles) {
+            "Technical indicators require at least ${TechnicalIndicatorPolicy.minimumCandles} candles."
+        }
+        val currency = candles.first().close.currency
+        var previousDate = candles.first().date.minusDays(1)
+        for (candle in candles) {
+            require(candle.date.isAfter(previousDate)) {
+                "Technical indicator candles must be unique and strictly ordered."
+            }
+            require(
+                candle.open.currency == currency &&
+                    candle.high.currency == currency &&
+                    candle.low.currency == currency &&
+                    candle.close.currency == currency,
+            ) {
+                "Technical indicator candles must use one currency."
+            }
+            require(
+                candle.open.amount.signum() > 0 &&
+                    candle.high.amount.signum() > 0 &&
+                    candle.low.amount.signum() > 0 &&
+                    candle.close.amount.signum() > 0 &&
+                    candle.high.amount >= candle.low.amount,
+            ) {
+                "Technical indicator candles contain invalid prices."
+            }
+            previousDate = candle.date
+        }
+    }
 }

@@ -9,6 +9,7 @@ package com.lamprism.stoxio.market.board
  * @param id the self-owned board id
  * @param type the board kind
  * @param name the display name
+ * @param parentId the parent board id in the canonical hierarchy, or null for a root board
  *
  * @author RollW
  */
@@ -16,4 +17,5 @@ data class Board(
     val id: String,
     val type: BoardType,
     val name: String,
+    val parentId: String? = null,
 )

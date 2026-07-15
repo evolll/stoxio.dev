@@ -27,6 +27,9 @@ class BoardClassificationCatalog(
     fun boardByAlias(provider: String, code: String): BoardDefinition? =
         catalog.byAlias[AliasKey(provider.trim().lowercase(), normalizedCode(code))]
 
+    fun boardByDisplayName(displayName: String): BoardDefinition? =
+        catalog.byDisplayName[displayName.trim()]
+
     fun boardBySic(sic: String): BoardDefinition? {
         val value = sic.trim().toIntOrNull() ?: return null
         return catalog.sicRanges.firstOrNull { range -> range.contains(value) }?.board
@@ -46,13 +49,16 @@ class BoardClassificationCatalog(
         val root = ClassPathResource(RESOURCE_PATH).inputStream.use { input ->
             objectMapper.readTree(input)
         }
-        val boards = readBoards(root.path("boards"))
+        val boards = normalizeHierarchy(readBoards(root.path("boards")))
         val byCode = boards.associateBy { board -> normalizedCode(board.code) }
         val byAlias = LinkedHashMap<AliasKey, BoardDefinition>()
         val sicRanges = mutableListOf<SicRange>()
         for (board in boards) {
             for (alias in board.aliases) {
-                byAlias[AliasKey(alias.provider.trim().lowercase(), normalizedCode(alias.code))] = board
+                val key = AliasKey(alias.provider.trim().lowercase(), normalizedCode(alias.code))
+                require(byAlias.putIfAbsent(key, board) == null) {
+                    "Board taxonomy alias ${alias.provider}:${alias.code} must be unique."
+                }
             }
             for (range in board.sicRanges) {
                 sicRanges.add(SicRange(range.first, range.last, board))
@@ -65,9 +71,50 @@ class BoardClassificationCatalog(
         return Catalog(
             boards = boards,
             byCode = byCode,
+            byDisplayName = boards.associateBy(BoardDefinition::displayName),
             byAlias = byAlias,
             sicRanges = sicRanges,
         )
+    }
+
+    private fun normalizeHierarchy(boards: List<BoardDefinition>): List<BoardDefinition> {
+        val byCode = LinkedHashMap<String, BoardDefinition>()
+        val byName = LinkedHashMap<String, BoardDefinition>()
+        for (board in boards) {
+            require(byCode.putIfAbsent(normalizedCode(board.code), board) == null) {
+                "Board taxonomy code ${board.code} must be unique."
+            }
+            require(byName.putIfAbsent(board.displayName, board) == null) {
+                "Board taxonomy display name ${board.displayName} must be unique."
+            }
+        }
+        val levels = HashMap<String, Int>()
+        return boards.map { board ->
+            board.copy(
+                level = hierarchyLevel(board, byCode, levels, LinkedHashSet()),
+            )
+        }
+    }
+
+    private fun hierarchyLevel(
+        board: BoardDefinition,
+        byCode: Map<String, BoardDefinition>,
+        levels: MutableMap<String, Int>,
+        resolving: MutableSet<String>,
+    ): Int {
+        val code = normalizedCode(board.code)
+        levels[code]?.let { level -> return level }
+        check(resolving.add(code)) {
+            "Board taxonomy hierarchy must not contain a cycle at ${board.code}."
+        }
+        val level = board.parentCode?.let { parentCode ->
+            val parent = byCode[normalizedCode(parentCode)]
+                ?: error("Board taxonomy parent $parentCode does not exist for ${board.code}.")
+            hierarchyLevel(parent, byCode, levels, resolving) + 1
+        } ?: ROOT_LEVEL
+        resolving.remove(code)
+        levels[code] = level
+        return level
     }
 
     private fun readBoards(node: JsonNode): List<BoardDefinition> {
@@ -207,6 +254,7 @@ class BoardClassificationCatalog(
     private data class Catalog(
         val boards: List<BoardDefinition>,
         val byCode: Map<String, BoardDefinition>,
+        val byDisplayName: Map<String, BoardDefinition>,
         val byAlias: Map<AliasKey, BoardDefinition>,
         val sicRanges: List<SicRange>,
     )
@@ -228,6 +276,9 @@ class BoardClassificationCatalog(
         const val SWS_PROVIDER = "stoxio-sector-sws"
         const val SINA_PROVIDER = "stoxio-sector-sina"
         const val SEC_PROVIDER = "stoxio-sector-sec"
+        const val FINNHUB_PROVIDER = "stoxio-sector-finnhub"
+        const val CN_INDUSTRY_NAME_PROVIDER = "sina-board-name"
+        const val FINNHUB_INDUSTRY_PROVIDER = "finnhub-industry"
 
         private const val RESOURCE_PATH = "market/board/global-sector-taxonomy.json"
         private const val RANGE_SEPARATOR = '-'

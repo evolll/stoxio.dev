@@ -12,8 +12,11 @@ data class RecommendationPersonalizationView(
     val baseScore: Double,
     val riskAdjustment: Double,
     val diversificationAdjustment: Double,
+    val marginalRiskAdjustment: Double,
     val existingPositionWeight: Double,
     val categoryExposure: Double,
+    val candidateCorrelation: Double?,
+    val annualizedVolatilityChange: Double?,
 ) {
     companion object {
         @JvmStatic
@@ -23,8 +26,11 @@ data class RecommendationPersonalizationView(
                 baseScore = value.baseScore,
                 riskAdjustment = value.riskAdjustment,
                 diversificationAdjustment = value.diversificationAdjustment,
+                marginalRiskAdjustment = value.marginalRiskAdjustment,
                 existingPositionWeight = value.existingPositionWeight,
                 categoryExposure = value.categoryExposure,
+                candidateCorrelation = value.candidateCorrelation,
+                annualizedVolatilityChange = value.annualizedVolatilityChange,
             )
     }
 }

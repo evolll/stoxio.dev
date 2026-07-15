@@ -69,7 +69,7 @@ class PortfolioAdvisorTool(
     @Tool(
         name = "portfolio_get_risk_analysis",
         value = [
-            "Get fixed-policy portfolio risk metrics using up to 252 effective historical days: annualized volatility, maximum drawdown, Sharpe ratio with an assumed zero risk-free rate, top concentration and drawdown contributors, and pairwise correlations. Results explicitly report insufficient history or excluded days caused by missing historical FX rates.",
+            "Get cash-flow-correct portfolio risk metrics using up to 252 effective historical days: annualized volatility, maximum drawdown, Sharpe ratio with an explicit risk-free-rate status, weighted concentration, volatility and drawdown contributors, and pairwise correlations. Results explicitly report insufficient history or excluded facts caused by missing historical FX rates.",
         ],
     )
     fun getRiskAnalysis(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioRiskSnapshot> {

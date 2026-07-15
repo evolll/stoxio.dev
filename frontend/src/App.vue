@@ -383,9 +383,7 @@ function handleKeydown(e: KeyboardEvent) {
       </div>
       <div class="min-h-0 min-w-0 flex-1">
         <RouterView v-slot="{ Component }">
-          <Transition name="page-fade" mode="out-in">
-            <component :is="Component" />
-          </Transition>
+          <component :is="Component" />
         </RouterView>
       </div>
     </div>
@@ -626,14 +624,6 @@ function handleKeydown(e: KeyboardEvent) {
 
 <style>
 /* Material standard easing: natural deceleration */
-.page-fade-enter-active,
-.page-fade-leave-active {
-  transition: opacity 0.12s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.page-fade-enter-from,
-.page-fade-leave-to {
-  opacity: 0;
-}
 .sidebar-fade-enter-active,
 .sidebar-fade-leave-active {
   transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);

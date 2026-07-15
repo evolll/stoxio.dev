@@ -24,7 +24,9 @@ class DanjuanFundCompositionSource(
     override val provider: String get() = PROVIDER
 
     override fun collect(id: InstrumentId): List<DisclosedFundConstituent> {
-        val body = client.getDetail(id.code) ?: return emptyList()
+        val body = checkNotNull(client.getDetail(id.code)) {
+            "Danjuan returned no fund detail response."
+        }
         return parser.parse(body)
     }
 

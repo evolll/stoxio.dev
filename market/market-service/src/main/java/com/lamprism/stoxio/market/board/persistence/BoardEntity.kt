@@ -84,5 +84,6 @@ class BoardEntity : DataEntity<Long> {
         id = resourceId,
         type = type,
         name = displayName,
+        parentId = parentResourceId,
     )
 }

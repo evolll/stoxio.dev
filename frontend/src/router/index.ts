@@ -173,6 +173,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/CollectionView.vue'),
       },
       {
+        path: 'jobs',
+        name: 'admin-jobs',
+        component: () => import('@/views/admin/JobsView.vue'),
+      },
+      {
         path: 'data',
         name: 'admin-data',
         component: () => import('@/views/admin/DataView.vue'),

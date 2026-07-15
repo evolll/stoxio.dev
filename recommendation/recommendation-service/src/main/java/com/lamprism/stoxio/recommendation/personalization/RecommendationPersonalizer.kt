@@ -4,11 +4,14 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.performance.PerformanceMetricStatus
 import com.lamprism.stoxio.portfolio.analysis.PortfolioPosition
 import com.lamprism.stoxio.portfolio.analysis.PortfolioPositionPricingStatus
+import com.lamprism.stoxio.portfolio.analysis.risk.CandidateRiskImpact
+import com.lamprism.stoxio.portfolio.analysis.risk.CandidateRiskImpactStatus
 import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationPersonalization
 import com.lamprism.stoxio.user.InvestmentPreference
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * Applies deterministic user constraints and portfolio diversification to a base ranking.
@@ -21,6 +24,7 @@ class RecommendationPersonalizer {
         candidates: List<RecommendationCandidateSnapshot>,
         preference: InvestmentPreference,
         positions: List<PortfolioPosition>,
+        riskImpacts: Map<String, CandidateRiskImpact>,
         limit: Int,
     ): List<PersonalizedRecommendationCandidate> {
         require(limit > 0) {
@@ -35,7 +39,7 @@ class RecommendationPersonalizer {
             .filter { candidate -> isAllowedRegion(candidate, preference) }
             .filter { candidate -> candidate.category?.lowercase() !in excludedCategories }
             .filter { candidate -> isWithinDrawdown(candidate, preference.maximumDrawdown) }
-            .map { candidate -> adjust(candidate, preference, exposure) }
+            .map { candidate -> adjust(candidate, preference, exposure, riskImpacts[candidate.instrumentId]) }
             .sortedWith(
                 compareByDescending<PersonalizedRecommendationCandidate> { candidate -> candidate.score }
                     .thenBy { candidate -> candidate.personalization.baseRank }
@@ -66,6 +70,7 @@ class RecommendationPersonalizer {
         candidate: RecommendationCandidateSnapshot,
         preference: InvestmentPreference,
         exposure: PortfolioExposure,
+        riskImpact: CandidateRiskImpact?,
     ): PersonalizedRecommendationCandidate {
         val existingPositionWeight = exposure.instrumentWeights[candidate.instrumentId] ?: 0.0
         val categoryExposure = candidate.category
@@ -77,7 +82,10 @@ class RecommendationPersonalizer {
             existingPositionWeight * EXISTING_POSITION_PENALTY +
                 categoryExposure * CATEGORY_EXPOSURE_PENALTY
             ).coerceAtMost(MAXIMUM_DIVERSIFICATION_PENALTY)
-        val score = (candidate.score + riskAdjustment + diversificationAdjustment).coerceIn(0.0, 100.0)
+        val marginalRiskAdjustment = marginalRiskAdjustment(riskImpact)
+        val score = (
+            candidate.score + riskAdjustment + diversificationAdjustment + marginalRiskAdjustment
+            ).coerceIn(0.0, 100.0)
         return PersonalizedRecommendationCandidate(
             candidate = candidate,
             rank = 0,
@@ -87,10 +95,28 @@ class RecommendationPersonalizer {
                 baseScore = candidate.score,
                 riskAdjustment = riskAdjustment,
                 diversificationAdjustment = diversificationAdjustment,
+                marginalRiskAdjustment = marginalRiskAdjustment,
                 existingPositionWeight = existingPositionWeight,
                 categoryExposure = categoryExposure,
+                candidateCorrelation = availableImpact(riskImpact)?.correlation,
+                annualizedVolatilityChange = availableImpact(riskImpact)?.annualizedVolatilityChange,
             ),
         )
+    }
+
+    private fun marginalRiskAdjustment(impact: CandidateRiskImpact?): Double {
+        val available = availableImpact(impact) ?: return 0.0
+        val correlationPenalty = max(available.correlation ?: 0.0, 0.0) * CORRELATION_PENALTY_SCALE
+        val volatilityAdjustment = -(available.annualizedVolatilityChange ?: 0.0) *
+            PERCENT_SCALE * VOLATILITY_CHANGE_SCALE
+        return (volatilityAdjustment - correlationPenalty).coerceIn(
+            MINIMUM_MARGINAL_RISK_ADJUSTMENT,
+            MAXIMUM_MARGINAL_RISK_ADJUSTMENT,
+        )
+    }
+
+    private fun availableImpact(impact: CandidateRiskImpact?): CandidateRiskImpact? {
+        return impact?.takeIf { value -> value.status == CandidateRiskImpactStatus.AVAILABLE }
     }
 
     private fun riskAdjustment(
@@ -176,6 +202,11 @@ class RecommendationPersonalizer {
         private const val EXISTING_POSITION_PENALTY = 15.0
         private const val CATEGORY_EXPOSURE_PENALTY = 10.0
         private const val MAXIMUM_DIVERSIFICATION_PENALTY = 20.0
+        private const val CORRELATION_PENALTY_SCALE = 5.0
+        private const val VOLATILITY_CHANGE_SCALE = 1.0
+        private const val PERCENT_SCALE = 100.0
+        private const val MINIMUM_MARGINAL_RISK_ADJUSTMENT = -8.0
+        private const val MAXIMUM_MARGINAL_RISK_ADJUSTMENT = 5.0
         private const val MAXIMUM_CANDIDATES_PER_CATEGORY = 5
     }
 }

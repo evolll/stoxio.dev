@@ -10,8 +10,10 @@ import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalo
 import com.lamprism.stoxio.market.board.collector.BoardMembershipCollector
 import com.lamprism.stoxio.market.board.collector.RawBoardMembership
 import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.news.collector.sec.SecEdgarClient
 import com.lamprism.stoxio.market.news.collector.sec.SecTickerCikResolver
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import java.time.Duration
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
@@ -29,6 +31,7 @@ class SecSicBoardMembershipCollector(
     private val resolver: SecTickerCikResolver,
     private val classificationCatalog: BoardClassificationCatalog,
     private val configProvider: ConfigProvider,
+    private val sourceHealth: MarketSourceHealth,
     private val objectMapper: ObjectMapper,
 ) : BoardMembershipCollector {
 
@@ -71,10 +74,28 @@ class SecSicBoardMembershipCollector(
 
     private fun loadProfile(ticker: String): SicProfile? {
         val userAgent = userAgent() ?: return null
-        val company = resolver.resolve(ticker, userAgent) ?: return null
-        val body = client.fetchSubmission(company.cik10, userAgent) ?: return null
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
+        val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
+        val company = runCatching { resolver.resolve(ticker, userAgent) }
+            .getOrElse {
+                sourceHealth.recordFailure(permit)
+                return null
+            }
+        if (company == null) {
+            sourceHealth.recordSuccess(permit)
+            return null
+        }
+        val body = client.fetchSubmission(company.cik10, userAgent)
+        if (body == null) {
+            sourceHealth.recordFailure(permit)
+            return null
+        }
+        val root = runCatching { objectMapper.readTree(body) }
+            .getOrElse {
+                sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
+                return null
+            }
         val sic = root.path("sic").asString("").trim()
+        sourceHealth.recordSuccess(permit)
         if (sic.isEmpty()) {
             return null
         }
@@ -99,6 +120,7 @@ class SecSicBoardMembershipCollector(
     )
 
     companion object {
+        private const val SOURCE_NAME = "sec-board-classification"
         private const val CACHE_TTL_HOURS = 24L
         private const val CACHE_MAX_SIZE = 5_000L
     }

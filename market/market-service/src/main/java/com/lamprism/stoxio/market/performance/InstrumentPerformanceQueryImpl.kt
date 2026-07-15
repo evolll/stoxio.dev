@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.performance
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.calendar.TradingCalendar
+import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import java.time.Clock
 import java.time.LocalDate
 import org.springframework.stereotype.Component
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component
 class InstrumentPerformanceQueryImpl(
     private val totalReturnSeriesProvisioner: TotalReturnSeriesProvisioner,
     private val performanceAnalytics: PerformanceAnalytics,
+    private val riskFreeRateProvider: RiskFreeRateProvider,
     private val tradingCalendar: TradingCalendar,
     private val clock: Clock,
 ) : InstrumentPerformanceQuery {
@@ -32,10 +34,18 @@ class InstrumentPerformanceQueryImpl(
             startDate,
             dataDate,
         ).single()
+        val observations = series.observations.takeLast(window.targetObservationCount)
+        val riskFreeRate = riskFreeRateProvider.dailyReturns(
+            currency = InstrumentCurrency.of(instrumentId.type, instrumentId.region),
+            tenor = riskFreeRateTenor(window),
+            observationDates = observations.map(PerformanceObservation::date),
+            annualizationFactor = ANNUALIZATION_FACTOR,
+        )
         val performance = performanceAnalytics.analyze(
             PerformanceAnalysisInput(
-                returns = series.observations.takeLast(window.targetObservationCount),
-                riskFreeRateStatus = RiskFreeRateStatus.ASSUMED_ZERO,
+                returns = observations,
+                riskFreeReturns = riskFreeRate.observations,
+                riskFreeRateStatus = riskFreeRate.status,
             ),
         )
         return InstrumentPerformanceResult(
@@ -46,5 +56,15 @@ class InstrumentPerformanceQueryImpl(
             seriesStatus = series.status,
             performance = performance,
         )
+    }
+
+    private fun riskFreeRateTenor(window: InstrumentPerformanceWindow): RiskFreeRateTenor = when (window) {
+        InstrumentPerformanceWindow.THREE_MONTHS -> RiskFreeRateTenor.THREE_MONTHS
+        InstrumentPerformanceWindow.ONE_YEAR -> RiskFreeRateTenor.ONE_YEAR
+        InstrumentPerformanceWindow.THREE_YEARS -> RiskFreeRateTenor.THREE_YEARS
+    }
+
+    companion object {
+        private const val ANNUALIZATION_FACTOR = 252
     }
 }

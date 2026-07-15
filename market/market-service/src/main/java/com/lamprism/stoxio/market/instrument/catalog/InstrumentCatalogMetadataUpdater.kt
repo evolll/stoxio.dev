@@ -3,7 +3,9 @@ package com.lamprism.stoxio.market.instrument.catalog
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogEvidence
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogDetails
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * Pure lifecycle policy for source observations and aggregate catalog status.
@@ -66,12 +68,68 @@ class InstrumentCatalogMetadataUpdater {
         return if (sufficientlyMissing) InstrumentCatalogStatus.UNVERIFIED else currentStatus
     }
 
+    fun recordObservationRange(
+        metadata: InstrumentCatalogMetadata,
+        adjustmentBasis: CandleAdjustmentBasis,
+        verifiedFromDate: LocalDate,
+        verifiedThroughDate: LocalDate,
+        observedDates: List<LocalDate>,
+        inactive: Boolean,
+        source: String,
+    ): InstrumentCatalogMetadata {
+        require(!verifiedFromDate.isAfter(verifiedThroughDate)) {
+            "Verified observation range is invalid."
+        }
+        val existing = metadata.observationBoundaries.firstOrNull { boundary ->
+            boundary.adjustmentBasis == adjustmentBasis
+        }
+        val firstObserved = observedDates.minOrNull()
+        val latestObserved = observedDates.maxOrNull()
+        val firstObservationDate = earlier(existing?.firstObservationDate, firstObserved)
+        val latestObservationDate = later(existing?.latestObservationDate, latestObserved)
+        val replacement = InstrumentObservationBoundary(
+            adjustmentBasis = adjustmentBasis,
+            verifiedFromDate = earlier(existing?.verifiedFromDate, verifiedFromDate) ?: verifiedFromDate,
+            verifiedThroughDate = later(existing?.verifiedThroughDate, verifiedThroughDate) ?: verifiedThroughDate,
+            firstObservationDate = firstObservationDate,
+            latestObservationDate = latestObservationDate,
+            terminationDate = if (inactive) latestObservationDate else null,
+            source = source,
+        )
+        val retained = metadata.observationBoundaries.filterNot { boundary ->
+            boundary.adjustmentBasis == adjustmentBasis
+        }
+        return metadata.copy(
+            observationBoundaries = (retained + replacement).sortedBy { boundary -> boundary.adjustmentBasis.ordinal },
+        )
+    }
+
     private fun replaceObservation(
         metadata: InstrumentCatalogMetadata,
         replacement: InstrumentCatalogSourceObservation,
     ): InstrumentCatalogMetadata {
         val retained = metadata.observations.filterNot { observation -> observation.source == replacement.source }
         return metadata.copy(observations = (retained + replacement).sortedBy { observation -> observation.source })
+    }
+
+    private fun earlier(first: LocalDate?, second: LocalDate?): LocalDate? {
+        if (first == null) {
+            return second
+        }
+        if (second == null) {
+            return first
+        }
+        return minOf(first, second)
+    }
+
+    private fun later(first: LocalDate?, second: LocalDate?): LocalDate? {
+        if (first == null) {
+            return second
+        }
+        if (second == null) {
+            return first
+        }
+        return maxOf(first, second)
     }
 
     companion object {

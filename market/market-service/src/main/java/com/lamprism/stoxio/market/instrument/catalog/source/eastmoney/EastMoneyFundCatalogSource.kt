@@ -22,7 +22,7 @@ class EastMoneyFundCatalogSource(
     private val fundCatalog: EastMoneyFundCatalog,
 ) : InstrumentCatalogSource {
 
-    override val sourceName: String = "eastmoney-fund-catalog"
+    override val sourceName: String = EastMoneyFundCatalog.SOURCE_NAME
 
     override val scopes: Set<InstrumentCatalogScope> = setOf(FUND_SCOPE, ETF_SCOPE)
 

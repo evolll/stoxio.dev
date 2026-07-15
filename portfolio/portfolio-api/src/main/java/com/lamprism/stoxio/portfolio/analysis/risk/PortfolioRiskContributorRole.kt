@@ -7,5 +7,6 @@ package com.lamprism.stoxio.portfolio.analysis.risk
  */
 enum class PortfolioRiskContributorRole {
     CONCENTRATION,
+    VOLATILITY,
     DRAWDOWN,
 }

@@ -59,6 +59,23 @@ export interface PortfolioPerformance {
   cashFlowCount: number
   skippedFxValuationCount: number
   skippedFxCashFlowCount: number
+  riskContributors: readonly PortfolioRiskContributor[]
+  correlations: readonly PortfolioCorrelation[]
+}
+
+export type PortfolioRiskContributorRole = 'CONCENTRATION' | 'VOLATILITY' | 'DRAWDOWN'
+
+export interface PortfolioRiskContributor {
+  instrumentId: string
+  role: PortfolioRiskContributorRole
+  valuePercent: number
+}
+
+export interface PortfolioCorrelation {
+  firstInstrumentId: string
+  secondInstrumentId: string
+  correlation: number
+  commonDays: number
 }
 
 export interface HoldingLot {

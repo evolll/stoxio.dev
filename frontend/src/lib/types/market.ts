@@ -71,10 +71,11 @@ export interface TechnicalBollingerBands {
 export interface TechnicalAnalysis {
   instrumentId: string
   asOf: string | null
-  adjustmentBasis: 'FORWARD_ADJUSTED' | 'RAW'
+  adjustmentBasis: 'FORWARD_ADJUSTED' | 'UNIT_NAV' | 'RAW'
   status: TechnicalAnalysisStatus
   availableCandles: number
   warning: string | null
+  policyVersion: string
   movingAverages: Record<string, Money>
   exponentialMovingAverages: Record<string, Money>
   macd: TechnicalMacd | null
@@ -134,6 +135,7 @@ export interface BoardItem {
   id: string
   type: string
   name: string
+  parentId: string | null
 }
 
 export interface BoardRankingItem {

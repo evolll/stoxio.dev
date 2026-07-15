@@ -10,7 +10,7 @@ import com.lamprism.stoxio.recommendation.RecommendationModelSnapshot
  * @author RollW
  */
 object RecommendationModelPolicy {
-    const val MODEL_VERSION = "multifactor-v1"
+    const val MODEL_VERSION = "multifactor-v2"
 
     const val TOTAL_RETURN = "totalReturn"
     const val SHARPE_RATIO = "sharpeRatio"
@@ -41,7 +41,7 @@ object RecommendationModelPolicy {
         analyticsVersion = "performance-v1",
         formulaVersion = "winsorized-percentile-v1",
         benchmarkConvention = "csi300-forward-adjusted-v1",
-        riskFreeRateConvention = "assumed-zero-v1",
+        riskFreeRateConvention = "chinabond-government-yield-by-horizon-v1-with-assumed-zero-fallback",
         factors = AnalysisHorizon.entries.flatMap(::factors),
     )
 

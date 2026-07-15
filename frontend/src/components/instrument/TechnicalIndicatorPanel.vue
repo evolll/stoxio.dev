@@ -38,9 +38,10 @@ function numberRows(values: Record<string, number> | undefined): Array<{ label: 
       <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {{ $t('instrument.technicalAnalysis') }}
       </span>
-      <span v-if="analysis?.asOf" class="text-xs tabular-nums text-muted-foreground">
-        {{ analysis.asOf }}
-      </span>
+      <div v-if="analysis?.asOf" class="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+        <span>{{ analysis.policyVersion }}</span>
+        <span>{{ analysis.asOf }}</span>
+      </div>
     </div>
 
     <div v-if="loading" class="skeleton h-32 rounded-lg" />

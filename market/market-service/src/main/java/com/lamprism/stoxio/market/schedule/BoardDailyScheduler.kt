@@ -13,11 +13,14 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
+import com.lamprism.stoxio.market.board.collector.BoardDailySnapshotCollector
+import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.calendar.TradingCalendar
 import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -39,6 +42,9 @@ import org.springframework.stereotype.Service
 class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
+    private val tradingCalendar: TradingCalendar,
+    private val boardIdentityResolver: BoardIdentityResolver,
+    private val dailySnapshotCollectors: List<BoardDailySnapshotCollector>,
     private val dailyCloseCollectors: List<BoardDailyCloseCollector>,
 ) : JobRunner, JobScheduleContributor {
 
@@ -75,6 +81,10 @@ class BoardDailyScheduler(
 
     fun collect() {
         val today = MarketRegion.tradeDateOf(Region.CN, Instant.now())
+        if (!tradingCalendar.isTradingDay(Region.CN, today)) {
+            return
+        }
+        val collectedBoardIds = collectSnapshot(today)
         var pageNumber = 0
         while (true) {
             val page = boardRepository.findAllBoardsPaged(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
@@ -83,13 +93,38 @@ class BoardDailyScheduler(
                 items = page.content,
                 label = { board -> "board daily for ${board.resourceId}" },
             ) { board ->
-                storeClose(board, today)
+                if (board.resourceId !in collectedBoardIds) {
+                    storeClose(board, today)
+                }
             }
             if (!page.hasNext()) {
                 return
             }
             pageNumber++
         }
+    }
+
+    private fun collectSnapshot(date: LocalDate): Set<String> {
+        for (collector in dailySnapshotCollectors) {
+            val snapshots = runCatching { collector.fetch(date) }
+                .onFailure { exception ->
+                    logger.warn("Board daily snapshot collector {} failed", collector.provider, exception)
+                }
+                .getOrDefault(emptyList())
+            if (snapshots.isEmpty()) {
+                continue
+            }
+            val collectedBoardIds = LinkedHashSet<String>()
+            for (snapshot in snapshots) {
+                val board = boardIdentityResolver.resolveExisting(collector.provider, snapshot.board) ?: continue
+                storeDailyClose(board.resourceId, date, snapshot.close)
+                collectedBoardIds.add(board.resourceId)
+            }
+            if (collectedBoardIds.isNotEmpty()) {
+                return collectedBoardIds
+            }
+        }
+        return emptySet()
     }
 
     private fun storeClose(board: BoardEntity, date: LocalDate) {

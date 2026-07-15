@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.portfolio.analysis.performance
 
 import com.lamprism.stoxio.market.performance.PerformanceSnapshot
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioCorrelation
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskContributor
 import java.time.LocalDate
 
 /**
@@ -20,4 +22,6 @@ data class PortfolioPerformanceSnapshot(
     val cashFlowCount: Int = 0,
     val skippedFxValuationCount: Int = 0,
     val skippedFxCashFlowCount: Int = 0,
+    val riskContributors: List<PortfolioRiskContributor> = emptyList(),
+    val correlations: List<PortfolioCorrelation> = emptyList(),
 )

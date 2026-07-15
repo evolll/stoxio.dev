@@ -2,6 +2,7 @@ package com.lamprism.stoxio.recommendation.scoring
 
 import com.lamprism.stoxio.market.performance.PerformanceMetric
 import com.lamprism.stoxio.market.performance.PerformanceMetricStatus
+import com.lamprism.stoxio.market.performance.RiskFreeRateStatus
 import com.lamprism.stoxio.market.performance.TotalReturnSeriesStatus
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
@@ -185,9 +186,21 @@ class RecommendationScorerImpl : RecommendationScorer {
                 ),
                 RecommendationQualityDimension(
                     name = RecommendationQualityDimensionName.RISK_FREE_RATE,
-                    status = RecommendationQualityStatus.PARTIAL,
-                    source = "assumed-zero-v1",
-                    reason = "RISK_FREE_RATE_ASSUMED_ZERO",
+                    status = if (candidate.performance.riskFreeRateStatus == RiskFreeRateStatus.PROVIDED) {
+                        RecommendationQualityStatus.AVAILABLE
+                    } else {
+                        RecommendationQualityStatus.PARTIAL
+                    },
+                    source = if (candidate.performance.riskFreeRateStatus == RiskFreeRateStatus.PROVIDED) {
+                        "chinabond-government-yield-curve"
+                    } else {
+                        "assumed-zero"
+                    },
+                    reason = if (candidate.performance.riskFreeRateStatus == RiskFreeRateStatus.PROVIDED) {
+                        null
+                    } else {
+                        "RISK_FREE_RATE_ASSUMED_ZERO"
+                    },
                 ),
                 RecommendationQualityDimension(
                     name = RecommendationQualityDimensionName.BENCHMARK,

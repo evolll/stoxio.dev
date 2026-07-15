@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogItem
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogScope
 import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
@@ -12,6 +13,7 @@ import com.lamprism.stoxio.market.instrument.catalog.InstrumentCatalogMetadataUp
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentEntity.Companion.toEntity
 import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
 import java.time.Instant
+import java.time.LocalDate
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -153,6 +155,28 @@ class InstrumentRepository(
         entity.catalogStatus = catalogMetadataUpdater.aggregateStatus(entity.catalogStatus, metadata)
         save(entity)
         return true
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun recordObservationRange(
+        id: InstrumentId,
+        adjustmentBasis: CandleAdjustmentBasis,
+        verifiedFromDate: LocalDate,
+        verifiedThroughDate: LocalDate,
+        observedDates: List<LocalDate>,
+        source: String,
+    ) {
+        val entity = findByCode(id) ?: return
+        entity.catalogMetadata = catalogMetadataUpdater.recordObservationRange(
+            metadata = entity.catalogMetadata,
+            adjustmentBasis = adjustmentBasis,
+            verifiedFromDate = verifiedFromDate,
+            verifiedThroughDate = verifiedThroughDate,
+            observedDates = observedDates,
+            inactive = entity.catalogStatus == InstrumentCatalogStatus.INACTIVE,
+            source = source,
+        )
+        save(entity)
     }
 
     /**

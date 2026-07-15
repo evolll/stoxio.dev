@@ -6,6 +6,8 @@ import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioPerformanceSn
 import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioPerformanceStatus
 import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioPerformanceWindow
 import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioReturnMethod
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioCorrelation
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskContributor
 import java.time.LocalDate
 
 /**
@@ -25,6 +27,8 @@ data class PortfolioPerformanceView(
     val cashFlowCount: Int,
     val skippedFxValuationCount: Int,
     val skippedFxCashFlowCount: Int,
+    val riskContributors: List<PortfolioRiskContributor>,
+    val correlations: List<PortfolioCorrelation>,
 ) {
     companion object {
         @JvmStatic
@@ -40,6 +44,8 @@ data class PortfolioPerformanceView(
             cashFlowCount = snapshot.cashFlowCount,
             skippedFxValuationCount = snapshot.skippedFxValuationCount,
             skippedFxCashFlowCount = snapshot.skippedFxCashFlowCount,
+            riskContributors = snapshot.riskContributors,
+            correlations = snapshot.correlations,
         )
     }
 }

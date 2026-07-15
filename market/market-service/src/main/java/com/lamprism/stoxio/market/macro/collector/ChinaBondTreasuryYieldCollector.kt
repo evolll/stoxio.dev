@@ -1,0 +1,67 @@
+package com.lamprism.stoxio.market.macro.collector
+
+import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.macro.MacroCollector
+import com.lamprism.stoxio.market.macro.MacroDataPoint
+import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroRegion
+import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.LocalDate
+import org.springframework.stereotype.Component
+
+/**
+ * Collects standard-tenor CNY government yields from ChinaBond.
+ *
+ * @author RollW
+ */
+@Component
+class ChinaBondTreasuryYieldCollector(
+    private val client: ChinaBondTreasuryYieldClient,
+    private val clock: Clock,
+) : MacroCollector {
+
+    private val parser = ChinaBondTreasuryYieldParser()
+
+    override val sourceName: String = SOURCE_NAME
+
+    override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean {
+        return region == MacroRegion.CN && indicator in YIELD_SELECTORS
+    }
+
+    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+        val selector = YIELD_SELECTORS[indicator] ?: return emptyList()
+        val today = LocalDate.now(clock.withZone(MarketRegion.CN.zoneId))
+        val curves = client.history(MacroRecentWindow.earliestDate(indicator, today), today)
+            .flatMap(parser::parse)
+            .distinctBy(ChinaBondTreasuryYieldCurve::date)
+        val points = curves.map { curve ->
+            MacroDataPoint(
+                indicator = indicator,
+                region = MacroRegion.CN,
+                date = curve.date,
+                value = selector.value(curve),
+                period = selector.label,
+                unit = PERCENT_UNIT,
+            )
+        }
+        return MacroRecentWindow.filter(points, indicator)
+    }
+
+    private data class YieldSelector(
+        val label: String,
+        val value: (ChinaBondTreasuryYieldCurve) -> BigDecimal,
+    )
+
+    companion object {
+        private const val SOURCE_NAME = "chinabond"
+        private const val PERCENT_UNIT = "%"
+        private val YIELD_SELECTORS = mapOf(
+            MacroIndicator.TREASURY_3M to YieldSelector("3M", ChinaBondTreasuryYieldCurve::threeMonthPercent),
+            MacroIndicator.TREASURY_1Y to YieldSelector("1Y", ChinaBondTreasuryYieldCurve::oneYearPercent),
+            MacroIndicator.TREASURY_3Y to YieldSelector("3Y", ChinaBondTreasuryYieldCurve::threeYearPercent),
+            MacroIndicator.TREASURY_10Y to YieldSelector("10Y", ChinaBondTreasuryYieldCurve::tenYearPercent),
+        )
+    }
+}

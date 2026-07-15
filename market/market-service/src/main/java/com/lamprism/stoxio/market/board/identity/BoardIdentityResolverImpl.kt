@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.board.identity
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.board.BoardType
+import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalog
 import com.lamprism.stoxio.market.board.collector.RawBoardMembership
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
@@ -24,18 +25,40 @@ class BoardIdentityResolverImpl(
 ) : BoardIdentityResolver {
 
     override fun resolve(provider: String, raw: RawBoardMembership): BoardEntity {
-        val mapped = boardMappingRepository.findByProviderAndCode(provider, raw.code)
-        if (mapped != null) {
-            return boardRepository.findByBoardId(mapped.boardResourceId) ?: createBoard(provider, raw, mapped)
-        }
+        val existingMapping = boardMappingRepository.findByProviderAndCode(provider, raw.code)
+        return boardFor(existingMapping)
+            ?: associateCompatibleBoard(provider, raw, existingMapping)
+            ?: createBoard(provider, raw, existingMapping)
+    }
 
-        val compatible = compatibleNameMatch(raw)
-        if (compatible != null) {
-            associateProviderCode(compatible.resourceId, provider, raw.code, null)
-            return compatible
-        }
+    override fun resolveExisting(provider: String, raw: RawBoardMembership): BoardEntity? {
+        val existingMapping = boardMappingRepository.findByProviderAndCode(provider, raw.code)
+        val mappedBoard = boardFor(existingMapping)
+            ?.takeIf { board -> isCanonical(board) && hasCompatibleIdentity(raw, board) }
+        return mappedBoard ?: associateCompatibleCanonicalBoard(provider, raw, existingMapping)
+    }
 
-        return createBoard(provider, raw, null)
+    private fun boardFor(mapping: BoardMappingEntity?): BoardEntity? =
+        mapping?.let { boardMapping -> boardRepository.findByBoardId(boardMapping.boardResourceId) }
+
+    private fun associateCompatibleBoard(
+        provider: String,
+        raw: RawBoardMembership,
+        existingMapping: BoardMappingEntity?,
+    ): BoardEntity? {
+        val compatible = compatibleNameMatch(raw) ?: return null
+        associateProviderCode(compatible.resourceId, provider, raw.code, existingMapping)
+        return compatible
+    }
+
+    private fun associateCompatibleCanonicalBoard(
+        provider: String,
+        raw: RawBoardMembership,
+        existingMapping: BoardMappingEntity?,
+    ): BoardEntity? {
+        val compatible = compatibleCanonicalNameMatch(raw) ?: return null
+        associateProviderCode(compatible.resourceId, provider, raw.code, existingMapping)
+        return compatible
     }
 
     private fun createBoard(provider: String, raw: RawBoardMembership, existingMapping: BoardMappingEntity?): BoardEntity {
@@ -57,6 +80,28 @@ class BoardIdentityResolverImpl(
             return exact
         }
         return normalizedNameMatch(raw)
+    }
+
+    private fun compatibleCanonicalNameMatch(raw: RawBoardMembership): BoardEntity? {
+        val exact = compatibleByType(raw, boardRepository.findByName(raw.name).filter(::isCanonical))
+        if (exact != null) {
+            return exact
+        }
+        val normalizedName = boardNameNormalizer.normalize(raw.name)
+        if (normalizedName == raw.name.trim()) {
+            return null
+        }
+        return compatibleByType(raw, boardNameLookup.find(normalizedName).filter(::isCanonical))
+    }
+
+    private fun isCanonical(board: BoardEntity): Boolean =
+        boardMappingRepository.codesOf(board.resourceId, BoardClassificationCatalog.CANONICAL_PROVIDER).isNotEmpty()
+
+    private fun hasCompatibleIdentity(raw: RawBoardMembership, board: BoardEntity): Boolean {
+        if (compatibleByType(raw, listOf(board)) == null) {
+            return false
+        }
+        return boardNameNormalizer.normalize(raw.name) == boardNameNormalizer.normalize(board.displayName)
     }
 
     private fun normalizedNameMatch(raw: RawBoardMembership): BoardEntity? {

@@ -34,7 +34,9 @@ class BoardDailyRepository(
         ).content.reversed()
 
     /**
-     * Returns the latest row for each board, ordered by the requested ranking direction.
+     * Returns rows from the latest market-wide snapshot date, ordered by the requested direction.
+     * Boards with stale rows are excluded so values from different trading dates are never ranked
+     * together.
      */
     fun findLatestRanked(limit: Int, direction: RankingDirection): List<BoardDailyEntity> {
         val criteriaBuilder = entityManager.criteriaBuilder
@@ -43,12 +45,6 @@ class BoardDailyRepository(
         val latestDate = query.subquery(LocalDate::class.java)
         val latestRoot = latestDate.from(BoardDailyEntity::class.java)
         latestDate.select(criteriaBuilder.greatest(latestRoot.get<LocalDate>(BoardDailyEntity_.date)))
-        latestDate.where(
-            criteriaBuilder.equal(
-                latestRoot.get(BoardDailyEntity_.boardResourceId),
-                root.get(BoardDailyEntity_.boardResourceId),
-            ),
-        )
         query.select(root)
         query.where(criteriaBuilder.equal(root.get<LocalDate>(BoardDailyEntity_.date), latestDate))
         val changePercent = root.get<Double>(BoardDailyEntity_.changePercent)

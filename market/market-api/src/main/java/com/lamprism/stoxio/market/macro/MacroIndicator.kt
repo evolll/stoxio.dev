@@ -23,5 +23,8 @@ enum class MacroIndicator(val displayName: String) {
     M2("货币供应量"),
     INTEREST_RATE("基准利率"),
     UNEMPLOYMENT("失业率"),
+    TREASURY_3M("3个月期国债收益率"),
+    TREASURY_1Y("1年期国债收益率"),
+    TREASURY_3Y("3年期国债收益率"),
     TREASURY_10Y("10年期国债收益率"),
 }

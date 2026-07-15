@@ -9,8 +9,11 @@ export interface RecommendationPersonalization {
   baseScore: number
   riskAdjustment: number
   diversificationAdjustment: number
+  marginalRiskAdjustment: number
   existingPositionWeight: number
   categoryExposure: number
+  candidateCorrelation: number | null
+  annualizedVolatilityChange: number | null
 }
 
 export interface RecommendationFactor {

@@ -10,6 +10,9 @@ data class RecommendationPersonalization(
     val baseScore: Double,
     val riskAdjustment: Double,
     val diversificationAdjustment: Double,
+    val marginalRiskAdjustment: Double,
     val existingPositionWeight: Double,
     val categoryExposure: Double,
+    val candidateCorrelation: Double? = null,
+    val annualizedVolatilityChange: Double? = null,
 )

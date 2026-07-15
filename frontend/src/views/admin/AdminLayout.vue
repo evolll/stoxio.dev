@@ -11,6 +11,7 @@ import {
     Database,
     Languages,
     LayoutGrid,
+    ListChecks,
     LogOut,
     Menu,
     Megaphone,
@@ -53,6 +54,7 @@ const navItems = [
   { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
   { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
   { name: 'admin-collection', labelKey: 'admin.collection', icon: Database },
+  { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
   { name: 'admin-data', labelKey: 'admin.data', icon: Database },
 ]
 

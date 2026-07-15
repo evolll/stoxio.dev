@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
+import com.lamprism.stoxio.market.board.collector.BoardMembershipProviderPolicy
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
@@ -65,6 +66,9 @@ class ConstituentBoardDailyCloseCollector(
             type = CompositionType.BOARD_MEMBER,
         )
         for (composition in compositions) {
+            if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
+                continue
+            }
             for (constituent in composition.constituents) {
                 val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
                     ?: continue

@@ -16,6 +16,7 @@ data class TechnicalAnalysisSnapshot(
     val status: TechnicalAnalysisStatus,
     val availableCandles: Int,
     val warning: String?,
+    val policyVersion: String = TechnicalIndicatorPolicy.policyVersion,
     val movingAverages: Map<Int, Money> = emptyMap(),
     val exponentialMovingAverages: Map<Int, Money> = emptyMap(),
     val macd: Macd? = null,

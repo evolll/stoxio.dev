@@ -6,21 +6,25 @@ import com.lamprism.stoxio.market.InstrumentId
  * Read-side API for board classification: which boards an instrument belongs to, and a board's
  * stored end-of-day series.
  *
- * Membership is resolved from stored composition data, refreshing from upstream on a miss so a
- * never-seen instrument still gets its boards. Provider board codes stay internal to mappings.
+ * Membership is resolved exclusively from synchronized composition data. Provider board codes stay
+ * internal to mappings.
  *
  * @author RollW
  */
 interface BoardQuery {
 
     /**
-     * Returns the boards [id] belongs to. Empty when none are known and none can be resolved upstream.
+     * Returns the initialized canonical board catalog.
+     */
+    fun boards(): List<Board>
+
+    /**
+     * Returns the stored boards [id] belongs to. Empty when no synchronized membership is available.
      */
     fun boardsOf(id: InstrumentId): List<Board>
 
     /**
-     * Refreshes board memberships for [id] from configured upstream sources and returns the boards
-     * newly observed during the refresh.
+     * Explicitly synchronizes board memberships for [id] and returns its stored canonical boards.
      */
     fun refreshBoards(id: InstrumentId): List<Board>
 

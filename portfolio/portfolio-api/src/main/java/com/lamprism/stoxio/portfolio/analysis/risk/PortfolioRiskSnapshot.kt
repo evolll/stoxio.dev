@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.analysis.risk
 
+import com.lamprism.stoxio.market.performance.RiskFreeRateStatus
 import java.time.LocalDate
 
 /**
@@ -16,8 +17,7 @@ data class PortfolioRiskSnapshot(
     val annualizedVolatilityPercent: Double?,
     val maxDrawdownPercent: Double?,
     val sharpeRatio: Double?,
-    val riskFreeRatePercent: Double,
-    val riskFreeRateSource: String,
+    val riskFreeRateStatus: RiskFreeRateStatus,
     val contributors: List<PortfolioRiskContributor>,
     val correlations: List<PortfolioCorrelation>,
 )

@@ -17,15 +17,14 @@ class BoardRepository(
     boardDao: BoardDao,
 ) : CommonRepository<BoardEntity, Long>(boardDao) {
 
+    fun findAllBoards(): List<BoardEntity> = findAll(BOARD_SORT)
+
     fun findAllBoardsPaged(pageRequest: PageRequest): Page<BoardEntity> =
         findAll(
             PageRequest.of(
                 pageRequest.pageNumber,
                 pageRequest.pageSize,
-                Sort.by(
-                    Sort.Order.asc(BoardEntity_.DISPLAY_NAME),
-                    Sort.Order.asc(BoardEntity_.RESOURCE_ID),
-                ),
+                BOARD_SORT,
             ),
         )
 
@@ -84,6 +83,10 @@ class BoardRepository(
     companion object {
         private const val MIN_BATCH_SIZE = 1
         private const val MAX_BATCH_SIZE = 500
+        private val BOARD_SORT = Sort.by(
+            Sort.Order.asc(BoardEntity_.DISPLAY_NAME),
+            Sort.Order.asc(BoardEntity_.RESOURCE_ID),
+        )
         private val RESOURCE_ID_SORT = Sort.by(Sort.Order.asc(BoardEntity_.RESOURCE_ID))
     }
 }

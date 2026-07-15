@@ -15,7 +15,10 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.calendar.TradingCalendar
 import com.lamprism.stoxio.market.performance.PerformanceAnalysisInput
 import com.lamprism.stoxio.market.performance.PerformanceAnalytics
-import com.lamprism.stoxio.market.performance.RiskFreeRateStatus
+import com.lamprism.stoxio.market.performance.PerformanceObservation
+import com.lamprism.stoxio.market.performance.RiskFreeRateProvider
+import com.lamprism.stoxio.market.performance.RiskFreeRateSeries
+import com.lamprism.stoxio.market.performance.RiskFreeRateTenor
 import com.lamprism.stoxio.market.performance.TotalReturnSeries
 import com.lamprism.stoxio.market.performance.TotalReturnSeriesProvisioner
 import com.lamprism.stoxio.market.performance.TotalReturnSeriesStatus
@@ -52,6 +55,7 @@ class RecommendationRefreshJob(
     private val poolBuilder: RecommendationPoolBuilder,
     private val totalReturnSeriesProvisioner: TotalReturnSeriesProvisioner,
     private val performanceAnalytics: PerformanceAnalytics,
+    private val riskFreeRateProvider: RiskFreeRateProvider,
     private val recommendationScorer: RecommendationScorer,
     private val generationSequence: RecommendationGenerationSequence,
     private val recommendationPublisher: RecommendationPublisher,
@@ -94,6 +98,8 @@ class RecommendationRefreshJob(
                 metrics = mapOf(
                     "capacityStatus" to capacity.status.name,
                     "databaseBytes" to capacity.databaseBytes,
+                    "availableDiskBytes" to capacity.availableDiskBytes,
+                    "diskProbeStatus" to capacity.diskProbeStatus.name,
                 ),
             )
         }
@@ -106,6 +112,8 @@ class RecommendationRefreshJob(
                     "publishedTypeCount" to 0,
                     "failedTypeCount" to REFRESH_TYPES.size,
                     "databaseBytes" to capacity.databaseBytes,
+                    "availableDiskBytes" to capacity.availableDiskBytes,
+                    "diskProbeStatus" to capacity.diskProbeStatus.name,
                 ),
                 output = mapOf(
                     "dataDate" to dataDate.toString(),
@@ -133,6 +141,8 @@ class RecommendationRefreshJob(
                 "failedTypeCount" to failures.size,
                 "candidateCount" to results.sumOf(TypeRefreshResult::candidateCount),
                 "databaseBytes" to capacity.databaseBytes,
+                "availableDiskBytes" to capacity.availableDiskBytes,
+                "diskProbeStatus" to capacity.diskProbeStatus.name,
             ),
             output = mapOf(
                 "dataDate" to dataDate.toString(),
@@ -158,6 +168,7 @@ class RecommendationRefreshJob(
         val scoringInputs = AnalysisHorizon.entries.associateWith {
             ArrayList<RecommendationScoringCandidate>(pool.size)
         }
+        val riskFreeRates = riskFreeRates(benchmarkSeries)
         val startDate = dataDate.minusYears(LONGEST_WINDOW_YEARS)
         for (batch in pool.chunked(PROVISION_BATCH_SIZE)) {
             check(capacityGuard.snapshot().status < RecommendationCapacityStatus.PROTECTION) {
@@ -168,7 +179,7 @@ class RecommendationRefreshJob(
                 startDate,
                 dataDate,
             )
-            appendScoringInputs(series, benchmarkSeries, candidatesById, scoringInputs)
+            appendScoringInputs(series, benchmarkSeries, riskFreeRates, candidatesById, scoringInputs)
         }
         val scoringResults = AnalysisHorizon.entries.map { horizon ->
             recommendationScorer.score(horizon, scoringInputs.getValue(horizon))
@@ -210,6 +221,7 @@ class RecommendationRefreshJob(
     private fun appendScoringInputs(
         series: List<TotalReturnSeries>,
         benchmarkSeries: TotalReturnSeries,
+        riskFreeRates: Map<AnalysisHorizon, RiskFreeRateSeries>,
         candidatesById: Map<String, RecommendationPoolCandidate>,
         scoringInputs: Map<AnalysisHorizon, MutableList<RecommendationScoringCandidate>>,
     ) {
@@ -219,13 +231,15 @@ class RecommendationRefreshJob(
                 val observations = returnSeries.observations.takeLast(
                     RecommendationModelPolicy.targetObservations(horizon),
                 )
+                val riskFreeRate = riskFreeRates.getValue(horizon)
                 val performance = performanceAnalytics.analyze(
                     PerformanceAnalysisInput(
                         returns = observations,
                         benchmarkReturns = benchmarkSeries.observations.takeLast(
                             RecommendationModelPolicy.targetObservations(horizon),
                         ),
-                        riskFreeRateStatus = RiskFreeRateStatus.ASSUMED_ZERO,
+                        riskFreeReturns = riskFreeRate.observations,
+                        riskFreeRateStatus = riskFreeRate.status,
                     ),
                 )
                 scoringInputs.getValue(horizon).add(
@@ -243,6 +257,26 @@ class RecommendationRefreshJob(
                 )
             }
         }
+    }
+
+    private fun riskFreeRates(benchmarkSeries: TotalReturnSeries): Map<AnalysisHorizon, RiskFreeRateSeries> {
+        return AnalysisHorizon.entries.associateWith { horizon ->
+            val observationDates = benchmarkSeries.observations
+                .takeLast(RecommendationModelPolicy.targetObservations(horizon))
+                .map(PerformanceObservation::date)
+            riskFreeRateProvider.dailyReturns(
+                currency = CNY,
+                tenor = riskFreeRateTenor(horizon),
+                observationDates = observationDates,
+                annualizationFactor = ANNUALIZATION_FACTOR,
+            )
+        }
+    }
+
+    private fun riskFreeRateTenor(horizon: AnalysisHorizon): RiskFreeRateTenor = when (horizon) {
+        AnalysisHorizon.SHORT -> RiskFreeRateTenor.THREE_MONTHS
+        AnalysisHorizon.MEDIUM -> RiskFreeRateTenor.ONE_YEAR
+        AnalysisHorizon.LONG -> RiskFreeRateTenor.THREE_YEARS
     }
 
     private fun verifyCoverage(
@@ -307,6 +341,8 @@ class RecommendationRefreshJob(
         private const val PUBLISHED_CANDIDATES_PER_HORIZON = 50
         private const val MAXIMUM_FUND_CATEGORY_COUNT = 10
         private const val UNKNOWN_CATEGORY = "unknown"
+        private const val CNY = "CNY"
+        private const val ANNUALIZATION_FACTOR = 252
         private val CN_ZONE = ZoneId.of(DEFAULT_ZONE)
         private val BENCHMARK_INSTRUMENT_ID = InstrumentId.of(InstrumentType.INDEX, Region.CN, "000300")
         private val REFRESH_TYPES = listOf(InstrumentType.STOCK, InstrumentType.ETF, InstrumentType.FUND)

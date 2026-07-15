@@ -4,6 +4,8 @@ import type {
   PerformanceMetric,
   PortfolioPerformance,
   PortfolioPerformanceWindow,
+  PortfolioRiskContributor,
+  PortfolioRiskContributorRole,
 } from '@/lib/types'
 import {trendClass} from '@/lib/format'
 
@@ -36,6 +38,14 @@ function formatValuePercentage(value: number | null, signed = false): string {
   const percentage = value * 100
   const sign = signed && percentage > 0 ? '+' : ''
   return `${sign}${percentage.toFixed(2)}%`
+}
+
+function contributors(role: PortfolioRiskContributorRole): PortfolioRiskContributor[] {
+  return props.result?.riskContributors.filter(contributor => contributor.role === role) ?? []
+}
+
+function instrumentCode(instrumentId: string): string {
+  return instrumentId.split('.', 3)[2] ?? instrumentId
 }
 </script>
 
@@ -156,6 +166,56 @@ function formatValuePercentage(value: number | null, signed = false): string {
         <span v-if="props.result.moneyWeightedReturn.status !== 'AVAILABLE'">
           {{ t(`portfolio.performance.xirrStatus.${props.result.moneyWeightedReturn.status}`) }}
         </span>
+      </div>
+
+      <div
+        v-if="props.result.riskContributors.length || props.result.correlations.length"
+        class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+      >
+        <section>
+          <h3 class="text-xs font-semibold uppercase text-muted-foreground">
+            {{ t('portfolio.performance.riskContributors') }}
+          </h3>
+          <div class="mt-3 space-y-3">
+            <template v-for="role in (['CONCENTRATION', 'VOLATILITY', 'DRAWDOWN'] as PortfolioRiskContributorRole[])" :key="role">
+              <div v-if="contributors(role).length">
+                <div class="text-xs text-muted-foreground">
+                  {{ t(`portfolio.performance.contributorRole.${role}`) }}
+                </div>
+                <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  <span
+                    v-for="contributor in contributors(role)"
+                    :key="`${role}-${contributor.instrumentId}`"
+                    class="text-sm tabular-nums"
+                  >
+                    <span class="font-mono">{{ instrumentCode(contributor.instrumentId) }}</span>
+                    <span class="ml-1 text-muted-foreground">{{ contributor.valuePercent.toFixed(2) }}%</span>
+                  </span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <section v-if="props.result.correlations.length">
+          <h3 class="text-xs font-semibold uppercase text-muted-foreground">
+            {{ t('portfolio.performance.correlations') }}
+          </h3>
+          <div class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            <div
+              v-for="pair in props.result.correlations"
+              :key="`${pair.firstInstrumentId}-${pair.secondInstrumentId}`"
+              class="flex items-center justify-between gap-3 text-sm"
+            >
+              <span class="min-w-0 truncate font-mono">
+                {{ instrumentCode(pair.firstInstrumentId) }} / {{ instrumentCode(pair.secondInstrumentId) }}
+              </span>
+              <span class="shrink-0 tabular-nums text-muted-foreground">
+                {{ pair.correlation.toFixed(3) }}
+              </span>
+            </div>
+          </div>
+        </section>
       </div>
     </template>
 

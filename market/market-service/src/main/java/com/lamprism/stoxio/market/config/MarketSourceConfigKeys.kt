@@ -34,7 +34,7 @@ object MarketSourceConfigKeys : ConfigSpecificationSupplier {
     val FINNHUB_API_KEY: AttributedConfigSpecification<String, String> =
         ConfigSpecificationBuilder(ConfigKey.ofString("market.source.finnhub.api-key"))
             .defaultValue(DEFAULT_BLANK)
-            .description("FinnHub API key; blank disables the FinnHub quote, candle and news sources")
+            .description("FinnHub API key; blank disables the FinnHub quote, classification and news sources")
             .build()
 
     /**

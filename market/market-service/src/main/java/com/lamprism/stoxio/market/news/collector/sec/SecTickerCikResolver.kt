@@ -34,6 +34,10 @@ class SecTickerCikResolver(
      */
     fun resolve(ticker: String, userAgent: String): Company? {
         val table = tableCache.get(TABLE_KEY) { loadTable(userAgent) }
+        if (table.isEmpty()) {
+            tableCache.invalidate(TABLE_KEY)
+            error("SEC ticker table is unavailable.")
+        }
         return table[ticker.trim().uppercase()]
     }
 

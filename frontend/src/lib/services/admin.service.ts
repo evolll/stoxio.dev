@@ -2,6 +2,7 @@ import {apiDelete, apiGet, apiPost, apiPut} from '../api'
 import type {ChatMessageView} from '../types'
 import type {
   AdminAiModelRequest, AdminAiModelVo, AdminConversationVo,
+  AdminJobExecutionVo, AdminJobScheduleVo,
   CollectionStatusVo, ConfigItemVo, HoldingLotVo, OverviewVo,
   Page, UserDetailVo, UserMemoryVo, UserPreferenceVo,
   UserRole, UserStatus, UserVo, WatchlistItemVo,
@@ -41,6 +42,14 @@ export const adminApi = {
     apiGet<Page<DataMacroVo>>('/admin/data/macro', {page, size}),
   collectionStatus: () => apiGet<CollectionStatusVo>('/admin/collection/status'),
   triggerCollection: () => apiPost<void>('/admin/collection/trigger'),
+  jobSchedules: (page = 0, size = 100) =>
+    apiGet<Page<AdminJobScheduleVo>>('/admin/jobs/schedules', {page, size}),
+  jobExecutions: (page = 0, size = 50) =>
+    apiGet<Page<AdminJobExecutionVo>>('/admin/jobs/executions', {page, size}),
+  setJobScheduleEnabled: (scheduleId: string, enabled: boolean) =>
+    apiPut<AdminJobScheduleVo>(`/admin/jobs/schedules/${encodeURIComponent(scheduleId)}/enabled`, {enabled}),
+  runJobScheduleInBackground: (scheduleId: string) =>
+    apiPost<void>(`/admin/jobs/schedules/${encodeURIComponent(scheduleId)}/executions/background`),
   models: () => apiGet<AdminAiModelVo[]>('/admin/models'),
   createModel: (body: AdminAiModelRequest) => apiPost<AdminAiModelVo>('/admin/models', body),
   getModel: (modelResourceId: string) => apiGet<AdminAiModelVo>(`/admin/models/${modelResourceId}`),

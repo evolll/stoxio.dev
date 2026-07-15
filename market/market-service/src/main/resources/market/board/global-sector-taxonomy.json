@@ -7,6 +7,9 @@
         "zh-Hans": "能源",
         "en": "Energy"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Energy" }
+      ],
       "sicRanges": ["1200-1399", "2900-2999"],
       "children": [
         {
@@ -56,6 +59,9 @@
         "zh-Hans": "材料",
         "en": "Materials"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Basic Materials" }
+      ],
       "sicRanges": ["1000-1099", "1400-1499", "2600-2699", "2800-2899", "3200-3399"],
       "children": [
         {
@@ -143,6 +149,9 @@
         "zh-Hans": "工业",
         "en": "Industrials"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Industrials" }
+      ],
       "sicRanges": ["1500-1799", "3400-3569", "3580-3669", "3690-3999", "4000-4799", "5000-5199"],
       "children": [
         {
@@ -245,6 +254,19 @@
           "aliases": [
             { "provider": "sina-board-name", "code": "仪器仪表" }
           ]
+        },
+        {
+          "code": "industrials.diversified-industrials",
+          "displayName": "多元化工业",
+          "labels": {
+            "zh-Hans": "多元化工业",
+            "en": "Diversified Industrials"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801230" },
+            { "provider": "sina-board-name", "code": "综合" },
+            { "provider": "sina-board-name", "code": "综合行业" }
+          ]
         }
       ]
     },
@@ -255,6 +277,10 @@
         "zh-Hans": "可选消费",
         "en": "Consumer Discretionary"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Consumer Cyclical" },
+        { "provider": "finnhub-industry", "code": "Consumer Discretionary" }
+      ],
       "sicRanges": ["2200-2599", "5500-5999", "7000-7999"],
       "children": [
         {
@@ -274,6 +300,7 @@
         },
         {
           "code": "consumer-discretionary.household-appliances",
+          "parentCode": "consumer-discretionary.consumer-products",
           "displayName": "家用电器",
           "labels": {
             "zh-Hans": "家用电器",
@@ -287,6 +314,7 @@
         },
         {
           "code": "consumer-discretionary.consumer-electronics",
+          "parentCode": "consumer-discretionary.consumer-products",
           "displayName": "消费电子",
           "labels": {
             "zh-Hans": "消费电子",
@@ -297,7 +325,32 @@
           ]
         },
         {
+          "code": "consumer-discretionary.consumer-products",
+          "displayName": "耐用消费品",
+          "labels": {
+            "zh-Hans": "耐用消费品",
+            "en": "Consumer Durables"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801140" },
+            { "provider": "sina-board-name", "code": "轻工制造" }
+          ]
+        },
+        {
+          "code": "consumer-discretionary.consumer-services",
+          "displayName": "消费者服务",
+          "labels": {
+            "zh-Hans": "消费者服务",
+            "en": "Consumer Services"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801210" },
+            { "provider": "sina-board-name", "code": "社会服务" }
+          ]
+        },
+        {
           "code": "consumer-discretionary.travel-leisure",
+          "parentCode": "consumer-discretionary.consumer-services",
           "displayName": "旅游休闲",
           "labels": {
             "zh-Hans": "旅游休闲",
@@ -324,6 +377,7 @@
         },
         {
           "code": "consumer-discretionary.textile-apparel",
+          "parentCode": "consumer-discretionary.consumer-products",
           "displayName": "纺织服装",
           "labels": {
             "zh-Hans": "纺织服装",
@@ -337,6 +391,7 @@
         },
         {
           "code": "consumer-discretionary.home-improvement",
+          "parentCode": "consumer-discretionary.consumer-products",
           "displayName": "家居装饰",
           "labels": {
             "zh-Hans": "家居装饰",
@@ -349,6 +404,7 @@
         },
         {
           "code": "consumer-discretionary.education",
+          "parentCode": "consumer-discretionary.consumer-services",
           "displayName": "教育",
           "labels": {
             "zh-Hans": "教育",
@@ -368,6 +424,10 @@
         "zh-Hans": "日常消费",
         "en": "Consumer Staples"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Consumer Defensive" },
+        { "provider": "finnhub-industry", "code": "Consumer Staples" }
+      ],
       "sicRanges": ["0100-0999", "2000-2199", "5400-5499"],
       "children": [
         {
@@ -432,8 +492,14 @@
         "zh-Hans": "医疗保健",
         "en": "Health Care"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Healthcare" },
+        { "provider": "finnhub-industry", "code": "Health Care" }
+      ],
       "sicRanges": ["2830-2839", "3840-3859", "8000-8099"],
       "aliases": [
+        { "provider": "finnhub-industry", "code": "Healthcare" },
+        { "provider": "finnhub-industry", "code": "Health Care" },
         { "provider": "sws-2021-level1", "code": "801150" }
       ],
       "children": [
@@ -484,10 +550,11 @@
         "zh-Hans": "金融",
         "en": "Financials"
       },
-      "sicRanges": ["6000-6499", "6700-6799"],
       "aliases": [
-        { "provider": "sws-2021-level1", "code": "801790" }
+        { "provider": "finnhub-industry", "code": "Financial Services" },
+        { "provider": "finnhub-industry", "code": "Financials" }
       ],
+      "sicRanges": ["6000-6499", "6700-6799"],
       "children": [
         {
           "code": "financials.banks",
@@ -503,7 +570,20 @@
           ]
         },
         {
+          "code": "financials.non-bank-financials",
+          "displayName": "非银金融",
+          "labels": {
+            "zh-Hans": "非银金融",
+            "en": "Non-bank Financials"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801790" },
+            { "provider": "sina-board-name", "code": "非银金融" }
+          ]
+        },
+        {
           "code": "financials.insurance",
+          "parentCode": "financials.non-bank-financials",
           "displayName": "保险",
           "labels": {
             "zh-Hans": "保险",
@@ -516,6 +596,7 @@
         },
         {
           "code": "financials.capital-markets",
+          "parentCode": "financials.non-bank-financials",
           "displayName": "资本市场",
           "labels": {
             "zh-Hans": "资本市场",
@@ -528,6 +609,7 @@
         },
         {
           "code": "financials.diversified-financials",
+          "parentCode": "financials.non-bank-financials",
           "displayName": "多元金融",
           "labels": {
             "zh-Hans": "多元金融",
@@ -547,13 +629,26 @@
         "zh-Hans": "信息技术",
         "en": "Information Technology"
       },
-      "sicRanges": ["3570-3579", "3670-3679", "7370-7379"],
       "aliases": [
-        { "provider": "sws-2021-level1", "code": "801750" }
+        { "provider": "finnhub-industry", "code": "Technology" }
       ],
+      "sicRanges": ["3570-3579", "3670-3679", "7370-7379"],
       "children": [
         {
+          "code": "information-technology.computing",
+          "displayName": "计算机",
+          "labels": {
+            "zh-Hans": "计算机",
+            "en": "Computing"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801750" },
+            { "provider": "sina-board-name", "code": "计算机" }
+          ]
+        },
+        {
           "code": "information-technology.software-services",
+          "parentCode": "information-technology.computing",
           "displayName": "软件与信息服务",
           "labels": {
             "zh-Hans": "软件与信息服务",
@@ -567,6 +662,7 @@
         },
         {
           "code": "information-technology.hardware",
+          "parentCode": "information-technology.computing",
           "displayName": "计算机硬件",
           "labels": {
             "zh-Hans": "计算机硬件",
@@ -578,7 +674,20 @@
           ]
         },
         {
+          "code": "information-technology.electronics",
+          "displayName": "电子",
+          "labels": {
+            "zh-Hans": "电子",
+            "en": "Electronics"
+          },
+          "aliases": [
+            { "provider": "sws-2021-level1", "code": "801080" },
+            { "provider": "sina-board-name", "code": "电子" }
+          ]
+        },
+        {
           "code": "information-technology.semiconductors",
+          "parentCode": "information-technology.electronics",
           "displayName": "半导体",
           "labels": {
             "zh-Hans": "半导体",
@@ -591,6 +700,7 @@
         },
         {
           "code": "information-technology.electronic-components",
+          "parentCode": "information-technology.electronics",
           "displayName": "电子元件",
           "labels": {
             "zh-Hans": "电子元件",
@@ -598,7 +708,6 @@
           },
           "sicRanges": ["3675-3679"],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801080" },
             { "provider": "sina-board-name", "code": "电子元件" },
             { "provider": "sina-board-name", "code": "电子化学品" },
             { "provider": "sina-board-name", "code": "光学光电子" }
@@ -625,8 +734,12 @@
         "zh-Hans": "通信服务",
         "en": "Communication Services"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Communication Services" }
+      ],
       "sicRanges": ["2700-2799", "4800-4899", "7310-7319"],
       "aliases": [
+        { "provider": "finnhub-industry", "code": "Communication Services" },
         { "provider": "sws-2021-level1", "code": "801770" }
       ],
       "children": [
@@ -667,8 +780,12 @@
         "zh-Hans": "公用事业",
         "en": "Utilities"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Utilities" }
+      ],
       "sicRanges": ["4900-4999"],
       "aliases": [
+        { "provider": "finnhub-industry", "code": "Utilities" },
         { "provider": "sws-2021-level1", "code": "801160" }
       ],
       "children": [
@@ -718,8 +835,12 @@
         "zh-Hans": "房地产",
         "en": "Real Estate"
       },
+      "aliases": [
+        { "provider": "finnhub-industry", "code": "Real Estate" }
+      ],
       "sicRanges": ["6500-6599"],
       "aliases": [
+        { "provider": "finnhub-industry", "code": "Real Estate" },
         { "provider": "sws-2021-level1", "code": "801180" }
       ],
       "children": [

@@ -114,7 +114,7 @@ class MarketAdvisorTool(
     @Tool(
         name = "market_get_technical_analysis",
         value = [
-            "Get fixed-policy daily technical indicators for one stock: MA and EMA (5, 10, 20, 60), MACD (12, 26, 9), RSI (6, 14, 24), KDJ (9, 3, 3), and Bollinger Bands (20, 2). Returns as-of date, adjustment basis, availability status, and an explicit warning when data is unavailable or insufficient.",
+            "Get versioned daily technical indicators for one stock, ETF, or off-exchange fund: MA and EMA (5, 10, 20, 60), MACD (12, 26, 9), Wilder RSI (6, 14, 24), KDJ (9, 3, 3) when OHLC ranges are meaningful, and Bollinger Bands (20, 2). Returns as-of date, adjustment basis, availability status, and an explicit warning when data is unavailable or insufficient.",
         ],
     )
     fun getTechnicalAnalysis(

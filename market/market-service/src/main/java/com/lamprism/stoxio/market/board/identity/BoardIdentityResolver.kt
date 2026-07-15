@@ -11,4 +11,12 @@ import com.lamprism.stoxio.market.board.persistence.BoardEntity
 interface BoardIdentityResolver {
 
     fun resolve(provider: String, raw: RawBoardMembership): BoardEntity
+
+    /**
+     * Resolves [raw] only when it can be associated with an existing canonical board.
+     *
+     * This is used by broad provider discovery endpoints, which must never expand the reviewed
+     * taxonomy implicitly.
+     */
+    fun resolveExisting(provider: String, raw: RawBoardMembership): BoardEntity?
 }

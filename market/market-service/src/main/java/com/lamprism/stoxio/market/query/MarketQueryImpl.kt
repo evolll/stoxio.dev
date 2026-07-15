@@ -14,11 +14,10 @@ import com.lamprism.stoxio.market.calendar.TradingCalendar
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandleCoverage
-import com.lamprism.stoxio.market.candle.CandleCoverageExclusion
-import com.lamprism.stoxio.market.candle.CandleCoverageExclusionReason
 import com.lamprism.stoxio.market.candle.CandleCoverageStatus
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.candle.coverage.CandleCoverageAnalyzer
+import com.lamprism.stoxio.market.candle.coverage.DailyCandleObservationScheduleResolver
 import com.lamprism.stoxio.market.candle.coverage.DailyCandlePublicationCalendar
 import com.lamprism.stoxio.market.candle.persistence.CandleEntity.Companion.toEntity
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
@@ -62,6 +61,7 @@ class MarketQueryImpl(
     private val tradingCalendar: TradingCalendar,
     private val candleCoverageAnalyzer: CandleCoverageAnalyzer,
     private val dailyCandlePublicationCalendar: DailyCandlePublicationCalendar,
+    private val dailyCandleObservationScheduleResolver: DailyCandleObservationScheduleResolver,
     private val clock: Clock,
 ) : MarketQuery {
 
@@ -174,7 +174,7 @@ class MarketQueryImpl(
             throw StoxioException(MarketErrorCode.ERROR_INVALID_DATE_RANGE)
         }
         val stored = storedCandles(id, CandlePeriod.DAILY, startDate, endDate, adjustmentBasis)
-        return analyzeDailyCoverage(id, startDate, endDate, stored)
+        return analyzeDailyCoverage(id, startDate, endDate, adjustmentBasis, stored)
     }
 
     private fun completeDailyCandles(
@@ -184,15 +184,31 @@ class MarketQueryImpl(
         adjustmentBasis: CandleAdjustmentBasis,
     ): List<Candle> {
         var stored = storedCandles(id, CandlePeriod.DAILY, startDate, endDate, adjustmentBasis)
-        var coverage = analyzeDailyCoverage(id, startDate, endDate, stored)
+        var coverage = analyzeDailyCoverage(id, startDate, endDate, adjustmentBasis, stored)
         if (coverage.status == CandleCoverageStatus.COMPLETE) {
             return stored
         }
         for (gap in coverage.gaps) {
-            fetchAndStoreCandles(id, CandlePeriod.DAILY, gap.startDate, gap.endDate, adjustmentBasis)
+            val fetched = fetchAndStoreCandlesResult(
+                id,
+                CandlePeriod.DAILY,
+                gap.startDate,
+                gap.endDate,
+                adjustmentBasis,
+            )
+            if (fetched.responded) {
+                instrumentRepository.recordObservationRange(
+                    id = id,
+                    adjustmentBasis = adjustmentBasis,
+                    verifiedFromDate = gap.startDate,
+                    verifiedThroughDate = gap.endDate,
+                    observedDates = fetched.candles.map { candle -> candle.date },
+                    source = fetched.sourceName.orEmpty(),
+                )
+            }
         }
         stored = storedCandles(id, CandlePeriod.DAILY, startDate, endDate, adjustmentBasis)
-        coverage = analyzeDailyCoverage(id, startDate, endDate, stored)
+        coverage = analyzeDailyCoverage(id, startDate, endDate, adjustmentBasis, stored)
         if (coverage.status == CandleCoverageStatus.COMPLETE) {
             val rangeKey = "${id.canonical}#${CandlePeriod.DAILY.klt}#$startDate#$endDate#$adjustmentBasis"
             rangeCandleCache.put(rangeKey, stored)
@@ -204,35 +220,25 @@ class MarketQueryImpl(
         id: InstrumentId,
         startDate: LocalDate,
         endDate: LocalDate,
+        adjustmentBasis: CandleAdjustmentBasis,
         stored: List<Candle>,
     ): CandleCoverage {
         val latestExpectedDate = dailyCandlePublicationCalendar.latestExpectedDate(id, clock)
-        val expectedDates = mutableListOf<LocalDate>()
-        val exclusions = mutableListOf<CandleCoverageExclusion>()
-        var date = startDate
-        while (!date.isAfter(endDate)) {
-            when {
-                date.isAfter(latestExpectedDate) -> exclusions.add(
-                    CandleCoverageExclusion(date, CandleCoverageExclusionReason.UPSTREAM_PENDING),
-                )
-
-                tradingCalendar.isTradingDay(id.region, date) -> expectedDates.add(date)
-                id.type == InstrumentType.FUND -> exclusions.add(
-                    CandleCoverageExclusion(date, CandleCoverageExclusionReason.NON_VALUATION_DAY),
-                )
-
-                else -> exclusions.add(
-                    CandleCoverageExclusion(date, CandleCoverageExclusionReason.NON_TRADING_DAY),
-                )
-            }
-            date = date.plusDays(1)
-        }
+        val storedDates = stored.mapTo(mutableSetOf()) { candle -> candle.date }
+        val schedule = dailyCandleObservationScheduleResolver.resolve(
+            id = id,
+            adjustmentBasis = adjustmentBasis,
+            startDate = startDate,
+            endDate = endDate,
+            latestExpectedDate = latestExpectedDate,
+            storedDates = storedDates,
+        )
         return candleCoverageAnalyzer.analyze(
             startDate = startDate,
             endDate = endDate,
-            expectedDates = expectedDates,
-            storedDates = stored.mapTo(mutableSetOf()) { candle -> candle.date },
-            exclusions = exclusions,
+            expectedDates = schedule.expectedDates,
+            storedDates = storedDates,
+            exclusions = schedule.exclusions,
         )
     }
 
@@ -311,18 +317,34 @@ class MarketQueryImpl(
         startDate: LocalDate,
         endDate: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis,
-    ): List<Candle> {
+    ): List<Candle> = fetchAndStoreCandlesResult(
+        id,
+        period,
+        startDate,
+        endDate,
+        adjustmentBasis,
+    ).candles
+
+    private fun fetchAndStoreCandlesResult(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): CandleFetchResult {
         val sources = priceDataCollectorRegistry.candleCollectors(id, adjustmentBasis)
+        var respondingSource: String? = null
         for (collector in sources) {
-            val candles = runCatching {
+            val response = runCatching {
                 collector.fetchCandles(id, period, startDate, endDate, adjustmentBasis)
             }.onFailure { cause ->
                 logger.info(
                     "Candles source {} skipped for {} at {}: {}",
                     collector.sourceName, id.canonical, period, cause.message
                 )
-            }.getOrDefault(emptyList())
-            val normalized = candles
+            }.getOrNull() ?: continue
+            respondingSource = collector.sourceName
+            val normalized = response
                 .map { candle -> withPeriod(candle, period) }
                 .filter { candle -> !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate) }
             if (normalized.isNotEmpty()) {
@@ -335,13 +357,19 @@ class MarketQueryImpl(
                 )
                 invalidateCandleCaches()
                 instrumentRegistry.recordObserved(id, null)
-                return normalized
+                return CandleFetchResult(normalized, true, collector.sourceName)
             }
         }
         val tried = sources.joinToString(", ") { it.sourceName }
         logger.warn("Candles unavailable for {} at {}: sources [{}] exhausted", id.canonical, period, tried)
-        return emptyList()
+        return CandleFetchResult(emptyList(), respondingSource != null, respondingSource)
     }
+
+    private data class CandleFetchResult(
+        val candles: List<Candle>,
+        val responded: Boolean,
+        val sourceName: String?,
+    )
 
     private fun candleOnDateOrNull(
         id: InstrumentId,

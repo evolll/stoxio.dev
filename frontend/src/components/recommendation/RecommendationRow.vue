@@ -50,6 +50,14 @@ function formatSignedScore(value: number): string {
   return `${sign}${value.toFixed(2)}`
 }
 
+function formatNullablePercent(value: number | null): string {
+  return value == null ? '--' : `${(value * 100).toFixed(2)}%`
+}
+
+function formatCorrelation(value: number | null): string {
+  return value == null ? '--' : value.toFixed(3)
+}
+
 function qualityReason(reason: string | null): string {
   return reason == null ? '' : t(`recommendation.qualityReason.${reason}`)
 }
@@ -198,6 +206,12 @@ function qualityReason(reason: string | null): string {
             </dd>
           </div>
           <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.marginalRiskAdjustment') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ formatSignedScore(candidate.personalization.marginalRiskAdjustment) }}
+            </dd>
+          </div>
+          <div>
             <dt class="text-xs text-muted-foreground">{{ t('recommendation.positionExposure') }}</dt>
             <dd class="mt-0.5 text-sm font-medium tabular-nums">
               {{ (candidate.personalization.existingPositionWeight * 100).toFixed(1) }}%
@@ -207,6 +221,18 @@ function qualityReason(reason: string | null): string {
             <dt class="text-xs text-muted-foreground">{{ t('recommendation.categoryExposure') }}</dt>
             <dd class="mt-0.5 text-sm font-medium tabular-nums">
               {{ (candidate.personalization.categoryExposure * 100).toFixed(1) }}%
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.candidateCorrelation') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ formatCorrelation(candidate.personalization.candidateCorrelation) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('recommendation.volatilityChange') }}</dt>
+            <dd class="mt-0.5 text-sm font-medium tabular-nums">
+              {{ formatNullablePercent(candidate.personalization.annualizedVolatilityChange) }}
             </dd>
           </div>
         </dl>

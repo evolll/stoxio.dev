@@ -141,6 +141,7 @@ export const marketApi = {
     apiGet<FundValuation>(`/instruments/${encodeURIComponent(instrumentId)}/valuation`),
   instrumentBoards: (instrumentId: string) =>
     apiGet<BoardItem[]>(`/instruments/${encodeURIComponent(instrumentId)}/boards`),
+  boards: () => apiGet<BoardItem[]>('/boards'),
   boardRanking: (limit = 10, direction: 'up' | 'down' = 'up') =>
     apiGet<BoardRankingItem[]>('/boards/ranking', {limit, direction}),
   boardDaily: (boardId: string, limit = 120) =>

@@ -122,3 +122,65 @@ export interface AdminAiModelRequest {
   pricing: AdminAiModelPricing
   enabled: boolean
 }
+
+export type AdminJobScheduleStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
+export type AdminJobExecutionStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED'
+export type AdminJobTriggerType = 'ONCE' | 'CRON' | 'INTERVAL' | 'EVENT'
+
+export interface AdminJobTrigger {
+  type: AdminJobTriggerType
+  fireAt?: string | null
+  cron?: string | null
+  zone?: string | null
+  intervalSeconds?: number | null
+  eventType?: string | null
+  eventKey?: string | null
+}
+
+export interface AdminJobScheduleVo {
+  id: string
+  definitionKey: string
+  jobKey: string
+  enabled: boolean
+  status: AdminJobScheduleStatus
+  trigger: AdminJobTrigger
+  parameters: { values: Record<string, unknown> }
+  metadata: {
+    title?: string | null
+    description?: string | null
+    attributes: Record<string, unknown>
+  }
+  nextFireAt: string | null
+  lastFiredAt: string | null
+  runCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminJobError {
+  code: string
+  message: string
+  details: Record<string, unknown>
+}
+
+export interface AdminJobResult {
+  summary?: string | null
+  metrics: Record<string, unknown>
+  output: Record<string, unknown>
+  error?: AdminJobError | null
+}
+
+export interface AdminJobExecutionVo {
+  id: string
+  scheduleId: string
+  jobKey: string
+  triggerSource: string
+  status: AdminJobExecutionStatus
+  plannedFireAt: string | null
+  startedAt: string | null
+  endedAt: string | null
+  attempt: number
+  result: AdminJobResult | null
+  createdAt: string
+  updatedAt: string
+}

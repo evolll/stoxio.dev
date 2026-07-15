@@ -81,14 +81,13 @@ const instrumentRegion = computed(() => instrument.value?.region || splitInstrum
 // Quotes carry no name; the instrument's display name comes from the instrument record.
 const displayName = computed(() => instrument.value?.name ?? splitInstrumentId(props.instrumentId).code)
 
-// "Boards" (申万/行业/概念) only exist for A-shares and funds/ETFs (the latter inferred from
-// constituents). For markets without a board concept (e.g. US equities) we hide the section
-// entirely rather than show a misleading empty state.
+// Stocks covered by the canonical CN/US taxonomy expose boards directly. Funds and ETFs infer
+// their boards from constituents.
 const hasBoardConcept = computed(() => {
   const split = splitInstrumentId(props.instrumentId)
-  // A-share stocks have boards directly; funds/ETFs infer theirs from constituents. Other markets
-  // (e.g. US equities) have no board concept, so the section is hidden rather than shown empty.
-  return (split.type === 'STOCK' && split.region === 'CN') || split.type === 'FUND' || split.type === 'ETF'
+  return (split.type === 'STOCK' && ['CN', 'US'].includes(split.region))
+    || split.type === 'FUND'
+    || split.type === 'ETF'
 })
 
 const hasInstrumentContent = computed(() => instrument.value !== null || quote.value !== null)

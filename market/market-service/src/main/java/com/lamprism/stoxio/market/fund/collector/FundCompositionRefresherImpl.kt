@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.fund.collector
 
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionCollectionMode
 import com.lamprism.stoxio.market.composition.CompositionConstituent
 import com.lamprism.stoxio.market.composition.CompositionConstituentMetadata
@@ -10,6 +9,7 @@ import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionRecorder
 import com.lamprism.stoxio.market.composition.CompositionType
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -22,24 +22,24 @@ import org.springframework.stereotype.Component
 @Component
 class FundCompositionRefresherImpl(
     private val compositionSources: List<FundCompositionSource>,
-    private val compositionArchive: CompositionArchive,
     private val compositionRecorder: CompositionRecorder,
+    private val sourceHealth: MarketSourceHealth,
 ) : FundCompositionRefresher {
 
     private val logger = LoggerFactory.getLogger(FundCompositionRefresherImpl::class.java)
 
     override fun refresh(id: InstrumentId) {
-        if (compositionArchive.latestCompositionDate(CompositionOwnerType.INSTRUMENT, id.canonical, CompositionType.PORTFOLIO_CONSTITUENT) != null) {
-            // TODO: Move composition refresh to a dedicated background policy that compares reports.
-            return
-        }
         val constituentsByReport = LinkedHashMap<ReportConstituentKey, DisclosedFundConstituent>()
         for (source in compositionSources) {
-            val rows = runCatching { source.collect(id) }
-                .getOrElse { cause ->
-                    logger.warn("Failed to load composition for fund {} from {}", id, source.provider, cause)
-                    emptyList()
-                }
+            val permit = sourceHealth.tryAcquire(healthKeyOf(source)) ?: continue
+            val loaded = runCatching { source.collect(id) }
+            if (loaded.isFailure) {
+                sourceHealth.recordFailure(permit)
+                logger.warn("Failed to load composition for fund {} from {}", id, source.provider, loaded.exceptionOrNull())
+                continue
+            }
+            sourceHealth.recordSuccess(permit)
+            val rows = loaded.getOrThrow()
             if (rows.isEmpty()) {
                 continue
             }
@@ -83,6 +83,8 @@ class FundCompositionRefresherImpl(
         return ReportConstituentKey(row.reportDate, constituentId.canonical)
     }
 
+    private fun healthKeyOf(source: FundCompositionSource): String = "$HEALTH_SCOPE:${source.provider}"
+
     private fun DisclosedFundConstituent.toCompositionConstituent(): CompositionConstituent =
         CompositionConstituent(
             instrumentId = instrumentId,
@@ -103,5 +105,6 @@ class FundCompositionRefresherImpl(
 
     companion object {
         private const val MERGED_COMPOSITION_PROVIDER = "fund-composition"
+        private const val HEALTH_SCOPE = "fund-composition"
     }
 }

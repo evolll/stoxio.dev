@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.upstream.finnhub
 
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -8,10 +9,9 @@ import org.springframework.web.client.RestClient
 /**
  * REST client for the FinnHub stock API (finnhub.io).
  *
- * Only the free-tier endpoints are used. The realtime quote endpoint (`/quote`) and the news
- * endpoints are free; the candle endpoints became premium and return 403 on a free key, so candles
- * are served by other collectors instead. The API key is supplied per call rather than held on the
- * client so a runtime config change takes effect without rebuilding the bean.
+ * Only the free-tier endpoints are used. Realtime quotes, company profile v2, and news are available
+ * on that tier; candle endpoints are served by other collectors. The API key is supplied per call
+ * so a runtime config change takes effect without rebuilding the bean.
  *
  * @author RollW
  */
@@ -20,12 +20,21 @@ class FinnHubClient(
     private val restClient: RestClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     /**
      * Fetches the realtime quote for [symbol] (a US ticker such as "AAPL"), returning the raw JSON
      * body, or null when the request fails. [apiKey] is the FinnHub token.
      */
     fun getQuote(symbol: String, apiKey: String): String? {
         return get("$BASE_URL/quote?symbol=${encode(symbol)}&token=${encode(apiKey)}")
+    }
+
+    /**
+     * Fetches the free company profile for [symbol], including FinnHub's broad industry label.
+     */
+    fun getCompanyProfile(symbol: String, apiKey: String): String? {
+        return get("$BASE_URL/stock/profile2?symbol=${encode(symbol)}&token=${encode(apiKey)}")
     }
 
     /**
@@ -48,17 +57,21 @@ class FinnHubClient(
     }
 
     private fun get(url: String): String? {
-        return runCatching {
-            restClient.get()
-                .uri(URI(url))
-                .retrieve()
-                .body(String::class.java)
-        }.getOrNull()
+        return rateLimiter.throttled {
+            runCatching {
+                restClient.get()
+                    .uri(URI(url))
+                    .retrieve()
+                    .body(String::class.java)
+            }.getOrNull()
+        }
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
 
     companion object {
         private const val BASE_URL = "https://finnhub.io/api/v1"
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 150L
     }
 }

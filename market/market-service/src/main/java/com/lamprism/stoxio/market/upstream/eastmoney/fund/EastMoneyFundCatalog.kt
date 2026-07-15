@@ -2,6 +2,8 @@ package com.lamprism.stoxio.market.upstream.eastmoney.fund
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.lamprism.stoxio.market.config.MarketSourceHealth
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -23,6 +25,7 @@ import org.springframework.web.client.RestClient
 class EastMoneyFundCatalog(
     private val restClient: RestClient,
     private val fileCache: FundCatalogFileCache,
+    private val sourceHealth: MarketSourceHealth,
 ) {
 
     private val log = LoggerFactory.getLogger(EastMoneyFundCatalog::class.java)
@@ -108,19 +111,30 @@ class EastMoneyFundCatalog(
         }
         val refreshed = fetchFromUpstream()
         if (refreshed != null) {
-            fileCache.write(refreshed)
-            return parse(refreshed)
+            fileCache.write(refreshed.body)
+            return refreshed.entries
         }
         return parseCachedOrEmpty()
     }
 
-    private fun fetchFromUpstream(): String? {
-        return runCatching {
-            restClient.get()
+    private fun fetchFromUpstream(): LoadedCatalog? {
+        val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
+        return try {
+            val body = restClient.get()
                 .uri(FUND_LIST_URL)
                 .retrieve()
                 .body(String::class.java)
-        }.getOrElse { cause ->
+                .orEmpty()
+            val entries = parse(body)
+            if (entries.size < MINIMUM_EXPECTED_ENTRY_COUNT) {
+                sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
+                null
+            } else {
+                sourceHealth.recordSuccess(permit)
+                LoadedCatalog(body, entries)
+            }
+        } catch (cause: RuntimeException) {
+            sourceHealth.recordFailure(permit)
             log.warn("Failed to fetch fund catalog from {}", FUND_LIST_URL, cause)
             null
         }
@@ -166,10 +180,18 @@ class EastMoneyFundCatalog(
         return result
     }
 
+    private data class LoadedCatalog(
+        val body: String,
+        val entries: Map<String, FundCatalogEntry>,
+    )
+
     companion object {
+        const val SOURCE_NAME = "eastmoney-fund-catalog"
+
         private const val FUND_LIST_URL = "https://fund.eastmoney.com/js/fundcode_search.js"
         private const val CACHE_KEY = "all"
         private const val CACHE_TTL_HOURS = 12L
+        private const val MINIMUM_EXPECTED_ENTRY_COUNT = 1_000
         private const val SHENZHEN_EXCHANGE_FUND_PREFIX = "1"
         private const val SHANGHAI_EXCHANGE_FUND_PREFIX = "5"
         private const val ETF_MARKER = "ETF"

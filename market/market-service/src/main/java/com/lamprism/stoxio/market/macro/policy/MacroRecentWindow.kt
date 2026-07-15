@@ -19,6 +19,9 @@ object MacroRecentWindow {
         return when (indicator) {
             MacroIndicator.GDP -> QUARTERLY_LIMIT
             MacroIndicator.INTEREST_RATE,
+            MacroIndicator.TREASURY_3M,
+            MacroIndicator.TREASURY_1Y,
+            MacroIndicator.TREASURY_3Y,
             MacroIndicator.TREASURY_10Y -> HIGH_FREQUENCY_LIMIT
             else -> MONTHLY_LIMIT
         }
@@ -35,14 +38,17 @@ object MacroRecentWindow {
     private fun yearsFor(indicator: MacroIndicator): Long {
         return when (indicator) {
             MacroIndicator.INTEREST_RATE,
+            MacroIndicator.TREASURY_3M,
+            MacroIndicator.TREASURY_1Y,
+            MacroIndicator.TREASURY_3Y,
             MacroIndicator.TREASURY_10Y -> HIGH_FREQUENCY_YEARS
             else -> DEFAULT_YEARS
         }
     }
 
     private const val DEFAULT_YEARS = 5L
-    private const val HIGH_FREQUENCY_YEARS = 2L
+    private const val HIGH_FREQUENCY_YEARS = 4L
     private const val MONTHLY_LIMIT = 60
     private const val QUARTERLY_LIMIT = 20
-    private const val HIGH_FREQUENCY_LIMIT = 500
+    private const val HIGH_FREQUENCY_LIMIT = 1_100
 }

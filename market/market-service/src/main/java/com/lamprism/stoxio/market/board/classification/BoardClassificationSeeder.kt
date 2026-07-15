@@ -9,6 +9,8 @@ import com.lamprism.stoxio.market.board.persistence.BoardMappingRepository
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
@@ -27,6 +29,7 @@ class BoardClassificationSeeder(
 ) {
 
     @EventListener(ApplicationReadyEvent::class)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     @Transactional
     fun seed() {
         val seededBoards = LinkedHashMap<String, BoardEntity>()
@@ -37,6 +40,7 @@ class BoardClassificationSeeder(
             ensureMapping(board.resourceId, BoardClassificationCatalog.SWS_PROVIDER, definition.code)
             ensureMapping(board.resourceId, BoardClassificationCatalog.SINA_PROVIDER, definition.code)
             ensureMapping(board.resourceId, BoardClassificationCatalog.SEC_PROVIDER, definition.code)
+            ensureMapping(board.resourceId, BoardClassificationCatalog.FINNHUB_PROVIDER, definition.code)
             for (alias in definition.aliases) {
                 ensureMapping(board.resourceId, alias.provider, alias.code)
             }
