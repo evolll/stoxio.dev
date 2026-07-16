@@ -1,11 +1,15 @@
 package com.lamprism.stoxio.network.health
 
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Component
+import com.lamprism.stoxio.runtime.RuntimeStateKey
+import com.lamprism.stoxio.runtime.RuntimeStateStore
+import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
 
 /**
  * Tracks source availability and controls recovery probes.
@@ -15,18 +19,19 @@ import java.util.concurrent.ConcurrentHashMap
 @Component
 class SourceHealthMonitor(
     private val clock: Clock,
+    private val runtimeStateStore: RuntimeStateStore,
 ) {
     private val records = ConcurrentHashMap<SourceHealthKey, SourceHealthRecord>()
 
     fun tryAcquire(key: SourceHealthKey): SourceRequestPermit? {
         val now = clock.instant()
-        val record = records.computeIfAbsent(key) { SourceHealthRecord() }
+        val record = record(key)
         return if (record.tryAcquire(now)) SourceRequestPermit(key) else null
     }
 
     fun recordSuccess(permit: SourceRequestPermit) {
         if (permit.completed.compareAndSet(false, true)) {
-            records.computeIfAbsent(permit.key) { SourceHealthRecord() }.recordSuccess()
+            recordSuccess(permit.key)
         }
     }
 
@@ -36,30 +41,32 @@ class SourceHealthMonitor(
         retryAfter: Duration? = null,
     ) {
         if (permit.completed.compareAndSet(false, true)) {
-            val record = records.computeIfAbsent(permit.key) { SourceHealthRecord() }
-            record.recordFailure(failureKind, retryAfter, clock.instant())
-            logSuspension(permit.key, record.status())
+            recordFailure(permit.key, failureKind, retryAfter)
         }
     }
 
     fun status(key: SourceHealthKey): SourceHealthStatus =
-        records[key]?.status() ?: SourceHealthStatus(SourceHealthState.ACTIVE, 0, null, null)
+        record(key).status()
 
     fun isAvailable(key: SourceHealthKey): Boolean =
-        records.computeIfAbsent(key) { SourceHealthRecord() }.isAvailable(clock.instant())
+        record(key).isAvailable(clock.instant())
 
     fun recordSuccess(key: SourceHealthKey) {
-        records.computeIfAbsent(key) { SourceHealthRecord() }.recordSuccess()
+        val record = record(key)
+        synchronized(record) {
+            if (record.recordSuccess()) {
+                removeSnapshot(key)
+            }
+        }
     }
 
     fun recordFailure(key: SourceHealthKey, failureKind: SourceFailureKind = SourceFailureKind.TRANSIENT) {
-        val record = records.computeIfAbsent(key) { SourceHealthRecord() }
-        record.recordFailure(failureKind, null, clock.instant())
-        logSuspension(key, record.status())
+        recordFailure(key, failureKind, null)
     }
 
     fun reset(key: SourceHealthKey) {
         records.remove(key)
+        removeSnapshot(key)
     }
 
     // Compatibility methods for existing sources. New integrations should use request permits.
@@ -75,6 +82,65 @@ class SourceHealthMonitor(
 
     private fun legacyKey(sourceName: String): SourceHealthKey = SourceHealthKey("legacy", sourceName)
 
+    private fun record(key: SourceHealthKey): SourceHealthRecord =
+        records.computeIfAbsent(key) { sourceKey ->
+            SourceHealthRecord(readSnapshot(sourceKey))
+        }
+
+    private fun recordFailure(
+        key: SourceHealthKey,
+        failureKind: SourceFailureKind,
+        retryAfter: Duration?,
+    ) {
+        val record = record(key)
+        val status = synchronized(record) {
+            record.recordFailure(failureKind, retryAfter, clock.instant()).also { updated ->
+                writeSnapshot(key, updated)
+            }
+        }
+        logSuspension(key, status)
+    }
+
+    private fun readSnapshot(key: SourceHealthKey): SourceHealthSnapshot? = runCatching {
+        runtimeStateStore.get(runtimeKey(key))
+    }.getOrElse { cause ->
+        logger.warn("Failed to restore source health state: scope={}, name={}", key.scope, key.name, cause)
+        removeSnapshot(key)
+        null
+    }
+
+    private fun writeSnapshot(key: SourceHealthKey, status: SourceHealthStatus) {
+        if (status.state == SourceHealthState.PROBING) {
+            return
+        }
+        runCatching {
+            runtimeStateStore.update(runtimeKey(key)) {
+                SourceHealthSnapshot(
+                    state = status.state,
+                    consecutiveFailures = status.consecutiveFailures,
+                    lastFailureKind = status.lastFailureKind,
+                    suspendedUntil = status.suspendedUntil,
+                )
+            }
+        }.onFailure { cause ->
+            logger.warn("Failed to persist source health state: scope={}, name={}", key.scope, key.name, cause)
+        }
+    }
+
+    private fun removeSnapshot(key: SourceHealthKey) {
+        runCatching {
+            runtimeStateStore.remove(runtimeKey(key))
+        }.onFailure { cause ->
+            logger.warn("Failed to remove source health state: scope={}, name={}", key.scope, key.name, cause)
+        }
+    }
+
+    private fun runtimeKey(key: SourceHealthKey): RuntimeStateKey<SourceHealthSnapshot> {
+        val identity = "${key.scope}\u0000${key.name}".toByteArray(StandardCharsets.UTF_8)
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(identity)
+        return RuntimeStateKey("network.source-health.$encoded", SourceHealthSnapshot::class.java)
+    }
+
     private fun logSuspension(key: SourceHealthKey, status: SourceHealthStatus) {
         if (status.state == SourceHealthState.SUSPENDED || status.state == SourceHealthState.DISABLED) {
             logger.warn(
@@ -88,11 +154,11 @@ class SourceHealthMonitor(
         }
     }
 
-    private class SourceHealthRecord {
-        private var state = SourceHealthState.ACTIVE
-        private var consecutiveFailures = 0
-        private var lastFailureKind: SourceFailureKind? = null
-        private var suspendedUntil: Instant? = null
+    private class SourceHealthRecord(snapshot: SourceHealthSnapshot?) {
+        private var state = stableState(snapshot)
+        private var consecutiveFailures = snapshot?.consecutiveFailures ?: 0
+        private var lastFailureKind: SourceFailureKind? = snapshot?.lastFailureKind
+        private var suspendedUntil: Instant? = stableSuspension(snapshot)
 
         @Synchronized
         fun tryAcquire(now: Instant): Boolean = when (state) {
@@ -117,22 +183,31 @@ class SourceHealthMonitor(
         }
 
         @Synchronized
-        fun recordSuccess() {
+        fun recordSuccess(): Boolean {
+            val changed = state != SourceHealthState.ACTIVE ||
+                consecutiveFailures != 0 ||
+                lastFailureKind != null ||
+                suspendedUntil != null
             state = SourceHealthState.ACTIVE
             consecutiveFailures = 0
             lastFailureKind = null
             suspendedUntil = null
+            return changed
         }
 
         @Synchronized
-        fun recordFailure(failureKind: SourceFailureKind, retryAfter: Duration?, now: Instant) {
+        fun recordFailure(
+            failureKind: SourceFailureKind,
+            retryAfter: Duration?,
+            now: Instant,
+        ): SourceHealthStatus {
             consecutiveFailures++
             lastFailureKind = failureKind
 
             val suspension = suspensionFor(failureKind, retryAfter)
             if (suspension == null) {
                 state = SourceHealthState.ACTIVE
-                return
+                return status()
             }
 
             state = if (failureKind == SourceFailureKind.AUTHENTICATION_ERROR) {
@@ -141,6 +216,7 @@ class SourceHealthMonitor(
                 SourceHealthState.SUSPENDED
             }
             suspendedUntil = suspension.let(now::plus)
+            return status()
         }
 
         @Synchronized
@@ -164,6 +240,21 @@ class SourceHealthMonitor(
         private fun accessDeniedCooldown(): Duration {
             val multiplier = 1L shl (consecutiveFailures - 1).coerceAtMost(MAX_BACKOFF_SHIFT)
             return ACCESS_DENIED_COOLDOWN.multipliedBy(multiplier)
+        }
+
+        companion object {
+            private fun stableState(snapshot: SourceHealthSnapshot?): SourceHealthState = when (snapshot?.state) {
+                null -> SourceHealthState.ACTIVE
+                SourceHealthState.PROBING -> SourceHealthState.SUSPENDED
+                else -> snapshot.state
+            }
+
+            private fun stableSuspension(snapshot: SourceHealthSnapshot?): Instant? =
+                if (snapshot?.state == SourceHealthState.PROBING) {
+                    Instant.EPOCH
+                } else {
+                    snapshot?.suspendedUntil
+                }
         }
     }
 

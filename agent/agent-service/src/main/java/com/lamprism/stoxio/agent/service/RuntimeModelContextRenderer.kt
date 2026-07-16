@@ -9,6 +9,15 @@ import org.springframework.stereotype.Component
 /**
  * Renders model-only context that must be persisted with each user turn for exact replay.
  *
+ * Example:
+ * ```
+ * <stoxio_model_context source="application">
+ * Request timestamp for this user message: 2026-07-16 Thu 10:32:00 Asia/Shanghai (UTC+08:00).
+ * User-visible page context at request time:
+ * Viewing STOCK.CN.600519
+ * </stoxio_model_context>
+ * ```
+ *
  * @author RollW
  */
 @Component

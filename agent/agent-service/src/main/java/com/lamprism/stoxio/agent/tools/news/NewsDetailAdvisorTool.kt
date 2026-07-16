@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.tools.news
 
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.market.news.MarketNewsQuery
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
@@ -35,17 +35,17 @@ class NewsDetailAdvisorTool(
             description = "Maximum body characters to return in this call. Defaults to 2400 and is capped at 6000.",
             defaultValue = "2400",
         ) maxChars: Int,
-    ): ToolCallResult<NewsArticle> {
+    ): String {
         if (id.isBlank()) {
-            return ToolCallResult.fail("id is required and must not be blank.")
+            return ToolResultText.failure("id is required and must not be blank.")
         }
         val news = marketNewsQuery.findById(id.trim())
-            ?: return ToolCallResult.fail("No news article found for id '$id'.")
+            ?: return ToolResultText.unavailable("No news article found for id '$id'.")
         val safeOffset = offset.coerceIn(0, news.content.length)
         val safeLimit = maxChars.coerceIn(MIN_CONTENT_CHARS, MAX_CONTENT_CHARS)
         val end = (safeOffset + safeLimit).coerceAtMost(news.content.length)
         val nextOffset = if (end < news.content.length) end else null
-        return ToolCallResult.ok(
+        return NewsToolResultRenderer.renderArticle(
             NewsArticle(
                 id = news.id,
                 title = news.title,

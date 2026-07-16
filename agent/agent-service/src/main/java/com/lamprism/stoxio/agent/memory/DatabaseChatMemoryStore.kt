@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component
 class DatabaseChatMemoryStore(
     private val repository: ChatMessageRepository,
     private val summaryRepository: ConversationSummaryRepository,
+    private val modelToolResultRenderer: ModelToolResultRenderer,
 ) : ChatMemoryStore {
 
     private val cache = Caffeine.newBuilder()
@@ -230,7 +231,7 @@ class DatabaseChatMemoryStore(
                             ToolExecutionResultMessage.builder()
                                 .id(callId)
                                 .toolName(toolResult.toolName)
-                                .text(toolResult.toolResult)
+                                .text(modelToolResultRenderer.render(toolResult.toolName, toolResult.toolResult))
                                 .isError(toolResult.isError)
                                 .build()
                         )

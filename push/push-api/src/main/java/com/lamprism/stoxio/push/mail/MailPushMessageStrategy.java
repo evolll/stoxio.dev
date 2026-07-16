@@ -36,9 +36,12 @@ import java.util.List;
 @Service
 public class MailPushMessageStrategy implements PushMessageStrategy {
     private final JavaMailSender mailSender;
+    private final MailDeliveryQuota mailDeliveryQuota;
 
-    public MailPushMessageStrategy(JavaMailSender mailSender) {
+    public MailPushMessageStrategy(JavaMailSender mailSender,
+                                   MailDeliveryQuota mailDeliveryQuota) {
         this.mailSender = mailSender;
+        this.mailDeliveryQuota = mailDeliveryQuota;
     }
 
     @Override
@@ -60,6 +63,7 @@ public class MailPushMessageStrategy implements PushMessageStrategy {
                 .setText(pushMessageBody.getContent(),
                         pushMessageBody.getMimeType().isHtml())
                 .build();
+        mailDeliveryQuota.consume(1);
         mailSender.send(message.getMimeMessage());
     }
 
@@ -79,6 +83,7 @@ public class MailPushMessageStrategy implements PushMessageStrategy {
                 .setText(pushMessageBody.getContent(),
                         pushMessageBody.getMimeType().isHtml())
                 .build();
+        mailDeliveryQuota.consume(targets.size());
         mailSender.send(message.getMimeMessage());
     }
 }

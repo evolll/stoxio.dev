@@ -2,7 +2,7 @@ package com.lamprism.stoxio.agent.tools.news
 
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
@@ -33,11 +33,11 @@ class NewsAdvisorTool(
             description = "Instrument canonical id, e.g. 'STOCK.CN.600519' or 'STOCK.US.AAPL'. A bare code such as '600519' or 'AAPL' is also accepted for backward compatibility.",
         ) instrumentId: String,
         @P(name = "n", description = "Number of news items to return, max 15") n: Int,
-    ): ToolCallResult<List<NewsBrief>> {
+    ): String {
         val limit = ToolArguments.coerceLimit(n, 15)
         val normalizedInstrumentId = instrumentId.trim()
         if (normalizedInstrumentId.isBlank()) {
-            return ToolCallResult.fail("instrumentId is required and must not be blank.")
+            return ToolResultText.failure("instrumentId is required and must not be blank.")
         }
         val stored = marketNewsQuery.recentForInstrument(
             normalizedInstrumentId,
@@ -46,7 +46,7 @@ class NewsAdvisorTool(
         val items = stored.ifEmpty {
             newsCollection.collectInstrument(normalizedInstrumentId, limit)
         }
-        return ToolCallResult.ok(items.map { it.toBrief() })
+        return NewsToolResultRenderer.renderList(items.map { it.toBrief() })
     }
 
     @Tool(
@@ -61,15 +61,15 @@ class NewsAdvisorTool(
             description = "News category: GENERAL, STOCK, MARKET, ANNOUNCEMENT, RESEARCH, INTERNATIONAL, DOMESTIC, POLICY",
         ) category: String,
         @P(name = "n", description = "Number of news items to return, max 15") n: Int,
-    ): ToolCallResult<List<NewsBrief>> {
+    ): String {
         val limit = ToolArguments.coerceLimit(n, 15)
         val parsed = parseCategory(category)
-            ?: return ToolCallResult.fail(unknownCategoryMessage(category))
+            ?: return ToolResultText.failure(unknownCategoryMessage(category))
         val stored = marketNewsQuery.recentByCategory(parsed, PageRequest(size = limit)).content
         val items = stored.ifEmpty {
             newsCollection.collectCategory(parsed, limit)
         }
-        return ToolCallResult.ok(items.map { it.toBrief() })
+        return NewsToolResultRenderer.renderList(items.map { it.toBrief() })
     }
 
     @Tool(
@@ -81,10 +81,10 @@ class NewsAdvisorTool(
     fun search(
         @P(name = "keyword", description = "Search keyword, e.g. 'AI', 'rate cut', stock name") keyword: String,
         @P(name = "n", description = "Number of news items to return, max 15") n: Int,
-    ): ToolCallResult<List<NewsBrief>> {
+    ): String {
         val limit = ToolArguments.coerceLimit(n, 15)
         val stored = marketNewsQuery.searchNews(keyword, PageRequest(size = limit)).content
-        return ToolCallResult.ok(stored.map { it.toBrief() })
+        return NewsToolResultRenderer.renderList(stored.map { it.toBrief() })
     }
 
     private fun parseCategory(category: String): NewsCategory? =

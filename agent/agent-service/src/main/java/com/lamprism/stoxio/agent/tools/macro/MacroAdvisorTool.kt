@@ -2,7 +2,7 @@ package com.lamprism.stoxio.agent.tools.macro
 
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroQuery
 import com.lamprism.stoxio.market.macro.MacroRegion
@@ -30,14 +30,18 @@ class MacroAdvisorTool(
             name = "indicator",
             description = "Indicator name, e.g. GDP, CPI, PPI, PMI, M2, INTEREST_RATE, UNEMPLOYMENT, TREASURY_10Y",
         ) indicator: String,
-    ): ToolCallResult<MacroBrief> {
+    ): String {
         val parsedRegion = parseRegion(region)
-            ?: return ToolCallResult.fail(unknownRegionMessage(region))
+            ?: return ToolResultText.failure(unknownRegionMessage(region))
         val parsed = parseIndicator(indicator)
-            ?: return ToolCallResult.fail(unknownIndicatorMessage(indicator))
+            ?: return ToolResultText.failure(unknownIndicatorMessage(indicator))
         val point = macroQuery.latestValue(parsedRegion, parsed)
-            ?: return ToolCallResult.ok(MacroBrief(parsed.name, "N/A", "", ""))
-        return ToolCallResult.ok(
+            ?: return MacroToolResultRenderer.renderLatest(
+                parsedRegion.name,
+                MacroBrief(parsed.name, "N/A", "", ""),
+            )
+        return MacroToolResultRenderer.renderLatest(
+            parsedRegion.name,
             MacroBrief(
                 parsed.name,
                 point.value.toPlainString(),
@@ -60,16 +64,16 @@ class MacroAdvisorTool(
             description = "Indicator name, e.g. GDP, CPI, PPI, PMI, M2, INTEREST_RATE, UNEMPLOYMENT, TREASURY_10Y",
         ) indicator: String,
         @P(name = "n", description = "Number of recent data points to return, max 20") n: Int,
-    ): ToolCallResult<List<MacroHistoryPoint>> {
+    ): String {
         val parsedRegion = parseRegion(region)
-            ?: return ToolCallResult.fail(unknownRegionMessage(region))
+            ?: return ToolResultText.failure(unknownRegionMessage(region))
         val parsed = parseIndicator(indicator)
-            ?: return ToolCallResult.fail(unknownIndicatorMessage(indicator))
+            ?: return ToolResultText.failure(unknownIndicatorMessage(indicator))
         val limit = ToolArguments.coerceLimit(n, 20)
         val points = macroQuery.history(parsedRegion, parsed, limit).map {
             MacroHistoryPoint(it.date.toString(), it.value.toPlainString(), it.unit ?: "")
         }
-        return ToolCallResult.ok(points)
+        return MacroToolResultRenderer.renderHistory(parsedRegion.name, parsed.name, points)
     }
 
     private fun parseRegion(region: String): MacroRegion? =

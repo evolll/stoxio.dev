@@ -83,8 +83,31 @@ object MailConfigKeys : ConfigSpecificationSupplier {
             .description("Display name placed on the From header of outgoing mail.")
             .build()
 
+    @JvmField
+    val DAILY_RECIPIENT_LIMIT: AttributedConfigSpecification<Int, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofInt("mail.quota.daily-recipient-limit"))
+            .defaultValue(0)
+            .description("Maximum recipient deliveries per quota day. Zero disables the application quota.")
+            .build()
+
+    @JvmField
+    val QUOTA_RESET_ZONE: AttributedConfigSpecification<String, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofString("mail.quota.reset-zone"))
+            .defaultValue("UTC")
+            .description("Time zone used to determine the mail quota day, for example 'Asia/Shanghai'.")
+            .build()
+
     private val SPECIFICATIONS: List<AttributedConfigSpecification<*, *>> =
-        listOf(SMTP_HOST, SMTP_PORT, SMTP_SSL_ENABLE, USERNAME, PASSWORD, SENDER_NAME)
+        listOf(
+            SMTP_HOST,
+            SMTP_PORT,
+            SMTP_SSL_ENABLE,
+            USERNAME,
+            PASSWORD,
+            SENDER_NAME,
+            DAILY_RECIPIENT_LIMIT,
+            QUOTA_RESET_ZONE,
+        )
 
     @JvmStatic
     fun isDisabled(value: String?): Boolean {

@@ -6,12 +6,14 @@ import com.lamprism.stoxio.agent.schedule.DeliverySpec
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskService
 import com.lamprism.stoxio.agent.schedule.ScheduledTaskView
 import com.lamprism.stoxio.agent.schedule.TaskAction
+import com.lamprism.stoxio.agent.schedule.TaskComparator
 import com.lamprism.stoxio.agent.schedule.TaskDeliveryChannelAvailability
 import com.lamprism.stoxio.agent.schedule.TaskEventCondition
+import com.lamprism.stoxio.agent.schedule.TaskEventMetric
 import com.lamprism.stoxio.agent.schedule.TaskTrigger
 import com.lamprism.stoxio.agent.schedule.TaskTriggerType
 import com.lamprism.stoxio.agent.tools.AdvisorTool
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import dev.langchain4j.agent.tool.P
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId
@@ -46,39 +48,39 @@ class ScheduleTaskTool(
             name = "task",
             description = "The task to create: title plus trigger and action objects."
         ) task: ScheduleTaskRequest,
-    ): ToolCallResult<ScheduledTaskBrief> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         val safeTitle = task.title.trim()
         if (safeTitle.isBlank()) {
-            return ToolCallResult.fail("title is required and must not be blank.")
+            return ToolResultText.failure("title is required and must not be blank.")
         }
         val triggerError = validateTrigger(task.trigger)
         if (triggerError != null) {
-            return ToolCallResult.fail(triggerError)
+            return ToolResultText.failure(triggerError)
         }
         val actionError = validateAction(task.action)
         if (actionError != null) {
-            return ToolCallResult.fail(actionError)
+            return ToolResultText.failure(actionError)
         }
         val delivery = try {
             DeliverySpec.of(task.channels)
         } catch (cause: IllegalArgumentException) {
-            return ToolCallResult.fail(cause.message ?: "Invalid delivery channels.")
+            return ToolResultText.failure(cause.message ?: "Invalid delivery channels.")
         }
         delivery.channels.firstNotNullOfOrNull(deliveryChannelAvailability::unavailableReason)?.let { reason ->
-            return ToolCallResult.fail(reason)
+            return ToolResultText.failure(reason)
         }
         val command = CreateScheduledTaskCommand(
             userId = userId,
             title = safeTitle,
-            trigger = normalizeTrigger(task.trigger, userId) ?: return ToolCallResult.fail("Invalid trigger."),
+            trigger = normalizeTrigger(task.trigger, userId) ?: return ToolResultText.failure("Invalid trigger."),
             action = normalizeAction(safeTitle, task.trigger, task.action)
-                ?: return ToolCallResult.fail("Invalid action."),
+                ?: return ToolResultText.failure("Invalid action."),
             delivery = delivery,
         )
         val created = scheduledTaskService.create(command)
-        return ToolCallResult.ok(brief(created))
+        return ScheduleToolResultRenderer.renderCreated(brief(created))
     }
 
     @Tool(
@@ -89,10 +91,10 @@ class ScheduleTaskTool(
     )
     fun listTasks(
         @ToolMemoryId conversationId: String,
-    ): ToolCallResult<List<ScheduledTaskBrief>> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
-        return ToolCallResult.ok(scheduledTaskService.listForUser(userId).map { brief(it) })
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
+        return ScheduleToolResultRenderer.renderList(scheduledTaskService.listForUser(userId).map { brief(it) })
     }
 
     @Tool(
@@ -104,11 +106,11 @@ class ScheduleTaskTool(
     fun cancelTask(
         @ToolMemoryId conversationId: String,
         @P(name = "taskId", description = "The task id to cancel") taskId: String,
-    ): ToolCallResult<String> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         scheduledTaskService.cancel(userId, taskId)
-        return ToolCallResult.ok("Cancelled task $taskId.")
+        return "Cancelled scheduled task $taskId."
     }
 
     private fun validateTrigger(trigger: ScheduleTaskTrigger): String? {
@@ -299,9 +301,9 @@ class ScheduleTaskTool(
     )
 
     private fun describe(trigger: TaskTrigger): String = when (trigger.type) {
-        TaskTriggerType.ONCE -> "once at ${trigger.fireAt}"
-        TaskTriggerType.CRON -> "cron ${trigger.cron}"
-        TaskTriggerType.INTERVAL -> "every ${trigger.intervalSeconds}s"
+        TaskTriggerType.ONCE -> "Once [ONCE] at ${trigger.fireAt}"
+        TaskTriggerType.CRON -> "Cron schedule [CRON]: ${trigger.cron}"
+        TaskTriggerType.INTERVAL -> "Interval [INTERVAL]: every ${trigger.intervalSeconds}s"
         TaskTriggerType.EVENT -> describeEventTrigger(trigger)
     }
 
@@ -309,8 +311,38 @@ class ScheduleTaskTool(
         val condition = trigger.eventCondition
         if (condition != null) {
             val subject = trigger.instrumentId ?: if (condition.metric.isPortfolioMetric()) "portfolio" else "instrument"
-            return "when ${condition.metric.name} for $subject ${condition.comparator.name} ${condition.threshold}"
+            return "Event [EVENT]: when ${metricText(condition.metric)} for $subject " +
+                    "${comparatorText(condition.comparator)} ${condition.threshold}"
         }
-        return "when ${trigger.instrumentId} ${trigger.comparator} ${trigger.threshold}"
+        val comparator = trigger.comparator?.let(::comparatorText) ?: "unknown comparator"
+        return "Event [EVENT]: when price for ${trigger.instrumentId} $comparator ${trigger.threshold}"
+    }
+
+    private fun metricText(metric: TaskEventMetric): String = when (metric) {
+        TaskEventMetric.PRICE -> ToolResultText.semanticCode("Price", metric.name)
+        TaskEventMetric.DAILY_CHANGE_PERCENT -> ToolResultText.semanticCode("Daily change percent", metric.name)
+        TaskEventMetric.REALIZED_VOLATILITY_PERCENT ->
+            ToolResultText.semanticCode("Realized volatility percent", metric.name)
+
+        TaskEventMetric.RSI_6 -> ToolResultText.semanticCode("6-period RSI", metric.name)
+        TaskEventMetric.RSI_14 -> ToolResultText.semanticCode("14-period RSI", metric.name)
+        TaskEventMetric.RSI_24 -> ToolResultText.semanticCode("24-period RSI", metric.name)
+        TaskEventMetric.FUND_PURCHASE_OPEN -> ToolResultText.semanticCode("Fund purchase availability", metric.name)
+        TaskEventMetric.FUND_DAILY_PURCHASE_LIMIT ->
+            ToolResultText.semanticCode("Fund daily purchase limit", metric.name)
+
+        TaskEventMetric.PORTFOLIO_CONCENTRATION_PERCENT ->
+            ToolResultText.semanticCode("Portfolio concentration percent", metric.name)
+
+        TaskEventMetric.PORTFOLIO_MAX_DRAWDOWN_PERCENT ->
+            ToolResultText.semanticCode("Portfolio maximum drawdown percent", metric.name)
+
+        TaskEventMetric.PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT ->
+            ToolResultText.semanticCode("Portfolio annualized volatility percent", metric.name)
+    }
+
+    private fun comparatorText(comparator: TaskComparator): String = when (comparator) {
+        TaskComparator.GTE -> ToolResultText.semanticCode("At or above", comparator.name)
+        TaskComparator.LTE -> ToolResultText.semanticCode("At or below", comparator.name)
     }
 }

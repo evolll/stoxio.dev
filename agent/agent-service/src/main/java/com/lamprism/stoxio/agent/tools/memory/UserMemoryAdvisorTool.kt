@@ -37,10 +37,10 @@ class UserMemoryAdvisorTool(
     )
     fun list(
         @ToolMemoryId conversationId: String,
-    ): MemoryIndexValue {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return MemoryIndexValue(emptyList())
-        return MemoryIndexValue(snapshotProvider.memoryIndex(userId))
+            ?: return MemoryToolResultRenderer.renderIndex(MemoryIndexValue(emptyList()))
+        return MemoryToolResultRenderer.renderIndex(MemoryIndexValue(snapshotProvider.memoryIndex(userId)))
     }
 
     @Tool(
@@ -64,9 +64,9 @@ class UserMemoryAdvisorTool(
             description = "Full memory text, stored as-is; retrieved via memory_recall"
         ) content: String,
         @P(name = "type", description = "Kind of memory: PREFERENCE, FACT, WATCHLIST, or TRADE_STYLE") type: String,
-    ): MemoryAck {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return MemoryAck(saved = false, key = name)
+            ?: return MemoryToolResultRenderer.renderSave(MemoryAck(saved = false, key = name))
         val safeName = name.trim().lowercase().replace(" ", "-").take(64)
         val entryType = resolveType(type)
         repository.upsertByName(
@@ -76,7 +76,7 @@ class UserMemoryAdvisorTool(
             content = content,
             type = entryType,
         )
-        return MemoryAck(saved = true, key = safeName)
+        return MemoryToolResultRenderer.renderSave(MemoryAck(saved = true, key = safeName))
     }
 
     @Tool(
@@ -88,12 +88,12 @@ class UserMemoryAdvisorTool(
     fun recall(
         @ToolMemoryId conversationId: String,
         @P(name = "name", description = "The name (slug) of the memory entry to fetch") name: String,
-    ): MemoryValue {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return MemoryValue("", null)
+            ?: return MemoryToolResultRenderer.renderRecall(MemoryValue(name, null))
         val entry = repository.findByName(userId, name.trim().lowercase())
-            ?: return MemoryValue(name, null)
-        return MemoryValue(name, entry.content, type = entry.type.name)
+            ?: return MemoryToolResultRenderer.renderRecall(MemoryValue(name, null))
+        return MemoryToolResultRenderer.renderRecall(MemoryValue(name, entry.content, type = entry.type.name))
     }
 
     @Tool(
@@ -105,11 +105,11 @@ class UserMemoryAdvisorTool(
     fun delete(
         @ToolMemoryId conversationId: String,
         @P(name = "name", description = "The name (slug) to delete") name: String,
-    ): MemoryAck {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return MemoryAck(saved = false, key = name)
+            ?: return MemoryToolResultRenderer.renderDelete(MemoryAck(saved = false, key = name))
         val deleted = repository.deleteByName(userId, name.trim().lowercase())
-        return MemoryAck(saved = deleted, key = name)
+        return MemoryToolResultRenderer.renderDelete(MemoryAck(saved = deleted, key = name))
     }
 
     private fun resolveType(raw: String): MemoryEntryType =

@@ -2,10 +2,9 @@ package com.lamprism.stoxio.agent.tools.portfolio
 
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskAnalyzer
-import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskSnapshot
 import com.lamprism.stoxio.user.UserPreferenceProvider
 import dev.langchain4j.agent.tool.Tool
 import dev.langchain4j.agent.tool.ToolMemoryId
@@ -29,9 +28,9 @@ class PortfolioAdvisorTool(
             "List the current user's holdings with live profit and loss. Returns instrument id, name, quantity, cost price, current price, daily change percent, and profit-loss percent per position. pricingStatus tells whether quote-derived zero values are real or placeholders.",
         ],
     )
-    fun listHoldings(@ToolMemoryId conversationId: String): ToolCallResult<List<HoldingBrief>> {
+    fun listHoldings(@ToolMemoryId conversationId: String): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         val holdings = analyzer.positions(userId, displayCurrencyOf(userId)).map {
             HoldingBrief(
                 instrumentId = it.instrumentId.canonical,
@@ -44,7 +43,7 @@ class PortfolioAdvisorTool(
                 profitLossPercent = round2(it.total.percent),
             )
         }
-        return ToolCallResult.ok(holdings)
+        return PortfolioToolResultRenderer.renderHoldings(holdings)
     }
 
     @Tool(
@@ -53,11 +52,11 @@ class PortfolioAdvisorTool(
             "Get the current user's total portfolio market value, today profit-loss, and total profit-loss in currency units.",
         ],
     )
-    fun getSummary(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioSummary> {
+    fun getSummary(@ToolMemoryId conversationId: String): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         val summary = analyzer.summary(userId, displayCurrencyOf(userId))
-        return ToolCallResult.ok(
+        return PortfolioToolResultRenderer.renderSummary(
             PortfolioSummary(
                 totalValue = summary.totalValue.toCompactString(),
                 todayProfitLoss = summary.today.profitLoss.toCompactString(),
@@ -72,10 +71,10 @@ class PortfolioAdvisorTool(
             "Get cash-flow-correct portfolio risk metrics using up to 252 effective historical days: annualized volatility, maximum drawdown, Sharpe ratio with an explicit risk-free-rate status, weighted concentration, volatility and drawdown contributors, and pairwise correlations. Results explicitly report insufficient history or excluded facts caused by missing historical FX rates.",
         ],
     )
-    fun getRiskAnalysis(@ToolMemoryId conversationId: String): ToolCallResult<PortfolioRiskSnapshot> {
+    fun getRiskAnalysis(@ToolMemoryId conversationId: String): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
-        return ToolCallResult.ok(riskAnalyzer.analyze(userId, displayCurrencyOf(userId)))
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
+        return PortfolioToolResultRenderer.renderRisk(riskAnalyzer.analyze(userId, displayCurrencyOf(userId)))
     }
 
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0

@@ -3,16 +3,13 @@ package com.lamprism.stoxio.agent.tools.recommendation
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
 import com.lamprism.stoxio.recommendation.PersonalizedRecommendationQuery
-import com.lamprism.stoxio.recommendation.PersonalizedRecommendationResultSet
-import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationCandidateResultStatus
 import com.lamprism.stoxio.recommendation.RecommendationQuery
 import com.lamprism.stoxio.recommendation.RecommendationReference
-import com.lamprism.stoxio.user.InvestmentPreference
 import com.lamprism.stoxio.user.InvestmentPreferenceProvider
 import com.lamprism.stoxio.user.PreferenceKeys
 import com.lamprism.stoxio.user.UserPreferenceProvider
@@ -47,23 +44,29 @@ class RecommendationAdvisorTool(
         @P(name = "horizon", description = "Analysis horizon: SHORT, MEDIUM, or LONG") horizon: String,
         @P(name = "limit", description = "Maximum candidates to return, from 1 to 20", defaultValue = "10")
         limit: Int,
-    ): ToolCallResult<PersonalizedRecommendationResultSet> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         val type = parseInstrumentType(instrumentType)
-            ?: return ToolCallResult.fail("Invalid instrumentType '$instrumentType'. Expected STOCK, ETF, or FUND.")
+            ?: return ToolResultText.failure(
+                "Invalid instrumentType '$instrumentType'. Expected STOCK, ETF, or FUND.",
+            )
         val parsedHorizon = parseHorizon(horizon)
-            ?: return ToolCallResult.fail("Invalid horizon '$horizon'. Expected SHORT, MEDIUM, or LONG.")
+            ?: return ToolResultText.failure("Invalid horizon '$horizon'. Expected SHORT, MEDIUM, or LONG.")
         if (limit !in 1..MAX_LIST_SIZE) {
-            return ToolCallResult.fail("limit must be from 1 to $MAX_LIST_SIZE.")
+            return ToolResultText.failure("limit must be from 1 to $MAX_LIST_SIZE.")
         }
         val result = personalizedRecommendationQuery.list(
             userId = userId,
             displayCurrency = displayCurrencyOf(userId),
             instrumentType = type,
             horizon = parsedHorizon,
-        ) ?: return ToolCallResult.fail("No current recommendation state is available for $type $parsedHorizon.")
-        return ToolCallResult.ok(result.copy(candidates = result.candidates.take(limit)))
+        ) ?: return ToolResultText.unavailable(
+            "No current recommendation state is available for $type $parsedHorizon.",
+        )
+        return RecommendationToolResultRenderer.renderCandidates(
+            result.copy(candidates = result.candidates.take(limit)),
+        )
     }
 
     @Tool(
@@ -74,10 +77,10 @@ class RecommendationAdvisorTool(
     )
     fun getInvestmentPreference(
         @ToolMemoryId conversationId: String,
-    ): ToolCallResult<InvestmentPreference> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
-        return ToolCallResult.ok(investmentPreferenceProvider.get(userId))
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
+        return RecommendationToolResultRenderer.renderPreference(investmentPreferenceProvider.get(userId))
     }
 
     @Tool(
@@ -102,11 +105,11 @@ class RecommendationAdvisorTool(
             defaultValue = "0",
         )
         stateGeneration: Long,
-    ): ToolCallResult<RecommendationCandidateSnapshot> {
+    ): String {
         val instrument = ToolArguments.requireInstrument(instrumentId).instrumentId
-            ?: return ToolCallResult.fail("Invalid instrumentId '$instrumentId'.")
+            ?: return ToolResultText.failure("Invalid instrumentId '$instrumentId'.")
         val parsedHorizon = parseHorizon(horizon)
-            ?: return ToolCallResult.fail("Invalid horizon '$horizon'. Expected SHORT, MEDIUM, or LONG.")
+            ?: return ToolResultText.failure("Invalid horizon '$horizon'. Expected SHORT, MEDIUM, or LONG.")
         val reference = runCatching {
             RecommendationReference(
                 editionResourceId = editionResourceId.trim().ifEmpty { null },
@@ -115,14 +118,16 @@ class RecommendationAdvisorTool(
                 horizon = parsedHorizon,
             )
         }.getOrElse {
-            return ToolCallResult.fail("Provide exactly one of editionResourceId or a positive stateGeneration.")
+            return ToolResultText.failure(
+                "Provide exactly one of editionResourceId or a positive stateGeneration.",
+            )
         }
         val result = recommendationQuery.get(reference)
         val candidate = result.candidate
         if (result.status != RecommendationCandidateResultStatus.FOUND || candidate == null) {
-            return ToolCallResult.fail("Recommendation reference resolution failed: ${result.status.name}.")
+            return RecommendationToolResultRenderer.renderResolutionFailure(result.status)
         }
-        return ToolCallResult.ok(candidate)
+        return RecommendationToolResultRenderer.renderCandidate(candidate)
     }
 
     private fun parseInstrumentType(value: String): InstrumentType? {

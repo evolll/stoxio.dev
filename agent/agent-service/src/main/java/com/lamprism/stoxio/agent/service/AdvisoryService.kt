@@ -6,6 +6,7 @@ import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
+import com.lamprism.stoxio.agent.memory.ModelToolResultRenderer
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.runtime.AdvisorRunCallbacks
 import com.lamprism.stoxio.agent.runtime.AdvisorRunPause
@@ -24,6 +25,7 @@ class AdvisoryService(
     private val advisorRuntime: AdvisorRuntime,
     private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
+    private val modelToolResultRenderer: ModelToolResultRenderer,
     private val compactor: ConversationCompactor,
     private val runtimeModelContextRenderer: RuntimeModelContextRenderer,
     private val userContextSnapshotProvider: UserContextSnapshotProvider,
@@ -170,7 +172,7 @@ class AdvisoryService(
                         userId = userId,
                         conversationId = conversationId,
                         isNewConversation = false,
-                        question = toolResult,
+                        question = modelToolResultRenderer.render(AskUserTool.NAME, toolResult),
                         answerText = answerText,
                         metadata = metadata,
                         modelResourceId = modelResourceId,

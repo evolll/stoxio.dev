@@ -3,7 +3,7 @@ package com.lamprism.stoxio.agent.tools.portfolio
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
-import com.lamprism.stoxio.agent.tools.ToolCallResult
+import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
@@ -54,17 +54,17 @@ class PortfolioTradeAdvisorTool(
             name = "tradedAt",
             description = "Exact trade time in yyyy-MM-dd HH:mm:ss or ISO offset date-time format. Date-only values are rejected.",
         ) tradedAt: String,
-    ): ToolCallResult<TradeResult> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         if (amount == 0.0) {
-            return ToolCallResult.fail("amount must not be zero.")
+            return ToolResultText.failure("amount must not be zero.")
         }
         val id = runCatching { InstrumentId.parse(instrumentId) }.getOrElse {
-            return ToolCallResult.fail("Invalid instrument id '$instrumentId'.")
+            return ToolResultText.failure("Invalid instrument id '$instrumentId'.")
         }
         val instant = ToolArguments.requireTradeDateTime(tradedAt, id)
-            ?: return ToolCallResult.fail(
+            ?: return ToolResultText.failure(
                 "Invalid tradedAt '$tradedAt'. Expected ${ToolArguments.tradeDateTimeFormat()} or an ISO offset date-time. Ask the user for the exact trade time before recording.",
             )
 
@@ -77,17 +77,17 @@ class PortfolioTradeAdvisorTool(
             )
             val direction = if (amount > 0) "Bought" else "Sold"
             val qty = trade.quantity ?: BigDecimal.ZERO
-            ToolCallResult.ok(
+            PortfolioToolResultRenderer.renderTrade(
                 TradeResult(
                     tradeId = trade.id,
                     instrumentId = trade.instrumentId.canonical,
                     quantity = qty,
                     status = trade.status.name,
-                    message = "$direction ${qty.abs()} shares of $instrumentId. Status: ${trade.status.name}.",
+                    message = "$direction ${qty.abs()} shares of $instrumentId.",
                 ),
             )
         } catch (e: StoxioException) {
-            ToolCallResult.fail(e.message ?: "Trade failed. Check the instrument id and amount.")
+            ToolResultText.failure(e.message ?: "Trade failed. Check the instrument id and amount.")
         }
     }
 
@@ -123,30 +123,36 @@ class PortfolioTradeAdvisorTool(
             name = "limit",
             description = "Maximum number of records to return, between 1 and 100.",
         ) limit: Int?,
-    ): ToolCallResult<List<TradeBrief>> {
+    ): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
-            ?: return ToolCallResult.fail("Cannot resolve the current user for this conversation.")
+            ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
         val idFilter = parseInstrumentFilter(instrumentId)
         if (!instrumentId.isNullOrBlank() && idFilter == null) {
-            return ToolCallResult.fail("Invalid instrumentId '$instrumentId'. Expected format: TYPE.REGION.code.")
+            return ToolResultText.failure(
+                "Invalid instrumentId '$instrumentId'. Expected format: TYPE.REGION.code.",
+            )
         }
         val sideFilter = parseSide(direction)
         if (!direction.isNullOrBlank() && sideFilter == null) {
-            return ToolCallResult.fail("Invalid direction '$direction'. Use BUY or SELL.")
+            return ToolResultText.failure("Invalid direction '$direction'. Use BUY or SELL.")
         }
         val statusFilter = parseStatus(status)
         if (!status.isNullOrBlank() && statusFilter == null) {
-            return ToolCallResult.fail(
+            return ToolResultText.failure(
                 "Invalid status '$status'. Use PENDING_PRICE, PENDING_FX, SETTLED, or CANCELLED.",
             )
         }
         val start = parseOptionalTime(startTime)
         if (!startTime.isNullOrBlank() && start == null) {
-            return ToolCallResult.fail("Invalid startTime '$startTime'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.")
+            return ToolResultText.failure(
+                "Invalid startTime '$startTime'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.",
+            )
         }
         val end = parseOptionalTime(endTime)
         if (!endTime.isNullOrBlank() && end == null) {
-            return ToolCallResult.fail("Invalid endTime '$endTime'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.")
+            return ToolResultText.failure(
+                "Invalid endTime '$endTime'. Expected ${ToolArguments.dateFormat()} or an ISO date-time.",
+            )
         }
         val max = ToolArguments.coerceLimit(limit ?: DEFAULT_LIMIT, MAX_LIMIT)
         val trades = tradeProvider.list(
@@ -158,7 +164,7 @@ class PortfolioTradeAdvisorTool(
             endTime = end,
             limit = max,
         ).map { toBrief(it) }
-        return ToolCallResult.ok(trades)
+        return PortfolioToolResultRenderer.renderTrades(trades)
     }
 
     private fun currencyOf(id: InstrumentId, currency: String?): String {
