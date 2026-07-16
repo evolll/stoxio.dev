@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.analysis.performance
 
+import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.performance.PerformanceAnalysisInput
 import com.lamprism.stoxio.market.performance.PerformanceAnalytics
 import com.lamprism.stoxio.market.performance.PerformanceObservation
@@ -79,6 +80,7 @@ class PortfolioPerformanceQueryImpl(
             cashFlowCount = assembly.cashFlows.size,
             skippedFxValuationCount = assembly.skippedFxValuationCount,
             skippedFxCashFlowCount = assembly.skippedFxCashFlowCount,
+            valuationSeries = valuationSeries(assembly.valuations, targetCurrency, window),
             riskContributors = riskCalculator.contributors(
                 riskObservations,
                 assembly.valuations.lastOrNull(),
@@ -123,6 +125,24 @@ class PortfolioPerformanceQueryImpl(
         PortfolioPerformanceWindow.ALL -> RiskFreeRateTenor.THREE_YEARS
     }
 
+    private fun valuationSeries(
+        valuations: List<ValuationPoint>,
+        displayCurrency: String,
+        window: PortfolioPerformanceWindow,
+    ): List<PortfolioValuationPoint> {
+        val maximumPoints = if (window.targetObservationCount == Int.MAX_VALUE) {
+            valuations.size
+        } else {
+            (window.targetObservationCount + 1).coerceAtMost(valuations.size)
+        }
+        return valuations.takeLast(maximumPoints).map { valuation ->
+            PortfolioValuationPoint(
+                date = valuation.date,
+                totalValue = Money.of(valuation.value, displayCurrency),
+            )
+        }
+    }
+
     private fun unavailable(
         displayCurrency: String,
         window: PortfolioPerformanceWindow,
@@ -135,6 +155,7 @@ class PortfolioPerformanceQueryImpl(
         valuationCount = assembly.valuations.size,
         skippedFxValuationCount = assembly.skippedFxValuationCount,
         skippedFxCashFlowCount = assembly.skippedFxCashFlowCount,
+        valuationSeries = valuationSeries(assembly.valuations, displayCurrency, window),
     )
 
     companion object {

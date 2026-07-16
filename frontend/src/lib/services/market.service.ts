@@ -15,6 +15,7 @@ import type {
   InstrumentProfile,
   InstrumentProfiles,
   InstrumentProfileType,
+  Page,
   Quote,
   TechnicalAnalysis,
   TradingDay,
@@ -146,8 +147,11 @@ export const marketApi = {
     apiGet<BoardRankingItem[]>('/boards/ranking', {limit, direction}),
   boardDaily: (boardId: string, limit = 120) =>
     apiGet<BoardDailyPoint[]>(`/boards/${encodeURIComponent(boardId)}/daily`, {limit}),
-  boardMembers: (boardId: string) =>
-    apiGet<BoardMember[]>(`/boards/${encodeURIComponent(boardId)}/members`),
+  boardMembers: (boardId: string, page = 0, size = 30) =>
+    apiGet<Page<BoardMember>>(
+      `/boards/${encodeURIComponent(boardId)}/members`,
+      {page, size},
+    ),
 }
 
 function queryOf(params: Record<string, unknown>): Record<string, unknown> | undefined {

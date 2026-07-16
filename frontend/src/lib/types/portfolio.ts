@@ -59,8 +59,14 @@ export interface PortfolioPerformance {
   cashFlowCount: number
   skippedFxValuationCount: number
   skippedFxCashFlowCount: number
+  valuationSeries: readonly PortfolioValuationPoint[]
   riskContributors: readonly PortfolioRiskContributor[]
   correlations: readonly PortfolioCorrelation[]
+}
+
+export interface PortfolioValuationPoint {
+  date: string
+  totalValue: Money
 }
 
 export type PortfolioRiskContributorRole = 'CONCENTRATION' | 'VOLATILITY' | 'DRAWDOWN'

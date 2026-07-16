@@ -27,6 +27,7 @@ data class PortfolioPerformanceView(
     val cashFlowCount: Int,
     val skippedFxValuationCount: Int,
     val skippedFxCashFlowCount: Int,
+    val valuationSeries: List<PortfolioValuationPointView>,
     val riskContributors: List<PortfolioRiskContributor>,
     val correlations: List<PortfolioCorrelation>,
 ) {
@@ -44,6 +45,7 @@ data class PortfolioPerformanceView(
             cashFlowCount = snapshot.cashFlowCount,
             skippedFxValuationCount = snapshot.skippedFxValuationCount,
             skippedFxCashFlowCount = snapshot.skippedFxCashFlowCount,
+            valuationSeries = snapshot.valuationSeries.map(PortfolioValuationPointView::from),
             riskContributors = snapshot.riskContributors,
             correlations = snapshot.correlations,
         )

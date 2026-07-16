@@ -59,8 +59,6 @@ object RecommendationToolResultRenderer {
         append(horizonText(result.horizon))
         append("\nData date: ")
         append(result.dataDate)
-        append("\nModel version: ")
-        append(result.modelVersion)
         append("\nState generation: ")
         append(result.stateGeneration)
         append("\nCandidate count: ")

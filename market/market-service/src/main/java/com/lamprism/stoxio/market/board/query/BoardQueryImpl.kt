@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.market.board.query
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
@@ -143,7 +145,7 @@ class BoardQueryImpl(
         return boards.filterNot { board -> board.id in parentIds }
     }
 
-    override fun membersOf(boardId: String): List<InstrumentId> {
+    override fun membersOf(boardId: String, pageRequest: PageRequest): Page<InstrumentId> {
         val members = LinkedHashSet<InstrumentId>()
         val compositions = compositionArchive.compositions(
             ownerType = CompositionOwnerType.BOARD,
@@ -160,7 +162,15 @@ class BoardQueryImpl(
                 members.add(id)
             }
         }
-        return members.toList()
+        val ordered = members.sortedBy(InstrumentId::canonical)
+        val fromIndex = pageRequest.offset().coerceAtMost(ordered.size.toLong()).toInt()
+        val toIndex = (fromIndex + pageRequest.size).coerceAtMost(ordered.size)
+        return Page(
+            content = ordered.subList(fromIndex, toIndex),
+            page = pageRequest.page,
+            size = pageRequest.size,
+            total = ordered.size.toLong(),
+        )
     }
 
     override fun dailySeries(boardId: String, limit: Int): List<BoardDailyPoint> {

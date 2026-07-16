@@ -5,20 +5,21 @@ import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {marketApi} from '@/lib/services'
-import type {BoardDailyPoint, BoardMember, Candle} from '@/lib/types'
+import type {BoardDailyPoint, BoardMember, Candle, Page} from '@/lib/types'
 import {formatPercent, trendClass} from '@/lib/format'
 import PriceChart from '@/components/PriceChart.vue'
-import StockListItem from '@/components/StockListItem.vue'
+import BoardMemberList from '@/components/board/BoardMemberList.vue'
 
 const props = defineProps<{ boardId: string }>()
 const router = useRouter()
 const { t } = useI18n()
 
 const daily = ref<BoardDailyPoint[]>([])
-const members = ref<BoardMember[]>([])
+const membersPage = shallowRef<Page<BoardMember> | null>(null)
 const loadingDaily = shallowRef(true)
 const loadingMembers = shallowRef(true)
 let loadToken = 0
+let memberRequest = 0
 
 // Board name/type are encoded in the canonical id "BOARD_TYPE.slug"; we don't have a name endpoint,
 // so the chips that link here pass the name via query, falling back to the slug.
@@ -45,9 +46,9 @@ const chartCandles = computed<Candle[]>(() =>
 function load() {
   const token = ++loadToken
   daily.value = []
-  members.value = []
+  membersPage.value = null
   void loadDaily(token)
-  void loadMembers(token)
+  void loadMembers(0)
 }
 
 async function loadDaily(token: number) {
@@ -59,11 +60,13 @@ async function loadDaily(token: number) {
   }
 }
 
-async function loadMembers(token: number) {
+async function loadMembers(page: number) {
+  const token = loadToken
+  const request = ++memberRequest
   loadingMembers.value = true
-  const result = await marketApi.boardMembers(props.boardId).catch(() => [])
-  if (token === loadToken) {
-    members.value = result ?? []
+  const result = await marketApi.boardMembers(props.boardId, page).catch(() => null)
+  if (token === loadToken && request === memberRequest) {
+    membersPage.value = result
     loadingMembers.value = false
   }
 }
@@ -106,27 +109,12 @@ onMounted(load)
         <div v-else-if="loadingDaily" class="mb-8 skeleton h-[360px] rounded-xl" />
         <p v-else class="mb-8 py-8 text-center text-sm text-muted-foreground">{{ t('board.noTrend') }}</p>
 
-        <!-- Member stocks -->
-        <div v-if="members.length">
-          <div class="mb-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {{ t('board.members') }}
-            </span>
-          </div>
-          <StockListItem
-            v-for="m in members"
-            :key="m.instrumentId"
-            :instrument-id="m.instrumentId"
-            :name="m.name ?? undefined"
-            :price="m.last"
-            :change-percent="m.changePercent"
-            @click="openSymbol(m.instrumentId)"
-          />
-        </div>
-        <div v-else-if="loadingMembers" class="space-y-2">
-          <div v-for="i in 6" :key="i" class="skeleton h-14 rounded-lg" />
-        </div>
-        <p v-else class="py-8 text-center text-sm text-muted-foreground">{{ t('board.noMembers') }}</p>
+        <BoardMemberList
+          :result="membersPage"
+          :loading="loadingMembers"
+          @open="openSymbol"
+          @select-page="loadMembers"
+        />
       </template>
     </main>
   </div>

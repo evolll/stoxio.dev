@@ -2,12 +2,12 @@
 import {computed, reactive, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
+import {Languages} from 'lucide-vue-next'
 import type {AdminAiModelRequest, AdminAiModelVo} from '@/lib/types'
 import {Button} from '@/components/ui/button'
 import {Checkbox} from '@/components/ui/checkbox'
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 import {Input} from '@/components/ui/input'
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 
 type LabelLocale = 'zh-Hans' | 'en'
 
@@ -114,27 +114,6 @@ function close() {
   }
 }
 
-function changeLabelLocale(index: number, value: unknown) {
-  if (value !== 'zh-Hans' && value !== 'en') {
-    return
-  }
-  const entry = form.labels[index]
-  if (entry.locale === value) {
-    return
-  }
-  const other = form.labels.find((candidate, candidateIndex) => candidateIndex !== index && candidate.locale === value)
-  if (other) {
-    const previousLocale = entry.locale
-    const previousValue = entry.value
-    entry.locale = value
-    entry.value = other.value
-    other.locale = previousLocale
-    other.value = previousValue
-    return
-  }
-  entry.locale = value
-}
-
 function localeLabel(locale: LabelLocale): string {
   return locale === 'zh-Hans' ? t('admin.modelsLocaleZhHans') : t('admin.modelsLocaleEn')
 }
@@ -199,18 +178,16 @@ function isValid(): boolean {
 
       <form class="space-y-5" @submit.prevent="submit">
         <section class="space-y-3">
+          <div>
+            <div class="text-sm font-medium text-foreground">{{ t('admin.modelsDisplayName') }}</div>
+            <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.modelsDisplayNameHint') }}</p>
+          </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            <div v-for="(label, index) in form.labels" :key="index" class="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
-              <Select :model-value="label.locale" @update:model-value="changeLabelLocale(index, $event)">
-                <SelectTrigger class="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="locale in ['zh-Hans', 'en']" :key="locale" :value="locale">
-                    {{ localeLabel(locale) }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+            <div v-for="label in form.labels" :key="label.locale" class="grid gap-2">
+              <div class="flex h-9 items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 text-sm text-muted-foreground">
+                <Languages class="size-4 shrink-0" />
+                <span>{{ localeLabel(label.locale) }}</span>
+              </div>
               <Input v-model="label.value" :aria-label="localeLabel(label.locale)" />
             </div>
           </div>

@@ -1,0 +1,261 @@
+<script setup lang="ts">
+import {computed} from 'vue'
+import {diagramTagTheme} from '@/lib/controlledDiagram'
+import type {DiagramLayout, DiagramLayoutEdge, DiagramLayoutNode} from '@/lib/controlledDiagram'
+
+const props = defineProps<{
+  layout: DiagramLayout
+  zoom: number
+  title?: string
+}>()
+
+const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}`)
+const labeledEdges = computed(() => props.layout.edges.filter((edge) => edge.label))
+
+function nodeThemeClass(node: DiagramLayoutNode): string {
+  return diagramTagTheme(node.tag).nodeClass
+}
+
+function titleLines(node: DiagramLayoutNode): string[] {
+  return linesFromText(node.label, 25, 2)
+}
+
+function detailLines(node: DiagramLayoutNode): string[] {
+  return node.detail ? linesFromText(node.detail, 28, 1) : []
+}
+
+function edgeLabelWidth(edge: DiagramLayoutEdge): number {
+  if (!edge.label) {
+    return 0
+  }
+
+  return Math.max(44, Math.min(118, edge.label.length * 6 + 18))
+}
+
+function linesFromText(text: string, maxLineLength: number, maxLines: number): string[] {
+  const words = text.split(' ').filter((word) => word.length > 0)
+  const lines: string[] = []
+
+  if (words.length === 0) {
+    return splitLongText(text, maxLineLength, maxLines)
+  }
+
+  let currentLine = ''
+
+  for (const word of words) {
+    if (word.length > maxLineLength) {
+      if (currentLine) {
+        lines.push(currentLine)
+        currentLine = ''
+      }
+
+      for (const chunk of splitLongText(word, maxLineLength, maxLines - lines.length)) {
+        lines.push(chunk)
+      }
+    } else if (!currentLine) {
+      currentLine = word
+    } else if (currentLine.length + word.length + 1 <= maxLineLength) {
+      currentLine = `${currentLine} ${word}`
+    } else {
+      lines.push(currentLine)
+      currentLine = word
+    }
+
+    if (lines.length >= maxLines) {
+      break
+    }
+  }
+
+  if (currentLine && lines.length < maxLines) {
+    lines.push(currentLine)
+  }
+
+  return lines.map((line, index) => index === maxLines - 1 ? ellipsize(line, maxLineLength) : line)
+}
+
+function splitLongText(text: string, maxLineLength: number, maxLines: number): string[] {
+  const lines: string[] = []
+  let index = 0
+
+  while (index < text.length && lines.length < maxLines) {
+    lines.push(text.slice(index, index + maxLineLength))
+    index += maxLineLength
+  }
+
+  return lines.map((line, lineIndex) => lineIndex === maxLines - 1 ? ellipsize(line, maxLineLength) : line)
+}
+
+function ellipsize(text: string, maxLength: number): string {
+  if (text.length <= maxLength) {
+    return text
+  }
+
+  if (maxLength <= 1) {
+    return text.slice(0, maxLength)
+  }
+
+  return `${text.slice(0, maxLength - 1)}...`
+}
+</script>
+
+<template>
+  <div class="diagram-viewport">
+    <svg
+      class="diagram-svg"
+      :style="{width: `${Math.max(zoom, 1) * 100}%`}"
+      :viewBox="viewBox"
+      role="img"
+      :aria-label="title || 'Diagram'"
+    >
+      <g class="diagram-edges">
+        <path
+          v-for="edge in layout.edges"
+          :key="edge.id"
+          class="diagram-edge"
+          :d="edge.path"
+        />
+      </g>
+
+      <g class="diagram-edge-labels">
+        <g
+          v-for="edge in labeledEdges"
+          :key="`${edge.id}-label`"
+          class="diagram-edge-label"
+        >
+          <rect
+            :x="edge.labelX - edgeLabelWidth(edge) / 2"
+            :y="edge.labelY - 10"
+            :width="edgeLabelWidth(edge)"
+            height="20"
+            rx="10"
+          />
+          <text
+            :x="edge.labelX"
+            :y="edge.labelY + 3.5"
+            text-anchor="middle"
+          >
+            {{ edge.label }}
+          </text>
+        </g>
+      </g>
+
+      <g class="diagram-nodes">
+        <g
+          v-for="node in layout.nodes"
+          :key="node.id"
+          class="diagram-node"
+          :class="nodeThemeClass(node)"
+          :transform="`translate(${node.x} ${node.y})`"
+        >
+          <rect
+            class="diagram-node-box"
+            :width="node.width"
+            :height="node.height"
+            rx="8"
+          />
+          <text class="diagram-node-title" x="14" y="31">
+            <tspan
+              v-for="(line, index) in titleLines(node)"
+              :key="`${node.id}-title-${index}`"
+              x="14"
+              :dy="index === 0 ? 0 : 17"
+            >
+              {{ line }}
+            </tspan>
+          </text>
+          <text v-if="detailLines(node).length" class="diagram-node-detail" x="14" y="65">
+            <tspan
+              v-for="(line, index) in detailLines(node)"
+              :key="`${node.id}-detail-${index}`"
+              x="14"
+            >
+              {{ line }}
+            </tspan>
+          </text>
+        </g>
+      </g>
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.diagram-viewport {
+  max-height: 100%;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 0.375rem;
+  background: var(--card);
+}
+
+.diagram-svg {
+  display: block;
+  min-width: 100%;
+  height: auto;
+}
+
+.diagram-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--muted-foreground) 58%, transparent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.35;
+}
+
+.diagram-edge-label rect {
+  fill: var(--background);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.diagram-edge-label text {
+  fill: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 550;
+}
+
+.diagram-node-box {
+  stroke-width: 1;
+}
+
+.diagram-node-secondary .diagram-node-box {
+  fill: var(--background);
+  stroke: var(--border);
+}
+
+.diagram-node-primary .diagram-node-box {
+  fill: color-mix(in srgb, var(--primary) 7%, var(--background));
+  stroke: color-mix(in srgb, var(--primary) 22%, var(--border));
+}
+
+.diagram-node-info .diagram-node-box {
+  fill: color-mix(in srgb, var(--chart-2) 8%, var(--background));
+  stroke: color-mix(in srgb, var(--chart-2) 24%, var(--border));
+}
+
+.diagram-node-warning .diagram-node-box {
+  fill: color-mix(in srgb, var(--chart-4) 10%, var(--background));
+  stroke: color-mix(in srgb, var(--chart-4) 26%, var(--border));
+}
+
+.diagram-node-danger .diagram-node-box {
+  fill: color-mix(in srgb, var(--destructive) 7%, var(--background));
+  stroke: color-mix(in srgb, var(--destructive) 24%, var(--border));
+}
+
+.diagram-node-success .diagram-node-box {
+  fill: color-mix(in srgb, var(--chart-3) 8%, var(--background));
+  stroke: color-mix(in srgb, var(--chart-3) 24%, var(--border));
+}
+
+.diagram-node-title {
+  fill: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.diagram-node-detail {
+  fill: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+</style>

@@ -72,7 +72,6 @@ function handleView(value: RecommendationViewMode) {
             <h1 class="font-display text-2xl font-bold text-foreground">{{ t('recommendation.title') }}</h1>
             <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>{{ t('recommendation.dataDate') }} {{ result?.dataDate ?? '--' }}</span>
-              <span>{{ result?.modelVersion ?? '--' }}</span>
             </div>
           </div>
           <Tooltip>

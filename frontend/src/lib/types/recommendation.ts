@@ -72,7 +72,6 @@ export interface RecommendationList {
   instrumentType: RecommendationInstrumentType
   horizon: AnalysisHorizon
   dataDate: string
-  modelVersion: string
   view: RecommendationViewMode
   stateGeneration: number
   editionResourceId: string | null

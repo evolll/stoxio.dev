@@ -1,0 +1,19 @@
+package com.lamprism.stoxio.agent.websearch.fetch
+
+enum class WebFetchFailureKind {
+    INVALID_URL,
+    SOURCE_COOLDOWN,
+    TIMEOUT,
+    INTERRUPTED,
+    ACCESS_RESTRICTED,
+    RATE_LIMITED,
+    AUTHENTICATION_REQUIRED,
+    HTTP_ERROR,
+    SERVER_ERROR,
+    REDIRECT_LIMIT,
+    DISALLOWED_REDIRECT,
+    UNSUPPORTED_CONTENT,
+    CONTENT_TOO_LARGE,
+    NO_READABLE_CONTENT,
+    FETCH_FAILED,
+}

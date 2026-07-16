@@ -417,6 +417,7 @@ export default {
     performance: {
       title: '组合绩效与风险',
       window: '组合绩效周期',
+      valueHistory: '每日持仓总市值',
       asOf: '截至 {date} · {count} 个收益观测值',
       windows: {
         ONE_YEAR: '近 1 年',
@@ -561,6 +562,10 @@ export default {
     noContextUsage: '上下文窗口：{total} tokens',
     viewFullPortfolio: '查看完整组合',
     viewFullDetails: '查看详情',
+    diagram: '关系图',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    resetZoom: '重置缩放',
     compare: '走势对比',
     noTimeline: '暂无时间线数据。',
     noSteps: '暂无步骤数据。',
@@ -861,6 +866,8 @@ export default {
     models: 'AI 模型',
     modelsHint: '配置可供用户选择的 AI 模型。',
     modelsNew: '新建模型',
+    modelsDisplayName: '模型显示名称',
+    modelsDisplayNameHint: '分别填写简体中文和 English 名称，供不同语言界面显示。',
     modelsDefault: '默认',
     modelsEnabled: '已启用',
     modelsDisabled: '已停用',

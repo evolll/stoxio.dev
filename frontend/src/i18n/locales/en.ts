@@ -417,6 +417,7 @@ export default {
     performance: {
       title: 'Portfolio performance and risk',
       window: 'Portfolio performance window',
+      valueHistory: 'Daily holdings market value',
       asOf: 'As of {date} · {count} return observations',
       windows: {
         ONE_YEAR: '1Y',
@@ -561,6 +562,10 @@ export default {
     noContextUsage: 'Context window: {total} tokens',
     viewFullPortfolio: 'View full portfolio',
     viewFullDetails: 'View full details',
+    diagram: 'Diagram',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    resetZoom: 'Reset zoom',
     compare: 'Comparison',
     noTimeline: 'No timeline data.',
     noSteps: 'No step data.',
@@ -861,6 +866,8 @@ export default {
     models: 'AI Models',
     modelsHint: 'Configure selectable AI model profiles.',
     modelsNew: 'New model',
+    modelsDisplayName: 'Model display names',
+    modelsDisplayNameHint: 'Enter Simplified Chinese and English names for localized interfaces.',
     modelsDefault: 'Default',
     modelsEnabled: 'Enabled',
     modelsDisabled: 'Disabled',

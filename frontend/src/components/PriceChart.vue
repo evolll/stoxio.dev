@@ -92,6 +92,9 @@ const CHART_TYPES: { key: ChartType; labelKey: string }[] = [
 const activeType = ref<ChartType>('line')
 
 const ALL_HISTORY_START_DATE = '1900-01-01'
+const ZOOM_IN_FACTOR = 0.75
+const ZOOM_OUT_FACTOR = 1 / ZOOM_IN_FACTOR
+const MIN_VISIBLE_BARS = 6
 
 // ── Self-loaded data ──
 const loadedCandles = ref<Candle[]>([])
@@ -399,6 +402,41 @@ function feedData(p = readPalette()) {
   chart.value?.timeScale().fitContent()
 }
 
+function zoomBy(factor: number) {
+  const timeScale = chart.value?.timeScale()
+  const visibleRange = timeScale?.getVisibleLogicalRange()
+  const dataLength = dedup(candles.value).length
+
+  if (!timeScale || !visibleRange || dataLength < 2) {
+    return
+  }
+
+  const currentBars = Math.max(1, visibleRange.to - visibleRange.from)
+  const minimumBars = Math.min(MIN_VISIBLE_BARS, dataLength)
+  const maximumBars = Math.max(dataLength * 1.4, minimumBars)
+  const nextBars = Math.min(maximumBars, Math.max(minimumBars, currentBars * factor))
+  const center = (visibleRange.from + visibleRange.to) / 2
+
+  timeScale.setVisibleLogicalRange({
+    from: center - nextBars / 2,
+    to: center + nextBars / 2,
+  })
+}
+
+function zoomIn() {
+  zoomBy(ZOOM_IN_FACTOR)
+}
+
+function zoomOut() {
+  zoomBy(ZOOM_OUT_FACTOR)
+}
+
+function resetZoom() {
+  chart.value?.timeScale().fitContent()
+}
+
+defineExpose({zoomIn, zoomOut, resetZoom})
+
 function createChartInstance() {
   if (!chartEl.value || chart.value) {
       return
@@ -413,8 +451,6 @@ function createChartInstance() {
     timeScale: {
       timeVisible: false,
       secondsVisible: false,
-      fixLeftEdge: true,
-      fixRightEdge: true,
       visible: !props.compact,
     },
     rightPriceScale: { visible: !props.compact },

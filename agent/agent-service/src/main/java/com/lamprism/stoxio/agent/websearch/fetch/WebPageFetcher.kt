@@ -7,5 +7,5 @@ package com.lamprism.stoxio.agent.websearch.fetch
  */
 interface WebPageFetcher {
 
-    fun fetch(url: String, maxChars: Int): WebFetchedPage
+    fun fetch(url: String, offset: Int, maxChars: Int): WebFetchedPage
 }

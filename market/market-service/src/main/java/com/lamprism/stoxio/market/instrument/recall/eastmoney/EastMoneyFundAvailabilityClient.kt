@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.instrument.recall.eastmoney
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
@@ -27,6 +28,7 @@ class EastMoneyFundAvailabilityClient(
         .maximumSize(1)
         .expireAfterWrite(Duration.ofMinutes(CACHE_MINUTES))
         .build()
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun saleableCodes(): Set<String> {
         val codes = cache.get(CACHE_KEY) { fetch() }
@@ -39,26 +41,28 @@ class EastMoneyFundAvailabilityClient(
 
     private fun fetch(): Set<String> {
         val marketDate = LocalDate.now(clock.withZone(MarketRegion.CN.zoneId))
-        val body = restClient.get()
-            .uri(AVAILABILITY_URL) { builder ->
-                builder
-                    .queryParam("t", "1")
-                    .queryParam("lx", "1")
-                    .queryParam("letter", "")
-                    .queryParam("gsid", "")
-                    .queryParam("text", "")
-                    .queryParam("sort", "zdf,desc")
-                    .queryParam("page", "1,$MAXIMUM_PAGE_SIZE")
-                    .queryParam("dt", marketDate)
-                    .queryParam("atfc", "")
-                    .queryParam("onlySale", "1")
-                    .build()
-            }
-            .header(HttpHeaders.USER_AGENT, USER_AGENT)
-            .header(HttpHeaders.REFERER, REFERER)
-            .retrieve()
-            .body(String::class.java)
-            .orEmpty()
+        val body = rateLimiter.throttled {
+            restClient.get()
+                .uri(AVAILABILITY_URL) { builder ->
+                    builder
+                        .queryParam("t", "1")
+                        .queryParam("lx", "1")
+                        .queryParam("letter", "")
+                        .queryParam("gsid", "")
+                        .queryParam("text", "")
+                        .queryParam("sort", "zdf,desc")
+                        .queryParam("page", "1,$MAXIMUM_PAGE_SIZE")
+                        .queryParam("dt", marketDate)
+                        .queryParam("atfc", "")
+                        .queryParam("onlySale", "1")
+                        .build()
+                }
+                .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                .header(HttpHeaders.REFERER, REFERER)
+                .retrieve()
+                .body(String::class.java)
+                .orEmpty()
+        }
         return parseCodes(body)
     }
 
@@ -88,5 +92,7 @@ class EastMoneyFundAvailabilityClient(
         private const val CACHE_MINUTES = 30L
         private const val MAXIMUM_PAGE_SIZE = 30_000
         private const val MINIMUM_EXPECTED_SALEABLE_COUNT = 1_000
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 500L
     }
 }

@@ -8,7 +8,7 @@ import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Checkbox} from '@/components/ui/checkbox'
 import {Input} from '@/components/ui/input'
-import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import type {ScheduledTaskRequest, TaskComparator, TaskEventMetric} from '@/lib/types'
 
 const emit = defineEmits<{
@@ -163,19 +163,29 @@ function submit() {
         </div>
         <div v-else>
           <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldRiskMetric') }}</label>
-          <NativeSelect v-model="riskMetric" class="mt-1">
-            <NativeSelectOption value="PORTFOLIO_CONCENTRATION_PERCENT">{{ t('schedule.riskConcentration') }}</NativeSelectOption>
-            <NativeSelectOption value="PORTFOLIO_MAX_DRAWDOWN_PERCENT">{{ t('schedule.riskMaxDrawdown') }}</NativeSelectOption>
-            <NativeSelectOption value="PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT">{{ t('schedule.riskVolatility') }}</NativeSelectOption>
-          </NativeSelect>
+          <Select v-model="riskMetric">
+            <SelectTrigger class="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PORTFOLIO_CONCENTRATION_PERCENT">{{ t('schedule.riskConcentration') }}</SelectItem>
+              <SelectItem value="PORTFOLIO_MAX_DRAWDOWN_PERCENT">{{ t('schedule.riskMaxDrawdown') }}</SelectItem>
+              <SelectItem value="PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT">{{ t('schedule.riskVolatility') }}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div class="flex gap-3">
           <div class="flex-1">
             <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldDirection') }}</label>
-            <NativeSelect v-model="direction" class="mt-1">
-              <NativeSelectOption value="GTE">{{ t('schedule.dirAbove') }}</NativeSelectOption>
-              <NativeSelectOption value="LTE">{{ t('schedule.dirBelow') }}</NativeSelectOption>
-            </NativeSelect>
+            <Select v-model="direction">
+              <SelectTrigger class="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="GTE">{{ t('schedule.dirAbove') }}</SelectItem>
+                <SelectItem value="LTE">{{ t('schedule.dirBelow') }}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div class="flex-1">
             <label class="text-[11px] text-muted-foreground">{{ t('schedule.fieldThreshold') }}</label>

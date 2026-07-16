@@ -1,14 +1,18 @@
 package com.lamprism.stoxio.agent.websearch.fetch
 
+import com.lamprism.stoxio.agent.websearch.cache.WebPageDocumentCache
+import com.lamprism.stoxio.common.content.ReadableContentExtractor
 import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
 import com.lamprism.stoxio.network.http.ExternalUrlPolicy
-import com.lamprism.stoxio.common.content.ReadableContentExtractor
 import com.lamprism.stoxio.network.http.ExternalUrlTarget
 import com.lamprism.stoxio.network.http.PinnedDnsRouting
+import com.lamprism.stoxio.network.health.SourceFailureKind
+import com.lamprism.stoxio.network.health.SourceHealthKey
+import com.lamprism.stoxio.network.health.SourceHealthMonitor
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import org.jsoup.Jsoup
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.http.client.ClientHttpResponse
 import org.springframework.stereotype.Component
@@ -18,6 +22,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
+import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -35,38 +40,93 @@ class WebPageFetcherImpl(
     @param:Qualifier("agentWebRestClient") private val restClient: RestClient,
     private val contentExtractor: ReadableContentExtractor,
     private val pinnedDnsRouting: PinnedDnsRouting,
+    private val documentCache: WebPageDocumentCache,
+    private val healthMonitor: SourceHealthMonitor,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : WebPageFetcher {
     private val urlPolicy = ExternalUrlPolicy()
 
-    override fun fetch(url: String, maxChars: Int): WebFetchedPage {
+    override fun fetch(url: String, offset: Int, maxChars: Int): WebFetchedPage {
         val initialTarget = urlPolicy.resolveAllowedTarget(url)
-            ?: throw WebFetchException("The URL must be a public HTTP or HTTPS address.")
-        val future = CompletableFuture.supplyAsync({ fetchPage(initialTarget, maxChars) }, executor)
-        return try {
+            ?: throw WebFetchException(
+                WebFetchFailureKind.INVALID_URL,
+                "The URL must be a public HTTP or HTTPS address.",
+            )
+        val requestedUrl = initialTarget.uri.toString()
+        documentCache.find(requestedUrl)?.let { document ->
+            return slice(document, offset, maxChars)
+        }
+
+        val healthKey = SourceHealthKey(HEALTH_SCOPE, initialTarget.uri.host.lowercase(Locale.ROOT))
+        val permit = healthMonitor.tryAcquire(healthKey)
+            ?: throw WebFetchException(
+                WebFetchFailureKind.SOURCE_COOLDOWN,
+                "This website is temporarily in cooldown after recent access failures.",
+            )
+        val future = CompletableFuture.supplyAsync({ fetchDocument(initialTarget) }, executor)
+        val document = try {
             future.get(FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
             future.cancel(true)
-            throw WebFetchException("Fetching the page timed out.")
+            fail(
+                permit,
+                WebFetchException(WebFetchFailureKind.TIMEOUT, "Fetching the page timed out."),
+            )
         } catch (_: InterruptedException) {
+            future.cancel(true)
             Thread.currentThread().interrupt()
-            throw WebFetchException("Fetching the page was interrupted.")
+            fail(
+                permit,
+                WebFetchException(WebFetchFailureKind.INTERRUPTED, "Fetching the page was interrupted."),
+            )
         } catch (cause: ExecutionException) {
-            throw (cause.cause as? WebFetchException)
-                ?: WebFetchException("Fetching the page failed.")
+            fail(
+                permit,
+                (cause.cause as? WebFetchException)
+                    ?: WebFetchException(WebFetchFailureKind.FETCH_FAILED, "Fetching the page failed."),
+            )
         }
+        healthMonitor.recordSuccess(permit)
+
+        val page = slice(document, offset, maxChars)
+        if (page.truncated) {
+            documentCache.put(requestedUrl, document)
+            if (document.url != requestedUrl) {
+                documentCache.put(document.url, document)
+            }
+        }
+        return page
     }
 
-    private fun fetchPage(initialTarget: ExternalUrlTarget, maxChars: Int): WebFetchedPage {
+    private fun fetchDocument(initialTarget: ExternalUrlTarget): WebPageDocument {
         val fetched = fetchFollowingRedirects(initialTarget, 0)
         val content = contentExtractor.extract(fetched.body, fetched.uri.toString())
-            ?: throw WebFetchException("The page has no readable text content.")
-        val truncated = content.length > maxChars
-        return WebFetchedPage(
+            ?: throw WebFetchException(
+                WebFetchFailureKind.NO_READABLE_CONTENT,
+                "The page has no readable text content or requires client-side rendering.",
+            )
+        return WebPageDocument(
             fetched.uri.toString(),
             Jsoup.parse(fetched.body, fetched.uri.toString()).title().trim().takeIf { title -> title.isNotBlank() },
-            content.take(maxChars).trimEnd(),
-            truncated,
+            content,
+        )
+    }
+
+    private fun slice(document: WebPageDocument, offset: Int, maxChars: Int): WebFetchedPage {
+        val safeOffset = offset.coerceIn(0, document.content.length)
+        val safeLimit = maxChars.coerceAtLeast(1)
+        val endOffset = (safeOffset.toLong() + safeLimit)
+            .coerceAtMost(document.content.length.toLong())
+            .toInt()
+        val nextOffset = endOffset.takeIf { end -> end < document.content.length }
+        return WebFetchedPage(
+            document.url,
+            document.title,
+            document.content.substring(safeOffset, endOffset),
+            safeOffset,
+            nextOffset,
+            document.content.length,
+            nextOffset != null,
         )
     }
 
@@ -79,10 +139,16 @@ class WebPageFetcherImpl(
         }
         if (response is RedirectResponse) {
             if (redirectCount >= MAX_REDIRECTS) {
-                throw WebFetchException("The page exceeded the redirect limit.")
+                throw WebFetchException(
+                    WebFetchFailureKind.REDIRECT_LIMIT,
+                    "The page exceeded the redirect limit.",
+                )
             }
             val nextTarget = urlPolicy.resolveAllowedRedirectTarget(target.uri, response.location)
-                ?: throw WebFetchException("The page redirected to a disallowed URL.")
+                ?: throw WebFetchException(
+                    WebFetchFailureKind.DISALLOWED_REDIRECT,
+                    "The page redirected to a disallowed URL.",
+                )
             return fetchFollowingRedirects(nextTarget, redirectCount + 1)
         }
         return PageResponse(target.uri, (response as PageBodyResponse).body)
@@ -94,24 +160,73 @@ class WebPageFetcherImpl(
             return RedirectResponse(response.headers.location?.toString())
         }
         if (!status.is2xxSuccessful) {
-            throw WebFetchException("The page returned HTTP ${status.value()}.")
+            throw statusFailure(status.value(), response.headers)
         }
         if (!isSupportedContentType(response.headers.contentType)) {
-            throw WebFetchException("The page does not provide readable HTML or text content.")
+            throw WebFetchException(
+                WebFetchFailureKind.UNSUPPORTED_CONTENT,
+                "The page does not provide readable HTML or text content.",
+            )
         }
         return PageBodyResponse(readBoundedBody(response))
     }
 
+    private fun statusFailure(statusCode: Int, headers: HttpHeaders): WebFetchException {
+        val kind = when (statusCode) {
+            401, 407 -> WebFetchFailureKind.AUTHENTICATION_REQUIRED
+            403, 412, 451 -> WebFetchFailureKind.ACCESS_RESTRICTED
+            429 -> WebFetchFailureKind.RATE_LIMITED
+            in 500..599 -> WebFetchFailureKind.SERVER_ERROR
+            else -> WebFetchFailureKind.HTTP_ERROR
+        }
+        return WebFetchException(
+            kind,
+            "The page returned HTTP $statusCode.",
+            statusCode,
+            retryAfter(headers),
+        )
+    }
+
+    private fun retryAfter(headers: HttpHeaders): Duration? = headers.getFirst(HttpHeaders.RETRY_AFTER)
+        ?.trim()
+        ?.toLongOrNull()
+        ?.takeIf { seconds -> seconds >= 0 }
+        ?.let(Duration::ofSeconds)
+
     private fun readBoundedBody(response: ClientHttpResponse): String {
         val contentLength = response.headers.contentLength
         if (contentLength > MAX_RESPONSE_BYTES) {
-            throw WebFetchException("The page is too large to fetch.")
+            throw WebFetchException(
+                WebFetchFailureKind.CONTENT_TOO_LARGE,
+                "The page is too large to fetch.",
+            )
         }
         val bytes = response.body.readNBytes(MAX_RESPONSE_BYTES + 1)
         if (bytes.size > MAX_RESPONSE_BYTES) {
-            throw WebFetchException("The page is too large to fetch.")
+            throw WebFetchException(
+                WebFetchFailureKind.CONTENT_TOO_LARGE,
+                "The page is too large to fetch.",
+            )
         }
         return decodeBody(bytes, response.headers.contentType)
+    }
+
+    private fun fail(permit: SourceRequestPermit, cause: WebFetchException): Nothing {
+        val sourceFailureKind = when (cause.kind) {
+            WebFetchFailureKind.ACCESS_RESTRICTED -> SourceFailureKind.ACCESS_DENIED
+            WebFetchFailureKind.RATE_LIMITED -> SourceFailureKind.RATE_LIMITED
+            WebFetchFailureKind.TIMEOUT,
+            WebFetchFailureKind.SERVER_ERROR,
+            WebFetchFailureKind.FETCH_FAILED,
+            -> SourceFailureKind.TRANSIENT
+            else -> null
+        }
+        if (sourceFailureKind == null) {
+            healthMonitor.recordSuccess(permit)
+        } else {
+            healthMonitor.recordFailure(permit, sourceFailureKind, cause.retryAfter)
+        }
+        throw cause
     }
 
     private fun decodeBody(bytes: ByteArray, contentType: MediaType?): String {
@@ -196,6 +311,7 @@ class WebPageFetcherImpl(
     )
 
     private companion object {
+        private const val HEALTH_SCOPE = "web-fetch"
         private const val FETCH_TIMEOUT_SECONDS = 10L
         private const val MAX_REDIRECTS = 3
         private const val MAX_RESPONSE_BYTES = 1_000_000

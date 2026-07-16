@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.server.web.controller.market
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -299,15 +301,28 @@ class MarketController(
         HttpResponse.success(boardQuery.dailySeries(boardId, limit).map { BoardDailyView.from(it) })
 
     /**
-     * Returns the stocks that belong to a board, each enriched with its latest quote when available.
+     * Returns one page of stocks that belong to a board, enriched by one batched quote lookup.
      */
     @GetMapping("/boards/{boardId}/members")
-    fun boardMembers(@PathVariable boardId: String): HttpResponse<List<BoardMemberView>> {
-        val members = boardQuery.membersOf(boardId).map { id ->
-            val quote = runCatching { marketQuery.quote(id) }.getOrNull()
-            BoardMemberView.of(id.canonical, quote, instrumentRegistry.find(id)?.name ?: id.code)
-        }
-        return HttpResponse.success(members)
+    fun boardMembers(
+        @PathVariable boardId: String,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "30") size: Int,
+    ): HttpResponse<Page<BoardMemberView>> {
+        val members = boardQuery.membersOf(
+            boardId,
+            PageRequest(page.coerceAtLeast(0), size.coerceIn(1, BOARD_MEMBER_MAX_PAGE_SIZE)),
+        )
+        val quotes = marketQuery.quotes(members.content)
+        return HttpResponse.success(
+            members.map { id ->
+                BoardMemberView.of(
+                    id.canonical,
+                    quotes[id.canonical],
+                    instrumentRegistry.find(id)?.name ?: id.code,
+                )
+            },
+        )
     }
 
     /**
@@ -381,6 +396,7 @@ class MarketController(
         private const val INSTRUMENT_INFO_MAX_INSTRUMENTS = 100
         private const val QUOTES_MAX_INSTRUMENTS = 100
         private const val CANDLES_MAX_INSTRUMENTS = 30
+        private const val BOARD_MEMBER_MAX_PAGE_SIZE = 100
         private const val BASELINE_LOOKBACK_DAYS = 14L
         private const val CALENDAR_DAYS_PER_TRADING_WEEK = 7L
         private const val TRADING_DAYS_PER_WEEK = 5L

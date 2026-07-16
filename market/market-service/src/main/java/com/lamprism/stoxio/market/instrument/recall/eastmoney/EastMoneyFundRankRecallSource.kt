@@ -40,6 +40,15 @@ class EastMoneyFundRankRecallSource(
         require(supports(type, region, criterion)) {
             "Unsupported EastMoney fund ranking recall."
         }
+        return recallUpstream(type, region, criterion, limit)
+    }
+
+    private fun recallUpstream(
+        type: InstrumentType,
+        region: Region,
+        criterion: InstrumentRecallCriterion,
+        limit: Int,
+    ): List<InstrumentRecallCandidate> {
         val rows = if (type == InstrumentType.FUND) {
             val saleableCodes = availabilityClient.saleableCodes()
             client.openEndedFunds(

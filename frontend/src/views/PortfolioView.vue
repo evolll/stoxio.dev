@@ -20,7 +20,6 @@ import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
 import {dateRangeEndingToday} from '@/lib/dateRanges'
-import PriceChart from '@/components/PriceChart.vue'
 import GainLossCalendar from '@/components/GainLossCalendar.vue'
 import IndexBoard from '@/components/IndexBoard.vue'
 import StockListItem from '@/components/StockListItem.vue'
@@ -68,12 +67,6 @@ let primaryPending = 0
 const hasPortfolioContent = computed(() =>
   summary.value !== null || positions.value.length > 0 || watchlistItems.value.length > 0,
 )
-const portfolioTrendCandles = computed(() =>
-  Array.from(positionCandles.value.values())
-    .flat()
-    .sort((a, b) => a.date.localeCompare(b.date)),
-)
-
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   calendarPeriod.value = p
 }
@@ -303,15 +296,6 @@ onMounted(load)
             </div>
           </div>
           <p class="mt-1 text-xs text-muted-foreground">{{ summaryCurrency }}</p>
-        </div>
-
-        <!-- Chart -->
-        <div class="mb-8">
-          <PriceChart
-            bare
-            :candles="portfolioTrendCandles"
-            :height="320"
-          />
         </div>
 
         <PortfolioPerformancePanel

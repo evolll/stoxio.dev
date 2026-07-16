@@ -11,6 +11,7 @@ import {trendClass} from '@/lib/format'
 import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
 import PerformanceProfile from '@/components/performance/PerformanceProfile.vue'
 import CorrelationHeatmap from '@/components/portfolio/CorrelationHeatmap.vue'
+import PortfolioValueChart from '@/components/portfolio/PortfolioValueChart.vue'
 
 const props = defineProps<{
   result: PortfolioPerformance | null
@@ -103,6 +104,12 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         </button>
       </div>
     </div>
+
+    <PortfolioValueChart
+      :points="props.result?.valuationSeries ?? []"
+      :currency="props.result?.displayCurrency ?? ''"
+      :loading="props.loading"
+    />
 
     <div v-if="props.loading" class="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
       <div v-for="index in 9" :key="index" class="skeleton h-12 rounded" />

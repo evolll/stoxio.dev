@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.instrument.recall.eastmoney
 
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.Clock
 import java.time.LocalDate
 import org.springframework.http.HttpHeaders
@@ -19,6 +20,8 @@ class EastMoneyFundRankClient(
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
+
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun openEndedFunds(
         criterion: InstrumentRecallCriterion,
@@ -62,35 +65,37 @@ class EastMoneyFundRankClient(
         endDate: LocalDate?,
         openEnded: Boolean,
     ): String {
-        return restClient.get()
-            .uri(RANKING_URL) { builder ->
-                builder
-                    .queryParam("op", "ph")
-                    .queryParam("dt", dataType)
-                    .queryParam("ft", fundType)
-                    .queryParam("rs", "")
-                    .queryParam("gs", "0")
-                    .queryParam("sc", sortCode(criterion))
-                    .queryParam("st", "desc")
-                    .queryParam("pi", "1")
-                    .queryParam("pn", limit)
-                    .queryParam("v", "1")
-                    .apply {
-                        if (openEnded) {
-                            queryParam("sd", requireNotNull(startDate))
-                            queryParam("ed", requireNotNull(endDate))
-                            queryParam("qdii", "")
-                            queryParam("tabSubtype", ",,,,,")
-                            queryParam("dx", "1")
+        return rateLimiter.throttled {
+            restClient.get()
+                .uri(RANKING_URL) { builder ->
+                    builder
+                        .queryParam("op", "ph")
+                        .queryParam("dt", dataType)
+                        .queryParam("ft", fundType)
+                        .queryParam("rs", "")
+                        .queryParam("gs", "0")
+                        .queryParam("sc", sortCode(criterion))
+                        .queryParam("st", "desc")
+                        .queryParam("pi", "1")
+                        .queryParam("pn", limit)
+                        .queryParam("v", "1")
+                        .apply {
+                            if (openEnded) {
+                                queryParam("sd", requireNotNull(startDate))
+                                queryParam("ed", requireNotNull(endDate))
+                                queryParam("qdii", "")
+                                queryParam("tabSubtype", ",,,,,")
+                                queryParam("dx", "1")
+                            }
                         }
-                    }
-                    .build()
-            }
-            .header(HttpHeaders.USER_AGENT, USER_AGENT)
-            .header(HttpHeaders.REFERER, REFERER)
-            .retrieve()
-            .body(String::class.java)
-            .orEmpty()
+                        .build()
+                }
+                .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                .header(HttpHeaders.REFERER, REFERER)
+                .retrieve()
+                .body(String::class.java)
+                .orEmpty()
+        }
     }
 
     private fun parse(
@@ -139,5 +144,7 @@ class EastMoneyFundRankClient(
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         private const val MINIMUM_FIELD_COUNT = 2
         private const val EXCHANGE_FUND_TYPE_INDEX = 22
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 500L
     }
 }

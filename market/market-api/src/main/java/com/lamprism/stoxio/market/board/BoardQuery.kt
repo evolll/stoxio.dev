@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.board
 
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 
 /**
@@ -32,7 +34,7 @@ interface BoardQuery {
      * Returns the instrument ids of the stocks that belong to the board [boardId]. Empty when the
      * board is unknown or has no stored memberships.
      */
-    fun membersOf(boardId: String): List<InstrumentId>
+    fun membersOf(boardId: String, pageRequest: PageRequest): Page<InstrumentId>
 
     /**
      * Returns up to [limit] most recent stored daily points for the board [boardId], oldest first.

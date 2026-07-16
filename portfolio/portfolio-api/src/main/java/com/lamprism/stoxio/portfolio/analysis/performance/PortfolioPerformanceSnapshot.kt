@@ -22,6 +22,7 @@ data class PortfolioPerformanceSnapshot(
     val cashFlowCount: Int = 0,
     val skippedFxValuationCount: Int = 0,
     val skippedFxCashFlowCount: Int = 0,
+    val valuationSeries: List<PortfolioValuationPoint> = emptyList(),
     val riskContributors: List<PortfolioRiskContributor> = emptyList(),
     val correlations: List<PortfolioCorrelation> = emptyList(),
 )
