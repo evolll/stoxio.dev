@@ -3,8 +3,6 @@ package com.lamprism.stoxio.portfolio.event.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
-import jakarta.persistence.EntityManager
-import jakarta.persistence.PersistenceContext
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
@@ -21,11 +19,8 @@ import org.springframework.stereotype.Repository
  */
 @Repository
 class PortfolioEventRepository(
-    portfolioEventDao: PortfolioEventDao,
+    private val portfolioEventDao: PortfolioEventDao,
 ) : CommonRepository<PortfolioEventEntity, Long>(portfolioEventDao) {
-
-    @PersistenceContext
-    private lateinit var entityManager: EntityManager
 
     fun findByUser(userId: Long, instrumentId: InstrumentId?): List<PortfolioEventEntity> {
         return findAll(
@@ -67,38 +62,18 @@ class PortfolioEventRepository(
         afterInstrumentId: String?,
         limit: Int,
     ): List<InstrumentId> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(String::class.java)
-        val root = query.from(PortfolioEventEntity::class.java)
-        val instrumentId = root.get<String>(PortfolioEventEntity_.instrumentId)
-        val predicates = mutableListOf<Predicate>()
-        predicates.add(criteriaBuilder.equal(root.get(PortfolioEventEntity_.userId), userId))
-        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
-        query.select(instrumentId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(instrumentId))
-            .distinct(true)
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
-            .map { InstrumentId.parse(it) }
+        return portfolioEventDao.findInstrumentIdsByUserAfter(
+            userId,
+            afterInstrumentId,
+            page(limit),
+        ).map { InstrumentId.parse(it) }
     }
 
     fun findInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(String::class.java)
-        val root = query.from(PortfolioEventEntity::class.java)
-        val instrumentId = root.get<String>(PortfolioEventEntity_.instrumentId)
-        val predicates = mutableListOf<Predicate>()
-        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
-        query.select(instrumentId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(instrumentId))
-            .distinct(true)
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
-            .map { InstrumentId.parse(it) }
+        return portfolioEventDao.findInstrumentIdsAfter(
+            afterInstrumentId,
+            page(limit),
+        ).map { InstrumentId.parse(it) }
     }
 
     fun findUserIdsBySourceInstrumentEventAfter(
@@ -106,20 +81,11 @@ class PortfolioEventRepository(
         afterUserId: Long?,
         limit: Int,
     ): List<Long> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(Long::class.java)
-        val root = query.from(PortfolioEventEntity::class.java)
-        val userId = root.get<Long>(PortfolioEventEntity_.userId)
-        val predicates = mutableListOf(
-            criteriaBuilder.equal(root.get(PortfolioEventEntity_.sourceInstrumentEventId), sourceInstrumentEventId),
+        return portfolioEventDao.findUserIdsBySourceInstrumentEventAfter(
+            sourceInstrumentEventId,
+            afterUserId,
+            page(limit),
         )
-        afterUserId?.let { after -> predicates.add(criteriaBuilder.greaterThan(userId, after)) }
-        query.select(userId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(userId))
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
     }
 
     fun findByUserAndInstrumentAfter(
@@ -185,5 +151,9 @@ class PortfolioEventRepository(
 
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
+    }
+
+    private fun page(limit: Int): PageRequest {
+        return PageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
     }
 }

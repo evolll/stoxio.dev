@@ -7,8 +7,6 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.portfolio.trade.TradeSide
 import com.lamprism.stoxio.portfolio.trade.TradeStatus
-import jakarta.persistence.EntityManager
-import jakarta.persistence.PersistenceContext
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
@@ -26,11 +24,8 @@ import org.springframework.stereotype.Repository
  */
 @Repository
 class TradeRepository(
-    tradeDao: TradeDao,
+    private val tradeDao: TradeDao,
 ) : CommonRepository<TradeEntity, Long>(tradeDao) {
-
-    @PersistenceContext
-    private lateinit var entityManager: EntityManager
 
     fun findByResourceIdAndUserId(resourceId: String, userId: Long): TradeEntity? {
         return findOne { root, _, cb ->
@@ -145,23 +140,12 @@ class TradeRepository(
         afterInstrumentId: String?,
         limit: Int,
     ): List<InstrumentId> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(String::class.java)
-        val root = query.from(TradeEntity::class.java)
-        val instrumentId = root.get<String>(TradeEntity_.instrumentId)
-        val predicates = mutableListOf(
-            criteriaBuilder.equal(root.get(TradeEntity_.userId), userId),
-            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
-        )
-        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
-        query.select(instrumentId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(instrumentId))
-            .distinct(true)
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
-            .map { InstrumentId.parse(it) }
+        return tradeDao.findSettledInstrumentIdsByUserAfter(
+            userId,
+            TradeStatus.SETTLED.name,
+            afterInstrumentId,
+            page(limit),
+        ).map { InstrumentId.parse(it) }
     }
 
     fun findSettledUserIdsByInstrumentAfter(
@@ -169,41 +153,24 @@ class TradeRepository(
         afterUserId: Long?,
         limit: Int,
     ): List<Long> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(Long::class.java)
-        val root = query.from(TradeEntity::class.java)
-        val userId = root.get<Long>(TradeEntity_.userId)
-        val predicates = mutableListOf(
-            criteriaBuilder.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
-            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+        return tradeDao.findSettledUserIdsByInstrumentAfter(
+            instrumentId.canonical,
+            TradeStatus.SETTLED.name,
+            afterUserId,
+            page(limit),
         )
-        afterUserId?.let { after -> predicates.add(criteriaBuilder.greaterThan(userId, after)) }
-        query.select(userId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(userId))
-            .distinct(true)
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
     }
 
     fun findSettledInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(String::class.java)
-        val root = query.from(TradeEntity::class.java)
-        val instrumentId = root.get<String>(TradeEntity_.instrumentId)
-        val predicates = mutableListOf(
-            criteriaBuilder.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
-        )
-        afterInstrumentId?.let { after -> predicates.add(criteriaBuilder.greaterThan(instrumentId, after)) }
-        query.select(instrumentId)
-            .where(criteriaBuilder.and(*predicates.toTypedArray()))
-            .orderBy(criteriaBuilder.asc(instrumentId))
-            .distinct(true)
-        return entityManager.createQuery(query)
-            .setMaxResults(limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
-            .resultList
-            .map { InstrumentId.parse(it) }
+        return tradeDao.findSettledInstrumentIdsAfter(
+            TradeStatus.SETTLED.name,
+            afterInstrumentId,
+            page(limit),
+        ).map { InstrumentId.parse(it) }
+    }
+
+    private fun page(limit: Int): SpringPageRequest {
+        return SpringPageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
     }
 
     private fun filter(

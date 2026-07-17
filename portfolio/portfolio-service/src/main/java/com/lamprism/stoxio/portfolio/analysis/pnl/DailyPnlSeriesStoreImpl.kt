@@ -18,7 +18,7 @@ class DailyPnlSeriesStoreImpl(
 ) : DailyPnlSeriesStore {
     @Transactional
     override fun replaceFrom(userId: Long, instrumentId: InstrumentId, fromDate: LocalDate, rows: List<DailyPnlDraft>) {
-        dailyPnlRepository.replaceFrom(userId, instrumentId, fromDate, rows.asSequence().map { it.toEntity() })
+        dailyPnlRepository.replaceFrom(userId, instrumentId, fromDate, rows.map { it.toEntity() })
     }
 
     private fun DailyPnlDraft.toEntity(): DailyPnlEntity {

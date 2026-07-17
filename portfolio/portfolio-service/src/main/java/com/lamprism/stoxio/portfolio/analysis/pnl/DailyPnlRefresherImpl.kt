@@ -9,7 +9,6 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
 import com.lamprism.stoxio.portfolio.event.ledger.PortfolioEventLog
-import com.lamprism.stoxio.portfolio.projection.CoalescingRequestProcessor
 import com.lamprism.stoxio.portfolio.projection.PortfolioInstrumentCursor
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
@@ -19,9 +18,13 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Async
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
 
 /**
@@ -43,20 +46,70 @@ class DailyPnlRefresherImpl(
 ) : DailyPnlRefresher {
 
     private val log = LoggerFactory.getLogger(DailyPnlRefresherImpl::class.java)
-    private val refreshRequests = CoalescingRequestProcessor<Long>()
+    private val refreshSlots = ConcurrentHashMap<Long, RefreshSlot>()
 
     @Async
-    override fun refresh(userId: Long) {
-        runCatching {
-            val refreshed = refreshRequests.process(userId, { refreshUser(userId) }) { previous, current ->
-                previous || current
+    override fun refresh(userId: Long): CompletableFuture<Boolean> {
+        val slot = requestSlot(userId)
+        runIfOwner(userId, slot)
+        return slot.result
+    }
+
+    override fun rebuild(userId: Long): Boolean {
+        val slot = requestSlot(userId)
+        runIfOwner(userId, slot)
+        return slot.result.join()
+    }
+
+    private fun requestSlot(userId: Long): RefreshSlot {
+        return refreshSlots.compute(userId) { _, current ->
+            (current ?: RefreshSlot()).also { slot ->
+                slot.requestedVersion.incrementAndGet()
             }
-            if (refreshed == true) {
-                eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
+        }!!
+    }
+
+    private fun runIfOwner(userId: Long, slot: RefreshSlot) {
+        if (slot.running.compareAndSet(false, true)) {
+            runRefresh(userId, slot)
+        }
+    }
+
+    private fun runRefresh(userId: Long, slot: RefreshSlot) {
+        var refreshedAny = false
+        try {
+            while (true) {
+                val requestedVersion = slot.requestedVersion.get()
+                refreshedAny = refreshUser(userId) || refreshedAny
+                if (removeIfUnchanged(userId, slot, requestedVersion)) {
+                    if (refreshedAny) {
+                        eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
+                    }
+                    slot.result.complete(refreshedAny)
+                    return
+                }
             }
-        }.onFailure { cause ->
+        } catch (cause: Throwable) {
+            refreshSlots.remove(userId, slot)
+            slot.result.completeExceptionally(cause)
             log.warn("Failed to refresh daily P/L for user {}", userId, cause)
         }
+    }
+
+    private fun removeIfUnchanged(userId: Long, slot: RefreshSlot, requestedVersion: Long): Boolean {
+        if (slot.requestedVersion.get() != requestedVersion) {
+            return false
+        }
+        val removed = AtomicBoolean(false)
+        refreshSlots.computeIfPresent(userId) { _, current ->
+            if (current === slot && current.requestedVersion.get() == requestedVersion) {
+                removed.set(true)
+                null
+            } else {
+                current
+            }
+        }
+        return removed.get()
     }
 
     private fun refreshUser(userId: Long): Boolean {
@@ -181,12 +234,22 @@ class DailyPnlRefresherImpl(
     }
 
     private fun candlesSince(instrumentId: InstrumentId, firstDate: LocalDate, today: LocalDate): List<Candle> {
-        return marketQuery.candles(
+        val rawCandles = marketQuery.candles(
             instrumentId,
             CandlePeriod.DAILY,
             firstDate,
             today,
             CandleAdjustmentBasis.RAW,
+        )
+        if (rawCandles.isNotEmpty()) {
+            return rawCandles
+        }
+        return marketQuery.candles(
+            instrumentId,
+            CandlePeriod.DAILY,
+            firstDate,
+            today,
+            CandleAdjustmentBasis.FORWARD_ADJUSTED,
         )
     }
 
@@ -323,6 +386,12 @@ class DailyPnlRefresherImpl(
         fun hasCash(date: LocalDate): Boolean {
             return cashByDate.containsKey(date)
         }
+    }
+
+    private class RefreshSlot {
+        val requestedVersion = AtomicLong()
+        val running = AtomicBoolean()
+        val result = CompletableFuture<Boolean>()
     }
 
     companion object {

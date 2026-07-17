@@ -64,10 +64,10 @@ class HoldingLotRefresherImpl(
                 holdingLotRepository.replace(
                     userId,
                     instrumentId,
-                    lots.asSequence().map { lot -> lot.toEntity() },
+                    lots.map { lot -> lot.toEntity() },
                 )
                 true
-            } ?: false
+            }
             if (replaced) {
                 remember(target, sourceVersion)
                 return sourceVersion

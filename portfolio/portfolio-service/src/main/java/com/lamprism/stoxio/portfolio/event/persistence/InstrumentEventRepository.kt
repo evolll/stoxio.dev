@@ -3,9 +3,6 @@ package com.lamprism.stoxio.portfolio.event.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.InstrumentEvent
-import jakarta.persistence.EntityManager
-import jakarta.persistence.LockModeType
-import jakarta.persistence.PersistenceContext
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
@@ -22,11 +19,8 @@ import org.springframework.stereotype.Repository
  */
 @Repository
 class InstrumentEventRepository(
-    instrumentEventDao: InstrumentEventDao,
+    private val instrumentEventDao: InstrumentEventDao,
 ) : CommonRepository<InstrumentEventEntity, Long>(instrumentEventDao) {
-
-    @PersistenceContext
-    private lateinit var entityManager: EntityManager
 
     fun findBySourceEvent(source: String, sourceEventKey: String): InstrumentEventEntity? {
         return findOne { root, _, cb ->
@@ -41,16 +35,7 @@ class InstrumentEventRepository(
         findOne { root, _, cb -> cb.equal(root.get(InstrumentEventEntity_.resourceId), resourceId) }.orElse(null)
 
     fun findByResourceIdForUpdate(resourceId: String): InstrumentEventEntity? {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(InstrumentEventEntity::class.java)
-        val root = query.from(InstrumentEventEntity::class.java)
-        query.select(root)
-            .where(criteriaBuilder.equal(root.get(InstrumentEventEntity_.resourceId), resourceId))
-        return entityManager.createQuery(query)
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .setMaxResults(1)
-            .resultList
-            .firstOrNull()
+        return instrumentEventDao.findFirstByResourceId(resourceId).orElse(null)
     }
 
     fun findByInstrument(instrumentId: InstrumentId): List<InstrumentEventEntity> {

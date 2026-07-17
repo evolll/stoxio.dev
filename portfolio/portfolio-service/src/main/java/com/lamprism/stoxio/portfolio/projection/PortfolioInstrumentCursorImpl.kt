@@ -2,6 +2,7 @@ package com.lamprism.stoxio.portfolio.projection
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.ledger.PortfolioEventLog
+import com.lamprism.stoxio.portfolio.holding.persistence.HoldingLotRepository
 import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import org.springframework.stereotype.Service
 
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service
 class PortfolioInstrumentCursorImpl(
     private val settledTradeQuery: SettledTradeQuery,
     private val portfolioEventLog: PortfolioEventLog,
+    private val holdingLotRepository: HoldingLotRepository,
 ) : PortfolioInstrumentCursor {
 
     override fun forUser(userId: Long): Iterator<InstrumentId> = UserInstrumentIterator(userId)
@@ -21,6 +23,7 @@ class PortfolioInstrumentCursorImpl(
     private inner class UserInstrumentIterator(
         private val userId: Long,
     ) : Iterator<InstrumentId> {
+        private val holdingInstrumentIds = holdingLotRepository.findActiveInstrumentIdsByUser(userId)
         private var afterInstrumentId: String? = null
         private var currentBatch: List<InstrumentId> = emptyList()
         private var currentIndex = 0
@@ -28,7 +31,7 @@ class PortfolioInstrumentCursorImpl(
 
         override fun hasNext(): Boolean {
             while (currentIndex >= currentBatch.size && !exhausted) {
-                currentBatch = nextBatch(userId, afterInstrumentId)
+                currentBatch = nextBatch(userId, afterInstrumentId, holdingInstrumentIds)
                 currentIndex = 0
                 if (currentBatch.isEmpty()) {
                     exhausted = true
@@ -47,44 +50,26 @@ class PortfolioInstrumentCursorImpl(
         }
     }
 
-    private fun nextBatch(userId: Long, afterInstrumentId: String?): List<InstrumentId> {
+    private fun nextBatch(
+        userId: Long,
+        afterInstrumentId: String?,
+        holdingInstrumentIds: List<InstrumentId>,
+    ): List<InstrumentId> {
         val tradeIds = settledTradeQuery.instrumentIdsByUserAfter(userId, afterInstrumentId, BATCH_SIZE)
         val eventIds = portfolioEventLog.instrumentIdsByUserAfter(userId, afterInstrumentId, BATCH_SIZE)
-        return merge(tradeIds, eventIds)
+        val holdingIds = holdingInstrumentIds.filter { instrumentId ->
+            afterInstrumentId == null || instrumentId.canonical > afterInstrumentId
+        }
+        return merge(tradeIds, eventIds, holdingIds)
     }
 
-    private fun merge(tradeIds: List<InstrumentId>, eventIds: List<InstrumentId>): List<InstrumentId> {
-        val merged = ArrayList<InstrumentId>(BATCH_SIZE)
-        var tradeIndex = 0
-        var eventIndex = 0
-        while (merged.size < BATCH_SIZE && (tradeIndex < tradeIds.size || eventIndex < eventIds.size)) {
-            val tradeId = tradeIds.getOrNull(tradeIndex)
-            val eventId = eventIds.getOrNull(eventIndex)
-            when {
-                tradeId == null -> {
-                    merged.add(requireNotNull(eventId))
-                    eventIndex++
-                }
-                eventId == null -> {
-                    merged.add(tradeId)
-                    tradeIndex++
-                }
-                tradeId.canonical < eventId.canonical -> {
-                    merged.add(tradeId)
-                    tradeIndex++
-                }
-                eventId.canonical < tradeId.canonical -> {
-                    merged.add(eventId)
-                    eventIndex++
-                }
-                else -> {
-                    merged.add(tradeId)
-                    tradeIndex++
-                    eventIndex++
-                }
-            }
-        }
-        return merged
+    private fun merge(vararg sources: List<InstrumentId>): List<InstrumentId> {
+        return sources.asSequence()
+            .flatten()
+            .distinctBy { instrumentId -> instrumentId.canonical }
+            .sortedBy { instrumentId -> instrumentId.canonical }
+            .take(BATCH_SIZE)
+            .toList()
     }
 
     companion object {
