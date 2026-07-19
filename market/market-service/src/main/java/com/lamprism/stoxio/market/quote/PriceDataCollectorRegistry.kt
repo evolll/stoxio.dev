@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandlePeriod
 import org.springframework.stereotype.Component
 
 /**
@@ -27,7 +28,11 @@ class PriceDataCollectorRegistry(
         return collectors.filter { it.supportsQuote(id) }
     }
 
-    fun candleCollectors(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): List<PriceDataCollector> {
-        return collectors.filter { it.supportsCandles(id, adjustmentBasis) }
+    fun candleCollectors(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<PriceDataCollector> {
+        return collectors.filter { it.supportsCandles(id, period, adjustmentBasis) }
     }
 }

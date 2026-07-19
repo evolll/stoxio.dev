@@ -50,6 +50,14 @@ class TencentPriceCollector(
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period == CandlePeriod.DAILY && supportsCandles(id, adjustmentBasis)
+    }
+
     override fun fetchQuote(id: InstrumentId): Quote {
         val tencentSymbol = TencentSymbolFormat.format(id.code, id.type, id.region)
         val currency = InstrumentCurrency.of(id.type, id.region)

@@ -170,7 +170,11 @@ class MarketCollectScheduler(
         ) { id ->
             val endDate = MarketRegion.tradeDateOf(id.region, clock.instant())
             val startDate = endDate.minusDays(DAILY_CANDLE_LOOKBACK_DAYS)
-            val collectors = priceDataCollectorRegistry.candleCollectors(id, CandleAdjustmentBasis.FORWARD_ADJUSTED)
+            val collectors = priceDataCollectorRegistry.candleCollectors(
+                id,
+                CandlePeriod.DAILY,
+                CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            )
             for (collector in collectors) {
                 val candles = runCatching {
                     collector.fetchCandles(

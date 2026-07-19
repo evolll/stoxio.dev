@@ -72,6 +72,7 @@ class InstrumentProfileCollectSchedulerImpl(
         collectProfileHistory(InstrumentProfileType.TRADE_CONSTRAINTS)
         collectProfiles(InstrumentProfileType.TRADE_CONSTRAINTS)
         collectProfiles(InstrumentProfileType.FEE_SCHEDULE)
+        collectProfiles(InstrumentProfileType.CONTRACT_SPEC)
     }
 
     private fun collectProfiles(profileType: InstrumentProfileType) {

@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.performance
 
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroQuery
 import com.lamprism.stoxio.market.macro.MacroRegion
 import java.time.LocalDate
@@ -85,9 +86,9 @@ class RiskFreeRateProviderImpl(
     }
 
     private fun indicator(tenor: RiskFreeRateTenor): MacroIndicator = when (tenor) {
-        RiskFreeRateTenor.THREE_MONTHS -> MacroIndicator.TREASURY_3M
-        RiskFreeRateTenor.ONE_YEAR -> MacroIndicator.TREASURY_1Y
-        RiskFreeRateTenor.THREE_YEARS -> MacroIndicator.TREASURY_3Y
+        RiskFreeRateTenor.THREE_MONTHS -> MacroIndicatorCatalog.TREASURY_3M
+        RiskFreeRateTenor.ONE_YEAR -> MacroIndicatorCatalog.TREASURY_1Y
+        RiskFreeRateTenor.THREE_YEARS -> MacroIndicatorCatalog.TREASURY_3Y
     }
 
     companion object {

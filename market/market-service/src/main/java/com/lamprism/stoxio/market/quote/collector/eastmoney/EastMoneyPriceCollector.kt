@@ -142,25 +142,38 @@ class EastMoneyPriceCollector(
         val zoneId = MarketRegion.of(id.region).zoneId
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val response = runCatching {
-            client.getCandles(
-                secid,
-                EastMoneyConstants.CANDLE_FIELDS_META,
-                EastMoneyConstants.CANDLE_FIELDS_BARS,
-                period.klt,
-                fqt,
-                beg,
-                end,
-            )
+            if (period == CandlePeriod.MIN_1) {
+                client.getIntradayCandles(secid)
+            } else {
+                client.getCandles(
+                    secid,
+                    EastMoneyConstants.CANDLE_FIELDS_META,
+                    EastMoneyConstants.CANDLE_FIELDS_BARS,
+                    period.klt,
+                    fqt,
+                    beg,
+                    end,
+                )
+            }
         }.getOrElse { cause ->
             fail(permit, channelIdOf(cause), cause)
         }
         val candles = runCatching {
-            parser.parseCandles(
-                body = response.body,
-                currency = currency,
-                period = period,
-                zoneId = zoneId,
-            )
+            if (period == CandlePeriod.MIN_1) {
+                parser.parseIntradayCandles(
+                    body = response.body,
+                    currency = currency,
+                    period = period,
+                    zoneId = zoneId,
+                )
+            } else {
+                parser.parseCandles(
+                    body = response.body,
+                    currency = currency,
+                    period = period,
+                    zoneId = zoneId,
+                )
+            }
         }.getOrElse { cause ->
             fail(permit, response.channelId, cause)
         }

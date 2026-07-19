@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.macro.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -48,9 +49,8 @@ class MacroDataEntity : DataEntity<Long> {
     @Column(name = "id", nullable = false)
     var id: Long? = null
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "indicator", nullable = false, length = 32)
-    var indicator: MacroIndicator = MacroIndicator.GDP
+    var indicator: String = MacroIndicatorCatalog.GDP.code
 
     @Enumerated(EnumType.STRING)
     @Column(name = "region", nullable = false, length = 8)
@@ -94,7 +94,7 @@ class MacroDataEntity : DataEntity<Long> {
      * Converts this row to its domain model.
      */
     fun toMacroDataPoint(): MacroDataPoint = MacroDataPoint(
-        indicator = indicator,
+        indicator = MacroIndicator.of(indicator),
         region = region,
         date = dataDate,
         value = value,
@@ -111,7 +111,7 @@ class MacroDataEntity : DataEntity<Long> {
         @JvmStatic
         fun MacroDataPoint.toEntity(): MacroDataEntity {
             return MacroDataEntity().also { entity ->
-                entity.indicator = indicator
+                entity.indicator = indicator.code
                 entity.region = region
                 entity.dataDate = date
                 entity.value = value

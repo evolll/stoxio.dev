@@ -24,7 +24,8 @@ import org.springframework.stereotype.Service
  * Periodically refreshes stored macroeconomic data for every configured region and indicator.
  *
  * Each (region, indicator) pair is routed through [MacroCollectorRegistry] to the source that serves
- * it (EastMoney for China, FRED for the United States); pairs no source supports are skipped. 
+ * it (EastMoney/ChinaBond/Jin10 for China and FRED/World Bank/Jin10 for the United States); pairs no source
+ * supports are skipped.
  *
  * @author RollW
  */
@@ -71,7 +72,7 @@ class MacroCollectScheduler(
     // its entire duration. Each store() save commits on its own. Mirrors MarketCollectScheduler.
     fun collect() {
         val pairs = DEFAULT_REGIONS.flatMap { region ->
-            DEFAULT_INDICATORS.map { region to it }
+            macroCollectorRegistry.indicators(region).map { indicator -> region to indicator }
         }
         IsolatedCollection.forEachIsolated(
             logger = logger,
@@ -106,6 +107,5 @@ class MacroCollectScheduler(
         private const val DEFAULT_ZONE = "Asia/Shanghai"
 
         private val DEFAULT_REGIONS = MacroRegion.entries
-        private val DEFAULT_INDICATORS = MacroIndicator.entries
     }
 }

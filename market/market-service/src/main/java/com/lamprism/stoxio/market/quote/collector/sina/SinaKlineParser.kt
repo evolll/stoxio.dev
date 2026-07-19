@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import tools.jackson.databind.ObjectMapper
@@ -25,7 +26,12 @@ class SinaKlineParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parseKline(body: String, currency: String, period: CandlePeriod = CandlePeriod.DAILY): List<Candle> {
+    fun parseKline(
+        body: String,
+        currency: String,
+        period: CandlePeriod = CandlePeriod.DAILY,
+        zoneId: ZoneId = ZoneOffset.UTC,
+    ): List<Candle> {
         val json = extractJson(body)
         if (json.isEmpty()) {
             return emptyList()
@@ -35,7 +41,7 @@ class SinaKlineParser(
             return emptyList()
         }
         return root.mapNotNull { node ->
-            val barAt = parseBarAt(node.path("day").asString(""), period) ?: return@mapNotNull null
+            val barAt = parseBarAt(node.path("day").asString(""), period, zoneId) ?: return@mapNotNull null
             val open = node.path("open").asString("").toDoubleOrNull() ?: 0.0
             val high = node.path("high").asString("").toDoubleOrNull() ?: 0.0
             val low = node.path("low").asString("").toDoubleOrNull() ?: 0.0
@@ -53,12 +59,12 @@ class SinaKlineParser(
         }
     }
 
-    private fun parseBarAt(value: String, period: CandlePeriod): OffsetDateTime? {
+    private fun parseBarAt(value: String, period: CandlePeriod, zoneId: ZoneId): OffsetDateTime? {
         if (period == CandlePeriod.DAILY || period == CandlePeriod.WEEKLY || period == CandlePeriod.MONTHLY) {
             return runCatching { LocalDate.parse(value).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
         }
         val dateTime = parseDateTime(value) ?: return null
-        return dateTime.atOffset(ZoneOffset.UTC)
+        return dateTime.atZone(zoneId).toOffsetDateTime()
     }
 
     private fun parseDateTime(value: String): LocalDateTime? {

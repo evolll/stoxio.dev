@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.macro.model
 
 import com.lamprism.stoxio.market.macro.MacroDataPoint
-import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -13,7 +12,7 @@ import java.time.LocalDate
  * @author RollW
  */
 data class MacroDataPointView(
-    val indicator: MacroIndicator,
+    val indicator: String,
     val region: MacroRegion,
     val date: LocalDate,
     val value: BigDecimal,
@@ -23,7 +22,7 @@ data class MacroDataPointView(
     companion object {
         @JvmStatic
         fun from(point: MacroDataPoint): MacroDataPointView = MacroDataPointView(
-            indicator = point.indicator,
+            indicator = point.indicator.code,
             region = point.region,
             date = point.date,
             value = point.value,

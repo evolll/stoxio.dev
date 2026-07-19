@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.config
 
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import java.io.InputStream
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
@@ -28,9 +29,12 @@ class MarketHttpConfiguration {
 
     @Bean
     @Primary
-    fun restClient(channelRegistry: ExternalHttpChannelRegistry): RestClient {
+    fun restClient(
+        channelRegistry: ExternalHttpChannelRegistry,
+        contextHolder: SourceRequestContextHolder,
+    ): RestClient {
         return RestClient.builder()
-            .requestFactory(ExternalHttpRequestFactory(channelRegistry))
+            .requestFactory(ExternalHttpRequestFactory(channelRegistry, contextHolder))
             .requestInterceptor { request, body, execution ->
                 sanitizeContentType(execution.execute(request, body))
             }

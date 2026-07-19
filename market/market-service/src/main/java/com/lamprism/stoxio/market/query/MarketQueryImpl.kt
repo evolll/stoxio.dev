@@ -158,10 +158,9 @@ class MarketQueryImpl(
             return emptyList()
         }
         val persisted = storedCandles(id, period, startDate, endDate, adjustmentBasis)
-        if (persisted.isNotEmpty()) {
-            rangeCandleCache.put(rangeKey, persisted)
-        }
-        return persisted
+        val result = persisted.ifEmpty { fetched }
+        rangeCandleCache.put(rangeKey, result)
+        return result
     }
 
     override fun dailyCandleCoverage(
@@ -332,7 +331,7 @@ class MarketQueryImpl(
         endDate: LocalDate,
         adjustmentBasis: CandleAdjustmentBasis,
     ): CandleFetchResult {
-        val sources = priceDataCollectorRegistry.candleCollectors(id, adjustmentBasis)
+        val sources = priceDataCollectorRegistry.candleCollectors(id, period, adjustmentBasis)
         var respondingSource: String? = null
         for (collector in sources) {
             val response = runCatching {

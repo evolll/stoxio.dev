@@ -51,6 +51,14 @@ class CoinGeckoPriceCollector(
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period == CandlePeriod.DAILY && supportsCandles(id, adjustmentBasis)
+    }
+
     override fun fetchQuote(id: InstrumentId): Quote {
         val coinId = CoinGeckoSymbolFormat.coinId(id.code)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()

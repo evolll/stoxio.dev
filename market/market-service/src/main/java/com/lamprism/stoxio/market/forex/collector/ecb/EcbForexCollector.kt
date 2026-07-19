@@ -58,6 +58,14 @@ class EcbForexCollector(
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period == CandlePeriod.DAILY && supportsCandles(id, adjustmentBasis)
+    }
+
     override fun fetchQuote(id: InstrumentId): Quote {
         val pair = pairParser.parse(id.code) ?: unavailable()
         val key = keyOf(pair) ?: unavailable()

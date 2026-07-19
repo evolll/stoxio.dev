@@ -16,29 +16,34 @@ The implementation and source probes were refreshed after the latest collector r
 | Source path | Current status | Routing impact |
 |-------------|----------------|----------------|
 | Tencent daily K-line | Connected. `qfqday` is selected for `FORWARD_ADJUSTED`; `day` is selected for `RAW`. | `TencentPriceCollector` at @Order 5 covers both daily bases. Non-fund total-return provisioning can use Tencent RAW before EastMoney. |
-| EastMoney fund ranking | The current probe returned JavaScript `ErrCode=-999` (access denied). The parser classifies this as `ACCESS_DENIED`. | No alternate ranking source is connected; ETF/FUND recommendation recall remains unavailable while upstream access is denied. |
+| EastMoney fund ranking | The current probe returned JavaScript `ErrCode=-999` (access denied). The parser classifies this as `ACCESS_DENIED`. | No independent ranked source is connected; `LocalFundCatalogRecallSource` keeps a degraded candidate universe when the catalog is cached. |
 | SWS industry composition | The current endpoint returned a valid `code=200` / `data.results` envelope. | The parser validates the envelope, retries one empty or invalid response, and rejects incomplete full snapshots. |
 | ChinaBond treasury yields | The current endpoint returned the expected HTML table. | Direct-child `td` parsing is in place for 3M/1Y/3Y/10Y yield extraction. |
+| Jin10 macro reports | The `reports/list_v2` feed and AKShare-compatible headers returned valid paged JSON. | `Jin10MacroCollector` supplies the mapped CN/US macro gaps; freshness remains source-dependent. |
+| EastMoney realtime/minute market data | AKShare uses `ulist.np` for spot snapshots and `trends2` for one-minute stock/index/ETF/FX data. | Stoxio now parses OHLCV spot fields and routes EastMoney `MIN_1` through `trends2` with the same five-trading-day limitation. |
+| Market SourceHealth/channel binding | Source health previously used source names while HTTP selected channels independently. | Market permits now carry channel context and record the effective proxy/direct channel after fallback. |
+| Sina futures contract detail | The current page returned `table-futures-basic-data` in GB2312 HTML. | `SinaFuturesContractSpecCollectorImpl` supplies CN futures `contractMultiplier` and `priceTick` through `CONTRACT_SPEC`. |
 
-## Current Data-Source Gaps (2026-07-19)
+## Current Data-Source Gaps (2026-07-20)
 
 This section supersedes the original broad gap list for planning the next work. It is based on the current
 collector registry, `supports()` coverage, and the 2026-07-19 live probes.
 
 | Priority | Domain | Current state | Gap to fill |
 |----------|--------|---------------|------------|
-| P0 | FUND ranking | EastMoney rankhandler only; live response is `ErrCode=-999` / access denied | Add a secondary ranking/recall source or make degraded recall explicit |
+| P0 | FUND ranking | EastMoney rankhandler only; live response is `ErrCode=-999` / access denied; cached catalog is a degraded fallback | No independent ranked source; catalog order is not a return ranking |
 | P0 | FUND full holdings | EastMoney F10 is the only structured complete source; Danjuan is top holdings only | Add an independent structured source; CNINFO PDF extraction needs a separate audited pipeline |
-| P0 | FUND NAV history | EastMoney is connected; Sina is dead; Tonghuashun returned an empty body in the last probe | Add a reliable independent NAV-history source |
+| P0 | FUND NAV history | EastMoney is connected for complete per-fund history; Sina exposes separate ETF/LOF market history and a snapshot contract; Tonghuashun exposes reachable date-scoped bulk NAV snapshots | No independent complete per-fund NAV history/backfill; persist THS snapshots to build prospective history |
 | P1 | FUND catalog | EastMoney `fundcode_search.js` is complete and locally cached | Add an independent complete code/name/category catalog source |
 | P0 | BOARD daily levels | EastMoney official snapshot/close is environment-dependent; constituent fallback is equal-weight approximation | Add and verify an official weighted historical board series |
 | P1 | STOCK fundamentals | Valuation: EastMoney+Baidu for CN/HK/US. Reports: EastMoney for CN/US | HK reports and an independent filing-grade report source are missing |
 | P1 | Corporate actions | EastMoney: CN/HK stock/ETF and CN funds. Alpha Vantage: key-gated US/HK stock/ETF | Add domestic redundancy and define coverage for non-stock assets |
-| P1 | Contract specifications | `CONTRACT_SPEC` is modeled but no collector supports it | Add futures multiplier/tick/margin, bond coupon/maturity, and convertible-bond terms |
-| P1 | Global futures | CN futures are verified; the type-level EastMoney collector is not a verified GLOBAL route | Add verified source, symbol mapping, and trading-calendar coverage |
+| Deferred | Contract specifications | Sina supplies CN futures multiplier and tick through `CONTRACT_SPEC` | Futures-related extension is outside the current scope; bond coupon/maturity and convertible-bond terms remain unavailable |
+| Deferred | Global futures | CN futures are verified; the type-level EastMoney collector is not a verified GLOBAL route | Futures-related extension is outside the current scope |
 | P1 | Currency history | Minute data is Sina-first; daily fallback is EastMoney/Frankfurter/ECB | Add reliable intraday redundancy and broader non-EUR history |
-| P1 | Minute candles | Period support differs by source; persistence only keeps `MIN_60` and `DAILY` | Complete period-by-instrument verification and production storage/query coverage |
-| P2 | US macro | FRED covers mapped series; World Bank is annual fallback | Add PMI and US 3M/1Y/3Y treasury tenors |
+| P1 | Minute candles | Stock/index/ETF/FX `MIN_1` uses EastMoney `trends2` or Sina minute paths; charts, recommendation provisioning, and daily PnL use `DAILY`; persistence only keeps `MIN_60` and `DAILY` | Complete long-history and independent intraday redundancy; short periods remain transient query/cache data |
+| P2 | US macro | FRED covers core plus payrolls, jobless claims, and sentiment; Jin10 supplies the same concepts as fallback | Jin10 freshness and source redundancy remain weaker than FRED |
+| P1 | Macro breadth | CN/US indicators now include generic region-independent codes for new loans, reserve requirement ratio, payroll employment, unemployment claims, and sentiment | Japan, Eurozone, HK, UK, Australia, Canada, and many AKShare sub-indicators remain outside the model |
 | P2 | Social sentiment | No production source is enabled | Find a durable policy-compatible source or keep the feature explicitly deferred |
 
 Options are not listed as a source gap because the current `InstrumentType` does not model options. Convertible
@@ -78,7 +83,7 @@ normalization before production use.
 | **Sina A-share quote** | `hq.sinajs.cn/list=sh600519` | OK | `var hq_str_sh600519="...";` |
 | **Sina US stock quote** | `hq.sinajs.cn/list=gb_aapl` | OK | `var hq_str_gb_aapl="...";` |
 | **Sina HK stock quote** | `hq.sinajs.cn/list=hk_00700` | OK | `var hq_str_hk_00700="...";` |
-| **Sina fund NAV** | `quotes.sina.cn/.../NetValueReturn_Service` | DEAD | All variants return empty `{}` |
+| **Sina fund data** | `NetValueReturn_Service` plus `fund_etf_hist_sina` | PARTIAL | The NAV snapshot probe returned no data; `fund_etf_hist_sina` is usable for ETF/LOF market OHLCV history, not published unit NAV |
 | **Sina futures kline (daily)** | `stock2.finance.sina.com.cn/futures/api/jsonp.php/.../InnerFuturesNewService.getDailyKLine?symbol=RB2606` | OK | JSONP, watch for redirect script `<script>location.href` |
 | **Sina futures kline (minute)** | `stock2.finance.sina.com.cn/futures/api/jsonp.php/.../InnerFuturesNewService.getMinKLine?symbol=RB2606&type=15` | OK | Same as above |
 | **Sina sector classification** | `vip.stock.finance.sina.com.cn/.../Market_Center.getHQNodes` | OK | Returns JSON sector tree |
@@ -87,7 +92,7 @@ normalization before production use.
 | **Tencent index quote** | `qt.gtimg.cn/q=sz399001` | OK | Normal response |
 | **Tencent ETF** | `qt.gtimg.cn/q=sh510050` | OK | Normal response |
 | **Tencent convertible bond** | `qt.gtimg.cn/q=sz128045` | OK | Normal |
-| **Tonghuashun fund NAV** | `fund.10jqka.com.cn/data/js/fund_005827.js` | PARTIAL | 2026-06-28 probe returned HTTP 200 with `Content-Length: 0`; implemented only as strict low-priority fallback |
+| **Tonghuashun fund NAV** | `fund.10jqka.com.cn/data/Net/info/ETF_rate_desc_{date}_0_1_9999_0_0_0_jsonp_g.html` | PARTIAL | 2026-07-20 date-scoped bulk snapshot returned HTTP 200 and data; the per-fund JS endpoint is still empty and this is not a complete history endpoint |
 | **Xueqiu Danjuan fund detail** | `danjuanfunds.com/djapi/fund/detail/005827` | USER VERIFIED | Includes `data.fund_position.stock_list` top holdings; local 2026-06-28 DNS failed |
 | **Xueqiu Danjuan fund hold** | `danjuanfunds.com/djapi/fund/hold/005827` | LOGIN REQUIRED | Returns `result_code=300001`; not used in production path |
 | **Frankfurter exchange rate** | `api.frankfurter.app/latest?from=CNY&to=EUR` | OK | Daily frequency |
@@ -136,12 +141,12 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 | INDEX quotes | [OK] | [OK] | [OK] (needs config) | — | [OK] Covered |
 | ETF quotes | [OK] | [OK] | [OK] | Yahoo/Stooq for US ETF | [OK] Tencent/Sina preferred; US ETF fallback connected |
 | BOND quotes | [OK] | [OK] | [OK] | — | [OK] CN exchange bonds covered by Tencent/Sina/EM |
-| FUND quotes | [OK] fundgz + exchange quote + F10 daily NAV | [NO] DEAD | [NO] ff_ probe empty | Tonghuashun | [OK] fundgz empty now fails over to listed fund exchange quote, then F10 daily NAV; THS remains strict low-priority |
+| FUND quotes | [OK] fundgz + exchange quote + F10 daily NAV | [NO] open-ended NAV snapshot data unavailable in the current probe | [NO] ff_ probe empty | Tonghuashun | [OK] fundgz empty now fails over to listed fund exchange quote, then F10 daily NAV; THS bulk snapshot is not wired |
 | FUTURES quotes | [OK] | [OK] | [NO] | — | [OK] Covered |
 | CRYPTO quotes | [NO] | [NO] | [NO] | Yahoo/CoinGecko | [OK] Yahoo + CoinGecko connected |
 | CURRENCY quotes | [OK] | [NO] | [NO] | open.er-api.com/Frankfurter/ECB | [OK] snapshot/daily fallback connected |
 | FUTURES K-lines | [OK] | [NO] | [NO] | Sina futures Kline | [OK] Sina futures kline client/parser connected |
-| FUND K-lines | [OK] NAV history | [NO] | [NO] | Tonghuashun strict fallback | [!] EastMoney is connected; no reliable independent NAV-history source |
+| FUND K-lines | [OK] published NAV history | [NO] full open-ended NAV history | [NO] | Tonghuashun date-scoped bulk NAV snapshot | [!] EastMoney is connected; THS can build prospective history after persistence; Sina ETF history is market price |
 | FUND holdings | [OK] full stock holdings | [NO] | [NO] | Xueqiu Danjuan detail / CNINFO PDF | [OK] EastMoney full holdings primary; Danjuan detail top holdings fallback connected; CNINFO PDF parsing not implemented |
 | BOARD daily close | [OK] (deploy only) | [NO] | [NO] | Self-calc from constituents | [!] Need self-calc approach |
 | BOARD membership | [OK] | [OK] (board_id) | [NO] | — | [OK] New Sina client added |
@@ -149,11 +154,11 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 
 ### 8. Key Decisions
 
-1. **FUND NAV → structured fallback chain**: `fundgz.1234567.com.cn` remains first for stock-holding funds. Empty `fundgz` now fails over to listed-fund exchange quote (`push2` with SH/SZ secid), then EastMoney F10 daily NAV (`fund.eastmoney.com/f10/F10DataApi.aspx?type=lsjz&code={code}&page=1&per=1`). Tonghuashun remains a strict low-priority fallback because the 2026-06-28 probe returned HTTP 200 with empty body for `005827`.
+1. **FUND NAV → structured fallback chain**: `fundgz.1234567.com.cn` remains first for stock-holding funds. Empty `fundgz` now fails over to listed-fund exchange quote (`push2` with SH/SZ secid), then EastMoney F10 daily NAV (`fund.eastmoney.com/f10/F10DataApi.aspx?type=lsjz&code={code}&page=1&per=1`). Tonghuashun's per-fund JS remains a strict low-priority fallback because it is empty, while its date-scoped category endpoint is a separate bulk snapshot candidate.
 
 2. **FUND holdings → ordered sources**: EastMoney full stock disclosure remains primary and stores latest quarterly top holdings plus latest interim/annual full holdings. Danjuan `fund/detail/{code}` is connected as an ordered top-holding source using `data.fund_position.stock_list`. Danjuan `fund/hold/{code}` requires login and is not used. CNINFO can provide official fund report PDFs, but full-position PDF parsing is a separate extraction task and should not be wired until verified.
 
-3. **Sina fund NAV API confirmed DEAD**: `NetValueReturn_Service` all variants return empty. No further investment in this direction.
+3. **Sina fund endpoints must remain separated by semantics**: `NetValueReturn_Service` returned no snapshot rows in the current probe; `fund_etf_hist_sina` is a valid ETF/LOF market OHLCV history endpoint, not an open-ended fund unit-NAV history source.
 
 4. **FUTURES K-line → New Sina FuturesKlineClient**: `stock2.finance.sina.com.cn` daily+minute klines both available, unencrypted JSONP. Symbol format differs from quotes (quotes use `nf_RB2606`, kline uses `RB2606`).
 
@@ -169,7 +174,7 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 
 8. **Board membership → New Sina classification API**: `Market_Center.getHQNodes` (sector list) + `getHQNodeData` (constituent real-time quotes) verified working.
 
-9. **No Sina fund NAV fallback**: `NetValueReturn_Service` API DEAD (all variants return empty).
+9. **No Sina open-ended fund NAV-history fallback**: the current `NetValueReturn_Service` probe returned no rows. Sina ETF/LOF market history remains available through a separate market-price path.
 
 10. **Tencent/Sina preferred routing**: `TencentPriceCollector` is @Order 5, `SinaPriceCollector` @Order 6, Yahoo/FinnHub overseas fallbacks @Order 7/8, and `EastMoneyPriceCollector` @Order 20. ETF supports CN/HK/US in Tencent/Sina; BOND/FUTURES are CN-only. Tencent daily candles support both `FORWARD_ADJUSTED` and `RAW`; non-fund total-return provisioning requests RAW.
 
@@ -178,15 +183,15 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 - **FUND full holdings**: Only EastMoney (`fundf10.eastmoney.com`) has complete holdings. Xueqiu Danjuan only returns top 10, Tonghuashun has none. Cannot fully fallback.
 - **CURRENCY real-time rate**: Yahoo FX API (`CNY=X`) returns empty via proxy (suspected not supporting), Binance geo-blocked (451), open.er-api.com free snapshot and Frankfurter daily are connected but are not intraday kline replacements.
 - **Board daily close**: Sina sector classification has constituents + real-time prices, but standalone sector daily change API not found. Needs self-calculation (iterate through weighted constituents).
-- **Minute candles**: Tencent/Sina minute endpoints are reachable, but the current `Candle` domain and persistence model store `LocalDate` only. Minute production support needs a timestamp-aware model/API/database migration first.
+- **Minute candles**: `Candle` stores `barAt`, and `MIN_1` is currently used only by timestamped trade-price resolution. Chart, recommendation, and daily PnL flows use `DAILY`; short minute periods are returned from upstream and short-lived cache but are not persisted.
 - **Sina futures contracts**: `nf_RB2606` currently valid, `nf_RB2510` expired. Futures quotes depend on contract activity cycle.
 - **Futures kline symbol format**: Differs from quote — quotes use `nf_RB2606`, kline uses `RB2606` (numeric only) or `RB0` (continuous contract).
-- **Tonghuashun fund NAV**: Current probed interface returned empty; it remains strict low-priority only.
+- **Tonghuashun fund NAV**: The per-fund JS interface remains empty; the date-scoped category bulk snapshot is reachable but is not yet persisted or wired into the collector chain.
 - **Xueqiu Danjuan holdings**: `fund/detail/{code}` is connected for top stock holdings, but local DNS failed on 2026-06-28 and `fund/hold/{code}` requires login, so reliability depends on deployment DNS reachability.
 - **CNINFO disclosures**: exact A-share query needs `stock={code},{orgId}`. Current formatter covers common SZSE/SSE A-share orgId patterns; broad all-market query without stock returns `系统异常`, so collector is intentionally stock-scoped.
 - **CoinGecko rate limit**: Unauthenticated 10-30 calls/min, docs suggest caching, may return 429 if exceeded.
 - **JS encryption in AkShare source**: A-share history kline requires decryption via `py_mini_racer`, involves obfuscated variable names like `._data_` — but our project already handles this via `SinaKlineClient` for `quotes.sina.cn/CN_MarketDataService...`, no extra work needed.
-- **EastMoney fund ranking access**: the current direct probe returns `ErrCode=-999` (access denied). The parser now reports `ACCESS_DENIED`, but no alternate ETF/FUND ranking source is connected, so recommendation recall remains blocked while the upstream denial persists.
+- **EastMoney fund ranking access**: the current direct probe returns `ErrCode=-999` (access denied). The parser reports `ACCESS_DENIED`; a cached catalog fallback now keeps a degraded ETF/FUND candidate universe, but it does not preserve return-ranking semantics.
 
 ### 10. Files to Modify/Create
 
@@ -197,7 +202,6 @@ From `/tmp/akshare_ref/` analyzing all Sina-related implementations in AkShare:
 | Edit | `SinaSymbolFormat.kt` | New `formatForFuturesKline()` method |
 | New | `SinaFuturesKlineClient.kt` | Interface with `stock2.finance.sina.com.cn/futures/api/jsonp.php/.../InnerFuturesNewService` |
 | New | `SinaFuturesKlineParser.kt` | Parse futures kline JSONP (format differs from existing `SinaKlineParser`) |
-| New | `ThsFundCollector.kt` | Interface with `fund.10jqka.com.cn` fund NAV JSONP |
 | New | `collector/fund/ths/ThsFundCollector.kt` | Interface with `fund.10jqka.com.cn` fund NAV JSONP |
 | New | `collector/fund/FundExchangeQuoteCollector.kt` | Listed fund exchange quote source |
 | New | `collector/fund/EastMoneyFundDailyNavCollector.kt` | F10 latest daily NAV source |
@@ -236,14 +240,14 @@ EastMoney is the most broadly covering data source in this project, but deployme
 | INDEX candles | Sina + Tencent (daily only) | 100% |
 | ETF candles | Tencent + Sina + Yahoo/Stooq for US fallback (daily only) | 100% |
 | BOND candles | Tencent + Sina + EastMoney (daily only) | 100% for CN exchange bonds |
-| FUTURES candles | Sina futures daily connected; minute upstream available but model-blocked | Daily 100%; minute pending model upgrade |
+| FUTURES candles | Sina futures daily connected; minute upstream is query-only and used by timestamped trade-price resolution | Daily 100%; minute coverage remains source-specific |
 | CRYPTO candles | CoinGecko (OHLC) + Yahoo | 100% |
 | CURRENCY candles | Frankfurter (daily only) | 30% |
-| FUND NAV | EastMoney fundgz + exchange quote + EastMoney F10 daily NAV + Tonghuashun strict fallback | 100% for published NAV; real-time estimate only when fundgz or exchange trading price exists |
-| FUND net value K-lines | EastMoney NAV history | No reliable independent replacement; Tonghuashun probe was empty | Current path is connected, but redundancy is missing |
+| FUND NAV | EastMoney fundgz + exchange quote + EastMoney F10 daily NAV + Tonghuashun category snapshot candidate | 100% for published NAV; independent daily snapshot persistence is still missing |
+| FUND net value K-lines | EastMoney NAV history | THS date-scoped snapshots can build prospective history; Sina ETF history is market price | Current path is connected, but independent full backfill is missing |
 | FUND holdings (top 10) | Xueqiu Danjuan `fund/detail` | Integrated as ordered fallback; deployment DNS must resolve host |
 | FUND holdings (full) | **No replacement** (only EastMoney `fundf10`) | 0% |
-| FUND catalog | **No replacement** (only EastMoney `fundcode_search.js`) | 0% |
+| FUND catalog | **No independent replacement** (EastMoney `fundcode_search.js` plus local file cache) | Catalog fallback exists, but it still depends on the same complete catalog source |
 | INDEX constituents | CSI index (csindex XLS) + Sina (constituent JSON) | 100% (dual coverage) |
 | BOARD daily close | Self-calculate from Sina sector constituents | 90% (precision depends on constituent coverage) |
 | BOARD membership | Sina sector classification (getHQNodes + getHQNodeData) | 100% |
@@ -263,7 +267,7 @@ Sina + Tencent + Danjuan + Tonghuashun + CoinGecko + open.er-api.com + Frankfurt
 ```
 Sina       -- Domestic stocks/futures/sector quotes+klines (primary)
 Tencent    -- Domestic stocks/CB/ETF quotes+klines (Sina secondary)
-Tonghuashun -- Fund NAV strict fallback
+Tonghuashun -- Date-scoped bulk NAV snapshots; prospective-history candidate
 Danjuan    -- Fund detail top-holding fallback
 CoinGecko  -- Crypto price+OHLC (via proxy)
 Yahoo      -- US stocks/crypto quotes+klines (via proxy)
@@ -641,45 +645,47 @@ private fun formatCnYahoo(code: String): String {
 
 ### Data Sources Used by AkShare
 
-| Source | Frequency | Coverage |
-|--------|-----------|----------|
-| **EastMoney** | ~60% | A-share real-time/history, HK, US, funds (full), futures, bonds, FX, macro, sectors, dragon-tiger, money flow, ETF/LOF, REITs, options, block trading, margin trading etc. |
-| **Sina Finance** | ~20% | A-share real-time/history/adjust factors, B-shares, HK, US, sectors, government bond yield, convertible bonds, futures, options |
-| **CNINFO** | ~5% | IPO, rights issue, dividends, executive holdings, capital changes, industry classification, litigation/pledge/guarantee, fund holding reports |
-| **Tencent Securities** | ~5% | A/H share real-time quotes, history kline |
-| **Jin10 Data** | ~3% | China/US/Eurozone macro data (CPI/PMI/GDP/M2 etc.) |
-| **Other domestic sources** | ~5% | Tonghuashun (sectors/fund info), Xueqiu (stocks/funds), Jisilu (convertible bonds), Shenwan (industry classification), Shengyishe (spot), SGE, China Money, CSI Index, exchange official sites |
-| **International sources** | ~2% | Yahoo (US stocks/crypto), FRED (US macro), exchangerate-api (FX), Stooq (US stocks), GDELT/Google News (news) |
+| Source family | Representative coverage in AKShare | Stoxio overlap |
+|---------------|------------------------------------|-----------------|
+| **EastMoney** | CN/HK/US market data, funds, macro, sectors, bonds, FX, rankings, fundamentals, and many specialized datasets | High overlap for CN market data, funds, macro, boards, facts, and corporate actions; still a dependency for several gaps |
+| **Sina Finance** | A-share real-time/history/adjust factors, B-shares, HK, US, sectors, bonds, convertibles, futures, and options | High overlap for quotes, daily/minute candles, FX, boards, and CN futures; B-shares/options remain outside the model |
+| **CNINFO** | IPO, dividends, governance, pledge, litigation, fund reports, and issuer disclosures | Announcement and fund-profile history overlap; structured financial facts and fund-report extraction remain partial |
+| **Tencent Securities** | A/H quotes and historical candles | High overlap for exchange-traded quote/daily fallback |
+| **Jin10 Data** | China/US/Eurozone and other macro/event series | Same source family for the connected Jin10 macro indicators; other regions and event families are missing |
+| **Other domestic sources** | Tonghuashun, Xueqiu/Danjuan, Jisilu, Shenwan, SGE, China Money, CSI, and exchange sites | Partial overlap through Danjuan, SWS, ChinaBond, and exchange-specific collectors |
+| **International sources** | Yahoo, FRED, World Bank, exchange-rate providers, Stooq, and news/search feeds | High overlap for US market data, FRED/World Bank macro, FX, crypto, and news; source ordering and semantics differ |
+
+AKShare selects a source per function. Matching a source family does not guarantee identical fields, history length,
+frequency, revisions, or access behavior.
 
 ### AkShare Data Categories & Our Coverage Gap
 
-| Domain | AkShare Functions | Coverage | Gap Level |
-|--------|------------------|----------|-----------|
-| **A-share quotes+klines+adjust** | ~15 | Basic quotes available, no Sina adjust factors/adjusted kline | **High** |
-| **A-share minute kline (adjusted)** | ~5 | None | **High** |
-| **A-share fundamentals (financials/research/announcements)** | ~50+ | None | **High** |
-| **Funds (NAV/holdings/rankings/fees)** | ~70 | NAV+holdings have basic support, no rankings/fees/ratings/sector allocation | **High** |
-| **Futures (quotes/inventory/warehouse/basis/open interest)** | ~50+ | Basic quotes only | **High** |
-| **Convertible bonds** | ~20 | Basic CN exchange quote/daily via Tencent/Sina/EM; no terms/details | Medium |
-| **Bonds (treasury/rates/yield curve)** | ~25 | Basic CN exchange bond quote/daily; no coupon/maturity/yield curve | Medium |
-| **Options** | ~50 | None | **High** |
-| **Dragon-tiger/money flow/SH-HK connect** | ~30 | Out of current scope | Not planned |
-| **Macro (CN/US/EU/JP/UK etc.)** | ~150+ | CN (EM) + US (FRED) only | **High** |
-| **HK stocks** | ~20 | Basic (Tencent/Sina/Yahoo fallback) | Medium |
-| **ETF** | ~20 | Basic CN/HK/US quote+daily via Tencent/Sina/EastMoney/Yahoo/Stooq | Low |
-| **Industry/concept sectors** | ~20 | Partial coverage | Medium |
-| **FX** | ~10 | Basic (EastMoney forex) | Medium |
-| **Indices (detailed)** | ~70 | Basic | Medium |
-| **REITs** | ~3 | None | Medium |
-| **Crypto** | ~3 | Yahoo already covers | Low |
-| **US stocks** | ~10 | Good (Yahoo/Finnhub/Stooq) | Low |
-| **News** | ~10 | Multi-source already covers | Low |
-| **Special data (NLP/pledge/goodwill etc.)** | ~70+ | None | Medium |
+| Domain | AKShare reference coverage | Current Stoxio coverage | Gap level |
+|--------|----------------------------|-------------------------|-----------|
+| **A-share quotes, daily candles, adjustment** | Quotes, history, adjustment, and multiple periods | Tencent/Sina/EastMoney daily and adjusted paths are connected | Low; symbol/period verification remains |
+| **A-share minute candles** | Several minute interfaces and adjusted variants | Stock/index/ETF/FX `MIN_1` now uses EastMoney `trends2` or Sina; persistence remains limited to `MIN_60`/`DAILY` | Medium: no long-history minute fallback |
+| **Stock fundamentals** | Statements, forecasts, dividends, IPO, governance, pledge, and announcements | Valuation, CN/US report snapshots, corporate actions, and selected announcements | High |
+| **Funds** | NAV/history, rankings, holdings, fees, managers, ratings, scale, holder structure, and distributions | NAV/history, holdings, rules, profiles, catalog, distributions, and degraded local recall | High: ranking and metadata remain |
+| **Futures** | Quotes, positions, inventory, basis, delivery, global markets, and contract data | CN quote/daily/specification support | Deferred by scope |
+| **Convertible bonds and bonds** | Quotes, issuance, terms, conversion, and bond reports | Basic CN bond quote/daily and treasury yields | Medium: terms and issuance remain |
+| **Options** | Domestic financial and commodity options | No `InstrumentType` or source model | Deferred model gap |
+| **Macro** | CN plus many other regions and many economic/event indicators | CN/US indicators with EastMoney, ChinaBond, FRED, World Bank, and Jin10, including loans/RRR/payrolls/claims/sentiment | High: regions and remaining indicator breadth |
+| **HK stocks and ETFs** | Broader quote, history, and fundamental interfaces | Quote/daily fallback is connected; HK reports remain missing | Medium |
+| **Industry, concept, and indices** | Constituents, names, daily history, and minute history | Membership, SWS composition, and partial board daily levels | Medium |
+| **FX** | Spot, swap, pair quotes, and historical series | OHLCV spot plus Sina/EastMoney minute and Frankfurter/ECB daily fallback | Medium: intraday redundancy and non-EUR history |
+| **REITs and specialized data** | REIT, margin, capital flow, sentiment, and other specialized interfaces | Not modeled or intentionally deferred | Medium to deferred |
+| **Crypto and news** | Crypto and multiple news interfaces | Yahoo/CoinGecko plus multi-source news | Low |
 
 ### Coverage Summary
 
-- **Covered and adequate**: US stocks, news, crypto
-- **Covered but needs strengthening**: A-share basic quotes, HK stocks, fund NAV/holdings, FX, indices
-- **Not covered**: (High priority) Adjusted kline/minute kline, fundamentals, futures details, options, macro; (Medium priority) REITs, industry sectors, fund rankings/fees, bond terms/details
+- **Covered and adequate**: core US stocks, daily quotes/candles, crypto, and multi-source news
+- **Covered but needs strengthening**: A-share minute periods, HK fundamentals, fund NAV/holdings, FX redundancy,
+  board levels, and bond terms
+- **Active additions**: fund ranking/metadata, stock fundamentals, macro regions/indicators, official board levels,
+  and bond issuance/terms
+- **Deferred by scope**: futures breadth, options, social sentiment, capital flow, and dragon-tiger data
 
-AkShare ~60% of functionality depends on EastMoney — same as this project. If EastMoney is unavailable, our coverage gap is even larger. Priority recommendation: first fill Sina data coverage (futures kline, BOND, sector constituents), then gradually fill fundamentals/macro and other high-priority gaps.
+The source comparison is not an implementation-equivalence claim. Stoxio currently has a narrower catalog than
+AKShare, but adds typed domain models, source health, fallback ordering, and persistence rules. EastMoney remains a
+shared dependency for several high-value domains, while FRED and Jin10 give Stoxio different US macro semantics
+from many AKShare functions.

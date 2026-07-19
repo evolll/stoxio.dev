@@ -21,6 +21,8 @@ interface MarketSourceHealth {
 
     fun recordSuccess(sourceName: String)
 
+    fun recordSuccess(sourceName: String, channelId: String)
+
     fun recordFailure(sourceName: String, failureKind: SourceFailureKind = SourceFailureKind.TRANSIENT)
 
     fun status(sourceName: String): SourceHealthStatus

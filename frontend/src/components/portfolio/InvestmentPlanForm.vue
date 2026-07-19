@@ -253,7 +253,11 @@ function formatIso(date: Date): string {
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="block space-y-1.5">
           <span class="text-sm font-medium">{{ t('portfolioPlans.startDate') }}</span>
-          <InvestmentPlanDatePicker v-model="form.startDate" :min-date="editing ? undefined : todayIso" :disabled="props.busy" />
+          <InvestmentPlanDatePicker
+            v-model="form.startDate"
+            :min-date="editing ? undefined : todayIso"
+            :disabled="editing || props.busy"
+          />
         </label>
         <label class="block space-y-1.5">
           <span class="text-sm font-medium">{{ t('portfolioPlans.endDate') }}</span>

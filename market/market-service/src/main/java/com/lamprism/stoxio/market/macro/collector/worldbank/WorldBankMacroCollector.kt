@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.time.Clock
@@ -33,8 +34,12 @@ class WorldBankMacroCollector(
 
     override val sourceName: String get() = "worldbank"
 
+    override fun indicators(region: MacroRegion): Set<MacroIndicator> {
+        return if (COUNTRY_CODES.containsKey(region)) SERIES.keys else emptySet()
+    }
+
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean {
-        return isEnabled() && COUNTRY_CODES.containsKey(region) && SERIES.containsKey(indicator)
+        return isEnabled() && indicators(region).contains(indicator)
     }
 
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
@@ -107,9 +112,9 @@ class WorldBankMacroCollector(
         )
 
         private val SERIES = mapOf(
-            MacroIndicator.GDP to Series("NY.GDP.MKTP.CD", "USD"),
-            MacroIndicator.CPI to Series("FP.CPI.TOTL", "index"),
-            MacroIndicator.UNEMPLOYMENT to Series("SL.UEM.TOTL.ZS", "%"),
+            MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CD", "USD"),
+            MacroIndicatorCatalog.CPI to Series("FP.CPI.TOTL", "index"),
+            MacroIndicatorCatalog.UNEMPLOYMENT to Series("SL.UEM.TOTL.ZS", "%"),
         )
     }
 }

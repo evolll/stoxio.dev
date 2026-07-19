@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
@@ -45,6 +46,14 @@ class SinaForexCollector(
                 id.region == Region.GLOBAL &&
                 adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED &&
                 healthMonitor.isHealthy(SOURCE_NAME)
+    }
+
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period in SUPPORTED_CANDLE_PERIODS && supportsCandles(id, adjustmentBasis)
     }
 
     override fun fetchQuote(id: InstrumentId): Quote {
@@ -84,7 +93,7 @@ class SinaForexCollector(
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
         }
         val candles = runCatching {
-            parser.parseMinuteKline(body, currency, period)
+            parser.parseMinuteKline(body, currency, period, MarketRegion.CONTINUOUS.zoneId)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -129,5 +138,12 @@ class SinaForexCollector(
     companion object {
         private const val SOURCE_NAME = "sina-forex"
         private const val MINUTE_KLINE_LIMIT = 300
+        private val SUPPORTED_CANDLE_PERIODS = setOf(
+            CandlePeriod.MIN_1,
+            CandlePeriod.MIN_5,
+            CandlePeriod.MIN_15,
+            CandlePeriod.MIN_30,
+            CandlePeriod.MIN_60,
+        )
     }
 }

@@ -2,8 +2,8 @@
 // Dashboard: portfolio summary, macro strip, positions/watchlist, news feed.
 import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
-import {MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
+import {RouterLink, useRouter} from 'vue-router'
+import {ArrowUpRight, MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {MacroDataPoint, NewsItem, PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -124,17 +124,28 @@ onMounted(load)
     </div>
 
     <!-- Macro strip -->
-    <div v-if="macroPoints.length" class="flex gap-3 overflow-x-auto pb-1">
-      <div
-        v-for="mp in macroPoints"
-        :key="mp.indicator"
-        class="flex shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5"
-      >
-        <div>
-          <div class="text-xs text-muted-foreground">{{ mp.indicator }}</div>
-          <div class="text-base font-semibold tabular-nums">{{ mp.value }} {{ mp.unit }}</div>
+    <div v-if="macroPoints.length" class="space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {{ t('dashboard.macroIndicators') }}
+        </span>
+        <RouterLink :to="{name: 'macro'}" class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+          {{ t('dashboard.viewMacro') }}
+          <ArrowUpRight class="size-3" />
+        </RouterLink>
+      </div>
+      <div class="flex gap-3 overflow-x-auto pb-1">
+        <div
+          v-for="mp in macroPoints"
+          :key="mp.indicator"
+          class="flex shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5"
+        >
+          <div>
+            <div class="text-xs text-muted-foreground">{{ t(`macro.indicators.${mp.indicator}`) }}</div>
+            <div class="text-base font-semibold tabular-nums">{{ formatNumber(mp.value, 2) }}<span v-if="mp.unit"> {{ mp.unit }}</span></div>
+          </div>
+          <div class="text-xs text-muted-foreground">{{ mp.date }}</div>
         </div>
-        <div class="text-xs text-muted-foreground">{{ mp.date }}</div>
       </div>
     </div>
 

@@ -3,6 +3,6 @@ export interface MacroDataPoint {
   region: string
   date: string
   value: number
-  period: string
-  unit: string
+  period: string | null
+  unit: string | null
 }

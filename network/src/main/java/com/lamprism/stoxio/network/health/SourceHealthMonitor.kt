@@ -23,15 +23,23 @@ class SourceHealthMonitor(
 ) {
     private val records = ConcurrentHashMap<SourceHealthKey, SourceHealthRecord>()
 
-    fun tryAcquire(key: SourceHealthKey): SourceRequestPermit? {
+    fun tryAcquire(key: SourceHealthKey): SourceRequestPermit? = tryAcquire(key, null)
+
+    fun tryAcquire(key: SourceHealthKey, context: SourceRequestContext?): SourceRequestPermit? {
         val now = clock.instant()
         val record = record(key)
-        return if (record.tryAcquire(now)) SourceRequestPermit(key) else null
+        return if (record.tryAcquire(now)) SourceRequestPermit(key, context) else null
     }
 
     fun recordSuccess(permit: SourceRequestPermit) {
         if (permit.completed.compareAndSet(false, true)) {
-            recordSuccess(permit.key)
+            val effectiveKey = permit.effectiveKey()
+            if (effectiveKey != permit.key) {
+                // A proxy probe may have fallen back to direct access. Close the original probe so
+                // that one fallback cannot leave the proxy permanently stuck in PROBING.
+                recordFailure(permit.key, SourceFailureKind.TRANSIENT)
+            }
+            recordSuccess(effectiveKey)
         }
     }
 
@@ -41,7 +49,11 @@ class SourceHealthMonitor(
         retryAfter: Duration? = null,
     ) {
         if (permit.completed.compareAndSet(false, true)) {
-            recordFailure(permit.key, failureKind, retryAfter)
+            val effectiveKey = permit.effectiveKey()
+            if (effectiveKey != permit.key) {
+                recordFailure(permit.key, failureKind, retryAfter)
+            }
+            recordFailure(effectiveKey, failureKind, retryAfter)
         }
     }
 
@@ -104,7 +116,13 @@ class SourceHealthMonitor(
     private fun readSnapshot(key: SourceHealthKey): SourceHealthSnapshot? = runCatching {
         runtimeStateStore.get(runtimeKey(key))
     }.getOrElse { cause ->
-        logger.warn("Failed to restore source health state: scope={}, name={}", key.scope, key.name, cause)
+        logger.warn(
+            "Failed to restore source health state: scope={}, name={}, channel={}",
+            key.scope,
+            key.name,
+            key.channelId,
+            cause,
+        )
         removeSnapshot(key)
         null
     }
@@ -123,7 +141,13 @@ class SourceHealthMonitor(
                 )
             }
         }.onFailure { cause ->
-            logger.warn("Failed to persist source health state: scope={}, name={}", key.scope, key.name, cause)
+            logger.warn(
+                "Failed to persist source health state: scope={}, name={}, channel={}",
+                key.scope,
+                key.name,
+                key.channelId,
+                cause,
+            )
         }
     }
 
@@ -131,12 +155,24 @@ class SourceHealthMonitor(
         runCatching {
             runtimeStateStore.remove(runtimeKey(key))
         }.onFailure { cause ->
-            logger.warn("Failed to remove source health state: scope={}, name={}", key.scope, key.name, cause)
+            logger.warn(
+                "Failed to remove source health state: scope={}, name={}, channel={}",
+                key.scope,
+                key.name,
+                key.channelId,
+                cause,
+            )
         }
     }
 
     private fun runtimeKey(key: SourceHealthKey): RuntimeStateKey<SourceHealthSnapshot> {
-        val identity = "${key.scope}\u0000${key.name}".toByteArray(StandardCharsets.UTF_8)
+        // Keep the old identity for source-only keys so existing non-market health records remain
+        // readable. Channel-bound keys get an additional component and therefore cannot collide.
+        val identity = if (key.channelId == null) {
+            "${key.scope}\u0000${key.name}"
+        } else {
+            "${key.scope}\u0000${key.name}\u0000${key.channelId}"
+        }.toByteArray(StandardCharsets.UTF_8)
         val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(identity)
         return RuntimeStateKey("network.source-health.$encoded", SourceHealthSnapshot::class.java)
     }
@@ -144,9 +180,10 @@ class SourceHealthMonitor(
     private fun logSuspension(key: SourceHealthKey, status: SourceHealthStatus) {
         if (status.state == SourceHealthState.SUSPENDED || status.state == SourceHealthState.DISABLED) {
             logger.warn(
-                "Source suspended: scope={}, name={}, kind={}, consecutiveFailures={}, suspendedUntil={}",
+                "Source suspended: scope={}, name={}, channel={}, kind={}, consecutiveFailures={}, suspendedUntil={}",
                 key.scope,
                 key.name,
+                key.channelId,
                 status.lastFailureKind,
                 status.consecutiveFailures,
                 status.suspendedUntil,

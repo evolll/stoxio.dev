@@ -95,7 +95,7 @@ class EastMoneyUnblocker(
                 .getOrDefault(false)
             val elapsed = System.currentTimeMillis() - startedAt
             if (passed) {
-                healthMonitor.recordSuccess(sourceName)
+                healthMonitor.recordSuccess(sourceName, channelId)
                 logger.info(
                     "EastMoney [{}:{}] captcha PASSED in {}ms; source health restored",
                     sourceName,

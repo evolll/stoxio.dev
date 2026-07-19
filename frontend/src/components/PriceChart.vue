@@ -2,7 +2,7 @@
 // Interactive price chart built on lightweight-charts (TradingView's open-source
 // engine — the de-facto standard for financial charts). Renders a close-price
 // series (area/line by default, candlestick on demand) plus an optional volume
-// histogram, with Daily/Weekly/Monthly period and 1M/3M/6M/1Y/All range
+// histogram, with Daily/Weekly/Monthly period and 1M/3M/6M/1Y/10Y range
 // selectors.
 //
 // Two modes (unchanged from the previous unovis implementation):
@@ -37,7 +37,7 @@ import {
 } from 'lightweight-charts'
 import {marketApi} from '@/lib/services'
 import type {Candle, CandlePeriod} from '@/lib/types'
-import {dateRangeEndingTodayByMonths, dateRangeStartingAt, type DateRange} from '@/lib/dateRanges'
+import {dateRangeEndingTodayByMonths, dateRangeEndingTodayByYears, type DateRange} from '@/lib/dateRanges'
 import {Card} from '@/components/ui/card'
 
 const props = withDefaults(
@@ -74,12 +74,12 @@ const PERIODS: { key: CandlePeriod; labelKey: string }[] = [
 const activePeriod = ref<CandlePeriod>('DAILY')
 
 // ── Range (time window) ──
-const RANGES: { key: string; labelKey: string; months: number | null }[] = [
+const RANGES: { key: string; labelKey: string; months: number }[] = [
   { key: '1M', labelKey: 'chart.range1M', months: 1 },
   { key: '3M', labelKey: 'chart.range3M', months: 3 },
   { key: '6M', labelKey: 'chart.range6M', months: 6 },
   { key: '1Y', labelKey: 'chart.range1Y', months: 12 },
-  { key: 'ALL', labelKey: 'chart.rangeAll', months: null },
+  { key: '10Y', labelKey: 'chart.range10Y', months: 120 },
 ]
 const activeRange = ref('3M')
 
@@ -91,7 +91,6 @@ const CHART_TYPES: { key: ChartType; labelKey: string }[] = [
 ]
 const activeType = ref<ChartType>('line')
 
-const ALL_HISTORY_START_DATE = '1900-01-01'
 const ZOOM_IN_FACTOR = 0.75
 const ZOOM_OUT_FACTOR = 1 / ZOOM_IN_FACTOR
 const MIN_VISIBLE_BARS = 6
@@ -116,11 +115,11 @@ const up = computed(() => {
   return data[data.length - 1].close >= data[0].close
 })
 
-function rangeDates(months: number | null): DateRange {
-  if (months == null) {
-      return dateRangeStartingAt(ALL_HISTORY_START_DATE)
+function rangeDates(months: number): DateRange {
+  if (months >= 120) {
+      return dateRangeEndingTodayByYears(10)
   }
-    return dateRangeEndingTodayByMonths(months)
+  return dateRangeEndingTodayByMonths(months)
 }
 
 async function reload() {
@@ -130,7 +129,7 @@ async function reload() {
   loading.value = true
   try {
     const range = RANGES.find((r) => r.key === activeRange.value)
-    const { start, end } = rangeDates(range?.months ?? null)
+    const { start, end } = rangeDates(range?.months ?? 3)
     loadedCandles.value =
       (await marketApi.candles(props.instrumentId, {
         period: activePeriod.value,
@@ -413,13 +412,15 @@ function zoomBy(factor: number) {
 
   const currentBars = Math.max(1, visibleRange.to - visibleRange.from)
   const minimumBars = Math.min(MIN_VISIBLE_BARS, dataLength)
-  const maximumBars = Math.max(dataLength * 1.4, minimumBars)
+  const maximumBars = dataLength
   const nextBars = Math.min(maximumBars, Math.max(minimumBars, currentBars * factor))
   const center = (visibleRange.from + visibleRange.to) / 2
+  const maxFrom = Math.max(0, dataLength - nextBars)
+  const from = Math.min(maxFrom, Math.max(0, center - nextBars / 2))
 
   timeScale.setVisibleLogicalRange({
-    from: center - nextBars / 2,
-    to: center + nextBars / 2,
+    from,
+    to: Math.min(dataLength, from + nextBars),
   })
 }
 
@@ -452,6 +453,8 @@ function createChartInstance() {
       timeVisible: false,
       secondsVisible: false,
       visible: !props.compact,
+      fixLeftEdge: true,
+      fixRightEdge: true,
     },
     rightPriceScale: { visible: !props.compact },
   })

@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.network.http
 
+import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -19,16 +20,18 @@ import org.springframework.http.client.ClientHttpResponse
  */
 class ExternalHttpRequestFactory(
     private val registry: ExternalHttpChannelRegistry,
+    private val contextHolder: SourceRequestContextHolder,
 ) : ClientHttpRequestFactory {
 
     override fun createRequest(uri: URI, httpMethod: HttpMethod): ClientHttpRequest {
-        return Request(uri, httpMethod, registry)
+        return Request(uri, httpMethod, registry, contextHolder)
     }
 
     private class Request(
         private val uri: URI,
         private val method: HttpMethod,
         private val registry: ExternalHttpChannelRegistry,
+        private val contextHolder: SourceRequestContextHolder,
     ) : ClientHttpRequest {
 
         private val headers = HttpHeaders()
@@ -61,7 +64,8 @@ class ExternalHttpRequestFactory(
             return try {
                 execute(channel, bytes)
             } catch (e: IOException) {
-                if (!registry.fallbackToDirect() || channel.isDirect) {
+                val alreadyRetriedDirect = contextHolder.current()?.channelId == ExternalHttpChannelSpec.DIRECT_ID
+                if (!registry.fallbackToDirect() || channel.isDirect || alreadyRetriedDirect) {
                     throw e
                 }
                 logger.warn("Outbound HTTP proxy channel '{}' failed for {}; retrying direct", channel.id, uri, e)
@@ -71,6 +75,9 @@ class ExternalHttpRequestFactory(
 
         private fun execute(channel: ExternalHttpChannel, bytes: ByteArray): ClientHttpResponse {
             val startedAt = System.nanoTime()
+            contextHolder.current()?.let { context ->
+                context.bindChannel(channel.id)
+            }
             channel.beginRequest()
             attributes[CHANNEL_ATTRIBUTE] = channel
             val requestFactory = channel.requestFactory(

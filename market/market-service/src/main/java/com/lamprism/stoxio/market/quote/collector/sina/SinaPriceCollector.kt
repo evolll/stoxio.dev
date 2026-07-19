@@ -10,6 +10,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.market.quote.PriceDataCollector
@@ -58,6 +59,14 @@ class SinaPriceCollector(
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period in SUPPORTED_CANDLE_PERIODS && supportsCandles(id, adjustmentBasis)
+    }
+
     override fun fetchQuote(id: InstrumentId): Quote {
         if (id.type == InstrumentType.STOCK || id.type == InstrumentType.ETF) {
             return when (id.region) {
@@ -93,7 +102,7 @@ class SinaPriceCollector(
             fail(permit, cause)
         }
         val candles = runCatching {
-            klineParser.parseKline(body, currency, period)
+            klineParser.parseKline(body, currency, period, MarketRegion.of(id.region).zoneId)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -138,7 +147,7 @@ class SinaPriceCollector(
             }
         }
         val candles = runCatching {
-            futuresKlineParser.parse(body, period)
+            futuresKlineParser.parse(body, period, MarketRegion.of(id.region).zoneId)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -307,5 +316,12 @@ class SinaPriceCollector(
         private const val KLINE_LIMIT = 300
         private const val HK_MIN_FIELDS = 7
         private const val FUTURES_MIN_FIELDS = 9
+        private val SUPPORTED_CANDLE_PERIODS = setOf(
+            CandlePeriod.MIN_5,
+            CandlePeriod.MIN_15,
+            CandlePeriod.MIN_30,
+            CandlePeriod.MIN_60,
+            CandlePeriod.DAILY,
+        )
     }
 }

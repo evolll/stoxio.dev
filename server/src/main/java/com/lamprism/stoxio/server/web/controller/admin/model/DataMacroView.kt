@@ -12,7 +12,7 @@ data class DataMacroView(
     companion object {
         @JvmStatic
         fun from(data: CollectedMacroData): DataMacroView = DataMacroView(
-            indicator = data.indicator.name,
+            indicator = data.indicator.code,
             region = data.region.name,
             value = data.value.toPlainString(),
             dataDate = data.dataDate,

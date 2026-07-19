@@ -63,7 +63,7 @@ class MacroController(
 
     private fun parseIndicator(raw: String): MacroIndicator =
         try {
-            MacroIndicator.valueOf(raw.uppercase())
+            MacroIndicator.of(raw)
         } catch (cause: IllegalArgumentException) {
             throw StoxioException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, cause)
         }

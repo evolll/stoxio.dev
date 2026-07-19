@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-## Active data sources (as of 2026-07-19)
+## Active data sources (as of 2026-07-20)
 
 **Market data:**
 - Tencent (`qt.gtimg.cn` / `proxy.finance.qq.com`): first exchange-traded quote/daily-candle source
@@ -20,8 +20,10 @@ metadata:
 - Yahoo (`query1.finance.yahoo.com`): keyless STOCK_US/ETF_US/CRYPTO quote+candle source (@Order 7).
 - FinnHub (`finnhub.io/api/v1`): key-gated STOCK_US quote fallback (@Order 8).
 - EastMoney (`push2.eastmoney.com`, `EastMoneyPriceCollector`): exchange-traded fallback (@Order 20) for CN/US/HK/INDEX/BOND/ETF/FUTURES
-  quotes and candles. `SourceHealthMonitor` tracks consecutive failures; after 3 failures marks unavailable for
-  5 min cooldown.
+  quotes and candles. Realtime quote parsing includes OHLCV fields; daily/weekly/monthly history uses `kline/get`,
+  while `MIN_1` uses `trends2/get` with the upstream five-trading-day window used by AKShare.
+  Market `SourceHealth` is channel-bound: proxy/direct fallback updates the effective channel and closes the original
+  probe state, so one blocked proxy cannot poison or strand the whole source.
 - EastMoney Fund (`fund.eastmoney.com`): fund NAV quotes and candle history (@Order 10).
   Note: the estimate host (`fundgz.1234567.com.cn`) sometimes sends a malformed `Content-Type`; this is
   neutralized centrally — see [[market-http-client]].
@@ -31,6 +33,13 @@ metadata:
   `fund.eastmoney.com/f10/F10DataApi.aspx?type=lsjz&code={code}&page=1&per=1`. This covers commodity
   futures LOF and money market ETF with at least the latest published NAV when `fundgz` is empty and no exchange
   quote is available.
+- AKShare-aligned Sina fund snapshot (`fund_scale_open_sina`, `fund_scale_close_sina`, and
+  `fund_scale_structured_sina`): current unit NAV plus fund-scale metadata, not a per-fund full history. The
+  current probe returns HTTP 200 with `data=null`, so it is not currently a production fallback in Stoxio.
+  AKShare's separate `fund_etf_hist_sina` path returns ETF/LOF market OHLCV history, not published unit NAV.
+- AKShare-aligned Tonghuashun daily NAV snapshot (`fund_etf_category_ths`): date-scoped bulk NAV data for ETF,
+  LOF, and other fund categories. The endpoint is reachable, but it is not a per-fund history endpoint and is
+  not currently wired into Stoxio's candle chain.
 - EastMoney/Tiantian fund corporate actions (`fundf10.eastmoney.com/fhsp_{code}.html` plus
   `fund.eastmoney.com/Data/funddataIndex_Interface.aspx?dt=8|9`): CN FUND cash distributions and split
   conversions are normalized into `CorporateAction` by `EastMoneyFundCorporateActionCollector`.
@@ -40,7 +49,8 @@ metadata:
   `NewForexService.getMinKline?symbol=fx_susdcnh&scale=1|5|15|30|60&datalen=300`.
   It returns empty for daily/weekly/monthly periods so the chain naturally falls through to EastMoney,
   Frankfurter, or ECB for daily history.
-- EastMoney Forex (`push2.eastmoney.com`): CURRENCY quotes and candles (@Order 10), with SourceHealthMonitor.
+- EastMoney Forex (`push2.eastmoney.com`): CURRENCY quotes and candles (@Order 10), with OHLCV quote parsing and
+  `trends2/get` support for recent `MIN_1` data.
 - open.er-api.com (`collector/forex/erapi/`, @Order 35): CURRENCY quote snapshot fallback, keyless,
   overseas switch gated. Supports common 3+3 pair codes and normalizes `CNH`/`CNYC` to `CNY`.
 - Frankfurter (`collector/forex/frankfurter/`, @Order 45): CURRENCY daily quote/history fallback,
@@ -57,8 +67,14 @@ metadata:
   rejecting the full snapshot.
 - EastMoney `fund.eastmoney.com/data/rankhandler.aspx` returned a JavaScript object with `ErrCode=-999`
   (access denied) from the current egress. `EastMoneyFundRankParser` classifies this as `ACCESS_DENIED`.
-  No alternate fund-ranking source is connected, so ETF/FUND recommendation recall remains unavailable while
-  the upstream access denial persists.
+  No independent ranked source is connected. `LocalFundCatalogRecallSource` now provides a degraded candidate
+  universe from the cached catalog, and the recommendation scorer still ranks candidates from local daily candles.
+- The AKShare-compatible Tonghuashun category endpoint returned HTTP 200 and a valid response for
+  `2026-07-17`; the existing per-fund `data/js/fund_{code}.js` endpoint returned HTTP 200 with an empty body.
+- The AKShare-compatible Sina fund-scale endpoint returned HTTP 200 with `data=null` and `lastupdate=2026-07-17`.
+- Sina futures contract pages returned the expected `table-futures-basic-data` HTML table. The connected
+  `SinaFuturesContractSpecCollectorImpl` maps domestic futures trading units to `contractMultiplier` and minimum
+  price movement to `priceTick` in the existing `CONTRACT_SPEC` profile.
 
 **Facts, profiles, and corporate-action sources (as of 2026-07-19):**
 - Instrument valuation facts use `EastMoneyValuationSnapshotCollector` first and
@@ -69,35 +85,40 @@ metadata:
   revenue, net profit, ROE, growth, and gross margin.
 - Fund subscription-rule facts use `EastMoneyFundSubscriptionRuleSnapshotCollector` for CN FUND. Fund profile
   collection currently has EastMoney for trade constraints and fee schedules, Howbuy/Sina for trade constraints,
-  and CNINFO disclosure history for historical trade constraints. No collector currently supports
-  `InstrumentProfileType.CONTRACT_SPEC`.
+  and CNINFO disclosure history for historical trade constraints. `SinaFuturesContractSpecCollectorImpl`
+  supports `InstrumentProfileType.CONTRACT_SPEC` for CN FUTURES and currently supplies multiplier and tick facts.
 - Corporate actions use EastMoney for CN/HK STOCK and ETF, Alpha Vantage for US/HK STOCK and ETF when the
   overseas switch and API key are configured, and EastMoney fund pages for CN FUND distributions and splits.
   Alpha Vantage is key-gated and there is no independent domestic stock/ETF corporate-action fallback.
 
 **Macro sources (as of 2026-07-19):**
-- CN GDP/CPI/PPI/PMI/M2/LPR use EastMoney; CN 3M/1Y/3Y/10Y treasury yields use ChinaBond.
-- US GDP/CPI/PPI/M2/Federal Funds/Unemployment/10Y treasury yield use key-gated FRED, with World Bank as a
-  lower-priority annual fallback for GDP/CPI/Unemployment.
-- US PMI and US 3M/1Y/3Y treasury tenors are not mapped. Macro support is currently limited to `MacroRegion.CN`
-  and `MacroRegion.US`.
+- CN GDP/CPI/PPI/PMI/retail sales/M2/LPR/new yuan loans/required reserve ratio use EastMoney;
+  CN 3M/1Y/3Y/10Y treasury yields use ChinaBond.
+- CN industrial production/trade balance/foreign-exchange reserves use the Jin10 `reports/list_v2` feed.
+- US GDP/CPI/PPI/M2/Federal Funds/Unemployment/nonfarm payrolls/initial jobless claims/consumer sentiment/
+  3M/1Y/3Y/10Y treasury yields use key-gated FRED, with World Bank as a lower-priority annual fallback for
+  GDP/CPI/Unemployment.
+- US PMI/retail sales/industrial production/trade balance/nonfarm payrolls/initial jobless claims/consumer sentiment
+  use the Jin10 `reports/list_v2` feed when FRED is unavailable. The feed is keyless but its freshness remains
+  source-dependent, so FRED remains preferred wherever it provides the same concept.
+- Macro support is currently limited to `MacroRegion.CN` and `MacroRegion.US`.
 
 **Current data-source gaps (2026-07-19):**
 
 | Priority | Domain | Current source state | Gap |
 |----------|--------|----------------------|-----|
-| P0 | FUND ranking | EastMoney rankhandler only; current probe is `ACCESS_DENIED` | No secondary ranking/recall source, so ETF/FUND recommendation recall can be empty |
+| P0 | FUND ranking | EastMoney rankhandler is still the only ranked source and current probe is `ACCESS_DENIED`; cached catalog is a degraded fallback | No independent ranked source; catalog order is not a ranking and cannot replace upstream return rankings |
 | P0 | FUND full holdings | EastMoney F10 is the only structured full-holdings source; Danjuan is top holdings only | No independent structured full-holdings source; CNINFO PDFs still need an auditable extraction pipeline |
-| P0 | FUND NAV history | EastMoney provides the production history path; Sina is dead and Tonghuashun probe was empty | No reliable independent NAV-history source, especially when EastMoney is unavailable |
+| P0 | FUND NAV history | EastMoney provides the only connected full per-fund history; Sina exposes a current-NAV/scale snapshot plus separate ETF/LOF market OHLCV history, while Tonghuashun exposes a reachable date-scoped bulk snapshot | No independent full-history/backfill source; daily snapshot persistence could reduce future EastMoney dependence but cannot reconstruct old history by itself |
 | P1 | FUND catalog | EastMoney `fundcode_search.js` is the only complete code/name/category catalog; local cache reduces outage impact | No independent complete catalog source |
 | P0 | BOARD daily levels | EastMoney board snapshot/close is blocked in the current headless egress; constituent calculation is equal-weight approximation | No independently verified official weighted board series for ranking and historical performance |
 | P1 | STOCK fundamentals | Valuation has EastMoney+Baidu; financial reports have EastMoney for CN/US only | HK reports are unsupported and report facts have no independent filing source |
 | P1 | Corporate actions | EastMoney covers CN/HK stock/ETF and CN funds; Alpha Vantage covers US/HK stock/ETF only with a key | Domestic stock/ETF actions have no independent fallback; other instrument types have no action source |
-| P1 | Contract specifications | `CONTRACT_SPEC` exists in the profile model but has no collector | Futures multiplier/tick/margin, bond coupon/maturity, and convertible-bond terms are unavailable |
-| P1 | Global futures | CN futures are verified; the type-level EastMoney collector is not a verified GLOBAL route | No verified source, symbol mapping, or calendar path for global futures |
+| Deferred | Contract specifications | Sina supplies CN futures multiplier and tick through `CONTRACT_SPEC` | Futures-related extension is outside the current scope; bond coupon/maturity and convertible-bond terms remain unavailable |
+| Deferred | Global futures | CN futures are verified; the type-level EastMoney collector is not a verified GLOBAL route | Futures-related extension is outside the current scope |
 | P1 | Currency history | Sina provides minute bars; EastMoney/Frankfurter/ECB provide daily paths, with ECB limited to EUR pairs | No reliable independent intraday history source and limited non-EUR reference-rate redundancy |
-| P1 | Minute candles | Upstream support is source-specific; persistence keeps only `MIN_60` and `DAILY` | `MIN_1` and broader minute coverage are not production-complete across instruments |
-| P2 | US macro | FRED covers the mapped series; World Bank is annual fallback | PMI and 3M/1Y/3Y treasury tenors are unsupported |
+| P1 | Minute candles | Stock/index/ETF/FX `MIN_1` now uses EastMoney `trends2` or Sina minute paths; charts, recommendation, and daily PnL use `DAILY`; persistence keeps only `MIN_60` and `DAILY` | EastMoney/Sina minute history is still short-window or source-specific, with no long historical minute fallback |
+| P2 | US macro | FRED covers mapped series; Jin10 supplies PMI, retail sales, industrial production, and trade balance | Jin10 freshness and source redundancy remain weaker than FRED |
 | P2 | Social sentiment | No production social collector is enabled; commercial sources remain paused | No durable, policy-compatible social/sentiment source |
 
 The table distinguishes source gaps from modeling gaps: options are not an `InstrumentType` yet, while
@@ -147,9 +168,9 @@ convertible-bond terms are representable as profile data but currently have no c
   REST `GET /instruments/{instrumentId}/holdings` + `/valuation`. Holdings cached 12h.
 - EastMoney fund quote fallback behavior: an empty `fundgz` response no longer persists a zero quote;
   `EastMoneyFundCollector` throws `ERROR_SOURCE_UNAVAILABLE` on `last=0`, allowing later FUND collectors to try.
-- Tonghuashun fund NAV (`collector/fund/ths/`, @Order 50): low-priority FUND quote fallback.
-  2026-06-28 probe returned HTTP 200 with empty body for `fund_005827.js`, so parser is intentionally strict and
-  returns unavailable unless a parseable NAV field exists.
+- Tonghuashun fund NAV (`collector/fund/ths/`, @Order 50): low-priority FUND quote fallback using the per-fund
+  JavaScript endpoint. The current endpoint returns an empty body for the probed fund; the AKShare category
+  endpoint is a separate bulk daily snapshot path and is not yet used by this collector.
 
 **Board classification (added 2026-06-14):**
 - Per-stock board membership (`emweb.securities.eastmoney.com/PC_HSF10/CoreConception/PageAjax?code=SH600519`):
@@ -244,11 +265,11 @@ convertible-bond terms are representable as profile data but currently have no c
   quote/candle from Tencent or Sina no longer blocks later sources.
 - Non-fund total-return provisioning requests `RAW` candles. Tencent is the first eligible daily source and uses
   the unadjusted `day` series; the chain continues to EastMoney when Tencent is unavailable.
-- Intraday/minute upstreams exist for Tencent/Sina. The domain `Candle` now stores `barAt` plus `period`; production
-  minute support must still be added per collector with source-specific period tests. `CandleStoragePolicy`
-  persists only `MIN_60` and `DAILY`; shorter minute periods can be queried from upstream and short-lived read
-  cache but are not written to the candle table. Connected examples: Sina Forex 1/5/15/30/60 minute bars,
-  Sina Futures 5/15/30/60 minute bars, and EastMoney push2his periods when the source supports them.
+- Intraday/minute upstreams exist for Tencent/Sina. `TradePriceResolverImpl` uses `MIN_1` only when a trade
+  timestamp has a time of day; the frontend chart, recommendation provisioning, and daily PnL paths use
+  `DAILY`. `MarketQueryImpl` returns fetched non-persisted bars and keeps them in the short-lived range cache.
+  `CandleStoragePolicy` persists only `MIN_60` and `DAILY`, so shorter periods remain query/cache data. Connected
+  examples include Sina Forex 1/5/15/30/60 minute bars and Sina Futures 5/15/30/60 minute bars.
 
 **News sources:**
 - EastMoney news (search API candidates; final body extraction is handled by the shared news pipeline)
@@ -370,5 +391,7 @@ collection; broad category collection intentionally returns empty to avoid unsco
 ## Macro recency policy
 
 Macro collectors and reads use `MacroRecentWindow` to prevent stale decades-old data from dominating
-responses: most indicators keep 5 years, high-frequency rate series keep 2 years, and query limits are
-capped by indicator cadence (GDP 20, monthly 60, high-frequency 500).
+responses: most indicators keep 5 years, high-frequency series keep 4 years, and query limits are capped
+by indicator cadence (GDP 20, monthly 60, high-frequency 1,100). `MacroIndicator` is an open code value
+object; current product concepts are listed in `MacroIndicatorCatalog`, while localized labels stay in the
+frontend i18n files.

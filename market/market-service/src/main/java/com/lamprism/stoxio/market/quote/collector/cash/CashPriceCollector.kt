@@ -36,6 +36,14 @@ class CashPriceCollector : PriceDataCollector {
         return CashInstrument.supports(id)
     }
 
+    override fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean {
+        return period == CandlePeriod.DAILY && supportsCandles(id, adjustmentBasis)
+    }
+
     override fun fetchQuote(id: InstrumentId): Quote {
         if (!CashInstrument.supports(id)) {
             throw StoxioException(MarketErrorCode.ERROR_INSTRUMENT_NOT_FOUND)

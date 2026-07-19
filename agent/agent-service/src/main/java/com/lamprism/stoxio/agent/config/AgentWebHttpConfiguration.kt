@@ -2,6 +2,7 @@ package com.lamprism.stoxio.agent.config
 
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import com.lamprism.stoxio.network.profile.BrowserRequestProfileInterceptor
 import com.lamprism.stoxio.network.profile.BrowserRequestProfileResolver
 import org.springframework.context.annotation.Bean
@@ -19,10 +20,11 @@ class AgentWebHttpConfiguration {
     @Bean(name = ["agentWebRestClient"])
     fun agentWebRestClient(
         channelRegistry: ExternalHttpChannelRegistry,
+        contextHolder: SourceRequestContextHolder,
         browserRequestProfileResolver: BrowserRequestProfileResolver,
     ): RestClient {
         return RestClient.builder()
-            .requestFactory(ExternalHttpRequestFactory(channelRegistry))
+            .requestFactory(ExternalHttpRequestFactory(channelRegistry, contextHolder))
             .requestInterceptor(BrowserRequestProfileInterceptor(browserRequestProfileResolver))
             .build()
     }

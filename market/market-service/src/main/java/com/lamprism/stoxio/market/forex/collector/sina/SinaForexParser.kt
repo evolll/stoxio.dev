@@ -6,7 +6,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.quote.Quote
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import tools.jackson.databind.JsonNode
@@ -50,15 +50,25 @@ class SinaForexParser(
         )
     }
 
-    fun parseMinuteKline(body: String, currency: String, period: CandlePeriod): List<Candle> {
+    fun parseMinuteKline(
+        body: String,
+        currency: String,
+        period: CandlePeriod,
+        zoneId: ZoneId = ZoneOffset.UTC,
+    ): List<Candle> {
         val root = parseArray(body)
         if (root == null || !root.isArray) {
             return emptyList()
         }
-        return root.mapNotNull { node -> parseMinuteNode(node, currency, period) }
+        return root.mapNotNull { node -> parseMinuteNode(node, currency, period, zoneId) }
     }
 
-    private fun parseMinuteNode(node: JsonNode, currency: String, period: CandlePeriod): Candle? {
+    private fun parseMinuteNode(
+        node: JsonNode,
+        currency: String,
+        period: CandlePeriod,
+        zoneId: ZoneId,
+    ): Candle? {
         // NewForexService.getMinKline returns JSONP with objects:
         // {"d":"2026-06-27 05:00:00","o":"6.8045","l":"6.8039","h":"6.8050","c":"6.8048"}.
         val dateTime = runCatching {
@@ -69,7 +79,7 @@ class SinaForexParser(
         val high = node.path("h").asString("").toDoubleOrNull() ?: close
         val low = node.path("l").asString("").toDoubleOrNull() ?: close
         return Candle(
-            barAt = OffsetDateTime.of(dateTime, ZoneOffset.UTC),
+            barAt = dateTime.atZone(zoneId).toOffsetDateTime(),
             open = Money.of(open, currency),
             high = Money.of(high, currency),
             low = Money.of(low, currency),

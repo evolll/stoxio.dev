@@ -20,9 +20,8 @@ export function dateRangeEndingTodayByMonths(months: number): DateRange {
     return toDateRange(subtractMonths(end, months), end)
 }
 
-export function dateRangeStartingAt(startDate: string): DateRange {
-    const start = parseLocalDate(startDate) ?? today()
-    return toDateRange(start, today())
+export function dateRangeEndingTodayByYears(years: number): DateRange {
+    return dateRangeEndingTodayByMonths(Math.max(1, Math.floor(years)) * 12)
 }
 
 export function formatLocalDate(date: Date): string {

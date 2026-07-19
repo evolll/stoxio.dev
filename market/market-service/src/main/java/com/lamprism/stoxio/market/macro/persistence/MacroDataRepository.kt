@@ -31,7 +31,7 @@ class MacroDataRepository(
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                    cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
                     cb.equal(root.get(MacroDataEntity_.region), region),
                 )
             },
@@ -45,7 +45,7 @@ class MacroDataRepository(
         findAll(
             { root, _, cb ->
                 cb.and(
-                    cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                    cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
                     cb.equal(root.get(MacroDataEntity_.region), region),
                     cb.greaterThanOrEqualTo(
                         root.get(MacroDataEntity_.dataDate),
@@ -67,7 +67,7 @@ class MacroDataRepository(
     fun existsByIndicatorAndDate(region: MacroRegion, indicator: MacroIndicator, date: LocalDate): Boolean =
         count { root, _, cb ->
             cb.and(
-                cb.equal(root.get(MacroDataEntity_.indicator), indicator),
+                cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
                 cb.equal(root.get(MacroDataEntity_.region), region),
                 cb.equal(root.get(MacroDataEntity_.dataDate), date),
             )
@@ -78,10 +78,27 @@ class MacroDataRepository(
      * re-running collection on the same day never produces duplicate rows.
      */
     fun saveMacroData(entity: MacroDataEntity): MacroDataEntity? {
-        if (existsByIndicatorAndDate(entity.region, entity.indicator, entity.dataDate)) {
+        val indicator = MacroIndicator.of(entity.indicator)
+        entity.indicator = indicator.code
+        if (existsByIndicatorAndDate(entity.region, indicator, entity.dataDate)) {
             return null
         }
         return save(entity)
+    }
+
+    /**
+     * Returns the latest row for each indicator stored in [region].
+     */
+    fun latestByRegion(region: MacroRegion): List<MacroDataEntity> {
+        val rows = findAll(
+            { root, _, cb -> cb.equal(root.get(MacroDataEntity_.region), region) },
+            PageRequest.of(0, MAX_LATEST_ROWS, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
+        ).content
+        return rows
+            .groupBy { entity -> MacroIndicator.of(entity.indicator).code }
+            .values
+            .mapNotNull { entities -> entities.maxByOrNull { entity -> entity.dataDate } }
+            .sortedBy { entity -> MacroIndicator.of(entity.indicator).code }
     }
 
     /**
@@ -110,5 +127,9 @@ class MacroDataRepository(
             PageRequest.of(0, 1),
         ).content.firstOrNull()
         return result?.dataDate
+    }
+
+    private companion object {
+        private const val MAX_LATEST_ROWS = 5_000
     }
 }

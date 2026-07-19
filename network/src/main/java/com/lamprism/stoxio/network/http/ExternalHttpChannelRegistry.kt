@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.network.http
 
 import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import java.util.concurrent.ConcurrentHashMap
 import org.apache.hc.client5.http.auth.AuthScope
 import org.apache.hc.client5.http.config.RequestConfig
@@ -31,22 +32,38 @@ class ExternalHttpChannelRegistry(
     private val channelInitializers: List<ExternalHttpChannelInitializer>,
     private val pinnedDnsRouting: PinnedDnsRoutingImpl,
     private val tlsProfileFactory: TlsProfileFactory,
+    private val contextHolder: SourceRequestContextHolder,
 ) : DisposableBean {
 
     private val channels = ConcurrentHashMap<String, ExternalHttpChannel>()
 
     fun select(): ExternalHttpChannel {
-        return select(null)
+        val boundChannelId = contextHolder.current()?.channelId
+        return if (boundChannelId != null) {
+            channelById(boundChannelId)
+        } else {
+            selectBest(selectCandidates())
+        }
     }
 
     fun select(channelId: String?): ExternalHttpChannel {
         if (channelId != null) {
             return channelById(channelId)
         }
+        return select()
+    }
 
-        val specs = ExternalHttpChannelSpec.configured(configProvider)
-        val candidates = specs.map(::channel)
-        return selectBest(candidates)
+    /**
+     * Returns channels in transport-preferred order, including direct access as a final fallback
+     * when that mode is enabled. Source health can then skip a suspended proxy and acquire a permit
+     * for the next viable channel before the HTTP request starts.
+     */
+    fun selectionOrder(): List<ExternalHttpChannel> {
+        val ordered = selectCandidates()
+        if (!fallbackToDirect() || ordered.any(ExternalHttpChannel::isDirect)) {
+            return ordered
+        }
+        return ordered + direct()
     }
 
     fun direct(): ExternalHttpChannel {
@@ -106,6 +123,21 @@ class ExternalHttpChannelRegistry(
             candidates
         }
         return pool.minBy { it.score(now) }
+    }
+
+    private fun selectCandidates(): List<ExternalHttpChannel> {
+        val specs = ExternalHttpChannelSpec.configured(configProvider)
+        val candidates = specs.map(::channel)
+        val now = System.currentTimeMillis()
+        val available = candidates.filter { it.isAvailable(now) }
+        val pool = available.ifEmpty {
+            if (fallbackToDirect()) {
+                listOf(direct())
+            } else {
+                candidates
+            }
+        }
+        return pool.sortedBy { it.score(now) }
     }
 
     private fun buildChannel(spec: ExternalHttpChannelSpec): ExternalHttpChannel {

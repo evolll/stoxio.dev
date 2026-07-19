@@ -24,7 +24,5 @@ class MacroQueryImpl(
         macroDataRepository.historyByIndicator(region, indicator, limit).map { it.toMacroDataPoint() }
 
     override fun allLatest(region: MacroRegion): List<MacroDataPoint> =
-        MacroIndicator.entries.mapNotNull { indicator ->
-            macroDataRepository.latestByIndicator(region, indicator)?.toMacroDataPoint()
-        }
+        macroDataRepository.latestByRegion(region).map { entity -> entity.toMacroDataPoint() }
 }

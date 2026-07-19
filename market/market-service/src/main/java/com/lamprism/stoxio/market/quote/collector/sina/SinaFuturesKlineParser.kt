@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import tools.jackson.databind.JsonNode
@@ -20,7 +21,11 @@ class SinaFuturesKlineParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parse(body: String, period: CandlePeriod = CandlePeriod.DAILY): List<Candle> {
+    fun parse(
+        body: String,
+        period: CandlePeriod = CandlePeriod.DAILY,
+        zoneId: ZoneId = ZoneOffset.UTC,
+    ): List<Candle> {
         val json = extractJsonArray(body)
         if (json.isEmpty()) {
             return emptyList()
@@ -29,14 +34,18 @@ class SinaFuturesKlineParser(
         if (!root.isArray) {
             return emptyList()
         }
-        return root.mapNotNull { node -> parseNode(node, period) }
+        return root.mapNotNull { node -> parseNode(node, period, zoneId) }
     }
 
-    private fun parseNode(node: JsonNode, period: CandlePeriod): Candle? {
+    private fun parseNode(node: JsonNode, period: CandlePeriod, zoneId: ZoneId): Candle? {
         if (node.isArray) {
-            return parseArrayNode(node, period)
+            return parseArrayNode(node, period, zoneId)
         }
-        val barAt = parseBarAt(node.path("d").asString("").ifEmpty { node.path("date").asString("") }, period)
+        val barAt = parseBarAt(
+            node.path("d").asString("").ifEmpty { node.path("date").asString("") },
+            period,
+            zoneId,
+        )
             ?: return null
         val close = node.path("c").asString("").ifEmpty { node.path("close").asString("") }.toDoubleOrNull()
             ?: return null
@@ -58,11 +67,11 @@ class SinaFuturesKlineParser(
         )
     }
 
-    private fun parseArrayNode(node: JsonNode, period: CandlePeriod): Candle? {
+    private fun parseArrayNode(node: JsonNode, period: CandlePeriod, zoneId: ZoneId): Candle? {
         if (node.size() < MIN_ARRAY_FIELDS) {
             return null
         }
-        val barAt = parseBarAt(node[0].asString(""), period) ?: return null
+        val barAt = parseBarAt(node[0].asString(""), period, zoneId) ?: return null
         val close = node[4].asString("").toDoubleOrNull() ?: return null
         return Candle(
             barAt = barAt,
@@ -75,12 +84,12 @@ class SinaFuturesKlineParser(
         )
     }
 
-    private fun parseBarAt(value: String, period: CandlePeriod): OffsetDateTime? {
+    private fun parseBarAt(value: String, period: CandlePeriod, zoneId: ZoneId): OffsetDateTime? {
         if (period == CandlePeriod.DAILY || period == CandlePeriod.WEEKLY || period == CandlePeriod.MONTHLY) {
             return runCatching { LocalDate.parse(value).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
         }
         val dateTime = parseDateTime(value) ?: return null
-        return dateTime.atOffset(ZoneOffset.UTC)
+        return dateTime.atZone(zoneId).toOffsetDateTime()
     }
 
     private fun parseDateTime(value: String): LocalDateTime? {

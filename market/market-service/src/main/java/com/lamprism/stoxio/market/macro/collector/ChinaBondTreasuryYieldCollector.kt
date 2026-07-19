@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.math.BigDecimal
@@ -26,8 +27,12 @@ class ChinaBondTreasuryYieldCollector(
 
     override val sourceName: String = SOURCE_NAME
 
+    override fun indicators(region: MacroRegion): Set<MacroIndicator> {
+        return if (region == MacroRegion.CN) YIELD_SELECTORS.keys else emptySet()
+    }
+
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean {
-        return region == MacroRegion.CN && indicator in YIELD_SELECTORS
+        return indicators(region).contains(indicator)
     }
 
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
@@ -58,10 +63,10 @@ class ChinaBondTreasuryYieldCollector(
         private const val SOURCE_NAME = "chinabond"
         private const val PERCENT_UNIT = "%"
         private val YIELD_SELECTORS = mapOf(
-            MacroIndicator.TREASURY_3M to YieldSelector("3M", ChinaBondTreasuryYieldCurve::threeMonthPercent),
-            MacroIndicator.TREASURY_1Y to YieldSelector("1Y", ChinaBondTreasuryYieldCurve::oneYearPercent),
-            MacroIndicator.TREASURY_3Y to YieldSelector("3Y", ChinaBondTreasuryYieldCurve::threeYearPercent),
-            MacroIndicator.TREASURY_10Y to YieldSelector("10Y", ChinaBondTreasuryYieldCurve::tenYearPercent),
+            MacroIndicatorCatalog.TREASURY_3M to YieldSelector("3M", ChinaBondTreasuryYieldCurve::threeMonthPercent),
+            MacroIndicatorCatalog.TREASURY_1Y to YieldSelector("1Y", ChinaBondTreasuryYieldCurve::oneYearPercent),
+            MacroIndicatorCatalog.TREASURY_3Y to YieldSelector("3Y", ChinaBondTreasuryYieldCurve::threeYearPercent),
+            MacroIndicatorCatalog.TREASURY_10Y to YieldSelector("10Y", ChinaBondTreasuryYieldCurve::tenYearPercent),
         )
     }
 }

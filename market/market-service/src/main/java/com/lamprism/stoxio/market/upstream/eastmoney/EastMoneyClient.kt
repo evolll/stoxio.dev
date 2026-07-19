@@ -115,6 +115,39 @@ class EastMoneyClient(
             }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
         }
 
+    /**
+     * Fetches recent one-minute bars from EastMoney's `trends2` endpoint. This is the endpoint used
+     * by AKShare for stock, index, ETF, and forex one-minute data; the regular kline endpoint does
+     * not provide the same current-day trend payload.
+     */
+    fun getIntradayCandles(
+        secid: String,
+        days: Int = INTRADAY_DAYS,
+    ): EastMoneyHttpResponse =
+        rateLimiter.throttled {
+            val channel = channelRegistry.select()
+            runCatching {
+                restClient.get()
+                    .uri(TRENDS_URL) { builder ->
+                        builder
+                            .queryParam("fields1", EastMoneyConstants.INTRADAY_FIELDS_META)
+                            .queryParam("fields2", EastMoneyConstants.INTRADAY_FIELDS_BARS)
+                            .queryParam("ut", UT_TOKEN)
+                            .queryParam("ndays", days)
+                            .queryParam("iscr", "0")
+                            .queryParam("secid", secid)
+                            .build()
+                    }
+                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
+                    .exchange { request, response ->
+                        EastMoneyHttpResponse(
+                            response.bodyTo(String::class.java) ?: "",
+                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
+                        )
+                    }
+            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
+        }
+
     private fun responseChannelId(value: Any?): String {
         if (value is ExternalHttpChannel) {
             return value.id
@@ -129,8 +162,10 @@ class EastMoneyClient(
         private const val QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
         private const val ULIST_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
         private const val KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+        private const val TRENDS_URL = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
         private const val UT_TOKEN = "7eea3edcaed734bea9cbfc24409ed989"
         private const val MIN_REQUEST_INTERVAL_MS = 200L
         private const val REQUEST_JITTER_MS = 150L
+        private const val INTRADAY_DAYS = 5
     }
 }

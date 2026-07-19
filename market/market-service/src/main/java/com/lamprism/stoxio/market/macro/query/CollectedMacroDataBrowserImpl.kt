@@ -4,6 +4,7 @@ import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.browse.CollectedMacroData
 import com.lamprism.stoxio.market.browse.CollectedMarketDataBrowser
+import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
 import org.springframework.stereotype.Component
 import org.springframework.data.domain.PageRequest as SpringPageRequest
@@ -25,7 +26,7 @@ class CollectedMacroDataBrowserImpl(
         return Page(
             content = page.content.map { entity ->
                 CollectedMacroData(
-                    indicator = entity.indicator,
+                    indicator = MacroIndicator.of(entity.indicator),
                     region = entity.region,
                     value = entity.value,
                     dataDate = entity.dataDate,

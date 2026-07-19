@@ -59,7 +59,11 @@ class TradePriceResolverImpl(
         if (bars.isEmpty()) {
             return null
         }
-        return bars.lastOrNull()?.close?.amount
+        return bars.asSequence()
+            .filter { candle -> !candle.barAt.toInstant().isAfter(time.toInstant()) }
+            .maxByOrNull { candle -> candle.barAt.toInstant() }
+            ?.close
+            ?.amount
     }
 
     private fun hasTimeOfDay(time: OffsetDateTime): Boolean {

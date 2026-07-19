@@ -23,10 +23,16 @@ class MacroCollectorRegistry(
 
     /**
      * Returns the first registered collector that supports [indicator] in [region], or null when
-     * none does (for example PMI in the US, which FRED does not provide here).
+     * none does. This keeps unsupported region/indicator pairs visible to the scheduler without fabricating data.
      */
     fun collectorFor(region: MacroRegion, indicator: MacroIndicator): MacroCollector? =
         collectors.firstOrNull { it.supports(region, indicator) && healthMonitor.isHealthy(healthKeyOf(it)) }
+
+    fun indicators(region: MacroRegion): Set<MacroIndicator> {
+        return collectors
+            .flatMap { collector -> collector.indicators(region) }
+            .toSet()
+    }
 
     companion object {
         fun healthKeyOf(collector: MacroCollector): String = "$HEALTH_SCOPE:${collector.sourceName}"

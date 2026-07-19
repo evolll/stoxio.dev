@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.macro.policy
 
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import java.time.LocalDate
 
 /**
@@ -16,15 +17,13 @@ object MacroRecentWindow {
     }
 
     fun limitFor(indicator: MacroIndicator): Int {
-        return when (indicator) {
-            MacroIndicator.GDP -> QUARTERLY_LIMIT
-            MacroIndicator.INTEREST_RATE,
-            MacroIndicator.TREASURY_3M,
-            MacroIndicator.TREASURY_1Y,
-            MacroIndicator.TREASURY_3Y,
-            MacroIndicator.TREASURY_10Y -> HIGH_FREQUENCY_LIMIT
-            else -> MONTHLY_LIMIT
+        if (indicator == MacroIndicatorCatalog.GDP) {
+            return QUARTERLY_LIMIT
         }
+        if (indicator in HIGH_FREQUENCY_INDICATORS) {
+            return HIGH_FREQUENCY_LIMIT
+        }
+        return MONTHLY_LIMIT
     }
 
     fun filter(points: List<MacroDataPoint>, indicator: MacroIndicator): List<MacroDataPoint> {
@@ -36,15 +35,21 @@ object MacroRecentWindow {
     }
 
     private fun yearsFor(indicator: MacroIndicator): Long {
-        return when (indicator) {
-            MacroIndicator.INTEREST_RATE,
-            MacroIndicator.TREASURY_3M,
-            MacroIndicator.TREASURY_1Y,
-            MacroIndicator.TREASURY_3Y,
-            MacroIndicator.TREASURY_10Y -> HIGH_FREQUENCY_YEARS
-            else -> DEFAULT_YEARS
+        return if (indicator in HIGH_FREQUENCY_INDICATORS) {
+            HIGH_FREQUENCY_YEARS
+        } else {
+            DEFAULT_YEARS
         }
     }
+
+    private val HIGH_FREQUENCY_INDICATORS = setOf(
+        MacroIndicatorCatalog.INTEREST_RATE,
+        MacroIndicatorCatalog.TREASURY_3M,
+        MacroIndicatorCatalog.TREASURY_1Y,
+        MacroIndicatorCatalog.TREASURY_3Y,
+        MacroIndicatorCatalog.TREASURY_10Y,
+        MacroIndicatorCatalog.INITIAL_UNEMPLOYMENT_CLAIMS,
+    )
 
     private const val DEFAULT_YEARS = 5L
     private const val HIGH_FREQUENCY_YEARS = 4L

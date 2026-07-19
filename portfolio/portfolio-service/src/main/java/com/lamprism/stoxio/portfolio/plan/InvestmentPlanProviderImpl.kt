@@ -94,21 +94,19 @@ class InvestmentPlanProviderImpl(
         executionTime: LocalTime,
         endDate: LocalDate?,
     ): InvestmentPlan {
-        val current = requirePlan(userId, planId)
-        requireMutable(current.status)
-        validateRule(amount, frequency, weekday, dayOfMonth, executionTime, current.startDate, endDate)
-        if (!amount.currency.equals(current.currency, ignoreCase = true)) {
-            throw StoxioException(PortfolioErrorCode.ERROR_INVALID_INVESTMENT_PLAN)
-        }
-        if (current.status == InvestmentPlanStatus.ACTIVE) {
-            cycleMaterializer.materializeUntilCaughtUp(current, clock.instant())
-        }
         val updated = transactionTemplate.execute {
             val entity = planRepository.findByResourceIdForUpdate(planId) ?: return@execute null
             if (entity.userId != userId) {
                 return@execute null
             }
             requireMutable(entity.status)
+            validateRule(amount, frequency, weekday, dayOfMonth, executionTime, entity.startDate, endDate)
+            if (!amount.currency.equals(entity.currency, ignoreCase = true)) {
+                throw StoxioException(PortfolioErrorCode.ERROR_INVALID_INVESTMENT_PLAN)
+            }
+            if (entity.status == InvestmentPlanStatus.ACTIVE) {
+                cycleMaterializer.materializeUntilCaughtUpInTransaction(entity, clock.instant())
+            }
             entity.amount = amount.amount
             entity.frequency = frequency
             entity.weekday = weekday
@@ -121,22 +119,20 @@ class InvestmentPlanProviderImpl(
     }
 
     override fun setStatus(userId: Long, planId: String, status: InvestmentPlanStatus): InvestmentPlan {
-        val current = requirePlan(userId, planId)
-        if (current.status == status) {
-            return toPlan(current, executionRepository.summarizeByPlanResourceId(planId))
-        }
-        validateStatusTransition(current.status, status)
-        if (current.status == InvestmentPlanStatus.ACTIVE &&
-            (status == InvestmentPlanStatus.PAUSED || status == InvestmentPlanStatus.CANCELED)
-        ) {
-            cycleMaterializer.materializeUntilCaughtUp(current, clock.instant())
-        }
         val updated = transactionTemplate.execute {
             val entity = planRepository.findByResourceIdForUpdate(planId) ?: return@execute null
             if (entity.userId != userId) {
                 return@execute null
             }
+            if (entity.status == status) {
+                return@execute entity
+            }
             validateStatusTransition(entity.status, status)
+            if (entity.status == InvestmentPlanStatus.ACTIVE &&
+                (status == InvestmentPlanStatus.PAUSED || status == InvestmentPlanStatus.CANCELED)
+            ) {
+                cycleMaterializer.materializeUntilCaughtUpInTransaction(entity, clock.instant())
+            }
             entity.status = status
             planRepository.save(entity)
         } ?: throw StoxioException(PortfolioErrorCode.ERROR_INVESTMENT_PLAN_NOT_FOUND)

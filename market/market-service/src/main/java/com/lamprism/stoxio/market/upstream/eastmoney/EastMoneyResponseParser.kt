@@ -53,6 +53,10 @@ class EastMoneyResponseParser(
             last = Money.of(last, currency),
             changePercent = changePercent,
             timestamp = Instant.now(),
+            open = moneyOrNull(data, "f46", currency),
+            high = moneyOrNull(data, "f44", currency),
+            low = moneyOrNull(data, "f45", currency),
+            volume = positiveLongOrNull(data?.path("f47")),
         )
     }
 
@@ -85,6 +89,10 @@ class EastMoneyResponseParser(
                 last = Money.of(last, currencyOf(secid)),
                 changePercent = node.path("f170").asDouble(0.0),
                 timestamp = Instant.now(),
+                open = moneyOrNull(node, "f46", currencyOf(secid)),
+                high = moneyOrNull(node, "f44", currencyOf(secid)),
+                low = moneyOrNull(node, "f45", currencyOf(secid)),
+                volume = positiveLongOrNull(node.path("f47")),
             )
         }
         return result
@@ -99,11 +107,43 @@ class EastMoneyResponseParser(
         period: CandlePeriod = CandlePeriod.DAILY,
         zoneId: ZoneId = MarketRegion.CN.zoneId,
     ): List<Candle> {
-        val klines = readData(body)?.path("klines") ?: return emptyList()
-        if (!klines.isArray) {
+        return parseCandleLines(body, "klines", currency, period, zoneId)
+    }
+
+    /**
+     * Parses the recent one-minute trend payload returned by EastMoney's `trends2` endpoint.
+     */
+    fun parseIntradayCandles(
+        body: String,
+        currency: String = DEFAULT_CURRENCY,
+        period: CandlePeriod = CandlePeriod.MIN_1,
+        zoneId: ZoneId = MarketRegion.CN.zoneId,
+    ): List<Candle> {
+        return parseCandleLines(body, "trends", currency, period, zoneId)
+    }
+
+    private fun parseCandleLines(
+        body: String,
+        fieldName: String,
+        currency: String,
+        period: CandlePeriod,
+        zoneId: ZoneId,
+    ): List<Candle> {
+        val lines = readData(body)?.path(fieldName) ?: return emptyList()
+        if (!lines.isArray) {
             return emptyList()
         }
-        return klines.mapNotNull { node -> parseCandleLine(node.asString(""), currency, period, zoneId) }
+        return lines.mapNotNull { node -> parseCandleLine(node.asString(""), currency, period, zoneId) }
+    }
+
+    private fun moneyOrNull(node: JsonNode?, fieldName: String, currency: String): Money? {
+        val value = node?.path(fieldName)?.asDouble(0.0) ?: return null
+        return value.takeIf { amount -> amount != 0.0 }?.let { amount -> Money.of(amount, currency) }
+    }
+
+    private fun positiveLongOrNull(node: JsonNode?): Long? {
+        val value = node?.asLong(0L) ?: return null
+        return value.takeIf { amount -> amount > 0L }
     }
 
     private fun parseCandleLine(
@@ -138,9 +178,11 @@ class EastMoneyResponseParser(
     }
 
     private fun parseDateTime(value: String): LocalDateTime? {
-        // EastMoney minute bars are usually "yyyy-MM-dd HH:mm:ss"; keep ISO parsing as a fallback
-        // for sources that already return "yyyy-MM-ddTHH:mm:ss".
-        return runCatching { LocalDateTime.parse(value, DATE_TIME_FORMAT) }.getOrNull()
+        // EastMoney minute bars may omit seconds in the trends2 payload; keep ISO parsing as a
+        // fallback for sources that already return "yyyy-MM-ddTHH:mm:ss".
+        return DATE_TIME_FORMATS.asSequence()
+            .mapNotNull { formatter -> runCatching { LocalDateTime.parse(value, formatter) }.getOrNull() }
+            .firstOrNull()
             ?: runCatching { LocalDateTime.parse(value) }.getOrNull()
     }
 
@@ -149,7 +191,10 @@ class EastMoneyResponseParser(
         runCatching { objectMapper.readTree(body) }.getOrNull()?.path("data")?.takeUnless { it.isMissingNode }
 
     companion object {
-        private val DATE_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+        private val DATE_TIME_FORMATS = listOf(
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
+        )
         private const val CANDLE_MIN_FIELDS = 6
         private const val DEFAULT_CURRENCY = "CNY"
     }

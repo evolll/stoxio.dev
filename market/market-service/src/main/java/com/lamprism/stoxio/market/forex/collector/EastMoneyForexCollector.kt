@@ -120,20 +120,28 @@ class EastMoneyForexCollector(
         val currency = quoteCurrencyOf(id.code)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getCandles(
-                secid,
-                EastMoneyConstants.CANDLE_FIELDS_META,
-                EastMoneyConstants.CANDLE_FIELDS_BARS,
-                period.klt,
-                EastMoneyConstants.FQT_FORWARD,
-                beg,
-                end,
-            ).body
+            if (period == CandlePeriod.MIN_1) {
+                client.getIntradayCandles(secid).body
+            } else {
+                client.getCandles(
+                    secid,
+                    EastMoneyConstants.CANDLE_FIELDS_META,
+                    EastMoneyConstants.CANDLE_FIELDS_BARS,
+                    period.klt,
+                    EastMoneyConstants.FQT_FORWARD,
+                    beg,
+                    end,
+                ).body
+            }
         }.getOrElse { cause ->
             fail(permit, cause)
         }
         val candles = runCatching {
-            parser.parseCandles(body, currency, period)
+            if (period == CandlePeriod.MIN_1) {
+                parser.parseIntradayCandles(body, currency, period)
+            } else {
+                parser.parseCandles(body, currency, period)
+            }
         }.getOrElse { cause ->
             fail(permit, cause)
         }

@@ -50,6 +50,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: 'route.recommendations' },
   },
   {
+    path: '/macro',
+    name: 'macro',
+    component: () => import('@/views/MacroView.vue'),
+    meta: { titleKey: 'route.macro' },
+  },
+  {
     path: '/portfolio/trades',
     name: 'portfolio-trades',
     component: () => import('@/views/TradeHistoryView.vue'),

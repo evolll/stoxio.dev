@@ -32,7 +32,11 @@ class TradingSessionSourceImpl(
         }
         val endDate = MarketRegion.tradeDateOf(id.region, clock.instant())
         val startDate = endDate.minusDays(lookbackDays(limit))
-        val fetched = priceDataCollectorRegistry.candleCollectors(id, CandleAdjustmentBasis.FORWARD_ADJUSTED)
+        val fetched = priceDataCollectorRegistry.candleCollectors(
+            id,
+            CandlePeriod.DAILY,
+            CandleAdjustmentBasis.FORWARD_ADJUSTED,
+        )
             .firstNotNullOfOrNull { collector ->
                 runCatching {
                     collector.fetchCandles(

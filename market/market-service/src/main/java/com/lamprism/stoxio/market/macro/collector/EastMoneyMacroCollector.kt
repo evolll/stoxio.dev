@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.macro.MacroCollector
 import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import org.springframework.stereotype.Service
@@ -33,8 +34,12 @@ class EastMoneyMacroCollector(
 
     override val sourceName: String get() = "eastmoney"
 
+    override fun indicators(region: MacroRegion): Set<MacroIndicator> {
+        return if (region == MacroRegion.CN) REPORTS.keys else emptySet()
+    }
+
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean =
-        region == MacroRegion.CN && REPORTS.containsKey(indicator)
+        indicators(region).contains(indicator)
 
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
         val report = REPORTS[indicator] ?: return emptyList()
@@ -60,12 +65,19 @@ class EastMoneyMacroCollector(
 
         // INTEREST_RATE maps to China's Loan Prime Rate; PMI and the others use their EastMoney report.
         private val REPORTS: Map<MacroIndicator, Report> = mapOf(
-            MacroIndicator.GDP to Report("RPT_ECONOMY_GDP", "DOMESTICL_PRODUCT_BASE", "亿元"),
-            MacroIndicator.CPI to Report("RPT_ECONOMY_CPI", "NATIONAL_SAME", "%"),
-            MacroIndicator.PPI to Report("RPT_ECONOMY_PPI", "NATIONAL_SAME", "%"),
-            MacroIndicator.PMI to Report("RPT_ECONOMY_PMI", "NATIONAL_SAME", "%"),
-            MacroIndicator.M2 to Report("RPT_ECONOMY_M2", "CURRENT_AMOUNT", "亿元"),
-            MacroIndicator.INTEREST_RATE to Report("RPT_ECONOMY_LPR", "LOANPrime_RATE", "%"),
+            MacroIndicatorCatalog.GDP to Report("RPT_ECONOMY_GDP", "DOMESTICL_PRODUCT_BASE", "亿元"),
+            MacroIndicatorCatalog.CPI to Report("RPT_ECONOMY_CPI", "NATIONAL_SAME", "%"),
+            MacroIndicatorCatalog.PPI to Report("RPT_ECONOMY_PPI", "NATIONAL_SAME", "%"),
+            MacroIndicatorCatalog.PMI to Report("RPT_ECONOMY_PMI", "NATIONAL_SAME", "%"),
+            MacroIndicatorCatalog.RETAIL_SALES to Report("RPT_ECONOMY_TOTAL_RETAIL", "RETAIL_TOTAL_SAME", "%"),
+            MacroIndicatorCatalog.M2 to Report("RPT_ECONOMY_M2", "CURRENT_AMOUNT", "亿元"),
+            MacroIndicatorCatalog.NEW_LOANS to Report("RPT_ECONOMY_RMB_LOAN", "RMB_LOAN", "亿元"),
+            MacroIndicatorCatalog.RESERVE_REQUIREMENT_RATIO to Report(
+                "RPT_ECONOMY_DEPOSIT_RESERVE",
+                "INTEREST_RATE_BA",
+                "%",
+            ),
+            MacroIndicatorCatalog.INTEREST_RATE to Report("RPT_ECONOMY_LPR", "LOANPrime_RATE", "%"),
         )
     }
 }

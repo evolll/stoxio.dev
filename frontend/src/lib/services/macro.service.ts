@@ -9,6 +9,6 @@ export const macroApi = {
   latest: (region: string) => apiGet<MacroDataPoint[]>(`/macro/${region}`),
   indicator: (region: string, name: string) =>
     apiGet<MacroDataPoint>(`/macro/${region}/indicators/${name}`),
-  indicatorHistory: (region: string, name: string) =>
-    apiGet<MacroDataPoint[]>(`/macro/${region}/indicators/${name}/history`),
+  indicatorHistory: (region: string, name: string, limit = 60) =>
+    apiGet<MacroDataPoint[]>(`/macro/${region}/indicators/${name}/history?limit=${limit}`),
 }

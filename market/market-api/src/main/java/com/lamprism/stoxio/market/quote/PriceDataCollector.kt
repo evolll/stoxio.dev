@@ -32,6 +32,19 @@ interface PriceDataCollector {
     fun supportsCandles(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): Boolean
 
     /**
+     * Whether this collector can serve candles for [id] at [period] and with the requested
+     * [adjustmentBasis].
+     *
+     * The default delegates to the adjustment-only capability so existing collectors remain valid
+     * until they need to narrow their supported periods.
+     */
+    fun supportsCandles(
+        id: InstrumentId,
+        period: CandlePeriod,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): Boolean = supportsCandles(id, adjustmentBasis)
+
+    /**
      * Fetches the latest price snapshot for [id].
      */
     fun fetchQuote(id: InstrumentId): Quote
