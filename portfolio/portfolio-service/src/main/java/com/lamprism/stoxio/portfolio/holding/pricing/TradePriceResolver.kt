@@ -18,5 +18,6 @@ interface TradePriceResolver {
         instrumentId: InstrumentId,
         time: OffsetDateTime,
         manualPrice: BigDecimal?,
+        pricingPolicy: TradePricingPolicy = TradePricingPolicy.STANDARD,
     ): TradePriceResolution?
 }

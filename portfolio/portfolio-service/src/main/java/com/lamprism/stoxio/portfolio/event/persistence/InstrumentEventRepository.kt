@@ -3,6 +3,9 @@ package com.lamprism.stoxio.portfolio.event.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.event.InstrumentEvent
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
+import jakarta.persistence.PersistenceContext
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
@@ -22,6 +25,9 @@ class InstrumentEventRepository(
     private val instrumentEventDao: InstrumentEventDao,
 ) : CommonRepository<InstrumentEventEntity, Long>(instrumentEventDao) {
 
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
     fun findBySourceEvent(source: String, sourceEventKey: String): InstrumentEventEntity? {
         return findOne { root, _, cb ->
             cb.and(
@@ -35,7 +41,9 @@ class InstrumentEventRepository(
         findOne { root, _, cb -> cb.equal(root.get(InstrumentEventEntity_.resourceId), resourceId) }.orElse(null)
 
     fun findByResourceIdForUpdate(resourceId: String): InstrumentEventEntity? {
-        return instrumentEventDao.findFirstByResourceId(resourceId).orElse(null)
+        val entity = findByResourceId(resourceId) ?: return null
+        val id = entity.id ?: return null
+        return entityManager.find(InstrumentEventEntity::class.java, id, LockModeType.PESSIMISTIC_WRITE)
     }
 
     fun findByInstrument(instrumentId: InstrumentId): List<InstrumentEventEntity> {

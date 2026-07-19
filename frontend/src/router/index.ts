@@ -38,6 +38,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: 'route.portfolio' },
   },
   {
+    path: '/portfolio/plans',
+    name: 'portfolio-plans',
+    component: () => import('@/views/PortfolioPlansView.vue'),
+    meta: { titleKey: 'route.portfolioPlans' },
+  },
+  {
     path: '/recommendations',
     name: 'recommendations',
     component: () => import('@/views/RecommendationsView.vue'),

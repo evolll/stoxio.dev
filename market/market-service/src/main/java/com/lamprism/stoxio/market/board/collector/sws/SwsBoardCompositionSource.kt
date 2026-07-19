@@ -33,16 +33,37 @@ class SwsBoardCompositionSource(
 
     override fun fetch(): List<BoardCompositionObservation> {
         val classifications = Sws2021IndustryCatalog.industries().map { industry ->
-            val stockCodes = parser.parseStockCodes(client.getComponents(industry.code))
-            check(stockCodes.isNotEmpty()) {
-                "SWS returned no constituents for industry ${industry.code}."
-            }
-            SwsIndustryConstituents(industry.code, stockCodes)
+            fetchIndustry(industry)
         }
         return assembler.assemble(classifications)
     }
 
+    private fun fetchIndustry(industry: Sws2021IndustryCatalog.Industry): SwsIndustryConstituents {
+        var lastFailure: IllegalStateException? = null
+        for (attempt in 1..MAX_FETCH_ATTEMPTS) {
+            val body = client.getComponents(industry.code)
+            try {
+                val stockCodes = parser.parseStockCodes(body)
+                if (stockCodes.isNotEmpty()) {
+                    return SwsIndustryConstituents(industry.code, stockCodes)
+                }
+                lastFailure = IllegalStateException(
+                    "SWS returned no constituents for industry ${industry.code} on attempt $attempt.",
+                )
+            } catch (cause: RuntimeException) {
+                lastFailure = IllegalStateException(
+                    "SWS returned an invalid response for industry ${industry.code} on attempt $attempt.",
+                    cause,
+                )
+            }
+        }
+        throw lastFailure ?: IllegalStateException(
+            "SWS returned no constituents for industry ${industry.code}.",
+        )
+    }
+
     companion object {
         private const val SOURCE_NAME = "sws-board-composition"
+        private const val MAX_FETCH_ATTEMPTS = 2
     }
 }

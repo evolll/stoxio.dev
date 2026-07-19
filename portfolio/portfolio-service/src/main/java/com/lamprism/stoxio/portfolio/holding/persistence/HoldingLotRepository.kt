@@ -2,7 +2,11 @@ package com.lamprism.stoxio.portfolio.holding.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
+import jakarta.persistence.PersistenceContext
 import java.math.BigDecimal
+import java.util.LinkedHashSet
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
@@ -16,6 +20,9 @@ import org.springframework.stereotype.Repository
 class HoldingLotRepository(
     private val holdingLotDao: HoldingLotDao,
 ) : CommonRepository<HoldingLotEntity, Long>(holdingLotDao) {
+
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
 
     /**
      * Returns every active lot owned by [userId], oldest first inside each instrument.
@@ -46,7 +53,23 @@ class HoldingLotRepository(
     }
 
     fun findByUserAndInstrumentForUpdate(userId: Long, instrumentId: InstrumentId): List<HoldingLotEntity> {
-        return holdingLotDao.findByUserIdAndInstrumentIdOrderByAcquiredDateAscIdAsc(userId, instrumentId.canonical)
+        val criteriaBuilder = entityManager.criteriaBuilder
+        val query = criteriaBuilder.createQuery(HoldingLotEntity::class.java)
+        val root = query.from(HoldingLotEntity::class.java)
+        query.select(root)
+            .where(
+                criteriaBuilder.and(
+                    criteriaBuilder.equal(root.get(HoldingLotEntity_.userId), userId),
+                    criteriaBuilder.equal(root.get(HoldingLotEntity_.instrumentId), instrumentId.canonical),
+                ),
+            )
+            .orderBy(
+                criteriaBuilder.asc(root.get(HoldingLotEntity_.acquiredDate)),
+                criteriaBuilder.asc(root.get(HoldingLotEntity_.id)),
+            )
+        return entityManager.createQuery(query)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .resultList
     }
 
     fun replace(userId: Long, instrumentId: InstrumentId, lots: Iterable<HoldingLotEntity>) {
@@ -84,22 +107,55 @@ class HoldingLotRepository(
     }
 
     fun findActiveUserIdsAfter(afterUserId: Long?, limit: Int): List<Long> {
-        return holdingLotDao.findActiveUserIdsAfter(
-            afterUserId,
-            PageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT)),
-        )
+        val normalizedLimit = limit.coerceIn(MIN_LIMIT, MAX_LIMIT)
+        val userIds = LinkedHashSet<Long>(normalizedLimit)
+        var pageNumber = 0
+        while (userIds.size < normalizedLimit) {
+            val page = findAll(
+                { root, _, cb ->
+                    val predicates = mutableListOf(
+                        cb.greaterThan(root.get(HoldingLotEntity_.quantity), BigDecimal.ZERO),
+                    )
+                    afterUserId?.let {
+                        predicates.add(cb.greaterThan(root.get(HoldingLotEntity_.userId), it))
+                    }
+                    cb.and(*predicates.toTypedArray())
+                },
+                PageRequest.of(pageNumber, DISTINCT_PAGE_SIZE, USER_SORT),
+            )
+            page.content.forEach { userIds.add(it.userId) }
+            if (!page.hasNext()) {
+                break
+            }
+            pageNumber++
+        }
+        return userIds.take(normalizedLimit)
     }
 
     /**
      * Returns the number of active positions represented by open lots.
      */
     fun countActivePositions(): Long {
-        return holdingLotDao.countActivePositions()
+        val positions = LinkedHashSet<PositionKey>()
+        var pageNumber = 0
+        while (true) {
+            val page = findAll(
+                { root, _, cb -> cb.greaterThan(root.get(HoldingLotEntity_.quantity), BigDecimal.ZERO) },
+                PageRequest.of(pageNumber, DISTINCT_PAGE_SIZE, POSITION_SORT),
+            )
+            page.content.forEach { positions.add(PositionKey(it.userId, it.instrumentId)) }
+            if (!page.hasNext()) {
+                break
+            }
+            pageNumber++
+        }
+        return positions.size.toLong()
     }
 
     companion object {
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
+        private const val DISTINCT_PAGE_SIZE = 500
 
         private val LOT_SORT = Sort.by(
             Sort.Direction.ASC,
@@ -107,6 +163,22 @@ class HoldingLotRepository(
             HoldingLotEntity_.ACQUIRED_DATE,
             HoldingLotEntity_.ID,
         )
+        private val USER_SORT = Sort.by(
+            Sort.Direction.ASC,
+            HoldingLotEntity_.USER_ID,
+            HoldingLotEntity_.ID,
+        )
+        private val POSITION_SORT = Sort.by(
+            Sort.Direction.ASC,
+            HoldingLotEntity_.USER_ID,
+            HoldingLotEntity_.INSTRUMENT_ID,
+            HoldingLotEntity_.ID,
+        )
     }
+
+    private data class PositionKey(
+        val userId: Long,
+        val instrumentId: String,
+    )
 
 }

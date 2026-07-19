@@ -8,8 +8,10 @@ import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
 import java.time.Instant
 import java.time.LocalDate
+import java.util.LinkedHashSet
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Repository
 
 /**
@@ -62,17 +64,32 @@ class PortfolioEventRepository(
         afterInstrumentId: String?,
         limit: Int,
     ): List<InstrumentId> {
-        return portfolioEventDao.findInstrumentIdsByUserAfter(
-            userId,
-            afterInstrumentId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = INSTRUMENT_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(cb.equal(root.get(PortfolioEventEntity_.userId), userId))
+                afterInstrumentId?.let {
+                    predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.instrumentId), it))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = PortfolioEventEntity::instrumentId,
         ).map { InstrumentId.parse(it) }
     }
 
     fun findInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
-        return portfolioEventDao.findInstrumentIdsAfter(
-            afterInstrumentId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = INSTRUMENT_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = ArrayList<Predicate>()
+                afterInstrumentId?.let {
+                    predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.instrumentId), it))
+                }
+                if (predicates.isEmpty()) cb.conjunction() else cb.and(*predicates.toTypedArray())
+            },
+            valueOf = PortfolioEventEntity::instrumentId,
         ).map { InstrumentId.parse(it) }
     }
 
@@ -81,10 +98,22 @@ class PortfolioEventRepository(
         afterUserId: Long?,
         limit: Int,
     ): List<Long> {
-        return portfolioEventDao.findUserIdsBySourceInstrumentEventAfter(
-            sourceInstrumentEventId,
-            afterUserId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = USER_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(
+                    cb.equal(
+                        root.get(PortfolioEventEntity_.sourceInstrumentEventId),
+                        sourceInstrumentEventId,
+                    ),
+                )
+                afterUserId?.let {
+                    predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.userId), it))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = PortfolioEventEntity::userId,
         )
     }
 
@@ -151,9 +180,39 @@ class PortfolioEventRepository(
 
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
+        private const val DISTINCT_PAGE_SIZE = 500
+        private val INSTRUMENT_SORT = Sort.by(
+            Sort.Direction.ASC,
+            PortfolioEventEntity_.INSTRUMENT_ID,
+            PortfolioEventEntity_.RESOURCE_ID,
+        )
+        private val USER_SORT = Sort.by(
+            Sort.Direction.ASC,
+            PortfolioEventEntity_.USER_ID,
+            PortfolioEventEntity_.RESOURCE_ID,
+        )
     }
 
-    private fun page(limit: Int): PageRequest {
-        return PageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
+    private fun <V> collectDistinctValues(
+        limit: Int,
+        sort: Sort,
+        specification: Specification<PortfolioEventEntity>,
+        valueOf: (PortfolioEventEntity) -> V,
+    ): List<V> {
+        val normalizedLimit = limit.coerceIn(MIN_LIMIT, MAX_LIMIT)
+        val values = LinkedHashSet<V>(normalizedLimit)
+        var pageNumber = 0
+        while (values.size < normalizedLimit) {
+            val page = findAll(
+                specification,
+                PageRequest.of(pageNumber, DISTINCT_PAGE_SIZE, sort),
+            )
+            page.content.forEach { values.add(valueOf(it)) }
+            if (!page.hasNext()) {
+                break
+            }
+            pageNumber++
+        }
+        return values.take(normalizedLimit)
     }
 }

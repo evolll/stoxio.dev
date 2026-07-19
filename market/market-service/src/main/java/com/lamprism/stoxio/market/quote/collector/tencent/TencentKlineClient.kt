@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
@@ -7,7 +8,8 @@ import org.springframework.web.client.RestClient
  * REST client for Tencent Finance K-line API (proxy.finance.qq.com).
  * Used as a fallback when EastMoney's push2 K-line endpoint is unavailable.
  *
- * The Tencent API returns OHLCV bars in a JSON structure:
+ * The Tencent API returns OHLCV bars in a JSON structure. The selected series is either
+ * `qfqday` for forward-adjusted data or `day` for raw data:
  * ```
  * { "data": { "<symbol>": { "qfqday": [["date","open","close","high","low","volume",...], ...] } } }
  * ```
@@ -28,18 +30,29 @@ class TencentKlineClient(
      * Fetches daily K-line data for the given symbol.
      *
      * @param symbol the Tencent-format symbol (e.g. "usAAPL", "sh600519")
+     * @param adjustmentBasis price adjustment basis requested from Tencent
      * @param limit max number of bars to return
      * @return raw JSON response body
      */
-    fun getDailyKline(symbol: String, limit: Int = 30): String =
+    fun getDailyKline(
+        symbol: String,
+        adjustmentBasis: CandleAdjustmentBasis,
+        limit: Int = 30,
+    ): String =
         restClient.get()
             .uri(KLINE_URL) { builder ->
                 builder
-                    .queryParam("param", "$symbol,day,,,$limit,qfq")
+                    .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")
                     .build()
             }
             .retrieve()
             .body(String::class.java) ?: ""
+
+    private fun adjustmentParameter(adjustmentBasis: CandleAdjustmentBasis): String = when (adjustmentBasis) {
+        CandleAdjustmentBasis.FORWARD_ADJUSTED -> "qfq"
+        CandleAdjustmentBasis.RAW -> "day"
+        else -> throw IllegalArgumentException("Tencent daily K-line does not support $adjustmentBasis.")
+    }
 
     companion object {
         private const val KLINE_URL = "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get"

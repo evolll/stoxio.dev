@@ -46,7 +46,7 @@ class TencentPriceCollector(
 
     override fun supportsCandles(id: InstrumentId, adjustmentBasis: CandleAdjustmentBasis): Boolean {
         return supports(id.type, id.region) &&
-                adjustmentBasis == CandleAdjustmentBasis.FORWARD_ADJUSTED &&
+                adjustmentBasis in SUPPORTED_CANDLE_BASES &&
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
 
@@ -82,12 +82,12 @@ class TencentPriceCollector(
         val currency = InstrumentCurrency.of(id.type, id.region)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            klineClient.getDailyKline(tencentSymbol, DAILY_LIMIT)
+            klineClient.getDailyKline(tencentSymbol, adjustmentBasis, DAILY_LIMIT)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
         val candles = runCatching {
-            klineParser.parseDailyKline(body, tencentSymbol, currency)
+            klineParser.parseDailyKline(body, tencentSymbol, currency, adjustmentBasis)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -124,5 +124,9 @@ class TencentPriceCollector(
     companion object {
         private const val SOURCE_NAME = "tencent"
         private const val DAILY_LIMIT = 120
+        private val SUPPORTED_CANDLE_BASES = setOf(
+            CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            CandleAdjustmentBasis.RAW,
+        )
     }
 }

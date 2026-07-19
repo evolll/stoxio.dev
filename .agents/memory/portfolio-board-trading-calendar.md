@@ -5,7 +5,20 @@ metadata:
   type: project
 ---
 
-# Portfolio fixes + trading calendar + boards (2026-06-14)
+# Portfolio fixes + trading calendar + boards (updated 2026-07-19)
+
+## Current portfolio capabilities
+
+- Portfolio performance uses a shared cash-flow-correct return series. The service reports Modified Dietz daily
+  returns, XIRR money-weighted return, volatility, drawdown, Sharpe, Sortino, Calmar, CVaR, risk contributors,
+  correlations, valuation points, and explicit history/FX/risk-free-rate statuses.
+- Portfolio risk is an adapter over the performance snapshot rather than a second independent historical rebuild.
+  This keeps valuation dates, cash flows, FX conversion, and missing-data semantics aligned.
+- `DailyPnlBootstrapJob` runs once through the generic Job framework for portfolios that predate daily P/L projection;
+  recurring projection refreshes continue through the portfolio P/L refresher.
+- Investment-plan domain, persistence, scheduling, execution, REST, read-only Agent tools, and the `/portfolio/plans`
+  frontend page currently exist in the dirty workspace. Backend and frontend compilation pass; focused tests were
+  intentionally not added for v1.
 
 ## Holding aggregation (read-side only)
 - Storage is still lot-per-buy (`HoldingEntity`, FIFO sell). `PortfolioAnalyzerImpl.positions()` now
@@ -15,7 +28,7 @@ metadata:
   positions path. Do NOT add an aggregated `Holding`; aggregation lives in `PortfolioPosition`.
 
 ## Daily P/L driven by transaction_record (not lots)
-- `DailyPnlBackfiller` rebuilt: `backfill(userId)` -> `transactionRepository.findByUser` grouped by symbol ->
+- `DailyPnlRefresher` rebuild: `rebuild(userId)` -> `transactionRepository.findByUser` grouped by symbol ->
   `backfillInstrument`. Per instrument: full-series rebuild from first tx date (delete-from + recompute),
   quantity-held-on-date from signed cumulative tx deltas, `prevClose` = nearest prior trading day in candleMap
   (not `date.minusDays(1)`, which was 0 every Monday). Fully-sold instrument keeps held-period history.

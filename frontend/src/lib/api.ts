@@ -159,6 +159,12 @@ export async function apiPost<T>(url: string, data?: unknown): Promise<T> {
   return res.data
 }
 
+export async function apiPatch<T>(url: string, data?: unknown): Promise<T> {
+  const res = await api.patch<T>(url, data)
+  clearApiCache()
+  return res.data
+}
+
 export async function apiPut<T>(url: string, data?: unknown): Promise<T> {
   const res = await api.put<T>(url, data)
   clearApiCache()

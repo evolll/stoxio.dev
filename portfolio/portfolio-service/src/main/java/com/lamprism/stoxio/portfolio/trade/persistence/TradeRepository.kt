@@ -12,6 +12,7 @@ import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.LinkedHashSet
 import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
@@ -140,11 +141,20 @@ class TradeRepository(
         afterInstrumentId: String?,
         limit: Int,
     ): List<InstrumentId> {
-        return tradeDao.findSettledInstrumentIdsByUserAfter(
-            userId,
-            TradeStatus.SETTLED.name,
-            afterInstrumentId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = INSTRUMENT_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(
+                    cb.equal(root.get(TradeEntity_.userId), userId),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+                )
+                afterInstrumentId?.let {
+                    predicates.add(cb.greaterThan(root.get(TradeEntity_.instrumentId), it))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = TradeEntity::instrumentId,
         ).map { InstrumentId.parse(it) }
     }
 
@@ -153,24 +163,59 @@ class TradeRepository(
         afterUserId: Long?,
         limit: Int,
     ): List<Long> {
-        return tradeDao.findSettledUserIdsByInstrumentAfter(
-            instrumentId.canonical,
-            TradeStatus.SETTLED.name,
-            afterUserId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = USER_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(
+                    cb.equal(root.get(TradeEntity_.instrumentId), instrumentId.canonical),
+                    cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED),
+                )
+                afterUserId?.let {
+                    predicates.add(cb.greaterThan(root.get(TradeEntity_.userId), it))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = TradeEntity::userId,
         )
     }
 
     fun findSettledInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
-        return tradeDao.findSettledInstrumentIdsAfter(
-            TradeStatus.SETTLED.name,
-            afterInstrumentId,
-            page(limit),
+        return collectDistinctValues(
+            limit = limit,
+            sort = INSTRUMENT_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED))
+                afterInstrumentId?.let {
+                    predicates.add(cb.greaterThan(root.get(TradeEntity_.instrumentId), it))
+                }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = TradeEntity::instrumentId,
         ).map { InstrumentId.parse(it) }
     }
 
-    private fun page(limit: Int): SpringPageRequest {
-        return SpringPageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT))
+    private fun <V> collectDistinctValues(
+        limit: Int,
+        sort: Sort,
+        specification: Specification<TradeEntity>,
+        valueOf: (TradeEntity) -> V,
+    ): List<V> {
+        val normalizedLimit = limit.coerceIn(MIN_LIMIT, MAX_LIMIT)
+        val values = LinkedHashSet<V>(normalizedLimit)
+        var pageNumber = 0
+        while (values.size < normalizedLimit) {
+            val page = findAll(
+                specification,
+                SpringPageRequest.of(pageNumber, DISTINCT_PAGE_SIZE, sort),
+            )
+            page.content.forEach { values.add(valueOf(it)) }
+            if (!page.hasNext()) {
+                break
+            }
+            pageNumber++
+        }
+        return values.take(normalizedLimit)
     }
 
     private fun filter(
@@ -241,8 +286,19 @@ class TradeRepository(
     companion object {
         private const val MIN_LIMIT = 1
         private const val MAX_LIMIT = 500
+        private const val DISTINCT_PAGE_SIZE = 500
         private val LIST_SORT = Sort.by(Sort.Direction.DESC, TradeEntity_.TRADED_AT, TradeEntity_.CREATED_AT)
         private val PENDING_SORT = Sort.by(Sort.Direction.ASC, TradeEntity_.UPDATED_AT, TradeEntity_.CREATED_AT)
+        private val INSTRUMENT_SORT = Sort.by(
+            Sort.Direction.ASC,
+            TradeEntity_.INSTRUMENT_ID,
+            TradeEntity_.RESOURCE_ID,
+        )
+        private val USER_SORT = Sort.by(
+            Sort.Direction.ASC,
+            TradeEntity_.USER_ID,
+            TradeEntity_.RESOURCE_ID,
+        )
         private val SETTLED_SORT = Sort.by(
             Sort.Direction.ASC,
             TradeEntity_.TRADED_AT,

@@ -29,8 +29,8 @@ round-trip penetration.
 2. L2 first: `hasUsableSeries` checks sufficiency (enough bars + latest bar within 5 days) → return
    directly
 3. L3: fetch real-time only when missing/insufficient/stale, **append to DB**.
-   `CandleRepository.saveCandle` deduplicates by code+date (`existsByCodeAndDate`), naturally
-   append-only, no duplicate rows
+   `CandleRepository.saveCandle` deduplicates by code+period+barAt+adjustmentBasis (`existsByCodeAndDate`),
+   so RAW and forward-adjusted series coexist and forward-adjusted revisions do not overwrite RAW data
 - `closePriceOnDate`: historical close price is immutable, `closePriceCache` key `canonical#date`,
   TTL 12h
 - After persisting, call `invalidateCandleCaches()` to invalidate related caches
@@ -68,18 +68,19 @@ and more reliable than real-time fetching.
 - Batch endpoint: `push2/api/qt/ulist.np/get?secids=1.600519,0.000001,...&fields=f43,f57,f58,f170,f12,f13`,
   returns `data.diff[]`, multiple instruments in one call (mixed markets OK). `f12`=code `f13`=market,
   used to back-map to secid.
-- `MarketDataCollector.fetchQuotes(ids): Map<canonical, Quote>` is a **default method**: by default
+- `PriceDataCollector.fetchQuotes(ids): Map<canonical, Quote>` is a **default method**: by default
   calls `fetchQuote` individually, skipping failures (Tencent/Sina/Fund unchanged);
-  `EastMoneyMarketCollector`/`EastMoneyForexCollector` override with true batch.
+  `EastMoneyPriceCollector`/`EastMoneyForexCollector` override with true batch.
 - **Candle has no batch interface** (push2his `secids=` returns rc:102 in testing; AkShare is single
   only). Candle rate reduction relies on L2-first + cache + once-daily scheduling.
-- Scheduler (`MarketCollectScheduler`): quotes grouped by `groupBy { quoteCollector(type) }`, one
-  batch per source; candles fetched individually with client-side rate limiting. Method-level
+- Scheduler (`MarketCollectScheduler`): quotes are grouped by the collectors returned from
+  `PriceDataCollectorRegistry.quoteCollectors(id)`, one batch per source; candles are fetched individually with
+  client-level rate limiting. Method-level
   `@Transactional` removed (network calls moved out of transactions, each save self-committing).
 
 ## Global constraints: rate limiting + concurrency
 
-- **Rate limiting**: `collector/RateLimiter.kt` (Guava token bucket, `acquire()` holds no external
+- **Rate limiting**: `network/throttle/SourceRateLimiter` (Guava token bucket, `throttled()` holds no external
   lock + optional jitter). One instance per upstream host: `EastMoneyClient` (push2, 200ms + 150ms
   jitter), `EastMoneyFundClient` (standalone). Fixed rhythm with jitter avoids crawler detection
   (push2 blocks by frequency). **Collection layer handles the rate limit; scheduler does NOT sleep.**
@@ -88,8 +89,9 @@ and more reliable than real-time fetching.
   covering Tomcat/@Scheduled/@Async). Java 25 + Spring Boot 4. Synchronous blocking HTTP stack
   (RestClient/Apache HttpClient5) is nearly zero-cost under virtual threads.
   **Principle: minimize blocking/resource waste** — blocking rate limits are acceptable as a result.
-- Failures are recorded in `SourceHealthMonitor` (3 consecutive failures → unhealthy for 5 min),
-  `CollectorRegistry` routes to the next source by @Order (EastMoney → Tencent → Sina).
+- Failures are recorded in `MarketSourceHealth` through the shared typed source-health layer (3 consecutive
+  failures → unhealthy for 5 min). `PriceDataCollectorRegistry` filters by instrument capability and health,
+  then routes to the next source by @Order (Tencent → Sina → EastMoney for exchange-traded daily data).
 - Block/unblock see [[eastmoney-captcha]]: per-IP, slider Validate → `/api/valid`, independent of
   cookies/fingerprints.
 

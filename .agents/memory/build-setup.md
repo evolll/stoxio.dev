@@ -2,6 +2,7 @@
 
 ## Stack
 - Spring Boot 4.0.6, Kotlin 2.3.21, Gradle (with convention plugins)
+- CI build workflow provisions JDK 25; local Gradle commands require a compatible JDK and a valid `JAVA_HOME`.
 - PostgreSQL (Liquibase migrations)
 - LangChain4j for AI agent
 - **Jackson 3** (`tools.jackson.*`), NOT Jackson 2 (`com.fasterxml.jackson.*`). Boot 4 auto-configures only the Jackson 3 `ObjectMapper`; injecting a `com.fasterxml` `ObjectMapper` fails. The toml module is `tools.jackson.dataformat:jackson-dataformat-toml` (version managed by Boot's jackson-bom, no explicit version). `jjwt-jackson` still pulls Jackson 2 transitively but that is internal to jjwt.

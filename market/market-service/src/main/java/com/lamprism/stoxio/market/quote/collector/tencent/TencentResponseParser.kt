@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.tencent
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import java.time.LocalDate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -18,13 +19,20 @@ class TencentResponseParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parseDailyKline(body: String, symbol: String, currency: String = DEFAULT_CURRENCY): List<Candle> {
+    fun parseDailyKline(
+        body: String,
+        symbol: String,
+        currency: String = DEFAULT_CURRENCY,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ): List<Candle> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val symbolData = root.path("data").path(symbol)
-        // Try qfqday (前复权) first, then day (不复权)
-        val klines = symbolData.path("qfqday").let {
-            if (it.isArray && !it.isEmpty) it else symbolData.path("day")
+        val seriesField = when (adjustmentBasis) {
+            CandleAdjustmentBasis.FORWARD_ADJUSTED -> "qfqday"
+            CandleAdjustmentBasis.RAW -> "day"
+            else -> return emptyList()
         }
+        val klines = symbolData.path(seriesField)
         if (!klines.isArray) {
             return emptyList()
         }

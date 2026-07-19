@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.board.collector.sws
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -32,9 +33,16 @@ class SwsBoardParserTest {
     }
 
     @Test
-    fun `returns empty set when payload is malformed`() {
-        val codes = parser.parseStockCodes("""{"data":{}}""")
+    fun `rejects payload without a results array`() {
+        assertFailsWith<IllegalStateException> {
+            parser.parseStockCodes("""{"data":{}}""")
+        }
+    }
 
-        assertEquals(emptySet(), codes)
+    @Test
+    fun `rejects unsuccessful response envelope`() {
+        assertFailsWith<IllegalStateException> {
+            parser.parseStockCodes("""{"code":500,"data":{"results":[]}}""")
+        }
     }
 }

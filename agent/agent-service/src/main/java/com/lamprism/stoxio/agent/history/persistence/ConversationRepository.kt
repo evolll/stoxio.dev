@@ -7,8 +7,7 @@ import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
 /**
- * Stores conversations. Uses a plain EntityManager (no Spring Data) to stay consistent with the
- * base repository pattern.
+ * Stores conversations through the shared Specification-based repository boundary.
  *
  * @author RollW
  */

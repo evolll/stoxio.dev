@@ -90,7 +90,7 @@ When push2/push2his returns empty, the source IP is blocked and EastMoney requir
 captcha to re-whitelist it (see [[eastmoney-access]]). This documents the fully reverse-engineered
 flow.
 
-Code: `market/market-service/src/main/java/com/lamprism/stoxio/market/collector/eastmoney/captcha/`
+Code: `market/market-service/src/main/java/com/lamprism/stoxio/market/upstream/eastmoney/captcha/`
 - `XxteaCipher.kt` — request encryption (verified byte-exact)
 - `CaptchaImageDescrambler.kt` — un-shuffle the bg/fullbg strips
 - `GapDetector.kt` — slice-template match → slider distance
@@ -102,9 +102,9 @@ Code: `market/market-service/src/main/java/com/lamprism/stoxio/market/collector/
   `ReturnCode:0`+`Data.ValidtyCode:1`).
 
 
-> NOTE: the solver IS wired into the collector: `EastMoneyMarketCollector.recordFailure()` calls
+> NOTE: the solver IS wired into the collector: `EastMoneyPriceCollector.recordFailure()` calls
 > `EastMoneyUnblocker.requestUnblock()` (fire-and-forget, executor-backed, cooldown-guarded). Source
-> fallback remains automatic and decoupled via `SourceHealthMonitor` (EastMoney unhealthy → framework
+> fallback remains automatic and decoupled via `MarketSourceHealth` (EastMoney unhealthy → framework
 > routes to Tencent/Sina); the unblocker only flips health back to healthy on a confirmed pass, and
 > never runs on the quote/candle hot path.
 

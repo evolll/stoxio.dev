@@ -26,6 +26,7 @@ class TradePriceResolverImpl(
         instrumentId: InstrumentId,
         time: OffsetDateTime,
         manualPrice: BigDecimal?,
+        pricingPolicy: TradePricingPolicy,
     ): TradePriceResolution? {
         val priceDate = priceDateResolver.resolve(instrumentId, time)
         if (manualPrice != null) {
@@ -36,11 +37,12 @@ class TradePriceResolverImpl(
                 return TradePriceResolution(it, TradePriceSource.INTRADAY, priceDate)
             }
         }
-        return runCatching {
-            marketQuery.quote(instrumentId, priceDate).last.amount
-        }.getOrNull()?.let {
-            TradePriceResolution(it, dailyPriceSource(instrumentId), priceDate)
+        if (pricingPolicy == TradePricingPolicy.SCHEDULED_INTRADAY && instrumentId.type != InstrumentType.FUND) {
+            return null
         }
+        return runCatching { marketQuery.quote(instrumentId, priceDate).last.amount }
+            .getOrNull()
+            ?.let { TradePriceResolution(it, dailyPriceSource(instrumentId), priceDate) }
     }
 
     private fun intradayPrice(id: InstrumentId, time: OffsetDateTime): BigDecimal? {

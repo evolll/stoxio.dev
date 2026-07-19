@@ -12,10 +12,17 @@ class SwsBoardParser(
 ) {
 
     fun parseStockCodes(body: String): Set<String> {
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptySet()
+        val root = runCatching { objectMapper.readTree(body) }
+            .getOrElse { cause ->
+                throw IllegalStateException("SWS component response is not valid JSON.", cause)
+            }
+        val responseCode = root.path("code")
+        if (!responseCode.isMissingNode && responseCode.asInt(UNKNOWN_RESPONSE_CODE) != SUCCESS_RESPONSE_CODE) {
+            throw IllegalStateException("SWS component response returned code ${responseCode.asInt()}.")
+        }
         val rows = root.path("data").path("results")
         if (!rows.isArray) {
-            return emptySet()
+            throw IllegalStateException("SWS component response has no results array.")
         }
         val codes = LinkedHashSet<String>()
         rows.forEach { row ->
@@ -41,5 +48,7 @@ class SwsBoardParser(
 
     companion object {
         private const val STOCK_CODE_LENGTH = 6
+        private const val SUCCESS_RESPONSE_CODE = 200
+        private const val UNKNOWN_RESPONSE_CODE = -1
     }
 }

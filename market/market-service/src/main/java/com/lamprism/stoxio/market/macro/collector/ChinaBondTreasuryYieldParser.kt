@@ -14,7 +14,7 @@ class ChinaBondTreasuryYieldParser {
     fun parse(body: String): List<ChinaBondTreasuryYieldCurve> {
         val rows = Jsoup.parse(body).select("#gjqxData table tr")
         return rows.mapNotNull { row ->
-            val cells = row.select(":scope > td")
+            val cells = row.children().filter { child -> child.tagName() == "td" }
             if (cells.size < EXPECTED_CELL_COUNT || cells[0].text().trim() != CURVE_NAME) {
                 return@mapNotNull null
             }

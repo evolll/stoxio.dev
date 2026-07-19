@@ -1,4 +1,4 @@
-import {apiDelete, apiGet, apiPost, apiPut} from '../api'
+import {apiDelete, apiGet, apiPatch, apiPost, apiPut} from '../api'
 import type {Page} from '../types'
 import type {
   CashAdjustmentRequest,
@@ -17,6 +17,12 @@ import type {
   TradeStatus,
   TradeView,
   WatchlistItem,
+  InvestmentPlan,
+  InvestmentPlanExecution,
+  InvestmentPlanPreview,
+  InvestmentPlanRequest,
+  InvestmentPlanRuleRequest,
+  InvestmentPlanStatus,
 } from '../types'
 
 export interface TradeHistoryQuery extends Record<string, unknown> {
@@ -76,4 +82,28 @@ export const portfolioApi = {
     ),
   calendar: (period = 'day', start?: string, end?: string) =>
     apiGet<PortfolioCalendarEntry[]>('/user/portfolio/calendar', {period, start, end}),
+  plans: () => apiGet<InvestmentPlan[]>('/user/portfolio/plans'),
+  plan: (planId: string) => apiGet<InvestmentPlan>(`/user/portfolio/plans/${encodeURIComponent(planId)}`),
+  createPlan: (body: InvestmentPlanRequest) =>
+    apiPost<InvestmentPlan>('/user/portfolio/plans', body),
+  updatePlan: (planId: string, body: InvestmentPlanRuleRequest) =>
+    apiPatch<InvestmentPlan>(`/user/portfolio/plans/${encodeURIComponent(planId)}`, body),
+  setPlanStatus: (planId: string, status: InvestmentPlanStatus) =>
+    apiPut<InvestmentPlan>(`/user/portfolio/plans/${encodeURIComponent(planId)}/status`, {status}),
+  planExecutions: (planId: string, limit = 100) =>
+    apiGet<InvestmentPlanExecution[]>(
+      `/user/portfolio/plans/${encodeURIComponent(planId)}/executions`,
+      {limit},
+    ),
+  planPreview: (query: {
+    instrumentId: string
+    amount: number
+    currency: string
+    frequency: InvestmentPlanRequest['frequency']
+    weekday?: number | null
+    dayOfMonth?: number | null
+    executionTime: string
+    startDate: string
+    limit?: number
+  }) => apiGet<InvestmentPlanPreview[]>('/user/portfolio/plans/previews', query),
 }

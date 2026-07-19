@@ -6,7 +6,7 @@
 |-------|------|
 | Code style & naming conventions | [code-style-conventions.md](code-style-conventions.md) |
 | Build & run setup | [build-setup.md](build-setup.md) |
-| Project structure & patterns | [project-structure.md](project-structure.md) |
+| Project structure, module map & current status | [project-structure.md](project-structure.md) |
 | Agent design (memory index, model catalog, scheduling, tools) | [agent-design.md](agent-design.md) |
 | Chat directives & user_ask (inline fenced blocks, interactive feedback) | [chat-directives-and-askuser.md](chat-directives-and-askuser.md) |
 | Market module capabilities | [market-module.md](market-module.md) |
@@ -27,19 +27,22 @@
 | User lifecycle status (single enum, no booleans) | [user-status-design.md](user-status-design.md) |
 | Notification module (push sub-module, Announcement + UserNotification, watermark reads) | [notification-module.md](notification-module.md) |
 | Admin console patterns (lampray drill-in, config grouping, data browsing, provider layer) | [admin-console-patterns.md](admin-console-patterns.md) |
+| Recommendation engine, publication, personalization, and evaluation | [recommendation design](../../.workflow/archive/2026-07-14-recommendation-engine/design.md) |
+| Web search and constrained page fetch | [web search design](../../.workflow/active/2026-07-03-web-search-tool/design.md) |
+| Investment plan design and current implementation status | [investment plan design](../../.workflow/active/2026-07-18-investment-plan/design.md) |
 
 ## Active work
 
 | Workflow | Folder |
 |----------|--------|
 | Agent scheduling remaining (L3 credit, H hooks, S3 cadence) | `.workflow/active/2026-06-25-agent-scheduling-remaining/` |
-| Cross-currency PnL + transaction_record fix | `.workflow/active/2026-06-25-cross-currency-pnl-transaction-record/` |
 | Data source survey | `.workflow/active/2026-06-25-data-source-survey/` |
-| Financial agent enhancement phases | `.workflow/active/2026-06-25-financial-agent-enhancement-phases/` |
+| Financial agent enhancement phases (R3-8 deferred; remaining qualification) | `.workflow/active/2026-06-25-financial-agent-enhancement-phases/` |
 | Overseas social sources (phase 3 & 4, paused) | `.workflow/active/2026-06-25-overseas-social-sources/` |
 | Service nullable cleanup | `.workflow/active/2026-06-25-service-nullable-cleanup/` |
 | Trade fee and instrument profile | `.workflow/active/2026-06-30-trade-fee-and-instrument-profile/` |
-| Board classification source expansion | `.workflow/active/2026-07-05-board-classification-sources/` |
+| Web search and page fetch (implementation complete; qualification gaps remain) | `.workflow/active/2026-07-03-web-search-tool/` |
+| Investment plan (workspace implementation in progress) | `.workflow/active/2026-07-18-investment-plan/` |
 
 ## Reference checkouts
 

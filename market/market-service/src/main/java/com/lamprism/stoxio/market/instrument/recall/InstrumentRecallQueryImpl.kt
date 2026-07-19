@@ -63,7 +63,11 @@ class InstrumentRecallQueryImpl(
             val candidates = runCatching {
                 source.recall(type, region, criterion, limit)
             }.onFailure { cause ->
-                sourceHealth.recordFailure(permit)
+                val sourceFailure = cause as? InstrumentRecallSourceException
+                sourceHealth.recordFailure(
+                    permit,
+                    sourceFailure?.failureKind ?: SourceFailureKind.TRANSIENT,
+                )
                 logger.warn(
                     "Instrument recall source {} failed for {} {} {}",
                     source.sourceName,

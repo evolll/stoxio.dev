@@ -1,8 +1,8 @@
 # Financial Agent 增强设计
 
-> 状态: 提议中
+> 状态: 核心 Phase A-D 已有实现，Phase E 每日简报延期；剩余生产资格验证
 > 范围: `HANDOFF.md` 中的 R3-4 至 R3-8
-> 更新日期: 2026-07-11
+> 更新日期: 2026-07-19
 
 ## 1. 目标
 
@@ -18,16 +18,18 @@ Agent 负责解释结构化数据，不能成为市场计算、事件判断或�
 
 ## 2. 现状
 
-通用调度基础设施已经可用:
+当前实现与剩余状态:
 
 - `CRON + AGENT_RUN` 能运行无界面 Agent 并投递摘要，并保留通用任务运行记录，因此每日简报在技术上已可创建。
 - `SYSTEM_MESSAGE` 是默认通道。`PushTaskNotifier` 已实现 `EMAIL`，且邮件失败不会影响站内通知。
 - REST 任务请求已接受 `channels`，但任务创建表单与 Agent 的 `schedule_create_task` 入参尚未暴露通道选择，因此邮件尚不是用户可选能力。
-- 当前事件触发器仅支持单标的 `QUOTE_UPDATED` 后，最新价格满足 `GTE` 或 `LTE` 阈值的一次性提醒。
-- `MarketQuery` 已提供存储优先、带缓存的日线查询。现有 Agent Tool 故意只公开小窗口价格序列，不能可靠支持长周期指标。
-- `PortfolioAnalyzer` 提供当前持仓、汇总和日度 P/L，但尚不负责风险指标。
+- 当前已实现单标的价格阈值、技术指标、波动率、基金申购限制和组合风险相关的结构化查询/事件匹配能力，事件仍遵循一次性任务语义。
+- `TechnicalAnalysisQuery`、`InstrumentPerformanceQuery` 和 `InstrumentFactsQuery` 已将技术分析、标的事实和性能结果留在 market 查询边界，缺失数据通过状态表达。
+- `PortfolioPerformanceQuery` 统一现金流、历史估值和 FX 语义，组合风险适配该性能快照，避免独立重建第二套历史序列。
+- Phase A-D 已有实现和前端/Agent 暴露，但完整生产资格验证仍受测试覆盖和当前工作区无 JDK 影响。
+- Phase E 每日简报不做专用产品化，继续使用通用 Agent 定时任务。
 
-现有任务清单仍是完成状态的唯一依据。已有调度或通知基础设施，不等同于对应业务项已完成。
+剩余任务以 `HANDOFF.md` 为准；已有调度或通知基础设施本身不等同于对应业务项已完成。
 
 ## 3. 设计原则
 

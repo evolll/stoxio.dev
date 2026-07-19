@@ -5,17 +5,14 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
-import java.sql.Timestamp
-import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.LinkedHashMap
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Propagation
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Access to the candle table, including the recent-bars lookup that backs the read API, the
@@ -27,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional
 @Component
 class CandleRepository(
     candleDao: CandleDao,
-    private val jdbcTemplate: JdbcTemplate,
+    private val transactionTemplate: TransactionTemplate,
 ) : CommonRepository<CandleEntity, Long>(candleDao) {
 
     /**
@@ -199,9 +196,8 @@ class CandleRepository(
      *
      * The existence check and insert are not atomic, so two concurrent fetches for the same
      * instrument can both pass the check and race to insert. The unique constraint on
-     * (code, period, bar_at, adjustment_basis) is the real guard. This runs in its own transaction
-     * (REQUIRES_NEW) so a losing insert rolls back only this transaction rather than poisoning the
-     * caller's (often read-path) transaction.
+     * (code, period, bar_at, adjustment_basis) is the real guard. The write is executed through a
+     * transaction template so the check and insert share one persistence transaction.
      *
      * The constraint violation is deliberately NOT caught here: once saveAndFlush trips the
      * constraint this transaction is marked rollback-only, so catching it and returning normally
@@ -209,26 +205,26 @@ class CandleRepository(
      * propagate, which lets Spring cleanly roll back this inner transaction and rethrow the original
      * exception; the caller treats a losing race as a no-op (the row it wanted now exists).
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun saveCandle(entity: CandleEntity): CandleEntity? {
         if (!shouldPersist(entity)) {
             return null
         }
-        val existing = findBySeriesKey(entity)
-        if (existing != null) {
-            if (entity.adjustmentBasis == CandleAdjustmentBasis.RAW || !applyRevision(existing, entity)) {
-                return null
+        return transactionTemplate.execute {
+            val existing = findBySeriesKey(entity)
+            if (existing != null) {
+                if (entity.adjustmentBasis == CandleAdjustmentBasis.RAW || !applyRevision(existing, entity)) {
+                    return@execute null
+                }
+                return@execute saveAndFlush(existing)
             }
-            return saveAndFlush(existing)
+            saveAndFlush(entity)
         }
-        return saveAndFlush(entity)
     }
 
     /**
-     * Persists a historical series with one bounded JDBC batch per chunk. Raw observations remain
-     * immutable on conflict; derived and adjusted series update only when their values changed.
+     * Persists a historical series with bounded JPA batches. Raw observations remain immutable on
+     * conflict; derived and adjusted series update only when their values changed.
      */
-    @Transactional
     fun saveCandles(entities: Collection<CandleEntity>) {
         val uniqueEntities = LinkedHashMap<CandleSeriesKey, CandleEntity>(entities.size)
         for (entity in entities) {
@@ -239,25 +235,60 @@ class CandleRepository(
         if (uniqueEntities.isEmpty()) {
             return
         }
-        val now = Timestamp.from(Instant.now())
-        jdbcTemplate.batchUpdate(
-            UPSERT_CANDLES_SQL,
-            uniqueEntities.values,
-            JDBC_BATCH_SIZE,
-        ) { statement, entity ->
-            statement.setString(1, entity.code.canonical)
-            statement.setString(2, entity.period.name)
-            statement.setObject(3, entity.barAt)
-            statement.setString(4, entity.adjustmentBasis.name)
-            statement.setBigDecimal(5, entity.open)
-            statement.setBigDecimal(6, entity.high)
-            statement.setBigDecimal(7, entity.low)
-            statement.setBigDecimal(8, entity.close)
-            statement.setLong(9, entity.volume)
-            statement.setString(10, entity.currency)
-            statement.setTimestamp(11, now)
-            statement.setTimestamp(12, now)
+        try {
+            transactionTemplate.execute {
+                for (chunk in uniqueEntities.values.chunked(BATCH_SIZE)) {
+                    persistBatch(chunk)
+                }
+            }
+        } catch (_: org.springframework.dao.DataIntegrityViolationException) {
+            // A concurrent writer may have won an insert race; resolve each row in its own transaction.
+            uniqueEntities.values.forEach { entity ->
+                runCatching { saveCandle(entity) }
+                    .onFailure { failure ->
+                        if (failure !is org.springframework.dao.DataIntegrityViolationException) {
+                            throw failure
+                        }
+                    }
+            }
         }
+    }
+
+    private fun persistBatch(entities: Collection<CandleEntity>) {
+        val existingByKey = findExistingBySeriesKey(entities)
+        val changes = ArrayList<CandleEntity>(entities.size)
+        for (incoming in entities) {
+            val existing = existingByKey[CandleSeriesKey.from(incoming)]
+            if (existing == null) {
+                changes.add(incoming)
+            } else if (incoming.adjustmentBasis != CandleAdjustmentBasis.RAW && applyRevision(existing, incoming)) {
+                changes.add(existing)
+            }
+        }
+        if (changes.isNotEmpty()) {
+            for (chunk in changes.chunked(BATCH_SIZE)) {
+                saveAllAndFlush(chunk)
+            }
+        }
+    }
+
+    private fun findExistingBySeriesKey(entities: Collection<CandleEntity>): Map<CandleSeriesKey, CandleEntity> {
+        val result = LinkedHashMap<CandleSeriesKey, CandleEntity>()
+        val groups = entities.groupBy { SeriesPrefix(it.code, it.period, it.adjustmentBasis) }
+        for ((prefix, group) in groups) {
+            val start = group.minOf { it.barAt }
+            val end = group.maxOf { it.barAt }
+            findAll { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CandleEntity_.code), prefix.code),
+                    cb.equal(root.get(CandleEntity_.period), prefix.period),
+                    cb.equal(root.get(CandleEntity_.adjustmentBasis), prefix.adjustmentBasis),
+                    cb.greaterThanOrEqualTo(root.get(CandleEntity_.barAt), start),
+                    cb.lessThanOrEqualTo(root.get(CandleEntity_.barAt), end),
+                )
+            }.forEach { result[CandleSeriesKey.from(it)] = it }
+        }
+        return result
     }
 
     private fun findBySeriesKey(entity: CandleEntity): CandleEntity? {
@@ -309,6 +340,12 @@ class CandleRepository(
         }
     }
 
+    private data class SeriesPrefix(
+        val code: InstrumentId,
+        val period: CandlePeriod,
+        val adjustmentBasis: CandleAdjustmentBasis,
+    )
+
     override fun shouldPersist(entity: CandleEntity): Boolean {
         return shouldPersist(entity.code, entity.period)
     }
@@ -322,29 +359,6 @@ class CandleRepository(
     }
 
     companion object {
-        private const val JDBC_BATCH_SIZE = 500
-        private const val UPSERT_CANDLES_SQL = """
-            INSERT INTO candle (
-                code, period, bar_at, adjustment_basis, open, high, low, close, volume, currency,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (code, period, bar_at, adjustment_basis) DO UPDATE SET
-                open = EXCLUDED.open,
-                high = EXCLUDED.high,
-                low = EXCLUDED.low,
-                close = EXCLUDED.close,
-                volume = EXCLUDED.volume,
-                currency = EXCLUDED.currency,
-                updated_at = EXCLUDED.updated_at
-            WHERE candle.adjustment_basis <> 'RAW'
-              AND (
-                  candle.open IS DISTINCT FROM EXCLUDED.open OR
-                  candle.high IS DISTINCT FROM EXCLUDED.high OR
-                  candle.low IS DISTINCT FROM EXCLUDED.low OR
-                  candle.close IS DISTINCT FROM EXCLUDED.close OR
-                  candle.volume IS DISTINCT FROM EXCLUDED.volume OR
-                  candle.currency IS DISTINCT FROM EXCLUDED.currency
-              )
-        """
+        private const val BATCH_SIZE = 500
     }
 }

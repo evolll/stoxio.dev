@@ -239,3 +239,84 @@ export interface PortfolioCalendarEntry {
   percent: number
   currency: string
 }
+
+export type InvestmentPlanFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
+
+export type InvestmentPlanStatus = 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'COMPLETED'
+
+export type InvestmentPlanExecutionStatus = 'PENDING' | 'CREATED' | 'FAILED'
+
+export type InvestmentPlanFailureReason =
+  | 'INVALID_CONFIGURATION'
+  | 'UNSUPPORTED_INSTRUMENT'
+  | 'TRADE_RESTRICTED'
+  | 'INVALID_FEE'
+  | 'INVALID_TRADE_REQUEST'
+  | 'BUSINESS_ERROR'
+
+export interface InvestmentPlan {
+  id: string
+  instrumentId: string
+  amount: Money
+  frequency: InvestmentPlanFrequency
+  weekday: number | null
+  dayOfMonth: number | null
+  executionTime: string
+  startDate: string
+  endDate: string | null
+  status: InvestmentPlanStatus
+  nextExecutionAt: string | null
+  investedAmount: Money
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InvestmentPlanRuleSnapshot {
+  schemaVersion: number
+  instrumentId: string
+  amount: Money
+  frequency: InvestmentPlanFrequency
+  weekday: number | null
+  dayOfMonth: number | null
+  executionTime: string
+  startDate: string
+  endDate: string | null
+}
+
+export interface InvestmentPlanFailureDetails {
+  schemaVersion: number
+  errorCode: string | null
+  instrumentId: string | null
+}
+
+export interface InvestmentPlanExecution {
+  id: string
+  planId: string
+  scheduledAt: string
+  status: InvestmentPlanExecutionStatus
+  ruleSnapshot: InvestmentPlanRuleSnapshot
+  tradeId: string | null
+  failureReason: InvestmentPlanFailureReason | null
+  failureDetails: InvestmentPlanFailureDetails | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InvestmentPlanPreview {
+  scheduledAt: string
+}
+
+export interface InvestmentPlanRuleRequest {
+  amount: number
+  currency: string
+  frequency: InvestmentPlanFrequency
+  weekday?: number | null
+  dayOfMonth?: number | null
+  executionTime: string
+  endDate?: string | null
+}
+
+export interface InvestmentPlanRequest extends InvestmentPlanRuleRequest {
+  instrumentId: string
+  startDate: string
+}

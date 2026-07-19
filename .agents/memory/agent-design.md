@@ -115,3 +115,24 @@ Agent tools: `memory_list`, `memory_save`, `memory_recall`, `memory_delete` on `
 ## User-id resolution for agent tools
 
 Tools that need the current user receive it via conversationId lookup in `AdvisoryService`, NOT via langchain4j's `@MemoryId` parameter (which was buggy — it was treated as `userId` by the framework but actually received the conversation ID at the tool level).
+
+## Web search and page fetch (implemented 2026-07-11)
+
+`web_search` and `web_fetch_page` are agent-only capabilities and do not replace structured market, news, or macro tools.
+
+- `CompositeWebSearchProviderImpl` selects at most three healthy engines and runs them concurrently under an eight-second code deadline.
+- Current free engines are DuckDuckGo, Brave HTML, Startpage, Mojeek, Baidu, and Bing HTML. Brave API and Google Custom Search are opt-in through credentials; Google HTML remains deferred.
+- Successful general results use a ten-minute cache; freshness-constrained results use a two-minute cache. Source permits, classified failures, cooldowns, and Micrometer source metrics are handled through the shared network health layer.
+- `web_fetch_page` is constrained to public HTTP/HTTPS pages with SSRF, redirect, content-size, prompt-injection, and bounded-text protections. It is not a general-purpose network client.
+- Captured-response parser fixtures and a custom administrator source-health view remain deferred qualification work.
+
+## Runtime state and mail quota (implemented 2026-07-16)
+
+- `RuntimeStateStore` persists small operational state outside the business database; the server implementation is a versioned file-backed store with atomic read/write handling and corruption errors.
+- `RuntimeStateMailDeliveryQuota` uses that store to retain mail quota state across restarts. Mail quota exhaustion is isolated to the mail channel; in-app notifications and job results remain authoritative.
+- Tool result rendering is separated by domain (`market`, `portfolio`, `news`, `macro`, `memory`, `recommendation`, `schedule`, and web tools), keeping structured tool output out of generic conversation formatting.
+
+## Remaining agent work
+
+- `CreditAccountingHook` is still planned and is not part of the current turn-completion path.
+- Productized daily briefs remain deferred in favor of general scheduled Agent runs.

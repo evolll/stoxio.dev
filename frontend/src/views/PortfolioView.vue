@@ -3,6 +3,7 @@
 import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
+import {RefreshCw} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {
     BoardRankingItem,
@@ -27,6 +28,7 @@ import NewsList from '@/components/NewsList.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import PortfolioPerformancePanel from '@/components/portfolio/PortfolioPerformancePanel.vue'
 import {usePortfolioPerformance} from '@/composables/usePortfolioPerformance'
+import {Button} from '@/components/ui/button'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -296,6 +298,10 @@ onMounted(load)
             </div>
           </div>
           <p class="mt-1 text-xs text-muted-foreground">{{ summaryCurrency }}</p>
+          <Button type="button" variant="outline" size="sm" class="mt-4" @click="router.push({name: 'portfolio-plans'})">
+            <RefreshCw class="size-4" />
+            {{ t('portfolioPlans.openPlans') }}
+          </Button>
         </div>
 
         <PortfolioPerformancePanel

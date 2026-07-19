@@ -1,0 +1,179 @@
+databaseChangeLog:
+  - changeSet:
+      id: investment-plan
+      author: stoxio
+      context: incremental
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: investment_plan
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: instrument_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: CIVARCHAR(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: frequency
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: weekday
+                  type: integer
+              - column:
+                  name: day_of_month
+                  type: integer
+              - column:
+                  name: execution_time
+                  type: time
+                  constraints:
+                    nullable: false
+              - column:
+                  name: start_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: end_date
+                  type: date
+              - column:
+                  name: status
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: investment_plan
+            columnNames: resource_id
+            constraintName: uk_investment_plan_resource_id
+        - createIndex:
+            indexName: idx_investment_plan_user_status
+            tableName: investment_plan
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: status
+              - column:
+                  name: resource_id
+
+        - createTable:
+            tableName: investment_plan_execution
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: plan_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scheduled_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_snapshot
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trade_resource_id
+                  type: CIVARCHAR(64)
+              - column:
+                  name: failure_reason_code
+                  type: CIVARCHAR(32)
+              - column:
+                  name: failure_details
+                  type: text
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: investment_plan_execution
+            columnNames: resource_id
+            constraintName: uk_investment_plan_execution_resource_id
+        - addUniqueConstraint:
+            tableName: investment_plan_execution
+            columnNames: plan_resource_id, scheduled_at
+            constraintName: uk_investment_plan_execution_plan_scheduled_at
+        - createIndex:
+            indexName: idx_investment_plan_execution_status_scheduled_at
+            tableName: investment_plan_execution
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: scheduled_at
+        - createIndex:
+            indexName: idx_investment_plan_execution_plan_scheduled_at
+            tableName: investment_plan_execution
+            columns:
+              - column:
+                  name: plan_resource_id
+              - column:
+                  name: scheduled_at
+      rollback:
+        - dropTable:
+            tableName: investment_plan_execution
+        - dropTable:
+            tableName: investment_plan

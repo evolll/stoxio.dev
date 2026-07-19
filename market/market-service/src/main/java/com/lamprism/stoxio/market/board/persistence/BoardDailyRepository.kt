@@ -2,8 +2,6 @@ package com.lamprism.stoxio.market.board.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.board.RankingDirection
-import jakarta.persistence.EntityManager
-import jakarta.persistence.PersistenceContext
 import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -21,9 +19,6 @@ class BoardDailyRepository(
     boardDailyDao: BoardDailyDao,
 ) : CommonRepository<BoardDailyEntity, Long>(boardDailyDao) {
 
-    @PersistenceContext
-    private lateinit var entityManager: EntityManager
-
     /**
      * Returns up to [limit] most recent stored daily points for [boardId], oldest first.
      */
@@ -39,24 +34,27 @@ class BoardDailyRepository(
      * together.
      */
     fun findLatestRanked(limit: Int, direction: RankingDirection): List<BoardDailyEntity> {
-        val criteriaBuilder = entityManager.criteriaBuilder
-        val query = criteriaBuilder.createQuery(BoardDailyEntity::class.java)
-        val root = query.from(BoardDailyEntity::class.java)
-        val latestDate = query.subquery(LocalDate::class.java)
-        val latestRoot = latestDate.from(BoardDailyEntity::class.java)
-        latestDate.select(criteriaBuilder.greatest(latestRoot.get<LocalDate>(BoardDailyEntity_.date)))
-        query.select(root)
-        query.where(criteriaBuilder.equal(root.get<LocalDate>(BoardDailyEntity_.date), latestDate))
-        val changePercent = root.get<Double>(BoardDailyEntity_.changePercent)
-        val boardId = root.get<String>(BoardDailyEntity_.boardResourceId)
-        val primaryOrder = when (direction) {
-            RankingDirection.UP -> criteriaBuilder.desc(changePercent)
-            RankingDirection.DOWN -> criteriaBuilder.asc(changePercent)
+        if (limit <= 0) {
+            return emptyList()
         }
-        query.orderBy(primaryOrder, criteriaBuilder.asc(boardId))
-        return entityManager.createQuery(query)
-            .setMaxResults(limit)
-            .resultList
+        val latestDate = findAll(
+            { _, _, cb -> cb.conjunction() },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, BoardDailyEntity_.DATE)),
+        ).content.firstOrNull()?.date ?: return emptyList()
+        val rankingSort = when (direction) {
+            RankingDirection.UP -> Sort.by(
+                Sort.Order.desc(BoardDailyEntity_.CHANGE_PERCENT),
+                Sort.Order.asc(BoardDailyEntity_.BOARD_RESOURCE_ID),
+            )
+            RankingDirection.DOWN -> Sort.by(
+                Sort.Order.asc(BoardDailyEntity_.CHANGE_PERCENT),
+                Sort.Order.asc(BoardDailyEntity_.BOARD_RESOURCE_ID),
+            )
+        }
+        return findAll(
+            { root, _, cb -> cb.equal(root.get(BoardDailyEntity_.date), latestDate) },
+            PageRequest.of(0, limit, rankingSort),
+        ).content
     }
 
     /**

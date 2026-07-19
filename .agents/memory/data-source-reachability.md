@@ -5,19 +5,21 @@ metadata:
   type: project
 ---
 
-## Active data sources (as of 2026-06-29)
+## Active data sources (as of 2026-07-19)
 
 **Market data:**
 - Tencent (`qt.gtimg.cn` / `proxy.finance.qq.com`): first exchange-traded quote/daily-candle source
-  (`TencentMarketCollector`, @Order 5). Covers STOCK CN/HK/US, INDEX, ETF CN/HK/US, and CN BOND.
+  (`TencentPriceCollector`, @Order 5). Covers STOCK CN/HK/US, INDEX, ETF CN/HK/US, and CN BOND.
+  Daily candles support both `FORWARD_ADJUSTED` (`qfqday`) and `RAW` (`day`) series. This makes Tencent
+  the first raw daily source used by non-fund total-return provisioning before the EastMoney fallback.
   `TencentSymbolFormat` maps international indices (NDX→usNDX, SPX→usINX, DJIA→usDJI, HSI→hkHSI)
   and routes CN bond prefixes with `CnExchangeSymbol` (`113/110/019` SH, `123/127/128` SZ).
-- Sina (`hq.sinajs.cn` / `quotes.sina.cn`): second exchange-traded source (`SinaMarketCollector`, @Order 6).
+- Sina (`hq.sinajs.cn` / `quotes.sina.cn`): second exchange-traded source (`SinaPriceCollector`, @Order 6).
   Quotes: STOCK CN/HK/US, INDEX, ETF CN/HK/US, CN BOND, CN FUTURES. Daily candles: stock/index/ETF/bond via
   `quotes.sina.cn` plus CN futures daily via `stock2.finance.sina.com.cn`.
 - Yahoo (`query1.finance.yahoo.com`): keyless STOCK_US/ETF_US/CRYPTO quote+candle source (@Order 7).
 - FinnHub (`finnhub.io/api/v1`): key-gated STOCK_US quote fallback (@Order 8).
-- EastMoney (`push2.eastmoney.com`): exchange-traded fallback (@Order 20) for CN/US/HK/INDEX/BOND/ETF/FUTURES
+- EastMoney (`push2.eastmoney.com`, `EastMoneyPriceCollector`): exchange-traded fallback (@Order 20) for CN/US/HK/INDEX/BOND/ETF/FUTURES
   quotes and candles. `SourceHealthMonitor` tracks consecutive failures; after 3 failures marks unavailable for
   5 min cooldown.
 - EastMoney Fund (`fund.eastmoney.com`): fund NAV quotes and candle history (@Order 10).
@@ -46,6 +48,70 @@ metadata:
 - ECB Data Portal (`collector/forex/ecb/`, @Order 50): CURRENCY daily quote/history fallback for EUR pairs
   (`EUR/USD`, `USD/EUR`, etc.), keyless, overseas switch gated. It uses ECB EXR reference rates and does not
   claim non-EUR cross pairs.
+
+**Current runtime verification (2026-07-19):**
+- ChinaBond `yield.chinabond.com.cn/cbweb-pbc-web/pbc/historyQuery` returned the expected HTML yield table.
+  `ChinaBondTreasuryYieldParser` reads direct child `td` cells to extract the 3M/1Y/3Y/10Y tenors.
+- SWS `component_stocks` returned a valid `code=200` / `data.results` envelope. `SwsBoardParser` validates
+  that envelope, and `SwsBoardCompositionSource` retries one empty or invalid response per industry before
+  rejecting the full snapshot.
+- EastMoney `fund.eastmoney.com/data/rankhandler.aspx` returned a JavaScript object with `ErrCode=-999`
+  (access denied) from the current egress. `EastMoneyFundRankParser` classifies this as `ACCESS_DENIED`.
+  No alternate fund-ranking source is connected, so ETF/FUND recommendation recall remains unavailable while
+  the upstream access denial persists.
+
+**Facts, profiles, and corporate-action sources (as of 2026-07-19):**
+- Instrument valuation facts use `EastMoneyValuationSnapshotCollector` first and
+  `BaiduValuationSnapshotCollector` as a lower-priority fallback for STOCK CN/HK/US. These sources provide
+  PE(TTM), PB, and market capitalization, but they are not independent filing-grade fundamentals.
+- Structured financial-report facts use `EastMoneyFinancialReportSnapshotCollector` for STOCK CN and US.
+  HK financial reports are currently unsupported. The source returns recent report snapshots, including
+  revenue, net profit, ROE, growth, and gross margin.
+- Fund subscription-rule facts use `EastMoneyFundSubscriptionRuleSnapshotCollector` for CN FUND. Fund profile
+  collection currently has EastMoney for trade constraints and fee schedules, Howbuy/Sina for trade constraints,
+  and CNINFO disclosure history for historical trade constraints. No collector currently supports
+  `InstrumentProfileType.CONTRACT_SPEC`.
+- Corporate actions use EastMoney for CN/HK STOCK and ETF, Alpha Vantage for US/HK STOCK and ETF when the
+  overseas switch and API key are configured, and EastMoney fund pages for CN FUND distributions and splits.
+  Alpha Vantage is key-gated and there is no independent domestic stock/ETF corporate-action fallback.
+
+**Macro sources (as of 2026-07-19):**
+- CN GDP/CPI/PPI/PMI/M2/LPR use EastMoney; CN 3M/1Y/3Y/10Y treasury yields use ChinaBond.
+- US GDP/CPI/PPI/M2/Federal Funds/Unemployment/10Y treasury yield use key-gated FRED, with World Bank as a
+  lower-priority annual fallback for GDP/CPI/Unemployment.
+- US PMI and US 3M/1Y/3Y treasury tenors are not mapped. Macro support is currently limited to `MacroRegion.CN`
+  and `MacroRegion.US`.
+
+**Current data-source gaps (2026-07-19):**
+
+| Priority | Domain | Current source state | Gap |
+|----------|--------|----------------------|-----|
+| P0 | FUND ranking | EastMoney rankhandler only; current probe is `ACCESS_DENIED` | No secondary ranking/recall source, so ETF/FUND recommendation recall can be empty |
+| P0 | FUND full holdings | EastMoney F10 is the only structured full-holdings source; Danjuan is top holdings only | No independent structured full-holdings source; CNINFO PDFs still need an auditable extraction pipeline |
+| P0 | FUND NAV history | EastMoney provides the production history path; Sina is dead and Tonghuashun probe was empty | No reliable independent NAV-history source, especially when EastMoney is unavailable |
+| P1 | FUND catalog | EastMoney `fundcode_search.js` is the only complete code/name/category catalog; local cache reduces outage impact | No independent complete catalog source |
+| P0 | BOARD daily levels | EastMoney board snapshot/close is blocked in the current headless egress; constituent calculation is equal-weight approximation | No independently verified official weighted board series for ranking and historical performance |
+| P1 | STOCK fundamentals | Valuation has EastMoney+Baidu; financial reports have EastMoney for CN/US only | HK reports are unsupported and report facts have no independent filing source |
+| P1 | Corporate actions | EastMoney covers CN/HK stock/ETF and CN funds; Alpha Vantage covers US/HK stock/ETF only with a key | Domestic stock/ETF actions have no independent fallback; other instrument types have no action source |
+| P1 | Contract specifications | `CONTRACT_SPEC` exists in the profile model but has no collector | Futures multiplier/tick/margin, bond coupon/maturity, and convertible-bond terms are unavailable |
+| P1 | Global futures | CN futures are verified; the type-level EastMoney collector is not a verified GLOBAL route | No verified source, symbol mapping, or calendar path for global futures |
+| P1 | Currency history | Sina provides minute bars; EastMoney/Frankfurter/ECB provide daily paths, with ECB limited to EUR pairs | No reliable independent intraday history source and limited non-EUR reference-rate redundancy |
+| P1 | Minute candles | Upstream support is source-specific; persistence keeps only `MIN_60` and `DAILY` | `MIN_1` and broader minute coverage are not production-complete across instruments |
+| P2 | US macro | FRED covers the mapped series; World Bank is annual fallback | PMI and 3M/1Y/3Y treasury tenors are unsupported |
+| P2 | Social sentiment | No production social collector is enabled; commercial sources remain paused | No durable, policy-compatible social/sentiment source |
+
+The table distinguishes source gaps from modeling gaps: options are not an `InstrumentType` yet, while
+convertible-bond terms are representable as profile data but currently have no collector.
+
+**Candidate next sources, not connected (verified 2026-07-19):**
+- SEC EDGAR APIs and the XBRL Company Facts feed are a viable official candidate for US financial-report
+  facts and issuer actions. The existing SEC ticker/CIK infrastructure can be reused, but field normalization,
+  filing-period selection, and rate-limit/user-agent handling are still required.
+- HKEXnews official listed-company search exposes annual/interim results, announcements, and other issuer
+  disclosures. It is a practical HK report/action discovery source, but documents are primarily HTML/PDF and
+  need an auditable parser before they count as structured coverage.
+- Contract specifications should prefer the relevant exchange's official contract-information feed. A single
+  cross-market free source has not been verified.
 
 **Fund extras (added 2026-06-14):**
 - Fund full list (`fund.eastmoney.com/js/fundcode_search.js`, ~3MB `var r=[[code,pinyin,name,category,...]]`):
@@ -149,22 +215,22 @@ metadata:
   normalized board-weight model.
 
 **Overseas market data (added 2026-06-14, direct-connect, free tier only):**
-- FinnHub (`finnhub.io/api/v1`): `FinnHubMarketCollector` (@Order 8), **STOCK_US quote only**.
+- FinnHub (`finnhub.io/api/v1`): `FinnHubPriceCollector` (@Order 8), **STOCK_US quote only**.
   Key-gated via config `market.source.finnhub.api-key`; blank → `supportsQuote` false → registry skips, no error.
   `/quote` is free (fields `c/d/dp/h/l/o/pc/t`, USD). **CAVEAT: `/stock/candle` and `/crypto/candle`
   became premium (403 on free key) — do NOT build candles on FinnHub free.** Free rate limit 60/min.
-- Yahoo (`query1.finance.yahoo.com/v8/finance/chart`): `YahooMarketCollector` (@Order 7), keyless.
+- Yahoo (`query1.finance.yahoo.com/v8/finance/chart`): `YahooPriceCollector` (@Order 7), keyless.
   **STOCK_US + ETF_US + CRYPTO quote+candle** (one chart request returns meta snapshot + timestamp[]/indicators arrays).
   `YahooSymbolFormat`: CRYPTO `BTC`→`BTC-USD`, INDEX aliases (`SPX`→`^GSPC` etc., but INDEX type NOT claimed
   to keep the hot A-share index path on EastMoney). This is the first real CRYPTO collector (enum existed, no source).
-- Stooq (`stooq.com/q/d/l/`): `StooqMarketCollector` (@Order 60), keyless, **STOCK_US + ETF_US daily candles only** (CSV
+- Stooq (`stooq.com/q/d/l/`): `StooqPriceCollector` (@Order 60), keyless, **STOCK_US + ETF_US daily candles only** (CSV
   `Date,Open,High,Low,Close,Volume`). Last-resort historical fallback; no realtime feed (`supportsQuote` false).
   `StooqSymbolFormat`: US ticker → `aapl.us`. Unknown symbol/quota → 1-line body without `Date,` header → null.
-- Yahoo A/HK fallback (`collector/yahoo/YahooFallbackMarketCollector`, @Order 70): keyless Yahoo chart fallback for
+- Yahoo A/HK fallback (`collector/yahoo/YahooFallbackPriceCollector`, @Order 70): keyless Yahoo chart fallback for
   `STOCK_CN`, `STOCK_HK`, `ETF_CN` and `ETF_HK`, overseas switch gated. A-share suffixes:
   `6/9/5 -> .SS`, `0/1/2/3 -> .SZ`, `4/8 -> .BJ`;
   HK pads to four digits and uses `.HK`. Lower priority than domestic sources because Yahoo is unofficial.
-- CoinGecko (`collector/coingecko/`, @Order 55): keyless CRYPTO quote + daily OHLC fallback, overseas switch gated.
+- CoinGecko (`CoinGeckoPriceCollector`, @Order 55): keyless CRYPTO quote + daily OHLC fallback, overseas switch gated.
   Use caching/rate limits because unauthenticated quota is low.
 - All overseas market collectors gated by master switch `market.source.overseas.enabled` (default true) and
   integrate `SourceHealthMonitor`. `MarketSourceConfigKeys` holds the config specs.
@@ -172,10 +238,12 @@ metadata:
 **Fallback architecture:**
 - `SourceHealthMonitor`: tracks per-source consecutive failures. Threshold=3, cooldown=5min.
 - EastMoney collectors integrate health monitor in `supportsQuote()`/`supportsCandles()`.
-- `CollectorRegistry` picks the first collector (by @Order) whose `supports*()` returns true.
+- `PriceDataCollectorRegistry` picks the first collector (by @Order) whose `supports*()` returns true.
 - No hardcoded fallback logic: health state flows through the standard interface.
 - Scheduled quote collection and scheduled daily-candle collection both walk the ordered fallback chain; a missing
   quote/candle from Tencent or Sina no longer blocks later sources.
+- Non-fund total-return provisioning requests `RAW` candles. Tencent is the first eligible daily source and uses
+  the unadjusted `day` series; the chain continues to EastMoney when Tencent is unavailable.
 - Intraday/minute upstreams exist for Tencent/Sina. The domain `Candle` now stores `barAt` plus `period`; production
   minute support must still be added per collector with source-specific period tests. `CandleStoragePolicy`
   persists only `MIN_60` and `DAILY`; shorter minute periods can be queried from upstream and short-lived read

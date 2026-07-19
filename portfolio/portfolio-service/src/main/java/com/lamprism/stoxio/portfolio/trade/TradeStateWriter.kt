@@ -28,6 +28,51 @@ class TradeStateWriter(
     private val portfolioSourceChangePublisher: PortfolioSourceChangePublisher,
     private val transactionTemplate: TransactionTemplate,
 ) {
+    fun write(preparation: TradePreparation): Trade {
+        if (preparation.status != TradeStatus.SETTLED) {
+            return transactionTemplate.execute {
+                writeInTransaction(preparation)
+            }
+        }
+        repeat(MAX_PROJECTION_RETRIES) {
+            val sourceVersion = holdingLotProjectionGate.ensureCurrent(
+                preparation.draft.userId,
+                preparation.draft.instrumentId,
+            )
+            try {
+                return transactionTemplate.execute {
+                    writeInTransaction(preparation, sourceVersion)
+                }
+            } catch (_: HoldingLotProjectionStaleException) {
+                // A source mutation committed between the read snapshot and the position lock.
+            }
+        }
+        throw HoldingLotProjectionStaleException(
+            preparation.draft.userId,
+            preparation.draft.instrumentId,
+        )
+    }
+
+    fun writeInTransaction(preparation: TradePreparation, sourceVersion: Instant? = null): Trade {
+        return when (preparation.status) {
+            TradeStatus.PENDING_PRICE -> savePending(preparation.draft)
+            TradeStatus.PENDING_FX -> savePendingFx(
+                preparation.draft,
+                requirePriceResolution(preparation),
+                requireNativeCurrency(preparation),
+            )
+            TradeStatus.SETTLED -> recordSettledInTransaction(
+                draft = preparation.draft,
+                quantity = requireQuantity(preparation),
+                priceResolution = requirePriceResolution(preparation),
+                nativeCurrency = requireNativeCurrency(preparation),
+                fxRate = requireFxRate(preparation),
+                sourceVersion = requireSourceVersion(sourceVersion),
+            )
+            TradeStatus.CANCELLED -> error("A cancelled trade cannot be created.")
+        }
+    }
+
     fun recordPending(draft: TradeDraft): Trade {
         return transactionTemplate.execute {
             savePending(draft)
@@ -182,6 +227,30 @@ class TradeStateWriter(
             feeDetail = draft.feeDetail
             tradedAt = draft.tradedAt
         }
+    }
+
+    private fun requirePriceResolution(preparation: TradePreparation): TradePriceResolution {
+        return preparation.priceResolution
+            ?: error("A trade preparation in ${preparation.status} state requires a price resolution.")
+    }
+
+    private fun requireNativeCurrency(preparation: TradePreparation): String {
+        return preparation.nativeCurrency
+            ?: error("A trade preparation in ${preparation.status} state requires a native currency.")
+    }
+
+    private fun requireQuantity(preparation: TradePreparation): BigDecimal {
+        return preparation.quantity
+            ?: error("A settled trade preparation requires a quantity.")
+    }
+
+    private fun requireFxRate(preparation: TradePreparation): BigDecimal {
+        return preparation.fxRate
+            ?: error("A settled trade preparation requires an FX rate.")
+    }
+
+    private fun requireSourceVersion(sourceVersion: Instant?): Instant {
+        return sourceVersion ?: error("A settled trade must provide a projection source version.")
     }
 
     private fun requireSellable(
