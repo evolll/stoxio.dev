@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: macro-complete-values
+      author: stoxio
+      context: incremental
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - modifyDataType:
+            tableName: macro_data
+            columnName: value
+            newDataType: decimal(30,6)
+        - sql:
+            sql: |
+              UPDATE macro_data
+              SET value = CASE unit
+                  WHEN '亿元' THEN value * 100000000
+                  WHEN '万亿元' THEN value * 1000000000000
+                  WHEN '亿美元' THEN value * 100000000
+                  WHEN '万亿美元' THEN value * 1000000000000
+                  WHEN 'B USD' THEN value * 1000000000
+                  WHEN 'USD billion' THEN value * 1000000000
+                  WHEN 'thousand persons' THEN value * 1000
+                  WHEN 'thousand claims' THEN value * 1000
+                  WHEN '万人' THEN value * 10000
+                  ELSE value
+              END
+              WHERE unit IS NOT NULL;
+        - sql:
+            sql: |
+              DELETE FROM macro_data
+              WHERE region = 'CN'
+                AND indicator = 'GDP'
+                AND unit = 'USD';
+        - sql:
+            sql: |
+              DELETE FROM macro_data
+              WHERE region = 'CN'
+                AND indicator = 'CPI'
+                AND unit = 'index';
+        - dropColumn:
+            tableName: macro_data
+            columnName: unit

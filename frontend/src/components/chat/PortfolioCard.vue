@@ -28,12 +28,16 @@ async function load() {
     return
   }
   try {
-    const [s, p] = await Promise.all([
+    const [s, p] = await Promise.allSettled([
       portfolioApi.summary(),
       portfolioApi.positions(),
     ])
-    summary.value = s
-    positions.value = p ?? []
+    if (s.status === 'fulfilled') {
+      summary.value = s.value
+    }
+    if (p.status === 'fulfilled') {
+      positions.value = p.value ?? []
+    }
   } catch {
     // Non-fatal
   } finally {

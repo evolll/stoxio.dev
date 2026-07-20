@@ -41,8 +41,8 @@ class SwsBoardCompositionSource(
     private fun fetchIndustry(industry: Sws2021IndustryCatalog.Industry): SwsIndustryConstituents {
         var lastFailure: IllegalStateException? = null
         for (attempt in 1..MAX_FETCH_ATTEMPTS) {
-            val body = client.getComponents(industry.code)
             try {
+                val body = client.getComponents(industry.code)
                 val stockCodes = parser.parseStockCodes(body)
                 if (stockCodes.isNotEmpty()) {
                     return SwsIndustryConstituents(industry.code, stockCodes)

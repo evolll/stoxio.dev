@@ -7,7 +7,6 @@ import {
     ChartNoAxesCombined,
     Check,
     Languages,
-    Landmark,
     Loader2,
     LogOut,
     Moon,
@@ -138,21 +137,6 @@ function logout() {
       </div>
 
       <slot name="extra" />
-
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            class="size-10 sm:size-8"
-            :aria-label="t('nav.macro')"
-            @click="router.push({name: 'macro'})"
-          >
-            <Landmark class="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('nav.macro') }}</TooltipContent>
-      </Tooltip>
 
       <Tooltip>
         <TooltipTrigger as-child>

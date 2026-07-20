@@ -105,9 +105,11 @@ class SwsBoardMembershipIndex(
         val index = LinkedHashMap<String, MutableList<RawBoardMembership>>()
         var successfulFetches = 0
         var initialFailures = 0
+        var failedFetches = 0
         for (industry in Sws2021IndustryCatalog.industries()) {
             val body = fetchComponents(industry)
             if (body == null) {
+                failedFetches++
                 if (successfulFetches == 0) {
                     initialFailures++
                     if (initialFailures >= MAX_INITIAL_FAILURES) {
@@ -121,11 +123,38 @@ class SwsBoardMembershipIndex(
                 }
                 continue
             }
+            val stockCodes = try {
+                parser.parseStockCodes(body)
+            } catch (cause: RuntimeException) {
+                failedFetches++
+                logger.warn("Failed to parse SWS industry {} response", industry.code, cause)
+                if (successfulFetches == 0) {
+                    initialFailures++
+                    if (initialFailures >= MAX_INITIAL_FAILURES) {
+                        logger.warn(
+                            "SWS index build stopped after {} initial failures; backing off for {} minutes",
+                            initialFailures,
+                            FAILURE_BACKOFF_MINUTES,
+                        )
+                        break
+                    }
+                }
+                continue
+            }
+            if (stockCodes.isEmpty()) {
+                failedFetches++
+                logger.warn("SWS industry {} returned no constituents", industry.code)
+                continue
+            }
             successfulFetches++
             val membership = RawBoardMembership(name = industry.name, code = industry.code)
-            for (stockCode in parser.parseStockCodes(body)) {
+            for (stockCode in stockCodes) {
                 index.computeIfAbsent(stockCode) { mutableListOf() }.add(membership)
             }
+        }
+        if (failedFetches > 0) {
+            logger.warn("Discarding incomplete SWS board membership index with {} failed industries", failedFetches)
+            return emptyMap()
         }
         return index.mapValues { (_, rows) -> rows.toList() }
     }

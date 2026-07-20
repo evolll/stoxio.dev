@@ -3,7 +3,7 @@ import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {MacroDataPoint} from '@/lib/types'
 import {formatNumber} from '@/lib/format'
-import {MACRO_INDICATORS, type MacroIndicatorKey} from '@/lib/macro'
+import {MACRO_INDICATORS, presentMacroPoint, type MacroDisplayPoint, type MacroIndicatorKey} from '@/lib/macro'
 import {Badge} from '@/components/ui/badge'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table'
 
@@ -19,10 +19,10 @@ const emit = defineEmits<{
 
 const {t} = useI18n()
 const pointByIndicator = computed(() =>
-  new Map(props.points.map((point) => [point.indicator, point])),
+  new Map(props.points.map((point) => [point.indicator, presentMacroPoint(point)])),
 )
 
-function pointFor(indicator: MacroIndicatorKey): MacroDataPoint | undefined {
+function pointFor(indicator: MacroIndicatorKey): MacroDisplayPoint | undefined {
   return pointByIndicator.value.get(indicator)
 }
 

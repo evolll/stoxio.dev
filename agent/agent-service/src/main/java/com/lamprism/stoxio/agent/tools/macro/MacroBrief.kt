@@ -9,5 +9,4 @@ data class MacroBrief(
     val indicator: String,
     val value: String,
     val period: String,
-    val unit: String,
 )

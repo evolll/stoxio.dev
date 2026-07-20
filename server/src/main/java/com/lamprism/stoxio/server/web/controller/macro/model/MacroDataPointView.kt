@@ -17,7 +17,6 @@ data class MacroDataPointView(
     val date: LocalDate,
     val value: BigDecimal,
     val period: String?,
-    val unit: String?,
 ) {
     companion object {
         @JvmStatic
@@ -27,7 +26,6 @@ data class MacroDataPointView(
             date = point.date,
             value = point.value,
             period = point.period,
-            unit = point.unit,
         )
     }
 }

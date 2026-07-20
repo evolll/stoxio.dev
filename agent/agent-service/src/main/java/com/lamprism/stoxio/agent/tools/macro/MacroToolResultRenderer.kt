@@ -15,7 +15,7 @@ import com.lamprism.stoxio.agent.tools.ToolResultText
  * History uses the same labels followed by ordered observations:
  * ```
  * Macro history: Consumer price index [CPI] (China [CN]), 2 observations, oldest first
- * 1. 2026-05-01: 0.3 percent
+ * 1. 2026-05-01: 0.3
  * ```
  *
  * @author RollW
@@ -30,10 +30,6 @@ object MacroToolResultRenderer {
         append(")")
         append("\nValue: ")
         append(value.value)
-        if (value.unit.isNotBlank()) {
-            append(" ")
-            append(ToolResultText.inline(value.unit))
-        }
         if (value.period.isNotBlank()) {
             append("\nPeriod: ")
             append(value.period)
@@ -59,10 +55,6 @@ object MacroToolResultRenderer {
                 append(point.date)
                 append(": ")
                 append(point.value)
-                if (point.unit.isNotBlank()) {
-                    append(" ")
-                    append(ToolResultText.inline(point.unit))
-                }
             }
         }
     }

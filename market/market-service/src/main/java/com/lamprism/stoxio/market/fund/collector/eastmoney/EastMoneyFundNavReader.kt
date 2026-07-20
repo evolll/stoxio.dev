@@ -26,6 +26,12 @@ class EastMoneyFundNavReader(
         if (estimate != null) {
             return estimate
         }
+        val history = runCatching {
+            parser.parseLatestNav(fundCode, client.getNavHistory(fundCode))
+        }.getOrNull()
+        if (history != null) {
+            return history
+        }
         val body = runCatching { client.getDailyNav(fundCode, DAILY_NAV_ROWS) }.getOrNull()
             ?: return null
         val dailyNav = parser.parseDailyNav(body) ?: return null

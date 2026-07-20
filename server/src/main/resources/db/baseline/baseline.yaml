@@ -647,17 +647,12 @@ databaseChangeLog:
                     nullable: false
               - column:
                   name: value
-                  type: decimal(20,6)
+                  type: decimal(30,6)
                   constraints:
                     nullable: false
               - column:
                   name: period
                   type: CSVARCHAR(64)
-                  constraints:
-                    nullable: true
-              - column:
-                  name: unit
-                  type: CSVARCHAR(32)
                   constraints:
                     nullable: true
               - column:

@@ -85,6 +85,36 @@ class EastMoneyFundParser(
         return array.mapNotNull { point -> parseNavPoint(point) }
     }
 
+    fun parseLatestNav(code: String, body: String): FundNavSnapshot? {
+        val candles = parseNavHistory(body)
+        val latest = candles.lastOrNull() ?: return null
+        val previous = candles.getOrNull(candles.lastIndex - 1)
+        val changePercent = if (previous != null && previous.close.amount.signum() != 0) {
+            (latest.close.amount.toDouble() - previous.close.amount.toDouble()) /
+                    previous.close.amount.toDouble() * PERCENT_SCALE
+        } else {
+            0.0
+        }
+        return FundNavSnapshot(
+            name = code,
+            nav = latest.close.amount.toDouble(),
+            estimatedNav = null,
+            estimatedChangePercent = changePercent,
+            navDate = latest.date,
+        )
+    }
+
+    fun parseLatestQuote(code: String, body: String): Quote? {
+        val nav = parseLatestNav(code, body) ?: return null
+        val timestamp = nav.navDate?.atStartOfDay(SHANGHAI)?.toInstant() ?: Instant.now()
+        return Quote(
+            instrumentId = code,
+            last = Money.of(nav.nav, CNY),
+            changePercent = nav.estimatedChangePercent ?: 0.0,
+            timestamp = timestamp,
+        )
+    }
+
     fun parseDailyNav(body: String): FundDailyNavSnapshot? {
         val content = extractContent(body) ?: return null
         val document = runCatching { Jsoup.parse(content) }.getOrNull() ?: return null
@@ -181,6 +211,7 @@ class EastMoneyFundParser(
         private const val NET_WORTH_MARKER = "Data_netWorthTrend"
         private const val CONTENT_MARKER = "content:\""
         private const val DAILY_NAV_MIN_COLUMNS = 4
+        private const val PERCENT_SCALE = 100.0
         private val SHANGHAI: ZoneId = ZoneId.of("Asia/Shanghai")
     }
 }

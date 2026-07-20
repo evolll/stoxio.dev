@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {Loader2, RefreshCw} from 'lucide-vue-next'
+import {ChevronLeft, ChevronRight, Loader2, RefreshCw} from 'lucide-vue-next'
 import {toast} from 'vue-sonner'
 import {useI18n} from 'vue-i18n'
 import {useAdminJobs} from '@/composables/useAdminJobs'
@@ -15,10 +15,22 @@ const {
   updatingIds,
   loading,
   error,
+  schedulePage,
+  scheduleTotal,
+  scheduleTotalPages,
+  executionPage,
+  executionTotal,
+  executionTotalPages,
   load,
   run,
   setEnabled,
+  previousSchedulePage,
+  nextSchedulePage,
+  previousExecutionPage,
+  nextExecutionPage,
 } = useAdminJobs()
+
+const PAGE_SIZE = 25
 
 async function runSchedule(scheduleId: string) {
   try {
@@ -63,11 +75,65 @@ async function updateEnabled(scheduleId: string, enabled: boolean) {
           @run="runSchedule"
           @set-enabled="updateEnabled"
         />
+        <div v-if="scheduleTotalPages > 1" class="mt-3 flex items-center justify-between">
+          <span class="text-xs tabular-nums text-muted-foreground">
+            {{ schedulePage * PAGE_SIZE + 1 }}-{{ Math.min((schedulePage + 1) * PAGE_SIZE, scheduleTotal) }} / {{ scheduleTotal }}
+          </span>
+          <div class="flex gap-1">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              :disabled="schedulePage <= 0 || loading"
+              :aria-label="t('common.previousPage')"
+              :title="t('common.previousPage')"
+              @click="previousSchedulePage"
+            >
+              <ChevronLeft class="size-3.5" />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="outline"
+              :disabled="schedulePage >= scheduleTotalPages - 1 || loading"
+              :aria-label="t('common.nextPage')"
+              :title="t('common.nextPage')"
+              @click="nextSchedulePage"
+            >
+              <ChevronRight class="size-3.5" />
+            </Button>
+          </div>
+        </div>
       </section>
 
       <section>
         <h2 class="mb-3 text-base font-semibold">{{ t('admin.jobs.executions') }}</h2>
         <JobExecutionList :executions="executions" />
+        <div v-if="executionTotalPages > 1" class="mt-3 flex items-center justify-between">
+          <span class="text-xs tabular-nums text-muted-foreground">
+            {{ executionPage * PAGE_SIZE + 1 }}-{{ Math.min((executionPage + 1) * PAGE_SIZE, executionTotal) }} / {{ executionTotal }}
+          </span>
+          <div class="flex gap-1">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              :disabled="executionPage <= 0 || loading"
+              :aria-label="t('common.previousPage')"
+              :title="t('common.previousPage')"
+              @click="previousExecutionPage"
+            >
+              <ChevronLeft class="size-3.5" />
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="outline"
+              :disabled="executionPage >= executionTotalPages - 1 || loading"
+              :aria-label="t('common.nextPage')"
+              :title="t('common.nextPage')"
+              @click="nextExecutionPage"
+            >
+              <ChevronRight class="size-3.5" />
+            </Button>
+          </div>
+        </div>
       </section>
     </template>
   </div>

@@ -17,7 +17,9 @@ class Jin10MacroParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parse(body: String): Page {
+    private val valueNormalizer = MacroValueNormalizer()
+
+    fun parse(body: String, sourceUnit: String, targetUnit: String): Page {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return Page.invalid()
         if (root.path("status").asInt(-1) != SUCCESS_STATUS) {
             return Page.invalid()
@@ -27,29 +29,29 @@ class Jin10MacroParser(
             return Page.invalid()
         }
         return Page(
-            observations = values.mapNotNull(::parseObservation),
+            observations = values.mapNotNull { row -> parseObservation(row, sourceUnit, targetUnit) },
             valid = true,
         )
     }
 
-    private fun parseObservation(row: JsonNode): Observation? {
+    private fun parseObservation(row: JsonNode, sourceUnit: String, targetUnit: String): Observation? {
         if (!row.isArray || row.size() < VALUE_COLUMN_INDEX + 1) {
             return null
         }
         val date = runCatching { LocalDate.parse(row.path(DATE_COLUMN_INDEX).asString("")) }.getOrNull()
             ?: return null
-        val value = decimal(row.path(VALUE_COLUMN_INDEX)) ?: return null
+        val value = decimal(row.path(VALUE_COLUMN_INDEX), sourceUnit, targetUnit) ?: return null
         return Observation(date, value)
     }
 
-    private fun decimal(node: JsonNode): BigDecimal? {
+    private fun decimal(node: JsonNode, sourceUnit: String, targetUnit: String): BigDecimal? {
         if (node.isMissingNode || node.isNull) {
             return null
         }
         if (node.isNumber) {
-            return node.decimalValue()
+            return valueNormalizer.normalize(node.decimalValue(), sourceUnit, targetUnit)
         }
-        return node.asString("").trim().toBigDecimalOrNull()
+        return valueNormalizer.parse(node.asString(""), sourceUnit, targetUnit)
     }
 
     data class Observation(

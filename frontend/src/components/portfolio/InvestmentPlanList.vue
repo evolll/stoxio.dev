@@ -10,9 +10,11 @@ const props = withDefaults(defineProps<{
   plans: InvestmentPlan[]
   selectedId?: string | null
   loading?: boolean
+  busy?: boolean
 }>(), {
   selectedId: null,
   loading: false,
+  busy: false,
 })
 
 const emit = defineEmits<{
@@ -96,6 +98,7 @@ function statusClass(status: InvestmentPlanStatus): string {
             variant="ghost"
             size="icon-sm"
             class="size-9"
+            :disabled="props.busy"
             :aria-label="t('portfolioPlans.pause')"
             :title="t('portfolioPlans.pause')"
             @click.stop="emit('status', plan, 'PAUSED')"
@@ -108,6 +111,7 @@ function statusClass(status: InvestmentPlanStatus): string {
             variant="ghost"
             size="icon-sm"
             class="size-9"
+            :disabled="props.busy"
             :aria-label="t('portfolioPlans.resume')"
             :title="t('portfolioPlans.resume')"
             @click.stop="emit('status', plan, 'ACTIVE')"
@@ -120,6 +124,7 @@ function statusClass(status: InvestmentPlanStatus): string {
             variant="ghost"
             size="icon-sm"
             class="size-9 text-destructive hover:text-destructive"
+            :disabled="props.busy"
             :aria-label="t('portfolioPlans.cancel')"
             :title="t('portfolioPlans.cancel')"
             @click.stop="emit('status', plan, 'CANCELED')"
@@ -132,6 +137,7 @@ function statusClass(status: InvestmentPlanStatus): string {
             variant="ghost"
             size="icon-sm"
             class="size-9"
+            :disabled="props.busy"
             :aria-label="t('portfolioPlans.edit')"
             :title="t('portfolioPlans.edit')"
             @click.stop="emit('edit', plan)"

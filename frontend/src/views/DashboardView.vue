@@ -2,10 +2,11 @@
 // Dashboard: portfolio summary, macro strip, positions/watchlist, news feed.
 import {onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {RouterLink, useRouter} from 'vue-router'
-import {ArrowUpRight, MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
+import {useRouter} from 'vue-router'
+import {MessageSquare, RefreshCw, Search, TrendingUp} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {MacroDataPoint, NewsItem, PortfolioSummary, Position, Quote, WatchlistItem} from '@/lib/types'
+import {formatMacroValue} from '@/lib/macro'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {usePrefsStore} from '@/stores/prefs'
@@ -34,18 +35,31 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [s, p, w, macro, news] = await Promise.all([
+    const [s, p, w, macro, news] = await Promise.allSettled([
       portfolioApi.summary(),
       portfolioApi.positions(),
       portfolioApi.watchlist(),
       macroApi.latest('CN').catch(() => []),
       newsApi.byCategory('general', 0, 6).then((page) => page.content).catch(() => []),
     ])
-    summary.value = s
-    positions.value = p ?? []
-    watchlistItems.value = w ?? []
-    macroPoints.value = macro ?? []
-    newsItems.value = news ?? []
+    if (s.status === 'fulfilled') {
+      summary.value = s.value
+    }
+    if (p.status === 'fulfilled') {
+      positions.value = p.value ?? []
+    }
+    if (w.status === 'fulfilled') {
+      watchlistItems.value = w.value ?? []
+    }
+    if (macro.status === 'fulfilled') {
+      macroPoints.value = macro.value ?? []
+    }
+    if (news.status === 'fulfilled') {
+      newsItems.value = news.value ?? []
+    }
+    if (p.status === 'rejected' || (s.status === 'rejected' && w.status === 'rejected')) {
+      error.value = t('dashboard.loadFailed')
+    }
     const map = new Map<string, Quote>()
     const instrumentIds = watchlistItems.value.map((item) => item.instrumentId)
     const quotes = instrumentIds.length
@@ -125,14 +139,10 @@ onMounted(load)
 
     <!-- Macro strip -->
     <div v-if="macroPoints.length" class="space-y-2">
-      <div class="flex items-center justify-between">
+      <div>
         <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {{ t('dashboard.macroIndicators') }}
         </span>
-        <RouterLink :to="{name: 'macro'}" class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-          {{ t('dashboard.viewMacro') }}
-          <ArrowUpRight class="size-3" />
-        </RouterLink>
       </div>
       <div class="flex gap-3 overflow-x-auto pb-1">
         <div
@@ -142,7 +152,7 @@ onMounted(load)
         >
           <div>
             <div class="text-xs text-muted-foreground">{{ t(`macro.indicators.${mp.indicator}`) }}</div>
-            <div class="text-base font-semibold tabular-nums">{{ formatNumber(mp.value, 2) }}<span v-if="mp.unit"> {{ mp.unit }}</span></div>
+            <div class="text-base font-semibold tabular-nums">{{ formatMacroValue(mp) }}</div>
           </div>
           <div class="text-xs text-muted-foreground">{{ mp.date }}</div>
         </div>

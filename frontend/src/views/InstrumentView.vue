@@ -3,7 +3,7 @@
 import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
-import {Info, Star} from 'lucide-vue-next'
+import {CalendarPlus, Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {BoardItem, Candle, FundConstituent, FundValuation, HoldingLot, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -21,6 +21,7 @@ import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
 import InstrumentPerformancePanel from '@/components/instrument/InstrumentPerformancePanel.vue'
 import PositionLotsPanel from '@/components/instrument/PositionLotsPanel.vue'
 import TechnicalIndicatorPanel from '@/components/instrument/TechnicalIndicatorPanel.vue'
+import InvestmentPlanDialog from '@/components/portfolio/InvestmentPlanDialog.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
@@ -64,6 +65,9 @@ let loadedInstrumentId = ''
 // sections instead of the generic OHLCV statistics. Exchange-traded funds are typed ETF and
 // off-exchange ones FUND, so both count here.
 const isFund = computed(() => ['FUND', 'ETF'].includes(splitInstrumentId(props.instrumentId).type))
+const isInvestmentPlanEligible = computed(() =>
+  ['FUND', 'STOCK', 'ETF', 'BOND'].includes(splitInstrumentId(props.instrumentId).type),
+)
 const isTechnicalInstrument = computed(() => {
   const split = splitInstrumentId(props.instrumentId)
   return split.type === 'STOCK' && ['CN', 'HK', 'US'].includes(split.region)
@@ -92,6 +96,43 @@ const hasBoardConcept = computed(() => {
 
 const hasInstrumentContent = computed(() => instrument.value !== null || quote.value !== null)
 
+// Keep the estimate visible when the dedicated valuation read is unavailable but the constituent
+// response already contains enough live changes to calculate the same disclosed-weight estimate.
+const displayFundValuation = computed<FundValuation | null>(() => {
+  const base = fundValuation.value
+  const publishedNav = base?.publishedNav ?? quote.value?.last
+  if (!publishedNav || base?.selfEstimate != null) {
+    return base
+  }
+
+  let weightedPercent = 0
+  let coverage = 0
+  for (const constituent of fundConstituents.value) {
+    if (constituent.weightPercent <= 0 || constituent.changePercent == null) {
+      continue
+    }
+    weightedPercent += constituent.weightPercent * constituent.changePercent
+    coverage += constituent.weightPercent
+  }
+  if (coverage <= 0) {
+    return base
+  }
+
+  const selfEstimatePercent = weightedPercent / 100
+  return {
+    navDate: base?.navDate ?? null,
+    publishedNav,
+    upstreamEstimate: base?.upstreamEstimate ?? null,
+    upstreamEstimatePercent: base?.upstreamEstimatePercent ?? null,
+    selfEstimate: {
+      amount: publishedNav.amount * (1 + selfEstimatePercent / 100),
+      currency: publishedNav.currency,
+    },
+    selfEstimatePercent,
+    constituentCoverage: base?.constituentCoverage || coverage,
+  }
+})
+
 function onCalendarPeriodChange(p: 'day' | 'week' | 'month' | 'year') {
   if (calendarPeriod.value === p) {
     return
@@ -108,6 +149,7 @@ const watchSaved = ref(false)
 const showTradeDialog = ref(false)
 const tradeSide = ref<'buy' | 'sell'>('buy')
 const tradeHistoryRefreshKey = ref(0)
+const showInvestmentPlanDialog = shallowRef(false)
 
 function load() {
   const token = ++loadToken
@@ -471,6 +513,19 @@ onMounted(load)
               </div>
             </div>
 
+            <div v-if="isInvestmentPlanEligible" class="mt-4 border-t border-border/60 pt-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-medium text-foreground">{{ t('portfolioPlans.setForInstrument') }}</div>
+                  <p class="mt-1 text-xs text-muted-foreground">{{ t('portfolioPlans.instrumentHint') }}</p>
+                </div>
+                <Button variant="outline" size="sm" @click="showInvestmentPlanDialog = true">
+                  <CalendarPlus class="size-4" />
+                  {{ t('portfolioPlans.newPlan') }}
+                </Button>
+              </div>
+            </div>
+
             <!-- Recent trades for this instrument -->
             <div class="mb-6">
               <TradeHistoryPanel
@@ -525,8 +580,8 @@ onMounted(load)
               <p v-else-if="!secondaryLoading" class="text-sm text-muted-foreground">{{ t('instrument.noBoards') }}</p>
             </div>
 
-            <div v-if="isFund && fundValuation" class="mt-6">
-              <FundValuationPanel :valuation="fundValuation" />
+            <div v-if="isFund" class="mt-6">
+              <FundValuationPanel :valuation="displayFundValuation" :loading="secondaryLoading" />
             </div>
 
             <div v-if="isFund" class="mt-6">
@@ -572,6 +627,13 @@ onMounted(load)
       :current-currency="quote?.last?.currency"
       :max-sell-qty="position?.quantity"
       @success="onTradeSuccess"
+    />
+
+    <InvestmentPlanDialog
+      v-if="isInvestmentPlanEligible"
+      v-model:open="showInvestmentPlanDialog"
+      :instrument-id="instrumentId"
+      :initial-currency="prefs.displayCurrency"
     />
 
   </div>

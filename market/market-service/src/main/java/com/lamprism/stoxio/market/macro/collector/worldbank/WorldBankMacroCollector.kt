@@ -10,6 +10,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.market.macro.collector.MacroValueNormalizer
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -32,10 +33,12 @@ class WorldBankMacroCollector(
     private val clock: Clock,
 ) : MacroCollector {
 
+    private val valueNormalizer = MacroValueNormalizer()
+
     override val sourceName: String get() = "worldbank"
 
     override fun indicators(region: MacroRegion): Set<MacroIndicator> {
-        return if (COUNTRY_CODES.containsKey(region)) SERIES.keys else emptySet()
+        return SUPPORTED_INDICATORS[region] ?: emptySet()
     }
 
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean {
@@ -49,14 +52,14 @@ class WorldBankMacroCollector(
         val currentYear = today.year
         val startYear = MacroRecentWindow.earliestDate(indicator, today).year
         val body = client.getIndicator(countryCode, series.id, startYear, currentYear) ?: unavailable()
-        return MacroRecentWindow.filter(parse(body, region, indicator, series.unit), indicator)
+        return MacroRecentWindow.filter(parse(body, region, indicator, series), indicator)
     }
 
     private fun parse(
         body: String,
         region: MacroRegion,
         indicator: MacroIndicator,
-        unit: String,
+        series: Series,
     ): List<MacroDataPoint> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         if (!root.isArray || root.size() < RESPONSE_DATA_INDEX + 1) {
@@ -66,27 +69,28 @@ class WorldBankMacroCollector(
         if (!rows.isArray) {
             unavailable()
         }
-        return rows.mapNotNull { node -> parseRow(node, region, indicator, unit) }
+        return rows.mapNotNull { node -> parseRow(node, region, indicator, series) }
     }
 
     private fun parseRow(
         node: JsonNode,
         region: MacroRegion,
         indicator: MacroIndicator,
-        unit: String,
+        series: Series,
     ): MacroDataPoint? {
         val valueNode = node.path("value")
         if (!valueNode.isNumber) {
             return null
         }
         val year = node.path("date").asString("").toIntOrNull() ?: return null
+        val value = valueNormalizer.normalize(valueNode.decimalValue(), series.sourceUnit, series.targetUnit)
+            ?: return null
         return MacroDataPoint(
             indicator = indicator,
             region = region,
             date = LocalDate.of(year, 12, 31),
-            value = valueNode.decimalValue(),
+            value = value,
             period = year.toString(),
-            unit = unit,
         )
     }
 
@@ -100,7 +104,8 @@ class WorldBankMacroCollector(
 
     private data class Series(
         val id: String,
-        val unit: String,
+        val sourceUnit: String,
+        val targetUnit: String,
     )
 
     companion object {
@@ -112,9 +117,15 @@ class WorldBankMacroCollector(
         )
 
         private val SERIES = mapOf(
-            MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CD", "USD"),
-            MacroIndicatorCatalog.CPI to Series("FP.CPI.TOTL", "index"),
-            MacroIndicatorCatalog.UNEMPLOYMENT to Series("SL.UEM.TOTL.ZS", "%"),
+            MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CD", "USD", "USD"),
+            MacroIndicatorCatalog.CPI to Series("FP.CPI.TOTL", "index", "index"),
+            MacroIndicatorCatalog.UNEMPLOYMENT to Series("SL.UEM.TOTL.ZS", "%", "%"),
+        )
+
+        private val SUPPORTED_INDICATORS = mapOf(
+            // CN GDP and CPI use incompatible native units in the primary collector.
+            MacroRegion.CN to setOf(MacroIndicatorCatalog.UNEMPLOYMENT),
+            MacroRegion.US to SERIES.keys,
         )
     }
 }

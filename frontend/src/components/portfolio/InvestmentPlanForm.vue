@@ -21,12 +21,20 @@ export type InvestmentPlanFormValue = InvestmentPlanRequest | (InvestmentPlanRul
 
 const props = withDefaults(defineProps<{
   plan?: InvestmentPlan | null
+  initialInstrumentId?: string
   initialCurrency: string
+  lockInstrument?: boolean
+  showCancelButton?: boolean
+  compact?: boolean
   busy?: boolean
   previewLoading?: boolean
   previews?: InvestmentPlanPreview[]
 }>(), {
   plan: null,
+  initialInstrumentId: '',
+  lockInstrument: false,
+  showCancelButton: true,
+  compact: false,
   busy: false,
   previewLoading: false,
   previews: () => [],
@@ -61,7 +69,7 @@ const weekdays = computed(() => [1, 2, 3, 4, 5, 6, 7].map((day) => ({
 })))
 const dayOptions = computed(() => Array.from({length: 31}, (_, index) => String(index + 1)))
 
-watch(() => props.plan?.id, syncFromPlan, {immediate: true})
+watch(() => [props.plan?.id, props.initialInstrumentId], syncFromPlan, {immediate: true})
 watch(() => props.initialCurrency, (currency) => {
   if (!editing.value) {
     form.currency = currency
@@ -71,7 +79,7 @@ watch(() => props.initialCurrency, (currency) => {
 function syncFromPlan() {
   const plan = props.plan
   if (!plan) {
-    form.instrumentId = ''
+    form.instrumentId = props.initialInstrumentId
     form.amount = 1000
     form.currency = props.initialCurrency
     form.frequency = 'DAILY'
@@ -167,7 +175,7 @@ function formatIso(date: Date): string {
 </script>
 
 <template>
-  <section class="pb-6 lg:pl-8">
+  <section :class="props.compact ? 'pb-0' : 'pb-6 lg:pl-8'">
     <div class="mb-4 flex items-start justify-between gap-3">
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -178,6 +186,7 @@ function formatIso(date: Date): string {
         </h2>
       </div>
       <Button
+        v-if="props.showCancelButton"
         type="button"
         variant="ghost"
         size="icon-sm"
@@ -195,7 +204,7 @@ function formatIso(date: Date): string {
         <span class="text-sm font-medium">{{ t('portfolioPlans.instrument') }}</span>
         <Input
           v-model="form.instrumentId"
-          :disabled="editing || props.busy"
+          :disabled="editing || props.lockInstrument || props.busy"
           :placeholder="t('portfolioPlans.instrumentPlaceholder')"
           autocomplete="off"
         />

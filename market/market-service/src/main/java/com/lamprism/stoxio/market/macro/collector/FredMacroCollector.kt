@@ -10,7 +10,6 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
-import java.math.BigDecimal
 import java.time.LocalDate
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -37,6 +36,8 @@ class FredMacroCollector(
     private val configProvider: ConfigProvider,
 ) : MacroCollector {
 
+    private val valueNormalizer = MacroValueNormalizer()
+
     override val sourceName: String get() = "fred"
 
     override fun indicators(region: MacroRegion): Set<MacroIndicator> {
@@ -56,18 +57,18 @@ class FredMacroCollector(
             unavailable()
         }
         return MacroRecentWindow.filter(
-            observations.mapNotNull { node -> parseObservation(node, indicator, series.unit) },
+            observations.mapNotNull { node -> parseObservation(node, indicator, series) },
             indicator,
         )
     }
 
-    private fun parseObservation(node: JsonNode, indicator: MacroIndicator, unit: String): MacroDataPoint? {
+    private fun parseObservation(node: JsonNode, indicator: MacroIndicator, series: Series): MacroDataPoint? {
         val rawValue = node.path("value").asString("").trim()
         // FRED encodes a missing observation as ".".
         if (rawValue.isEmpty() || rawValue == MISSING_VALUE) {
             return null
         }
-        val value = runCatching { BigDecimal(rawValue) }.getOrNull() ?: return null
+        val value = valueNormalizer.parse(rawValue, series.sourceUnit, series.targetUnit) ?: return null
         val date = runCatching { LocalDate.parse(node.path("date").asString("")) }.getOrNull() ?: return null
         return MacroDataPoint(
             indicator = indicator,
@@ -75,7 +76,6 @@ class FredMacroCollector(
             date = date,
             value = value,
             period = null,
-            unit = unit,
         )
     }
 
@@ -94,32 +94,33 @@ class FredMacroCollector(
     }
 
     /**
-     * FRED series mapping for one indicator: the series id and the display unit.
+     * FRED series mapping for one indicator: the series id, source unit, and numeric target.
      */
     private data class Series(
         val id: String,
-        val unit: String,
+        val sourceUnit: String,
+        val targetUnit: String,
     )
 
     companion object {
         private const val MISSING_VALUE = "."
 
-        // INTEREST_RATE maps to the Federal Funds Rate; values are percent except GDP (USD billions)
-        // and M2 (USD billions). PMI is supplied by Jin10 because FRED has no reliable free series.
+        // INTEREST_RATE maps to the Federal Funds Rate. PMI is supplied by Jin10 because FRED has
+        // no reliable free series.
         private val SERIES: Map<MacroIndicator, Series> = mapOf(
-            MacroIndicatorCatalog.GDP to Series("GDP", "B USD"),
-            MacroIndicatorCatalog.CPI to Series("CPIAUCSL", "index"),
-            MacroIndicatorCatalog.PPI to Series("PPIACO", "index"),
-            MacroIndicatorCatalog.M2 to Series("M2SL", "B USD"),
-            MacroIndicatorCatalog.INTEREST_RATE to Series("FEDFUNDS", "%"),
-            MacroIndicatorCatalog.UNEMPLOYMENT to Series("UNRATE", "%"),
-            MacroIndicatorCatalog.PAYROLL_EMPLOYMENT to Series("PAYEMS", "thousand persons"),
-            MacroIndicatorCatalog.INITIAL_UNEMPLOYMENT_CLAIMS to Series("ICSA", "thousand claims"),
-            MacroIndicatorCatalog.CONSUMER_SENTIMENT to Series("UMCSENT", "index"),
-            MacroIndicatorCatalog.TREASURY_3M to Series("DGS3MO", "%"),
-            MacroIndicatorCatalog.TREASURY_1Y to Series("DGS1", "%"),
-            MacroIndicatorCatalog.TREASURY_3Y to Series("DGS3", "%"),
-            MacroIndicatorCatalog.TREASURY_10Y to Series("DGS10", "%"),
+            MacroIndicatorCatalog.GDP to Series("GDP", "B USD", "USD"),
+            MacroIndicatorCatalog.CPI to Series("CPIAUCSL", "index", "index"),
+            MacroIndicatorCatalog.PPI to Series("PPIACO", "index", "index"),
+            MacroIndicatorCatalog.M2 to Series("M2SL", "B USD", "USD"),
+            MacroIndicatorCatalog.INTEREST_RATE to Series("FEDFUNDS", "%", "%"),
+            MacroIndicatorCatalog.UNEMPLOYMENT to Series("UNRATE", "%", "%"),
+            MacroIndicatorCatalog.PAYROLL_EMPLOYMENT to Series("PAYEMS", "thousand persons", "persons"),
+            MacroIndicatorCatalog.INITIAL_UNEMPLOYMENT_CLAIMS to Series("ICSA", "thousand claims", "claims"),
+            MacroIndicatorCatalog.CONSUMER_SENTIMENT to Series("UMCSENT", "index", "index"),
+            MacroIndicatorCatalog.TREASURY_3M to Series("DGS3MO", "%", "%"),
+            MacroIndicatorCatalog.TREASURY_1Y to Series("DGS1", "%", "%"),
+            MacroIndicatorCatalog.TREASURY_3Y to Series("DGS3", "%", "%"),
+            MacroIndicatorCatalog.TREASURY_10Y to Series("DGS10", "%", "%"),
         )
     }
 }

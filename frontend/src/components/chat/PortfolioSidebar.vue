@@ -31,14 +31,20 @@ const sidebarClasses = computed(() => props.embedded
 async function loadContext() {
   contextLoading.value = true
   try {
-    const [s, p, w] = await Promise.all([
+    const [s, p, w] = await Promise.allSettled([
       portfolioApi.summary(),
       portfolioApi.positions(),
       portfolioApi.watchlist(),
     ])
-    summary.value = s
-    positions.value = p ?? []
-    watchlistItems.value = w ?? []
+    if (s.status === 'fulfilled') {
+      summary.value = s.value
+    }
+    if (p.status === 'fulfilled') {
+      positions.value = p.value ?? []
+    }
+    if (w.status === 'fulfilled') {
+      watchlistItems.value = w.value ?? []
+    }
 
     const allSymbols = [
       ...positions.value.slice(0, 6).map((p) => p.instrumentId),

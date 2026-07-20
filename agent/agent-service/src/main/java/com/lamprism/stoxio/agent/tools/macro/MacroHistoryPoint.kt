@@ -8,5 +8,4 @@ package com.lamprism.stoxio.agent.tools.macro
 data class MacroHistoryPoint(
     val date: String,
     val value: String,
-    val unit: String,
 )

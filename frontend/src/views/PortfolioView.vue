@@ -3,7 +3,7 @@
 import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink, useRouter} from 'vue-router'
-import {ArrowUpRight, RefreshCw} from 'lucide-vue-next'
+import {ArrowUpRight} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {
     BoardRankingItem,
@@ -16,7 +16,8 @@ import type {
     Quote,
     WatchlistItem
 } from '@/lib/types'
-import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {formatMacroValue} from '@/lib/macro'
+import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
@@ -27,8 +28,8 @@ import StockListItem from '@/components/StockListItem.vue'
 import NewsList from '@/components/NewsList.vue'
 import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import PortfolioPerformancePanel from '@/components/portfolio/PortfolioPerformancePanel.vue'
+import PortfolioInvestmentPlansSection from '@/components/portfolio/PortfolioInvestmentPlansSection.vue'
 import {usePortfolioPerformance} from '@/composables/usePortfolioPerformance'
-import {Button} from '@/components/ui/button'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -110,7 +111,6 @@ async function loadPositions(token: number) {
     void loadMarketDetails(token)
   } catch {
     if (token === loadToken) {
-      positions.value = []
       void loadMarketDetails(token)
     }
   } finally {
@@ -298,10 +298,6 @@ onMounted(load)
             </div>
           </div>
           <p class="mt-1 text-xs text-muted-foreground">{{ summaryCurrency }}</p>
-          <Button type="button" variant="outline" size="sm" class="mt-4" @click="router.push({name: 'portfolio-plans'})">
-            <RefreshCw class="size-4" />
-            {{ t('portfolioPlans.openPlans') }}
-          </Button>
         </div>
 
         <PortfolioPerformancePanel
@@ -359,7 +355,7 @@ onMounted(load)
                 {{ t(`macro.indicators.${mp.indicator}`) }}
               </div>
               <div class="mt-0.5 text-base font-semibold tabular-nums text-foreground">
-                {{ formatNumber(mp.value, 2) }}{{ mp.unit ? ` ${mp.unit}` : '' }}
+                {{ formatMacroValue(mp) }}
               </div>
               <div class="text-[10px] text-muted-foreground">{{ mp.date }}</div>
             </div>
@@ -450,6 +446,8 @@ onMounted(load)
             </p>
           </div>
         </div>
+
+        <PortfolioInvestmentPlansSection :initial-currency="summaryCurrency" />
 
         <!-- Recent trades + news -->
         <div class="mb-8 grid gap-8 2xl:grid-cols-[minmax(48rem,1.5fr)_minmax(22rem,0.7fr)]">

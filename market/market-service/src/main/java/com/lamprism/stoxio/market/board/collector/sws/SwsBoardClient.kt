@@ -26,7 +26,11 @@ class SwsBoardClient(
                         .queryParam("page_size", PAGE_SIZE)
                         .build()
                 }
+                .headers { headers ->
+                    headers.set("Accept", "application/json")
+                }
                 .header("Referer", "$DETAIL_REFERER_PREFIX$indexCode")
+                .header("Origin", ORIGIN)
                 .retrieve()
                 .body(String::class.java) ?: ""
         }
@@ -36,6 +40,7 @@ class SwsBoardClient(
             "https://www.swsresearch.com/institute-sw/api/index_publish/details/component_stocks/"
         private const val DETAIL_REFERER_PREFIX =
             "https://www.swsresearch.com/institute_sw/allIndex/releasedIndex/releasedetail?code="
+        private const val ORIGIN = "https://www.swsresearch.com"
         private const val PAGE_SIZE = 10_000
         private const val MIN_REQUEST_INTERVAL_MS = 400L
         private const val REQUEST_JITTER_MS = 200L

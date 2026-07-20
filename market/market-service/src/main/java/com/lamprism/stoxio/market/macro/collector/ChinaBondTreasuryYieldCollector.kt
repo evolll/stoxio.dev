@@ -48,7 +48,6 @@ class ChinaBondTreasuryYieldCollector(
                 date = curve.date,
                 value = selector.value(curve),
                 period = selector.label,
-                unit = PERCENT_UNIT,
             )
         }
         return MacroRecentWindow.filter(points, indicator)

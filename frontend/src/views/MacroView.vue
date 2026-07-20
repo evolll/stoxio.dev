@@ -8,6 +8,7 @@ import {formatNumber} from '@/lib/format'
 import {
   MACRO_INDICATORS,
   MACRO_REGIONS,
+  formatMacroValue,
   type MacroIndicatorKey,
   type MacroRegion,
 } from '@/lib/macro'
@@ -195,7 +196,7 @@ watch([selectedIndicator, selectedPoint], () => {
                 </div>
                 <div>
                   <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t('macro.selected') }}</div>
-                  <div class="mt-1 text-xl font-semibold tabular-nums">{{ selectedPoint ? formatNumber(selectedPoint.value, 2) : '--' }}</div>
+                  <div class="mt-1 text-xl font-semibold tabular-nums">{{ formatMacroValue(selectedPoint) }}</div>
                 </div>
               </div>
             </section>

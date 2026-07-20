@@ -11,6 +11,8 @@ import org.jsoup.Jsoup
  */
 class ChinaBondTreasuryYieldParser {
 
+    private val valueNormalizer = MacroValueNormalizer()
+
     fun parse(body: String): List<ChinaBondTreasuryYieldCurve> {
         val rows = Jsoup.parse(body).select("#gjqxData table tr")
         return rows.mapNotNull { row ->
@@ -30,11 +32,12 @@ class ChinaBondTreasuryYieldParser {
     }
 
     private fun decimal(value: String): BigDecimal? {
-        return value.trim().takeIf(String::isNotEmpty)?.toBigDecimalOrNull()
+        return valueNormalizer.parse(value, PERCENT_UNIT, PERCENT_UNIT)
     }
 
     companion object {
         private const val EXPECTED_CELL_COUNT = 10
         private const val CURVE_NAME = "中债国债收益率曲线"
+        private const val PERCENT_UNIT = "%"
     }
 }

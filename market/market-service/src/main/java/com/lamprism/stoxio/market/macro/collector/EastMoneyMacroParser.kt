@@ -26,24 +26,32 @@ class EastMoneyMacroParser(
     private val objectMapper: ObjectMapper,
 ) {
 
+    private val valueNormalizer = MacroValueNormalizer()
+
     /**
      * Parses a macroeconomic report response into [MacroDataPoint]s for [indicator], reading the
-     * primary value from [valueColumn] and tagging each point with [unit].
+     * primary value from [valueColumn] and normalizing it with [sourceUnit] and [targetUnit].
      */
-    fun parse(body: String, indicator: MacroIndicator, valueColumn: String, unit: String): List<MacroDataPoint> {
+    fun parse(
+        body: String,
+        indicator: MacroIndicator,
+        valueColumn: String,
+        sourceUnit: String,
+        targetUnit: String,
+    ): List<MacroDataPoint> {
         val data = readDataArray(body) ?: return emptyList()
-        return data.mapNotNull { node -> parseNode(node, indicator, valueColumn, unit) }
-            .filter { it.value != BigDecimal.ZERO }
+        return data.mapNotNull { node -> parseNode(node, indicator, valueColumn, sourceUnit, targetUnit) }
     }
 
     private fun parseNode(
         node: JsonNode,
         indicator: MacroIndicator,
         valueColumn: String,
-        unit: String
+        sourceUnit: String,
+        targetUnit: String,
     ): MacroDataPoint? {
         val date = parseDate(node) ?: return null
-        val value = parseValue(node, valueColumn) ?: return null
+        val value = parseValue(node, valueColumn, sourceUnit, targetUnit) ?: return null
         val period = node.path("TIME").asString("").ifEmpty { null }
         return MacroDataPoint(
             indicator = indicator,
@@ -51,7 +59,6 @@ class EastMoneyMacroParser(
             date = date,
             value = value,
             period = period,
-            unit = unit,
         )
     }
 
@@ -63,16 +70,19 @@ class EastMoneyMacroParser(
         return runCatching { LocalDate.parse(raw.substring(0, DATE_LENGTH)) }.getOrNull()
     }
 
-    private fun parseValue(node: JsonNode, valueColumn: String): BigDecimal? {
-        // Try the indicator-specific column first.
-        val raw = node.path(valueColumn).asString("").ifEmpty { null }
-        if (raw != null) {
-            return runCatching { BigDecimal(raw) }.getOrNull()
-        }
-        // Fallback: try common value column names.
-        for (col in FALLBACK_COLUMNS) {
-            val fallback = node.path(col).asString("").ifEmpty { null } ?: continue
-            return runCatching { BigDecimal(fallback) }.getOrNull()
+    private fun parseValue(
+        node: JsonNode,
+        valueColumn: String,
+        sourceUnit: String,
+        targetUnit: String,
+    ): BigDecimal? {
+        val columns = listOf(valueColumn) + FALLBACK_COLUMNS
+        for (column in columns) {
+            val raw = node.path(column).asString("").ifEmpty { null } ?: continue
+            val value = valueNormalizer.parse(raw, sourceUnit, targetUnit)
+            if (value != null) {
+                return value
+            }
         }
         return null
     }

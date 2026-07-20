@@ -12,7 +12,16 @@ class SwsBoardParser(
 ) {
 
     fun parseStockCodes(body: String): Set<String> {
-        val root = runCatching { objectMapper.readTree(body) }
+        val content = body.trimStart { character ->
+            character.isWhitespace() || character == '\uFEFF'
+        }
+        if (content.isEmpty()) {
+            throw IllegalStateException("SWS component response is empty.")
+        }
+        if (content.startsWith("<")) {
+            throw IllegalStateException("SWS component response was HTML instead of JSON.")
+        }
+        val root = runCatching { objectMapper.readTree(content) }
             .getOrElse { cause ->
                 throw IllegalStateException("SWS component response is not valid JSON.", cause)
             }

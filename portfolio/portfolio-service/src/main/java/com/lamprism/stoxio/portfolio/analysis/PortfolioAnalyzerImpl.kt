@@ -14,6 +14,7 @@ import com.lamprism.stoxio.portfolio.holding.read.HoldingLotBook
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
@@ -33,11 +34,19 @@ class PortfolioAnalyzerImpl(
     private val fxValuator: PortfolioFxValuator,
 ) : PortfolioAnalyzer {
 
+    private val logger = LoggerFactory.getLogger(PortfolioAnalyzerImpl::class.java)
+
     override fun positions(userId: Long, displayCurrency: String): List<PortfolioPosition> {
         val target = displayCurrency.uppercase()
         return holdingLotBook.activeLots(userId)
             .groupBy { it.instrumentId }
-            .mapNotNull { (instrumentId, lots) -> positionOf(instrumentId.canonical, lots, target) }
+            .mapNotNull { (instrumentId, lots) ->
+                runCatching { positionOf(instrumentId.canonical, lots, target) }
+                    .onFailure { cause ->
+                        logger.warn("Failed to price portfolio position {}", instrumentId.canonical, cause)
+                    }
+                    .getOrElse { unavailablePosition(instrumentId.canonical, lots, target) }
+            }
     }
 
     override fun findPosition(userId: Long, instrumentId: InstrumentId, displayCurrency: String): PortfolioPosition? {
@@ -45,7 +54,13 @@ class PortfolioAnalyzerImpl(
         if (lots.isEmpty()) {
             return null
         }
-        return positionOf(instrumentId.canonical, lots, displayCurrency.uppercase())
+        return runCatching {
+            positionOf(instrumentId.canonical, lots, displayCurrency.uppercase())
+        }.onFailure { cause ->
+            logger.warn("Failed to price portfolio position {}", instrumentId.canonical, cause)
+        }.getOrElse {
+            unavailablePosition(instrumentId.canonical, lots, displayCurrency.uppercase())
+        }
     }
 
     private fun positionOf(canonical: String, lots: List<HoldingLot>, target: String): PortfolioPosition? {
@@ -58,17 +73,7 @@ class PortfolioAnalyzerImpl(
         val nativeCurrency = quote?.last?.currency?.uppercase() ?: lots.first().currency.uppercase()
         val cost = weightedCost(lots, quantity)
         if (quote == null) {
-            return PortfolioPosition(
-                instrumentId = id,
-                name = instrumentName(id, canonical),
-                quantity = quantity,
-                costPrice = Money.of(cost, nativeCurrency),
-                lastPrice = Money.of(BigDecimal.ZERO, nativeCurrency),
-                marketValue = Money.of(BigDecimal.ZERO, target),
-                today = ProfitLoss(Money.of(BigDecimal.ZERO, target), 0.0),
-                total = ProfitLoss(Money.of(BigDecimal.ZERO, target), 0.0),
-                pricingStatus = PortfolioPositionPricingStatus.QUOTE_UNAVAILABLE,
-            )
+            return unavailablePosition(canonical, lots, target)
         }
 
         val metrics = positionMetrics(quantity, cost, quote.last.amount, quote.changePercent)
@@ -117,19 +122,46 @@ class PortfolioAnalyzerImpl(
         val nativeMarketValue = quantity.multiply(lastPrice)
         val nativeTotalProfitLoss = lastPrice.subtract(cost).multiply(quantity)
         val totalPercent = percentChange(lastPrice.subtract(cost), cost)
-        val todayFactor = BigDecimal.valueOf(changePercent)
-            .divide(
-                BigDecimal.valueOf(100.0).add(BigDecimal.valueOf(changePercent)),
-                CALC_SCALE,
-                RoundingMode.HALF_UP
-            )
+        val safeChangePercent = changePercent.takeIf { it.isFinite() } ?: 0.0
+        val denominator = BigDecimal.valueOf(100.0).add(BigDecimal.valueOf(safeChangePercent))
+        val todayFactor = if (denominator.signum() == 0) {
+            BigDecimal.ZERO
+        } else {
+            BigDecimal.valueOf(safeChangePercent)
+                .divide(denominator, CALC_SCALE, RoundingMode.HALF_UP)
+        }
         val nativeTodayProfitLoss = nativeMarketValue.multiply(todayFactor)
         return PositionMetrics(
             nativeMarketValue = nativeMarketValue,
             nativeTotalProfitLoss = nativeTotalProfitLoss,
             nativeTodayProfitLoss = nativeTodayProfitLoss,
             totalPercent = totalPercent,
-            changePercent = changePercent,
+            changePercent = safeChangePercent,
+        )
+    }
+
+    private fun unavailablePosition(
+        canonical: String,
+        lots: List<HoldingLot>,
+        target: String,
+    ): PortfolioPosition? {
+        val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return null
+        val quantity = lots.sumOf { it.quantity }
+        if (quantity.signum() == 0) {
+            return null
+        }
+        val currency = lots.first().currency.uppercase()
+        val cost = weightedCost(lots, quantity)
+        return PortfolioPosition(
+            instrumentId = id,
+            name = instrumentName(id, canonical),
+            quantity = quantity,
+            costPrice = Money.of(cost, currency),
+            lastPrice = Money.of(BigDecimal.ZERO, currency),
+            marketValue = Money.of(BigDecimal.ZERO, target),
+            today = ProfitLoss(Money.of(BigDecimal.ZERO, target), 0.0),
+            total = ProfitLoss(Money.of(BigDecimal.ZERO, target), 0.0),
+            pricingStatus = PortfolioPositionPricingStatus.QUOTE_UNAVAILABLE,
         )
     }
 

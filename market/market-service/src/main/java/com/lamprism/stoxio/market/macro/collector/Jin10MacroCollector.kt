@@ -50,7 +50,7 @@ class Jin10MacroCollector(
         val series = SERIES[region to indicator] ?: return emptyList()
         val today = LocalDate.now(clock)
         val earliestDate = MacroRecentWindow.earliestDate(indicator, today)
-        val observations = fetchObservations(series.attributeId, earliestDate)
+        val observations = fetchObservations(series, earliestDate)
         return MacroRecentWindow.filter(
             observations
                 .distinctBy(Jin10MacroParser.Observation::date)
@@ -60,19 +60,22 @@ class Jin10MacroCollector(
                         region = region,
                         date = observation.date,
                         value = observation.value,
-                        unit = series.unit,
                     )
                 },
             indicator,
         )
     }
 
-    private fun fetchObservations(attributeId: String, earliestDate: LocalDate): List<Jin10MacroParser.Observation> {
+    private fun fetchObservations(series: Series, earliestDate: LocalDate): List<Jin10MacroParser.Observation> {
         val observations = mutableListOf<Jin10MacroParser.Observation>()
         var maxDate: LocalDate? = null
 
         repeat(MAX_PAGE_REQUESTS) {
-            val page = parser.parse(client.getPage(attributeId, maxDate))
+            val page = parser.parse(
+                client.getPage(series.attributeId, maxDate),
+                series.sourceUnit,
+                series.targetUnit,
+            )
             if (!page.valid) {
                 throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE)
             }
@@ -91,26 +94,40 @@ class Jin10MacroCollector(
 
     private data class Series(
         val attributeId: String,
-        val unit: String,
+        val sourceUnit: String,
+        val targetUnit: String,
     )
 
     companion object {
         private const val SOURCE_NAME = "jin10"
         private const val PERCENT_UNIT = "%"
+        private const val INDEX_UNIT = "index"
         private const val USD_HUNDRED_MILLION_UNIT = "亿美元"
+        private const val USD_UNIT = "USD"
+        private const val TEN_THOUSAND_PERSONS_UNIT = "万人"
+        private const val PERSONS_UNIT = "persons"
+        private const val CLAIMS_UNIT = "claims"
         private const val MAX_PAGE_REQUESTS = 8
 
         private val SERIES = mapOf(
-            (MacroRegion.US to MacroIndicatorCatalog.PMI) to Series("74", PERCENT_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.RETAIL_SALES) to Series("39", PERCENT_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION) to Series("20", PERCENT_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.TRADE_BALANCE) to Series("42", USD_HUNDRED_MILLION_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.PAYROLL_EMPLOYMENT) to Series("33", "万人"),
-            (MacroRegion.US to MacroIndicatorCatalog.INITIAL_UNEMPLOYMENT_CLAIMS) to Series("44", "万人"),
-            (MacroRegion.US to MacroIndicatorCatalog.CONSUMER_SENTIMENT) to Series("50", "index"),
-            (MacroRegion.CN to MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION) to Series("58", PERCENT_UNIT),
-            (MacroRegion.CN to MacroIndicatorCatalog.TRADE_BALANCE) to Series("61", USD_HUNDRED_MILLION_UNIT),
-            (MacroRegion.CN to MacroIndicatorCatalog.FX_RESERVES) to Series("76", USD_HUNDRED_MILLION_UNIT),
+            (MacroRegion.US to MacroIndicatorCatalog.PMI) to Series("74", INDEX_UNIT, INDEX_UNIT),
+            (MacroRegion.US to MacroIndicatorCatalog.RETAIL_SALES) to Series("39", PERCENT_UNIT, PERCENT_UNIT),
+            (MacroRegion.US to MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION) to Series("20", PERCENT_UNIT, PERCENT_UNIT),
+            (MacroRegion.US to MacroIndicatorCatalog.TRADE_BALANCE) to Series("42", USD_HUNDRED_MILLION_UNIT, USD_UNIT),
+            (MacroRegion.US to MacroIndicatorCatalog.PAYROLL_EMPLOYMENT) to Series(
+                "33",
+                TEN_THOUSAND_PERSONS_UNIT,
+                PERSONS_UNIT,
+            ),
+            (MacroRegion.US to MacroIndicatorCatalog.INITIAL_UNEMPLOYMENT_CLAIMS) to Series(
+                "44",
+                TEN_THOUSAND_PERSONS_UNIT,
+                CLAIMS_UNIT,
+            ),
+            (MacroRegion.US to MacroIndicatorCatalog.CONSUMER_SENTIMENT) to Series("50", INDEX_UNIT, INDEX_UNIT),
+            (MacroRegion.CN to MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION) to Series("58", PERCENT_UNIT, PERCENT_UNIT),
+            (MacroRegion.CN to MacroIndicatorCatalog.TRADE_BALANCE) to Series("61", USD_HUNDRED_MILLION_UNIT, USD_UNIT),
+            (MacroRegion.CN to MacroIndicatorCatalog.FX_RESERVES) to Series("76", USD_HUNDRED_MILLION_UNIT, USD_UNIT),
         )
     }
 }

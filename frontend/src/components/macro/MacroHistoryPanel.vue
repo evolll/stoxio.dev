@@ -3,7 +3,7 @@ import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {MacroDataPoint} from '@/lib/types'
 import {formatNumber} from '@/lib/format'
-import type {MacroIndicatorKey} from '@/lib/macro'
+import {presentMacroPoint, type MacroIndicatorKey} from '@/lib/macro'
 import {Badge} from '@/components/ui/badge'
 
 const props = defineProps<{
@@ -24,7 +24,10 @@ const PLOT_BOTTOM = 16
 const INNER_WIDTH = CHART_WIDTH - PLOT_LEFT - PLOT_RIGHT
 const INNER_HEIGHT = CHART_HEIGHT - PLOT_TOP - PLOT_BOTTOM
 
-const orderedHistory = computed(() => [...props.history].sort((a, b) => a.date.localeCompare(b.date)))
+const orderedHistory = computed(() => props.history
+  .map(presentMacroPoint)
+  .sort((a, b) => a.date.localeCompare(b.date)))
+const displayPoint = computed(() => props.point ? presentMacroPoint(props.point) : null)
 
 const scale = computed(() => {
   const values = orderedHistory.value.map((point) => point.value)
@@ -80,7 +83,7 @@ const changeClass = computed(() => {
     <div v-if="props.loading" class="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
       {{ t('common.loading') }}
     </div>
-    <div v-else-if="!props.point" class="flex min-h-72 items-center justify-center px-6 text-center text-sm text-muted-foreground">
+    <div v-else-if="!displayPoint" class="flex min-h-72 items-center justify-center px-6 text-center text-sm text-muted-foreground">
       {{ t('macro.historyUnavailable') }}
     </div>
     <div v-else-if="!orderedHistory.length" class="flex min-h-72 items-center justify-center px-6 text-center text-sm text-muted-foreground">
@@ -127,8 +130,8 @@ const changeClass = computed(() => {
         <div>
           <div class="text-[11px] text-muted-foreground">{{ t('macro.latestValue') }}</div>
           <div class="mt-1 text-xl font-semibold tabular-nums text-foreground">
-            {{ formatNumber(props.point.value, 2) }}
-            <span v-if="props.point.unit" class="text-xs font-normal text-muted-foreground">{{ props.point.unit }}</span>
+            {{ formatNumber(displayPoint.value, 2) }}
+            <span v-if="displayPoint.unit" class="text-xs font-normal text-muted-foreground">{{ displayPoint.unit }}</span>
           </div>
         </div>
         <Badge v-if="change != null" variant="outline" :class="changeClass">

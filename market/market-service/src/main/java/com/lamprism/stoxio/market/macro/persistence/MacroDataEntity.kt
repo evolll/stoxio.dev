@@ -59,14 +59,11 @@ class MacroDataEntity : DataEntity<Long> {
     @Column(name = "data_date", nullable = false)
     var dataDate: LocalDate = LocalDate.now()
 
-    @Column(name = "value", nullable = false)
+    @Column(name = "value", nullable = false, precision = 30, scale = 6)
     var value: BigDecimal = BigDecimal.ZERO
 
     @Column(name = "period", nullable = true, length = 64)
     var period: String? = null
-
-    @Column(name = "unit", nullable = true, length = 32)
-    var unit: String? = null
 
     @Column(name = "created_at", nullable = false)
     override var createdAt: Instant = Instant.EPOCH
@@ -99,7 +96,6 @@ class MacroDataEntity : DataEntity<Long> {
         date = dataDate,
         value = value,
         period = period,
-        unit = unit,
     )
 
     companion object {
@@ -116,7 +112,6 @@ class MacroDataEntity : DataEntity<Long> {
                 entity.dataDate = date
                 entity.value = value
                 entity.period = period
-                entity.unit = unit
             }
         }
     }

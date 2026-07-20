@@ -57,16 +57,22 @@ class EastMoneyFundCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
-        val body = runCatching {
-            client.getEstimate(id.code)
-        }.getOrElse { cause ->
+        val estimate = runCatching {
+            parser.parseQuote(id.code, client.getEstimate(id.code))
+        }.getOrNull()
+        if (estimate != null && estimate.last.amount.signum() != 0) {
+            healthMonitor.recordSuccess(permit)
+            return estimate
+        }
+
+        val historyBody = runCatching { client.getNavHistory(id.code) }.getOrElse { cause ->
             fail(permit, cause)
         }
         val quote = runCatching {
-            parser.parseQuote(id.code, body)
+            parser.parseLatestQuote(id.code, historyBody)
         }.getOrElse { cause ->
             fail(permit, cause)
-        }
+        } ?: fail(permit)
         if (quote.last.amount.signum() == 0) {
             fail(permit)
         }

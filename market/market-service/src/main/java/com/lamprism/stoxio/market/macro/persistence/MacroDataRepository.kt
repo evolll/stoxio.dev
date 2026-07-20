@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Access to the macro_data table, including the latest-value lookup that backs the read API and
- * the idempotent insert that keeps scheduled collection free of duplicate rows.
+ * the upsert that keeps scheduled collection free of duplicate rows.
  *
  * Every lookup is scoped by (indicator, region) because the same conceptual indicator is stored for
  * more than one region.
@@ -61,27 +61,26 @@ class MacroDataRepository(
         ).content.reversed()
 
     /**
-     * Whether a value for [indicator] in [region] on [date] is already stored, used to guard against
-     * duplicate inserts.
-     */
-    fun existsByIndicatorAndDate(region: MacroRegion, indicator: MacroIndicator, date: LocalDate): Boolean =
-        count { root, _, cb ->
-            cb.and(
-                cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
-                cb.equal(root.get(MacroDataEntity_.region), region),
-                cb.equal(root.get(MacroDataEntity_.dataDate), date),
-            )
-        } > 0
-
-    /**
-     * Saves [entity] only when no value for the same indicator, region and data date exists, so
-     * re-running collection on the same day never produces duplicate rows.
+     * Inserts a new observation or refreshes the existing observation for the same indicator,
+     * region, and date. Refreshing is required when an upstream unit parser is corrected.
      */
     fun saveMacroData(entity: MacroDataEntity): MacroDataEntity? {
         val indicator = MacroIndicator.of(entity.indicator)
         entity.indicator = indicator.code
-        if (existsByIndicatorAndDate(entity.region, indicator, entity.dataDate)) {
-            return null
+        val existing = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
+                    cb.equal(root.get(MacroDataEntity_.region), entity.region),
+                    cb.equal(root.get(MacroDataEntity_.dataDate), entity.dataDate),
+                )
+            },
+            PageRequest.of(0, 1),
+        ).content.firstOrNull()
+        if (existing != null) {
+            existing.value = entity.value
+            existing.period = entity.period
+            return save(existing)
         }
         return save(entity)
     }

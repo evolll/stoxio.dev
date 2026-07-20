@@ -37,7 +37,7 @@ class EastMoneyFundDailyNavCollector(
     override val sourceName: String get() = SOURCE_NAME
 
     override fun supportsQuote(id: InstrumentId): Boolean {
-        return (id.type == InstrumentType.FUND || id.type == InstrumentType.ETF) &&
+        return id.type == InstrumentType.FUND &&
                 id.region == Region.CN &&
                 healthMonitor.isHealthy(SOURCE_NAME)
     }
@@ -48,6 +48,14 @@ class EastMoneyFundDailyNavCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
+        val historyQuote = runCatching {
+            fundParser.parseLatestQuote(id.code, fundClient.getNavHistory(id.code))
+        }.getOrNull()
+        if (historyQuote != null && historyQuote.last.amount.signum() != 0) {
+            healthMonitor.recordSuccess(permit)
+            return historyQuote
+        }
+
         val body = runCatching { fundClient.getDailyNav(id.code, DAILY_NAV_ROWS) }.getOrElse { cause ->
             fail(permit, cause)
         }

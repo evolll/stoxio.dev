@@ -4,5 +4,4 @@ export interface MacroDataPoint {
   date: string
   value: number
   period: string | null
-  unit: string | null
 }
