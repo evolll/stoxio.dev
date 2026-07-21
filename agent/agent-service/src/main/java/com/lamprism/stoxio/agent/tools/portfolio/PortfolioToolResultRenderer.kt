@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.tools.portfolio
 
 import com.lamprism.stoxio.agent.tools.ToolResultText
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.performance.RiskFreeRateStatus
 import com.lamprism.stoxio.portfolio.analysis.PortfolioPositionPricingStatus
 import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskContributorRole
@@ -73,7 +74,7 @@ object PortfolioToolResultRenderer {
         append(summary.totalProfitLoss)
     }
 
-    fun renderRisk(snapshot: PortfolioRiskSnapshot): String = buildString {
+    fun renderRisk(snapshot: PortfolioRiskSnapshot, instrumentNames: Map<String, String> = emptyMap()): String = buildString {
         append("Portfolio risk analysis")
         append("\nStatus: ")
         append(riskStatusText(snapshot.status))
@@ -97,7 +98,10 @@ object PortfolioToolResultRenderer {
             append("\nRisk contributors:")
             for (contributor in snapshot.contributors) {
                 append("\n- ")
+                append(instrumentLabel(contributor.instrumentId, instrumentNames))
+                append(" (")
                 append(contributor.instrumentId)
+                append(")")
                 append(" | ")
                 append(contributorRoleText(contributor.role))
                 append(": ")
@@ -108,9 +112,14 @@ object PortfolioToolResultRenderer {
             append("\nPairwise correlations:")
             for (correlation in snapshot.correlations) {
                 append("\n- ")
+                append(instrumentLabel(correlation.firstInstrumentId, instrumentNames))
+                append(" (")
                 append(correlation.firstInstrumentId)
-                append(" / ")
+                append(") / ")
+                append(instrumentLabel(correlation.secondInstrumentId, instrumentNames))
+                append(" (")
                 append(correlation.secondInstrumentId)
+                append(")")
                 append(": ")
                 append(ToolResultText.decimal(correlation.correlation))
                 append(" over ")
@@ -239,5 +248,12 @@ object PortfolioToolResultRenderer {
         "FUND_NAV" -> ToolResultText.semanticCode("Fund net asset value", code)
         "ESTIMATED" -> ToolResultText.semanticCode("Estimated price", code)
         else -> code
+    }
+
+    private fun instrumentLabel(instrumentId: String, instrumentNames: Map<String, String>): String {
+        return instrumentNames[instrumentId]?.takeIf {
+            it.isNotBlank() && it != instrumentId
+        }
+            ?: runCatching { InstrumentId.parse(instrumentId).code }.getOrDefault(instrumentId)
     }
 }

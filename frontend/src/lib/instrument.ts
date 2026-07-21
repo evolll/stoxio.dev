@@ -31,6 +31,18 @@ export function splitInstrumentId(instrumentId: string): SplitInstrumentId {
   }
 }
 
+/**
+ * Returns a usable display name while rejecting canonical ids accidentally persisted as names.
+ */
+export function instrumentNameOrCode(instrumentId: string, name?: string | null): string {
+  const normalizedName = name?.trim()
+  const code = splitInstrumentId(instrumentId).code
+  if (normalizedName && normalizedName !== instrumentId && normalizedName !== code) {
+    return normalizedName
+  }
+  return code || instrumentId
+}
+
 export function instrumentTypeKey(type: string): string {
   return `instrument.type.${type || 'UNKNOWN'}`
 }

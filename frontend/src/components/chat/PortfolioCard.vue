@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {ref, watch} from 'vue'
+import {ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {portfolioApi} from '@/lib/services'
+import {marketApi, portfolioApi} from '@/lib/services'
 import type {DirectiveSnapshot, PortfolioSummary, Position} from '@/lib/types'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {instrumentNameOrCode, splitInstrumentId} from '@/lib/instrument'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import {Card, CardContent} from '@/components/ui/card'
 
@@ -16,7 +17,38 @@ const props = defineProps<{
 const { t } = useI18n()
 const summary = ref<PortfolioSummary | null>(null)
 const positions = ref<Position[]>([])
+const instrumentNames = shallowRef(new Map<string, string>())
 const loading = ref(true)
+let nameRequest = 0
+
+function positionName(position: Position): string {
+  return instrumentNameOrCode(
+    position.instrumentId,
+    instrumentNames.value.get(position.instrumentId) ?? position.name,
+  )
+}
+
+function instrumentCode(instrumentId: string): string {
+  return splitInstrumentId(instrumentId).code
+}
+
+async function resolveInstrumentNames(nextPositions: Position[]) {
+  const request = ++nameRequest
+  instrumentNames.value = new Map()
+  const ids = [...new Set(nextPositions.map((position) => position.instrumentId))]
+  if (!ids.length) {
+    return
+  }
+  const instruments = await marketApi.instruments(ids).catch(() => [])
+  if (request !== nameRequest) {
+    return
+  }
+  instrumentNames.value = new Map(
+    instruments
+      .filter((instrument) => instrument.name.trim())
+      .map((instrument) => [instrument.id, instrument.name]),
+  )
+}
 
 async function load() {
   loading.value = true
@@ -24,6 +56,7 @@ async function load() {
   if (payload?.mode === 'PORTFOLIO') {
     summary.value = payload.summary
     positions.value = payload.positions
+    void resolveInstrumentNames(positions.value)
     loading.value = false
     return
   }
@@ -38,6 +71,7 @@ async function load() {
     if (p.status === 'fulfilled') {
       positions.value = p.value ?? []
     }
+    void resolveInstrumentNames(positions.value)
   } catch {
     // Non-fatal
   } finally {
@@ -79,7 +113,10 @@ watch(() => props.snapshot, load, { immediate: true })
             :key="pos.instrumentId"
             class="row-hover flex items-center justify-between rounded-md p-1.5 text-sm cursor-pointer"
           >
-            <span class="font-medium">{{ pos.instrumentId }}</span>
+            <div class="min-w-0">
+              <div class="truncate font-medium">{{ positionName(pos) }}</div>
+              <div class="truncate font-mono text-[10px] text-muted-foreground">{{ instrumentCode(pos.instrumentId) }}</div>
+            </div>
             <div class="flex items-center gap-2">
               <span class="tabular-nums">{{ formatMoney(pricedMoney(pos, pos.marketValue)) }}</span>
               <span class="tabular-nums" :class="trendClass(pricedNumber(pos, pos.total.percent))">

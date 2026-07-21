@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.analysis.fx.FxConversionStatus
 import com.lamprism.stoxio.portfolio.analysis.fx.FxProjection
 import com.lamprism.stoxio.portfolio.analysis.fx.PortfolioFxValuator
+import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlTimeline
 import com.lamprism.stoxio.portfolio.holding.HoldingLot
 import com.lamprism.stoxio.portfolio.holding.read.HoldingLotBook
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Service
 class PortfolioAnalyzerImpl(
     private val holdingLotBook: HoldingLotBook,
     private val dailyPnlTimeline: DailyPnlTimeline,
+    private val dailyPnlRefresher: DailyPnlRefresher,
     private val marketQuery: MarketQuery,
     private val instrumentRegistry: InstrumentRegistry,
     private val fxValuator: PortfolioFxValuator,
@@ -83,7 +85,7 @@ class PortfolioAnalyzerImpl(
         if (hasMissingRate(convertedValue, convertedTotalPl, convertedTodayPl)) {
             return PortfolioPosition(
                 instrumentId = id,
-                name = instrumentName(id, canonical),
+                name = instrumentName(id),
                 quantity = quantity,
                 costPrice = Money.of(cost, nativeCurrency),
                 lastPrice = quote.last,
@@ -95,7 +97,7 @@ class PortfolioAnalyzerImpl(
         }
         return PortfolioPosition(
             instrumentId = id,
-            name = instrumentName(id, canonical),
+            name = instrumentName(id),
             quantity = quantity,
             costPrice = Money.of(cost, quote.last.currency),
             lastPrice = quote.last,
@@ -154,7 +156,7 @@ class PortfolioAnalyzerImpl(
         val cost = weightedCost(lots, quantity)
         return PortfolioPosition(
             instrumentId = id,
-            name = instrumentName(id, canonical),
+            name = instrumentName(id),
             quantity = quantity,
             costPrice = Money.of(cost, currency),
             lastPrice = Money.of(BigDecimal.ZERO, currency),
@@ -178,8 +180,10 @@ class PortfolioAnalyzerImpl(
         return projections.any { it.status == FxConversionStatus.MISSING_RATE }
     }
 
-    private fun instrumentName(id: InstrumentId, fallback: String): String {
-        return instrumentRegistry.register(id)?.name ?: fallback
+    private fun instrumentName(id: InstrumentId): String {
+        return instrumentRegistry.register(id)?.name?.takeIf {
+            it.isNotBlank() && it != id.canonical && it != id.code
+        } ?: id.code
     }
 
     override fun summary(userId: Long, displayCurrency: String): PortfolioSummary {
@@ -249,6 +253,8 @@ class PortfolioAnalyzerImpl(
         end: LocalDate
     ): List<PortfolioCalendarEntry> {
         val target = displayCurrency.uppercase()
+        runCatching { dailyPnlRefresher.ensureCurrent(userId) }
+            .onFailure { cause -> logger.warn("Failed to refresh daily P/L before calendar query for user {}", userId, cause) }
         val stored = dailyPnlTimeline.entries(userId, start, end)
 
         val byDate = mutableMapOf<LocalDate, DailyPortfolioAmounts>()

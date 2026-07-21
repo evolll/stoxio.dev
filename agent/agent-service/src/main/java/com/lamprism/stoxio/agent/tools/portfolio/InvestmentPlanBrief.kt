@@ -8,6 +8,7 @@ package com.lamprism.stoxio.agent.tools.portfolio
 data class InvestmentPlanBrief(
     val id: String,
     val instrumentId: String,
+    val instrumentName: String,
     val amount: String,
     val frequency: String,
     val schedule: String,

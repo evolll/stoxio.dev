@@ -3,7 +3,9 @@ package com.lamprism.stoxio.server.web.controller.portfolio
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanFrequency
+import com.lamprism.stoxio.portfolio.plan.InvestmentPlan
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanProvider
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api
@@ -33,12 +35,13 @@ import org.springframework.web.bind.annotation.RequestParam
 @Api
 class InvestmentPlanController(
     private val investmentPlanProvider: InvestmentPlanProvider,
+    private val instrumentRegistry: InstrumentRegistry,
 ) {
 
     @GetMapping("/user/portfolio/plans")
     fun list(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<List<InvestmentPlanView>> {
         return HttpResponse.success(
-            investmentPlanProvider.list(user.userId).map { InvestmentPlanView.from(it) },
+            investmentPlanProvider.list(user.userId).map(::toView),
         )
     }
 
@@ -58,7 +61,7 @@ class InvestmentPlanController(
             startDate = request.startDate,
             endDate = request.endDate,
         )
-        return HttpResponse.success(InvestmentPlanView.from(plan))
+        return HttpResponse.success(toView(plan))
     }
 
     @GetMapping("/user/portfolio/plans/{planId}")
@@ -66,7 +69,7 @@ class InvestmentPlanController(
         @PathVariable planId: String,
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<InvestmentPlanView> {
-        return HttpResponse.success(InvestmentPlanView.from(investmentPlanProvider.get(user.userId, planId)))
+        return HttpResponse.success(toView(investmentPlanProvider.get(user.userId, planId)))
     }
 
     @PatchMapping("/user/portfolio/plans/{planId}")
@@ -85,7 +88,7 @@ class InvestmentPlanController(
             executionTime = request.executionTime,
             endDate = request.endDate,
         )
-        return HttpResponse.success(InvestmentPlanView.from(plan))
+        return HttpResponse.success(toView(plan))
     }
 
     @PutMapping("/user/portfolio/plans/{planId}/status")
@@ -95,7 +98,7 @@ class InvestmentPlanController(
         @AuthenticationPrincipal user: PrivilegedUser,
     ): HttpResponse<InvestmentPlanView> {
         return HttpResponse.success(
-            InvestmentPlanView.from(
+            toView(
                 investmentPlanProvider.setStatus(user.userId, planId, request.status),
             ),
         )
@@ -137,5 +140,10 @@ class InvestmentPlanController(
                 limit = limit,
             ).map { InvestmentPlanPreviewView.from(it) },
         )
+    }
+
+    private fun toView(plan: InvestmentPlan): InvestmentPlanView {
+        val instrumentName = instrumentRegistry.register(plan.instrumentId)?.name
+        return InvestmentPlanView.from(plan, instrumentName)
     }
 }

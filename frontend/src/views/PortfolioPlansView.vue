@@ -9,6 +9,7 @@ import InvestmentPlanForm, {type InvestmentPlanFormValue} from '@/components/por
 import InvestmentPlanList from '@/components/portfolio/InvestmentPlanList.vue'
 import {portfolioApi} from '@/lib/services'
 import {formatMoney} from '@/lib/format'
+import {instrumentNameOrCode, splitInstrumentId} from '@/lib/instrument'
 import {usePrefsStore} from '@/stores/prefs'
 import type {InvestmentPlan, InvestmentPlanExecution, InvestmentPlanStatus} from '@/lib/types'
 
@@ -223,84 +224,88 @@ onMounted(() => {
             :plans="plans"
             :selected-id="selectedPlanId"
             :loading="loading"
+            :busy="busy"
             @select="selectPlan"
             @edit="openEdit"
             @status="changeStatus"
           />
 
-          <InvestmentPlanForm
-            v-if="formVisible"
-            :key="formKey"
-            :plan="editingPlan"
-            :initial-currency="prefs.displayCurrency"
-            :busy="busy"
-            :preview-loading="previewLoading"
-            :previews="previews"
-            @submit="savePlan"
-            @preview="previewPlan"
-            @cancel="closeForm"
-          />
+          <div class="border-t border-border/60 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <InvestmentPlanForm
+              v-if="formVisible"
+              :key="formKey"
+              :plan="editingPlan"
+              :initial-currency="prefs.displayCurrency"
+              :busy="busy"
+              :preview-loading="previewLoading"
+              :previews="previews"
+              @submit="savePlan"
+              @preview="previewPlan"
+              @cancel="closeForm"
+            />
 
-          <section v-else-if="selectedPlan" class="pb-6 lg:pl-8">
-            <div class="mb-5 flex items-start justify-between gap-3">
-              <div>
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {{ t('portfolioPlans.details') }}
-                </p>
-                <h2 class="mt-1 text-lg font-semibold tracking-tight">{{ selectedPlan.instrumentId }}</h2>
+            <section v-else-if="selectedPlan" class="pb-6">
+              <div class="mb-5 flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {{ t('portfolioPlans.details') }}
+                  </p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight">{{ instrumentNameOrCode(selectedPlan.instrumentId, selectedPlan.name) }}</h2>
+                  <p class="mt-1 font-mono text-xs text-muted-foreground">{{ splitInstrumentId(selectedPlan.instrumentId).code }}</p>
+                </div>
+                <Button
+                  v-if="selectedPlan.status === 'ACTIVE' || selectedPlan.status === 'PAUSED'"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  @click="openEdit(selectedPlan)"
+                >
+                  {{ t('portfolioPlans.edit') }}
+                </Button>
               </div>
-              <Button
-                v-if="selectedPlan.status === 'ACTIVE' || selectedPlan.status === 'PAUSED'"
-                type="button"
-                variant="outline"
-                size="sm"
-                @click="openEdit(selectedPlan)"
-              >
-                {{ t('portfolioPlans.edit') }}
-              </Button>
-            </div>
 
-            <dl class="grid grid-cols-2 gap-x-4 gap-y-5 py-1 text-sm">
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.amount') }}</dt>
-                <dd class="mt-1 font-medium tabular-nums">{{ formatMoney(selectedPlan.amount) }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.frequency') }}</dt>
-                <dd class="mt-1 font-medium">{{ frequencyText(selectedPlan) }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.executionTime') }}</dt>
-                <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.executionTime.slice(0, 5) }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.next') }}</dt>
-                <dd class="mt-1 font-medium tabular-nums">{{ dateTimeText(selectedPlan.nextExecutionAt) }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.startDate') }}</dt>
-                <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.startDate }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.endDate') }}</dt>
-                <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.endDate || t('portfolioPlans.noEndDate') }}</dd>
-              </div>
-            </dl>
+              <dl class="grid grid-cols-2 gap-x-4 gap-y-5 py-1 text-sm">
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.amount') }}</dt>
+                  <dd class="mt-1 font-medium tabular-nums">{{ formatMoney(selectedPlan.amount) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.frequency') }}</dt>
+                  <dd class="mt-1 font-medium">{{ frequencyText(selectedPlan) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.executionTime') }}</dt>
+                  <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.executionTime.slice(0, 5) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.next') }}</dt>
+                  <dd class="mt-1 font-medium tabular-nums">{{ dateTimeText(selectedPlan.nextExecutionAt) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.startDate') }}</dt>
+                  <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.startDate }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-muted-foreground">{{ t('portfolioPlans.endDate') }}</dt>
+                  <dd class="mt-1 font-medium tabular-nums">{{ selectedPlan.endDate || t('portfolioPlans.noEndDate') }}</dd>
+                </div>
+              </dl>
 
-            <div class="mt-6">
-              <div class="mb-2 flex items-center justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {{ t('portfolioPlans.executions') }}
-                </span>
-                <span class="text-xs tabular-nums text-muted-foreground">{{ executions.length }}</span>
+              <div class="mt-6">
+                <div class="mb-2 flex items-center justify-between">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {{ t('portfolioPlans.executions') }}
+                  </span>
+                  <span class="text-xs tabular-nums text-muted-foreground">{{ executions.length }}</span>
+                </div>
+                <InvestmentPlanExecutionList :executions="executions" :loading="executionsLoading" />
               </div>
-              <InvestmentPlanExecutionList :executions="executions" :loading="executionsLoading" />
-            </div>
-          </section>
+            </section>
 
-          <section v-else class="text-sm text-muted-foreground lg:pl-8">
-            {{ t('portfolioPlans.selectHint') }}
-          </section>
+            <section v-else class="text-sm text-muted-foreground">
+              {{ t('portfolioPlans.selectHint') }}
+            </section>
+          </div>
         </div>
       </div>
     </main>

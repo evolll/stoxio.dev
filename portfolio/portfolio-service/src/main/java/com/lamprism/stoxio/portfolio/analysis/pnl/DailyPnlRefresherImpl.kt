@@ -50,21 +50,30 @@ class DailyPnlRefresherImpl(
 
     @Async
     override fun refresh(userId: Long): CompletableFuture<Boolean> {
-        val slot = requestSlot(userId)
+        val slot = requestSlot(userId, force = true)
         runIfOwner(userId, slot)
         return slot.result
     }
 
     override fun rebuild(userId: Long): Boolean {
-        val slot = requestSlot(userId)
+        val slot = requestSlot(userId, force = true)
         runIfOwner(userId, slot)
         return slot.result.join()
     }
 
-    private fun requestSlot(userId: Long): RefreshSlot {
+    override fun ensureCurrent(userId: Long): Boolean {
+        val slot = requestSlot(userId, force = false)
+        runIfOwner(userId, slot)
+        return slot.result.join()
+    }
+
+    private fun requestSlot(userId: Long, force: Boolean): RefreshSlot {
         return refreshSlots.compute(userId) { _, current ->
             (current ?: RefreshSlot()).also { slot ->
                 slot.requestedVersion.incrementAndGet()
+                if (force) {
+                    slot.forceRequested.set(true)
+                }
             }
         }!!
     }
@@ -80,7 +89,8 @@ class DailyPnlRefresherImpl(
         try {
             while (true) {
                 val requestedVersion = slot.requestedVersion.get()
-                refreshedAny = refreshUser(userId) || refreshedAny
+                val force = slot.forceRequested.getAndSet(false)
+                refreshedAny = refreshUser(userId, force) || refreshedAny
                 if (removeIfUnchanged(userId, slot, requestedVersion)) {
                     if (refreshedAny) {
                         eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
@@ -112,31 +122,40 @@ class DailyPnlRefresherImpl(
         return removed.get()
     }
 
-    private fun refreshUser(userId: Long): Boolean {
+    private fun refreshUser(userId: Long, force: Boolean): Boolean {
         val instrumentIds = portfolioInstrumentCursor.forUser(userId)
         if (!instrumentIds.hasNext()) {
             return false
         }
+        var refreshedAny = false
         while (instrumentIds.hasNext()) {
             val instrumentId = instrumentIds.next()
-            refreshInstrument(userId, instrumentId)
+            refreshedAny = refreshInstrument(userId, instrumentId, force) || refreshedAny
         }
-        return true
+        return refreshedAny
     }
 
-    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId) {
-        val firstDate = firstDateOf(userId, instrumentId) ?: return
+    private fun refreshInstrument(userId: Long, instrumentId: InstrumentId, force: Boolean): Boolean {
+        val firstDate = firstDateOf(userId, instrumentId) ?: return false
         val today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate()
         if (firstDate.isAfter(today)) {
-            return
+            return false
         }
 
-        val inputs = eventInputsOf(userId, instrumentId)
         val candles = candlesSince(instrumentId, firstDate, today)
+        val latestCandleDate = candles.maxOfOrNull { it.date } ?: return false
+        if (!force) {
+            val latestStoredDate = dailyPnlSeriesStore.latestDate(userId, instrumentId)
+            if (latestStoredDate != null && !latestStoredDate.isBefore(latestCandleDate)) {
+                return false
+            }
+        }
+        val inputs = eventInputsOf(userId, instrumentId)
         val rows = projectRows(userId, instrumentId, firstDate, today, inputs, candles)
 
         dailyPnlSeriesStore.replaceFrom(userId, instrumentId, firstDate, rows)
         log.info("Refreshed daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstDate, today)
+        return true
     }
 
     private fun firstDateOf(
@@ -391,6 +410,7 @@ class DailyPnlRefresherImpl(
     private class RefreshSlot {
         val requestedVersion = AtomicLong()
         val running = AtomicBoolean()
+        val forceRequested = AtomicBoolean()
         val result = CompletableFuture<Boolean>()
     }
 

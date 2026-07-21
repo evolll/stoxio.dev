@@ -5,6 +5,7 @@ import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolArguments
 import com.lamprism.stoxio.agent.tools.ToolResultText
 import com.lamprism.stoxio.common.StoxioException
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlan
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanExecution
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanProvider
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component
 @Component
 class InvestmentPlanAdvisorTool(
     private val investmentPlanProvider: InvestmentPlanProvider,
+    private val instrumentRegistry: InstrumentRegistry,
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
 
@@ -76,6 +78,11 @@ class InvestmentPlanAdvisorTool(
         return InvestmentPlanBrief(
             id = plan.id,
             instrumentId = plan.instrumentId.canonical,
+            instrumentName = instrumentRegistry.register(plan.instrumentId)?.name
+                ?.takeIf {
+                    it.isNotBlank() && it != plan.instrumentId.canonical && it != plan.instrumentId.code
+                }
+                ?: plan.instrumentId.code,
             amount = plan.amount.toCompactString(),
             frequency = plan.frequency.name,
             schedule = scheduleOf(plan),

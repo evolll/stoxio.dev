@@ -3,6 +3,8 @@ package com.lamprism.stoxio.agent.tools.portfolio
 import com.lamprism.stoxio.agent.history.ConversationUserResolver
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.ToolResultText
+import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.instrument.InstrumentRegistry
 import com.lamprism.stoxio.portfolio.analysis.PortfolioAnalyzer
 import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskAnalyzer
 import com.lamprism.stoxio.user.UserPreferenceProvider
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Component
 class PortfolioAdvisorTool(
     private val analyzer: PortfolioAnalyzer,
     private val riskAnalyzer: PortfolioRiskAnalyzer,
+    private val instrumentRegistry: InstrumentRegistry,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val conversationUserResolver: ConversationUserResolver,
 ) : AdvisorTool {
@@ -74,7 +77,22 @@ class PortfolioAdvisorTool(
     fun getRiskAnalysis(@ToolMemoryId conversationId: String): String {
         val userId = conversationUserResolver.resolveUserId(conversationId)
             ?: return ToolResultText.failure("Cannot resolve the current user for this conversation.")
-        return PortfolioToolResultRenderer.renderRisk(riskAnalyzer.analyze(userId, displayCurrencyOf(userId)))
+        val snapshot = riskAnalyzer.analyze(userId, displayCurrencyOf(userId))
+        val instrumentIds = buildSet {
+            snapshot.contributors.forEach { add(it.instrumentId) }
+            snapshot.correlations.forEach {
+                add(it.firstInstrumentId)
+                add(it.secondInstrumentId)
+            }
+        }
+        val instrumentNames = instrumentIds.mapNotNull { canonical ->
+            val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return@mapNotNull null
+            val name = instrumentRegistry.register(id)?.name?.takeIf {
+                it.isNotBlank() && it != id.canonical && it != id.code
+            } ?: return@mapNotNull null
+            canonical to name
+        }.toMap()
+        return PortfolioToolResultRenderer.renderRisk(snapshot, instrumentNames)
     }
 
     private fun round2(value: Double): Double = round(value * 100.0) / 100.0

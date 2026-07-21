@@ -82,7 +82,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="mb-8">
+  <section class="mb-8 border-t border-border/60 pt-6">
     <div class="mb-2 flex flex-wrap items-end justify-between gap-3">
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

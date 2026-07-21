@@ -175,7 +175,7 @@ function formatIso(date: Date): string {
 </script>
 
 <template>
-  <section :class="props.compact ? 'pb-0' : 'pb-6 lg:pl-8'">
+  <section :class="props.compact ? 'pb-0' : 'pb-6'">
     <div class="mb-4 flex items-start justify-between gap-3">
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -3,6 +3,7 @@ package com.lamprism.stoxio.portfolio.analysis.pnl.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
 import java.time.LocalDate
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
@@ -31,6 +32,18 @@ class DailyPnlRepository(
             },
             Sort.by(Sort.Direction.ASC, DailyPnlEntity_.DATE),
         )
+
+    fun latestDateByUserAndInstrument(userId: Long, instrumentId: InstrumentId): LocalDate? {
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(DailyPnlEntity_.userId), userId),
+                    cb.equal(root.get(DailyPnlEntity_.instrumentId), instrumentId.canonical),
+                )
+            },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, DailyPnlEntity_.DATE)),
+        ).firstOrNull()?.date
+    }
 
     /**
      * Deletes the stored rows for one instrument from [fromDate] onward, so the backfiller can

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import {computed, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {marketApi} from '@/lib/services'
 import type {
   PerformanceMetric,
   PortfolioPerformance,
@@ -8,6 +10,7 @@ import type {
   PortfolioRiskContributorRole,
 } from '@/lib/types'
 import {trendClass} from '@/lib/format'
+import {instrumentNameOrCode, splitInstrumentId} from '@/lib/instrument'
 import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
 import PerformanceProfile from '@/components/performance/PerformanceProfile.vue'
 import CorrelationHeatmap from '@/components/portfolio/CorrelationHeatmap.vue'
@@ -26,6 +29,8 @@ const emit = defineEmits<{
 
 const {t} = useI18n()
 const windows: PortfolioPerformanceWindow[] = ['ONE_YEAR', 'THREE_YEARS', 'ALL']
+const instrumentNames = shallowRef(new Map<string, string>())
+let instrumentMetadataRequest = 0
 
 function formatRatio(metric: PerformanceMetric): string {
   return metric.value == null ? '--' : metric.value.toFixed(2)
@@ -49,8 +54,41 @@ function contributors(role: PortfolioRiskContributorRole): PortfolioRiskContribu
 }
 
 function instrumentCode(instrumentId: string): string {
-  return instrumentId.split('.', 3)[2] ?? instrumentId
+  return splitInstrumentId(instrumentId).code
 }
+
+const riskInstrumentIds = computed(() => {
+  const ids = new Set<string>()
+  for (const contributor of props.result?.riskContributors ?? []) {
+    ids.add(contributor.instrumentId)
+  }
+  for (const correlation of props.result?.correlations ?? []) {
+    ids.add(correlation.firstInstrumentId)
+    ids.add(correlation.secondInstrumentId)
+  }
+  return [...ids]
+})
+
+function instrumentName(instrumentId: string): string {
+  return instrumentNameOrCode(instrumentId, instrumentNames.value.get(instrumentId))
+}
+
+watch(riskInstrumentIds, async (ids) => {
+  const request = ++instrumentMetadataRequest
+  instrumentNames.value = new Map()
+  if (!ids.length) {
+    return
+  }
+  const instruments = await marketApi.instruments(ids).catch(() => [])
+  if (request !== instrumentMetadataRequest) {
+    return
+  }
+  instrumentNames.value = new Map(
+    instruments
+      .filter((instrument) => instrument.name.trim())
+      .map((instrument) => [instrument.id, instrument.name]),
+  )
+}, {immediate: true})
 
 function contributorWidth(role: PortfolioRiskContributorRole, valuePercent: number): string {
   const maximum = Math.max(...contributors(role).map(contributor => Math.abs(contributor.valuePercent)), 0.01)
@@ -78,7 +116,6 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         <p v-if="props.result?.dataDate" class="mt-1 text-xs text-muted-foreground">
           {{ t('portfolio.performance.asOf', {
             date: props.result.dataDate,
-            count: props.result.performance.observationCount,
           }) }}
         </p>
       </div>
@@ -254,9 +291,12 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
                   <div
                     v-for="contributor in contributors(role)"
                     :key="`${role}-${contributor.instrumentId}`"
-                    class="grid grid-cols-[4.5rem_minmax(0,1fr)_4rem] items-center gap-2"
+                    class="grid grid-cols-[minmax(7rem,0.85fr)_minmax(0,1fr)_4rem] items-center gap-2"
                   >
-                    <span class="truncate font-mono text-xs text-foreground">{{ instrumentCode(contributor.instrumentId) }}</span>
+                    <div class="min-w-0">
+                      <div class="truncate text-xs text-foreground">{{ instrumentName(contributor.instrumentId) }}</div>
+                      <div class="truncate font-mono text-[10px] text-muted-foreground">{{ instrumentCode(contributor.instrumentId) }}</div>
+                    </div>
                     <span class="h-1.5 bg-muted/55">
                       <span
                         class="block h-full"
@@ -274,7 +314,11 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
           </div>
         </section>
 
-        <CorrelationHeatmap v-if="props.result.correlations.length" :correlations="props.result.correlations" />
+        <CorrelationHeatmap
+          v-if="props.result.correlations.length"
+          :correlations="props.result.correlations"
+          :instrument-names="instrumentNames"
+        />
       </div>
     </template>
 

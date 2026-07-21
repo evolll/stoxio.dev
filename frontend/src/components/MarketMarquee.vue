@@ -15,6 +15,8 @@ import type {RouteLocationRaw} from 'vue-router'
 import {Newspaper, TrendingDown, TrendingUp, Wallet} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
 import {formatMoney, formatPercent} from '@/lib/format'
+import {instrumentNameOrCode} from '@/lib/instrument'
+import {CORE_INDEX_INSTRUMENT_IDS} from '@/lib/market-indices'
 import {usePrefsStore} from '@/stores/prefs'
 
 const { t } = useI18n()
@@ -27,7 +29,7 @@ const props = withDefaults(defineProps<{
 
 // Headline indices to surface. These are canonical ids in `TYPE.code` form,
 // which the backend resolves directly (a bare "000001" would be ambiguous).
-const INDEX_IDS = ['INDEX.CN.000001', 'INDEX.CN.399001', 'INDEX.HK.HSI', 'INDEX.US.NDX', 'INDEX.US.SPX']
+const INDEX_IDS = CORE_INDEX_INSTRUMENT_IDS.slice(0, 5)
 
 interface Item {
   kind: 'portfolio' | 'index' | 'news'
@@ -80,18 +82,19 @@ async function load() {
 
   // Index quotes (canonical ids; a failing one is silently skipped).
   try {
-    const [quotes, names] = await Promise.all([
-      marketApi.quotes(INDEX_IDS, prefs.displayCurrency).catch(() => []),
-      Promise.all(INDEX_IDS.map((id) => marketApi.instrument(id).catch(() => null))),
+    const [quotes, instruments] = await Promise.all([
+      marketApi.quotes([...INDEX_IDS], prefs.displayCurrency).catch(() => []),
+      marketApi.instruments([...INDEX_IDS]).catch(() => []),
     ])
     const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
-    INDEX_IDS.forEach((instrumentId, i) => {
+    const instrumentMap = new Map(instruments.map((instrument) => [instrument.id, instrument]))
+    INDEX_IDS.forEach((instrumentId) => {
       const q = quoteMap.get(instrumentId)
       if (q) {
         collected.push({
           kind: 'index',
           instrumentId,
-          label: names[i]?.name || instrumentId,
+          label: instrumentNameOrCode(instrumentId, instrumentMap.get(instrumentId)?.name),
           percent: q.changePercent,
         })
       }

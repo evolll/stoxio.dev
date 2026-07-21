@@ -21,6 +21,10 @@ class DailyPnlSeriesStoreImpl(
         dailyPnlRepository.replaceFrom(userId, instrumentId, fromDate, rows.map { it.toEntity() })
     }
 
+    override fun latestDate(userId: Long, instrumentId: InstrumentId): LocalDate? {
+        return dailyPnlRepository.latestDateByUserAndInstrument(userId, instrumentId)
+    }
+
     private fun DailyPnlDraft.toEntity(): DailyPnlEntity {
         val entity = DailyPnlEntity()
         entity.userId = userId

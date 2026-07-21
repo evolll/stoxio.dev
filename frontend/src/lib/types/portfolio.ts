@@ -257,6 +257,7 @@ export type InvestmentPlanFailureReason =
 export interface InvestmentPlan {
   id: string
   instrumentId: string
+  name: string
   amount: Money
   frequency: InvestmentPlanFrequency
   weekday: number | null

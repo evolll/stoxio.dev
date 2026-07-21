@@ -10,4 +10,6 @@ import java.time.LocalDate
  */
 interface DailyPnlSeriesStore {
     fun replaceFrom(userId: Long, instrumentId: InstrumentId, fromDate: LocalDate, rows: List<DailyPnlDraft>)
+
+    fun latestDate(userId: Long, instrumentId: InstrumentId): LocalDate?
 }

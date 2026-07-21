@@ -4,6 +4,7 @@ import {Pause, Pencil, Play, X} from 'lucide-vue-next'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {formatMoney} from '@/lib/format'
+import {instrumentNameOrCode, splitInstrumentId} from '@/lib/instrument'
 import type {InvestmentPlan, InvestmentPlanStatus} from '@/lib/types'
 
 const props = withDefaults(defineProps<{
@@ -11,10 +12,14 @@ const props = withDefaults(defineProps<{
   selectedId?: string | null
   loading?: boolean
   busy?: boolean
+  showInstrument?: boolean
+  alwaysShowActions?: boolean
 }>(), {
   selectedId: null,
   loading: false,
   busy: false,
+  showInstrument: true,
+  alwaysShowActions: false,
 })
 
 const emit = defineEmits<{
@@ -34,7 +39,7 @@ function statusText(status: InvestmentPlanStatus): string {
 }
 
 function instrumentCode(instrumentId: string): string {
-  return instrumentId.split('.').slice(2).join('.') || instrumentId
+  return splitInstrumentId(instrumentId).code
 }
 
 function scheduleText(plan: InvestmentPlan): string {
@@ -70,14 +75,17 @@ function statusClass(status: InvestmentPlanStatus): string {
       <article
         v-for="plan in props.plans"
         :key="plan.id"
-        class="group flex cursor-pointer items-start gap-3 px-3 py-4 transition-colors hover:bg-muted/30 sm:px-4"
+        class="group row-hover flex cursor-pointer items-start gap-3 rounded-lg px-3 py-4 sm:px-4"
         :class="plan.id === props.selectedId ? 'bg-muted/40' : ''"
         @click="emit('select', plan.id)"
       >
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium text-foreground">{{ instrumentCode(plan.instrumentId) }}</span>
-            <span class="text-xs text-muted-foreground">{{ plan.instrumentId }}</span>
+            <div class="min-w-0">
+              <div class="truncate font-medium text-foreground">{{ instrumentNameOrCode(plan.instrumentId, plan.name) }}</div>
+              <div class="truncate font-mono text-[10px] text-muted-foreground">{{ instrumentCode(plan.instrumentId) }}</div>
+            </div>
+            <span v-if="props.showInstrument" class="text-xs text-muted-foreground">{{ plan.instrumentId }}</span>
             <Badge variant="outline" class="text-[10px]" :class="statusClass(plan.status)">
               {{ statusText(plan.status) }}
             </Badge>
@@ -91,7 +99,10 @@ function statusClass(status: InvestmentPlanStatus): string {
             {{ t('portfolioPlans.invested') }} {{ formatMoney(plan.investedAmount) }}
           </div>
         </div>
-        <div class="flex shrink-0 items-center gap-0.5 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+        <div
+          class="flex shrink-0 items-center gap-0.5"
+          :class="props.alwaysShowActions ? '' : 'opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100'"
+        >
           <Button
             v-if="plan.status === 'ACTIVE'"
             type="button"

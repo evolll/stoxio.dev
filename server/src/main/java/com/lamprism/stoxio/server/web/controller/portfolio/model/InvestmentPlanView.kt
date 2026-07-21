@@ -14,6 +14,7 @@ import java.time.LocalTime
 data class InvestmentPlanView(
     val id: String,
     val instrumentId: String,
+    val name: String,
     val amount: Money,
     val frequency: String,
     val weekday: Int?,
@@ -28,10 +29,13 @@ data class InvestmentPlanView(
     val updatedAt: Instant,
 ) {
     companion object {
-        fun from(plan: InvestmentPlan): InvestmentPlanView {
+        fun from(plan: InvestmentPlan, instrumentName: String? = null): InvestmentPlanView {
             return InvestmentPlanView(
                 id = plan.id,
                 instrumentId = plan.instrumentId.canonical,
+                name = instrumentName?.takeIf {
+                    it.isNotBlank() && it != plan.instrumentId.canonical && it != plan.instrumentId.code
+                } ?: plan.instrumentId.code,
                 amount = plan.amount,
                 frequency = plan.frequency.name,
                 weekday = plan.weekday,

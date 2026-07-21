@@ -18,6 +18,8 @@ import type {
 } from '@/lib/types'
 import {formatMacroValue} from '@/lib/macro'
 import {formatMoney, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
+import {instrumentNameOrCode} from '@/lib/instrument'
+import {CORE_INDEX_INSTRUMENT_IDS} from '@/lib/market-indices'
 import {pricedMoney, pricedNumber} from '@/lib/position-pricing'
 import type {IndexQuote} from '@/components/IndexBoard.vue'
 import {usePrefsStore} from '@/stores/prefs'
@@ -212,21 +214,19 @@ async function loadCalendar(start?: string, end?: string) {
   calendarEntries.value = await portfolioApi.calendar(calendarPeriod.value, start, end).catch(() => [])
 }
 
-const INDICES = [
-  { id: 'INDEX.CN.000001', labelKey: '上证' },
-  { id: 'INDEX.CN.399001', labelKey: '深证' },
-  { id: 'INDEX.CN.399006', labelKey: '创业板' },
-  { id: 'INDEX.US.DJIA', labelKey: '道琼斯' },
-  { id: 'INDEX.US.NDX', labelKey: '纳斯达克' },
-  { id: 'INDEX.US.SPX', labelKey: '标普500' },
-  { id: 'INDEX.HK.HSI', labelKey: '恒生' },
-]
-
 async function loadIndexQuotes(): Promise<IndexQuote[]> {
-  const ids = INDICES.map((idx) => idx.id)
-  const quotes = await marketApi.quotes(ids, prefs.displayCurrency).catch(() => [])
+  const ids = [...CORE_INDEX_INSTRUMENT_IDS]
+  const [quotes, instruments] = await Promise.all([
+    marketApi.quotes(ids, prefs.displayCurrency).catch(() => []),
+    marketApi.instruments(ids).catch(() => []),
+  ])
   const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
-  return INDICES.map((idx) => ({ id: idx.id, label: idx.labelKey, quote: quoteMap.get(idx.id) ?? null }))
+  const instrumentMap = new Map(instruments.map((instrument) => [instrument.id, instrument]))
+  return ids.map((id) => ({
+    id,
+    label: instrumentNameOrCode(id, instrumentMap.get(id)?.name),
+    quote: quoteMap.get(id) ?? null,
+  }))
 }
 
 function openSymbol(instrumentId: string) {

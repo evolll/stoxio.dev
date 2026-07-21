@@ -103,8 +103,8 @@ const hasCurve = computed(() => availablePoints.value.length > 0)
 </script>
 
 <template>
-  <section class="border-y border-border/60 py-5">
-    <div class="flex flex-wrap items-start justify-between gap-3 px-1">
+  <section class="rounded-lg bg-muted/30 px-4 py-5 sm:px-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 class="font-display text-base font-semibold text-foreground">{{ t('macro.yieldCurve') }}</h2>
         <p class="mt-1 text-xs text-muted-foreground">{{ t('macro.yieldCurveSubtitle') }}</p>
@@ -125,19 +125,6 @@ const hasCurve = computed(() => availablePoints.value.length > 0)
         role="img"
         :aria-label="t('macro.yieldCurve')"
       >
-        <g class="text-border">
-          <line
-            v-for="gridLine in gridLines"
-            :key="gridLine.y"
-            :x1="PLOT_LEFT"
-            :x2="CHART_WIDTH - PLOT_RIGHT"
-            :y1="gridLine.y"
-            :y2="gridLine.y"
-            stroke="currentColor"
-            stroke-dasharray="2 5"
-            stroke-width="1"
-          />
-        </g>
         <g class="fill-muted-foreground text-[10px]">
           <text
             v-for="gridLine in gridLines"
@@ -194,7 +181,7 @@ const hasCurve = computed(() => availablePoints.value.length > 0)
       {{ t('macro.noData') }}
     </div>
 
-    <div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-border/50 pt-4 sm:grid-cols-4">
+    <div class="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 pt-1 sm:grid-cols-4">
       <div v-for="point in yields" :key="point.key" class="min-w-0">
         <div class="truncate text-[11px] text-muted-foreground">{{ point.label }}</div>
         <div class="mt-1 text-sm font-semibold tabular-nums text-foreground">

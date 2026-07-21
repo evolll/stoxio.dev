@@ -3,7 +3,7 @@
 import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
-import {CalendarPlus, Info, Star} from 'lucide-vue-next'
+import {Info, Star} from 'lucide-vue-next'
 import {marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {BoardItem, Candle, FundConstituent, FundValuation, HoldingLot, Instrument, NewsItem, Position, Quote, TradingDay} from '@/lib/types'
 import {formatMoney, formatNumber, formatPercent, formatSignedMoney, trendClass} from '@/lib/format'
@@ -21,7 +21,7 @@ import FundValuationPanel from '@/components/instrument/FundValuationPanel.vue'
 import InstrumentPerformancePanel from '@/components/instrument/InstrumentPerformancePanel.vue'
 import PositionLotsPanel from '@/components/instrument/PositionLotsPanel.vue'
 import TechnicalIndicatorPanel from '@/components/instrument/TechnicalIndicatorPanel.vue'
-import InvestmentPlanDialog from '@/components/portfolio/InvestmentPlanDialog.vue'
+import InstrumentInvestmentPlansSection from '@/components/portfolio/InstrumentInvestmentPlansSection.vue'
 import {Button} from '@/components/ui/button'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {Badge} from '@/components/ui/badge'
@@ -149,7 +149,6 @@ const watchSaved = ref(false)
 const showTradeDialog = ref(false)
 const tradeSide = ref<'buy' | 'sell'>('buy')
 const tradeHistoryRefreshKey = ref(0)
-const showInvestmentPlanDialog = shallowRef(false)
 
 function load() {
   const token = ++loadToken
@@ -513,18 +512,11 @@ onMounted(load)
               </div>
             </div>
 
-            <div v-if="isInvestmentPlanEligible" class="mt-4 border-t border-border/60 pt-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div class="text-sm font-medium text-foreground">{{ t('portfolioPlans.setForInstrument') }}</div>
-                  <p class="mt-1 text-xs text-muted-foreground">{{ t('portfolioPlans.instrumentHint') }}</p>
-                </div>
-                <Button variant="outline" size="sm" @click="showInvestmentPlanDialog = true">
-                  <CalendarPlus class="size-4" />
-                  {{ t('portfolioPlans.newPlan') }}
-                </Button>
-              </div>
-            </div>
+            <InstrumentInvestmentPlansSection
+              v-if="isInvestmentPlanEligible"
+              :instrument-id="instrumentId"
+              :initial-currency="prefs.displayCurrency"
+            />
 
             <!-- Recent trades for this instrument -->
             <div class="mb-6">
@@ -627,13 +619,6 @@ onMounted(load)
       :current-currency="quote?.last?.currency"
       :max-sell-qty="position?.quantity"
       @success="onTradeSuccess"
-    />
-
-    <InvestmentPlanDialog
-      v-if="isInvestmentPlanEligible"
-      v-model:open="showInvestmentPlanDialog"
-      :instrument-id="instrumentId"
-      :initial-currency="prefs.displayCurrency"
     />
 
   </div>

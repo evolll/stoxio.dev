@@ -9,6 +9,8 @@ import {TrendingDown, TrendingUp} from 'lucide-vue-next'
 import {marketApi} from '@/lib/services'
 import type {Quote} from '@/lib/types'
 import {formatMoney, formatPercent, trendClass} from '@/lib/format'
+import {instrumentNameOrCode} from '@/lib/instrument'
+import {CORE_INDEX_INSTRUMENT_IDS} from '@/lib/market-indices'
 import {usePrefsStore} from '@/stores/prefs'
 
 export interface IndexQuote {
@@ -27,16 +29,6 @@ const props = withDefaults(
   { quotes: undefined },
 )
 
-const INDICES = [
-  { id: 'INDEX.CN.000001', label: '上证' },
-  { id: 'INDEX.CN.399001', label: '深证' },
-  { id: 'INDEX.CN.399006', label: '创业板' },
-  { id: 'INDEX.US.DJIA', label: '道琼斯' },
-  { id: 'INDEX.US.NDX', label: '纳斯达克' },
-  { id: 'INDEX.US.SPX', label: '标普500' },
-  { id: 'INDEX.HK.HSI', label: '恒生' },
-]
-
 const items = ref<IndexQuote[]>([])
 const loading = ref(true)
 
@@ -48,13 +40,17 @@ async function load() {
   }
   loading.value = true
   try {
-    const ids = INDICES.map((idx) => idx.id)
-    const quotes = await marketApi.quotes(ids, prefs.displayCurrency).catch(() => [])
+    const ids = [...CORE_INDEX_INSTRUMENT_IDS]
+    const [quotes, instruments] = await Promise.all([
+      marketApi.quotes(ids, prefs.displayCurrency).catch(() => []),
+      marketApi.instruments(ids).catch(() => []),
+    ])
     const quoteMap = new Map(quotes.map((quote) => [quote.instrumentId, quote]))
-    items.value = INDICES.map((idx) => ({
-      id: idx.id,
-      label: idx.label,
-      quote: quoteMap.get(idx.id) ?? null,
+    const instrumentMap = new Map(instruments.map((instrument) => [instrument.id, instrument]))
+    items.value = ids.map((id) => ({
+      id,
+      label: instrumentNameOrCode(id, instrumentMap.get(id)?.name),
+      quote: quoteMap.get(id) ?? null,
     }))
   } finally {
     loading.value = false
