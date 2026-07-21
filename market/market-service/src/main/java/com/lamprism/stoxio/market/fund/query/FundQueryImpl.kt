@@ -1,8 +1,11 @@
 package com.lamprism.stoxio.market.fund.query
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
+import com.lamprism.stoxio.market.calendar.MarketClosePolicy
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.composition.CompositionConstituent
@@ -12,8 +15,11 @@ import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.FundQuery
 import com.lamprism.stoxio.market.fund.FundValuation
 import com.lamprism.stoxio.market.fund.nav.FundNavReader
+import com.lamprism.stoxio.market.fund.nav.FundNavSnapshot
+import com.lamprism.stoxio.market.quote.persistence.QuoteRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Duration
 import org.springframework.stereotype.Service
 
 /**
@@ -40,7 +46,14 @@ class FundQueryImpl(
     private val fundNavReader: FundNavReader,
     private val marketQuery: MarketQuery,
     private val compositionArchive: CompositionArchive,
+    private val quoteRepository: QuoteRepository,
+    private val marketClosePolicy: MarketClosePolicy,
 ) : FundQuery {
+
+    private val navCache: Cache<String, FundNavSnapshot> = Caffeine.newBuilder()
+        .expireAfterWrite(Duration.ofMinutes(NAV_CACHE_TTL_MINUTES))
+        .maximumSize(CACHE_MAX_SIZE)
+        .build()
 
     override fun composition(id: InstrumentId): CompositionSnapshot? = displayedComposition(id)
 
@@ -69,7 +82,7 @@ class FundQueryImpl(
     }
 
     override fun valuation(id: InstrumentId): FundValuation? {
-        val nav = fundNavReader.latest(id) ?: return null
+        val nav = latestNav(id) ?: return null
 
         val publishedNav = Money.of(BigDecimal.valueOf(nav.nav), CNY)
         val upstreamEstimate = nav.estimatedNav?.let { Money.of(BigDecimal.valueOf(it), CNY) }
@@ -84,6 +97,36 @@ class FundQueryImpl(
             selfEstimate = self?.nav,
             selfEstimatePercent = self?.percent,
             constituentCoverage = self?.coverage ?: 0.0,
+        )
+    }
+
+    private fun latestNav(id: InstrumentId): FundNavSnapshot? {
+        navCache.getIfPresent(id.canonical)?.let { return it }
+        storedNavWhenClosed(id)?.let { snapshot ->
+            navCache.put(id.canonical, snapshot)
+            return snapshot
+        }
+        val snapshot = fundNavReader.latest(id)
+        if (snapshot != null) {
+            navCache.put(id.canonical, snapshot)
+        }
+        return snapshot
+    }
+
+    private fun storedNavWhenClosed(id: InstrumentId): FundNavSnapshot? {
+        if (!marketClosePolicy.isClosed(id)) {
+            return null
+        }
+        val stored = quoteRepository.latestByCode(id) ?: return null
+        if (stored.last.signum() == 0) {
+            return null
+        }
+        return FundNavSnapshot(
+            name = id.code,
+            nav = stored.last.toDouble(),
+            estimatedNav = null,
+            estimatedChangePercent = null,
+            navDate = stored.tradeDate,
         )
     }
 
@@ -161,6 +204,8 @@ class FundQueryImpl(
 
     companion object {
         private const val CNY = "CNY"
+        private const val NAV_CACHE_TTL_MINUTES = 2L
+        private const val CACHE_MAX_SIZE = 5_000L
         private val HUNDRED: BigDecimal = BigDecimal.valueOf(100)
         private const val CALC_SCALE = 10
         private const val NAV_SCALE = 4
