@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.calendar.MarketClosePolicy
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.calendar.TradingCalendar
 import com.lamprism.stoxio.market.candle.Candle
@@ -59,6 +60,7 @@ class MarketQueryImpl(
     private val priceDataCollectorRegistry: PriceDataCollectorRegistry,
     private val instrumentDiscovery: InstrumentDiscovery,
     private val tradingCalendar: TradingCalendar,
+    private val marketClosePolicy: MarketClosePolicy,
     private val candleCoverageAnalyzer: CandleCoverageAnalyzer,
     private val dailyCandlePublicationCalendar: DailyCandlePublicationCalendar,
     private val dailyCandleObservationScheduleResolver: DailyCandleObservationScheduleResolver,
@@ -244,7 +246,9 @@ class MarketQueryImpl(
     private fun quoteOrNull(id: InstrumentId): Quote? {
         quoteCache.getIfPresent(id.canonical)?.let { return it }
         val stored = quoteRepository.latestByCode(id)
-        if (stored != null && stored.last.signum() != 0 && isQuoteFresh(stored.ts)) {
+        if (stored != null && stored.last.signum() != 0 &&
+            (isQuoteFresh(stored.ts) || marketClosePolicy.isClosed(id))
+        ) {
             return canonicalQuote(id, stored.toQuote()).also { quoteCache.put(id.canonical, it) }
         }
         val live = fetchAndStoreQuote(id)
@@ -270,7 +274,9 @@ class MarketQueryImpl(
                 continue
             }
             val stored = quoteRepository.latestByCode(id)
-            if (stored != null && stored.last.signum() != 0 && isQuoteFresh(stored.ts)) {
+            if (stored != null && stored.last.signum() != 0 &&
+                (isQuoteFresh(stored.ts) || marketClosePolicy.isClosed(id))
+            ) {
                 val quote = canonicalQuote(id, stored.toQuote())
                 quoteCache.put(id.canonical, quote)
                 result[id.canonical] = quote
