@@ -57,7 +57,7 @@ class InstrumentProfileCollectSchedulerImpl(
                 ),
                 metadata = JobScheduleMetadata(
                     title = "Instrument profile collection",
-                    description = "Daily profile fact and history refresh for watched instruments.",
+                    description = "Monthly profile fact and history refresh for watched instruments.",
                 ),
             ),
         )
@@ -219,7 +219,7 @@ class InstrumentProfileCollectSchedulerImpl(
     companion object {
         private const val JOB_KEY = "market.instrument-profile.collect"
         private const val DEFAULT_SCHEDULE_KEY = "market.instrument-profile.collect.default"
-        private const val DEFAULT_CRON = "0 30 9 * * ?"
+        private const val DEFAULT_CRON = "0 30 9 1 * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val HISTORY_LOOKBACK_DAYS = 730L
         private const val COLLECTION_BATCH_SIZE = 100

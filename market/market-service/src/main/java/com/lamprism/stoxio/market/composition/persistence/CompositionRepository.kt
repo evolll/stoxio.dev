@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
 import com.lamprism.stoxio.market.composition.CompositionType
+import java.time.Instant
 import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -21,6 +22,16 @@ class CompositionRepository(
     private val constituentRepository: CompositionConstituentRepository,
 ) : CommonRepository<CompositionSnapshotEntity, Long>(snapshotDao) {
 
+    fun hasCompositions(
+        ownerType: CompositionOwnerType,
+        type: CompositionType,
+    ): Boolean = count { root, _, cb ->
+        cb.and(
+            cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+            cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+        )
+    } > 0
+
     fun findLatestCompositionDate(
         ownerType: CompositionOwnerType,
         ownerId: String,
@@ -36,6 +47,22 @@ class CompositionRepository(
             },
             PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, CompositionSnapshotEntity_.AS_OF_DATE)),
         ).content.firstOrNull()?.asOfDate
+
+    fun findLatestCompositionUpdatedAt(
+        ownerType: CompositionOwnerType,
+        ownerId: String,
+        type: CompositionType,
+    ): Instant? =
+        findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerResourceId), ownerId),
+                    cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                )
+            },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, CompositionSnapshotEntity_.UPDATED_AT)),
+        ).content.firstOrNull()?.updatedAt
 
     fun findCompositions(
         ownerType: CompositionOwnerType,

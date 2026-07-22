@@ -11,12 +11,17 @@ import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.calendar.TradingCalendar
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotProvider
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotType
 import com.lamprism.stoxio.market.facts.FundSubscriptionRuleSnapshotPayload
 import com.lamprism.stoxio.market.event.FundSubscriptionRuleUpdatedEvent
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageRequest
@@ -33,6 +38,9 @@ class InstrumentSnapshotCollectScheduler(
     private val collectorRegistry: InstrumentSnapshotCollectorRegistry,
     private val instrumentSnapshotProvider: InstrumentSnapshotProvider,
     private val eventPublisher: ApplicationEventPublisher,
+    private val tradingCalendar: TradingCalendar,
+    private val refreshPolicy: InstrumentSnapshotRefreshPolicy,
+    private val clock: Clock,
 ) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(InstrumentSnapshotCollectScheduler::class.java)
@@ -54,7 +62,7 @@ class InstrumentSnapshotCollectScheduler(
             ),
             metadata = JobScheduleMetadata(
                 title = "Instrument snapshot collection",
-                description = "Daily pre-market refresh of fund subscription rules.",
+                description = "Trading-day fund rules and valuation refresh with periodic reports.",
             ),
         ),
     )
@@ -73,6 +81,13 @@ class InstrumentSnapshotCollectScheduler(
                 items = instruments,
                 label = { instrumentId -> "financial report for ${instrumentId.canonical}" },
             ) { instrumentId ->
+                val latest = instrumentSnapshotProvider.findLatest(
+                    instrumentId,
+                    InstrumentSnapshotType.FINANCIAL_REPORT,
+                )
+                if (!refreshPolicy.shouldRefresh(latest, FINANCIAL_REPORT_INTERVAL)) {
+                    return@forEachIsolated
+                }
                 collectorRegistry.collectAll(instrumentId, InstrumentSnapshotType.FINANCIAL_REPORT)
                     .forEach { snapshot -> instrumentSnapshotProvider.save(snapshot) }
             }
@@ -83,7 +98,7 @@ class InstrumentSnapshotCollectScheduler(
         forEachWatchedBatch(STOCK_TYPES) { instruments ->
             IsolatedCollection.forEachIsolated(
                 logger = logger,
-                items = instruments,
+                items = instruments.filter(::isTradingDay),
                 label = { instrumentId -> "valuation for ${instrumentId.canonical}" },
             ) { instrumentId ->
                 val snapshot = collectorRegistry.collect(instrumentId, InstrumentSnapshotType.VALUATION)
@@ -97,7 +112,7 @@ class InstrumentSnapshotCollectScheduler(
         forEachWatchedBatch(FUND_TYPES) { instruments ->
             IsolatedCollection.forEachIsolated(
                 logger = logger,
-                items = instruments,
+                items = instruments.filter(::isTradingDay),
                 label = { instrumentId -> "fund subscription rule for ${instrumentId.canonical}" },
             ) { instrumentId ->
                 val previous = instrumentSnapshotProvider.findLatest(
@@ -120,6 +135,11 @@ class InstrumentSnapshotCollectScheduler(
                 )
             }
         }
+    }
+
+    private fun isTradingDay(instrumentId: InstrumentId): Boolean {
+        val tradeDate = MarketRegion.tradeDateOf(instrumentId.region, clock.instant())
+        return tradingCalendar.isTradingDay(instrumentId.region, tradeDate)
     }
 
     private fun forEachWatchedBatch(
@@ -149,6 +169,7 @@ class InstrumentSnapshotCollectScheduler(
         private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val COLLECTION_BATCH_SIZE = 100
 
+        private val FINANCIAL_REPORT_INTERVAL = Duration.ofDays(14)
         private val STOCK_TYPES = listOf(InstrumentType.STOCK)
         private val FUND_TYPES = listOf(InstrumentType.FUND)
     }

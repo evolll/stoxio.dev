@@ -24,6 +24,7 @@ import com.lamprism.stoxio.market.composition.CompositionConstituent
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
+import com.lamprism.stoxio.market.schedule.BoardDailyScheduler
 import java.math.BigDecimal
 import org.springframework.stereotype.Service
 
@@ -46,10 +47,17 @@ class BoardQueryImpl(
     private val instrumentSynchronizer: InstrumentBoardMembershipSynchronizer,
     private val compositionArchive: CompositionArchive,
     private val fundCompositionRefresher: FundCompositionRefresher,
+    private val boardDailyScheduler: BoardDailyScheduler,
 ) : BoardQuery {
 
-    override fun boards(): List<Board> =
-        inScopeBoards(boardRepository.findAllBoards()).map(BoardEntity::toBoard)
+    override fun boards(): List<Board> {
+        val stored = inScopeBoards(boardRepository.findAllBoards())
+        if (stored.isNotEmpty()) {
+            return stored.map(BoardEntity::toBoard)
+        }
+        runCatching { boardCompositionSynchronizer.synchronize() }
+        return inScopeBoards(boardRepository.findAllBoards()).map(BoardEntity::toBoard)
+    }
 
     override fun boardsOf(id: InstrumentId): List<Board> {
         if (id.type == InstrumentType.STOCK) {
@@ -65,9 +73,16 @@ class BoardQueryImpl(
      * Boards a stock belongs to, served only from synchronized storage.
      */
     private fun stockBoards(id: InstrumentId): List<Board> {
-        val storedBoardIds = boardIdsContaining(id)
+        var storedBoardIds = boardIdsContaining(id)
         if (storedBoardIds.isEmpty()) {
-            return emptyList()
+            runCatching {
+                if (id.region == Region.CN) {
+                    boardCompositionSynchronizer.synchronize()
+                } else {
+                    instrumentSynchronizer.synchronize(id)
+                }
+            }
+            storedBoardIds = boardIdsContaining(id)
         }
         return inScopeBoards(boardRepository.findByBoardIds(storedBoardIds)).map { board -> board.toBoard() }
     }
@@ -117,11 +132,19 @@ class BoardQueryImpl(
     }
 
     private fun fundClassificationConstituents(id: InstrumentId): List<CompositionConstituent> {
-        val snapshots = compositionArchive.compositions(
+        var snapshots = compositionArchive.compositions(
             ownerType = CompositionOwnerType.INSTRUMENT,
             ownerId = id.canonical,
             type = CompositionType.PORTFOLIO_CONSTITUENT,
         )
+        if (snapshots.isEmpty()) {
+            runCatching { fundCompositionRefresher.refresh(id) }
+            snapshots = compositionArchive.compositions(
+                ownerType = CompositionOwnerType.INSTRUMENT,
+                ownerId = id.canonical,
+                type = CompositionType.PORTFOLIO_CONSTITUENT,
+            )
+        }
         val full = snapshots.firstOrNull { snapshot ->
             snapshot.metadata.completeness == CompositionCompleteness.FULL
         }
@@ -147,11 +170,19 @@ class BoardQueryImpl(
 
     override fun membersOf(boardId: String, pageRequest: PageRequest): Page<InstrumentId> {
         val members = LinkedHashSet<InstrumentId>()
-        val compositions = compositionArchive.compositions(
+        var compositions = compositionArchive.compositions(
             ownerType = CompositionOwnerType.BOARD,
             ownerId = boardId,
             type = CompositionType.BOARD_MEMBER,
         )
+        if (compositions.isEmpty()) {
+            runCatching { boardCompositionSynchronizer.synchronize() }
+            compositions = compositionArchive.compositions(
+                ownerType = CompositionOwnerType.BOARD,
+                ownerId = boardId,
+                type = CompositionType.BOARD_MEMBER,
+            )
+        }
         for (composition in compositions) {
             if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
                 continue
@@ -177,7 +208,12 @@ class BoardQueryImpl(
         if (limit <= 0) {
             return emptyList()
         }
-        return boardDailyRepository.findRecentByBoard(boardId, limit).map { row ->
+        var stored = boardDailyRepository.findRecentByBoard(boardId, limit)
+        if (stored.isEmpty()) {
+            runCatching { boardDailyScheduler.collectLatest(boardId) }
+            stored = boardDailyRepository.findRecentByBoard(boardId, limit)
+        }
+        return stored.map { row ->
             BoardDailyPoint(
                 date = row.date,
                 closeValue = Money.of(row.closeValue, row.currency),
@@ -192,9 +228,10 @@ class BoardQueryImpl(
         if (limit <= 0) {
             return emptyList()
         }
-        val ordered = boardDailyRepository.findLatestRanked(limit, direction)
+        var ordered = boardDailyRepository.findLatestRanked(limit, direction)
         if (ordered.isEmpty()) {
-            return emptyList()
+            runCatching { boardDailyScheduler.collectLatest() }
+            ordered = boardDailyRepository.findLatestRanked(limit, direction)
         }
 
         // One batch lookup resolves the board metadata (name/type) for the ranked rows.

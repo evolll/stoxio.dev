@@ -18,7 +18,7 @@ object MacroRecentWindow {
 
     fun limitFor(indicator: MacroIndicator): Int {
         if (indicator == MacroIndicatorCatalog.GDP) {
-            return QUARTERLY_LIMIT
+            return ANNUAL_LIMIT
         }
         if (indicator in HIGH_FREQUENCY_INDICATORS) {
             return HIGH_FREQUENCY_LIMIT
@@ -54,6 +54,6 @@ object MacroRecentWindow {
     private const val DEFAULT_YEARS = 5L
     private const val HIGH_FREQUENCY_YEARS = 4L
     private const val MONTHLY_LIMIT = 60
-    private const val QUARTERLY_LIMIT = 20
+    private const val ANNUAL_LIMIT = 5
     private const val HIGH_FREQUENCY_LIMIT = 1_100
 }

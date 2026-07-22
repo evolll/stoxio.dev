@@ -33,6 +33,7 @@ export interface MacroRegionOption {
 export interface MacroIndicatorOption {
   key: MacroIndicatorKey
   yield: boolean
+  regions: readonly MacroRegion[]
 }
 
 export interface MacroDisplayPoint extends MacroDataPoint {
@@ -45,29 +46,33 @@ export const MACRO_REGIONS: MacroRegionOption[] = [
 ]
 
 export const MACRO_INDICATORS: MacroIndicatorOption[] = [
-  {key: 'GDP', yield: false},
-  {key: 'CPI', yield: false},
-  {key: 'PPI', yield: false},
-  {key: 'PMI', yield: false},
-  {key: 'RETAIL_SALES', yield: false},
-  {key: 'INDUSTRIAL_PRODUCTION', yield: false},
-  {key: 'TRADE_BALANCE', yield: false},
-  {key: 'FX_RESERVES', yield: false},
-  {key: 'NEW_LOANS', yield: false},
-  {key: 'RESERVE_REQUIREMENT_RATIO', yield: false},
-  {key: 'M2', yield: false},
-  {key: 'INTEREST_RATE', yield: false},
-  {key: 'UNEMPLOYMENT', yield: false},
-  {key: 'PAYROLL_EMPLOYMENT', yield: false},
-  {key: 'INITIAL_UNEMPLOYMENT_CLAIMS', yield: false},
-  {key: 'CONSUMER_SENTIMENT', yield: false},
-  {key: 'TREASURY_3M', yield: true},
-  {key: 'TREASURY_1Y', yield: true},
-  {key: 'TREASURY_3Y', yield: true},
-  {key: 'TREASURY_10Y', yield: true},
+  {key: 'GDP', yield: false, regions: ['CN', 'US']},
+  {key: 'CPI', yield: false, regions: ['CN', 'US']},
+  {key: 'PPI', yield: false, regions: ['CN', 'US']},
+  {key: 'PMI', yield: false, regions: ['CN', 'US']},
+  {key: 'RETAIL_SALES', yield: false, regions: ['CN', 'US']},
+  {key: 'INDUSTRIAL_PRODUCTION', yield: false, regions: ['CN', 'US']},
+  {key: 'TRADE_BALANCE', yield: false, regions: ['CN', 'US']},
+  {key: 'FX_RESERVES', yield: false, regions: ['CN']},
+  {key: 'NEW_LOANS', yield: false, regions: ['CN']},
+  {key: 'RESERVE_REQUIREMENT_RATIO', yield: false, regions: ['CN']},
+  {key: 'M2', yield: false, regions: ['CN', 'US']},
+  {key: 'INTEREST_RATE', yield: false, regions: ['CN', 'US']},
+  {key: 'UNEMPLOYMENT', yield: false, regions: ['CN', 'US']},
+  {key: 'PAYROLL_EMPLOYMENT', yield: false, regions: ['US']},
+  {key: 'INITIAL_UNEMPLOYMENT_CLAIMS', yield: false, regions: ['US']},
+  {key: 'CONSUMER_SENTIMENT', yield: false, regions: ['US']},
+  {key: 'TREASURY_3M', yield: true, regions: ['CN', 'US']},
+  {key: 'TREASURY_1Y', yield: true, regions: ['CN', 'US']},
+  {key: 'TREASURY_3Y', yield: true, regions: ['CN', 'US']},
+  {key: 'TREASURY_10Y', yield: true, regions: ['CN', 'US']},
 ]
 
 export const MACRO_YIELD_INDICATORS = MACRO_INDICATORS.filter((indicator) => indicator.yield)
+
+export function macroIndicatorsForRegion(region: MacroRegion): MacroIndicatorOption[] {
+  return MACRO_INDICATORS.filter((indicator) => indicator.regions.includes(region))
+}
 
 export function isMacroIndicatorKey(value: string): value is MacroIndicatorKey {
   return MACRO_INDICATORS.some((indicator) => indicator.key === value)
@@ -89,6 +94,55 @@ export function formatMacroValue(point: MacroDataPoint | null | undefined, digit
   const displayed = presentMacroPoint(point)
   const value = formatNumber(displayed.value, digits)
   return displayed.unit ? `${value} ${displayed.unit}` : value
+}
+
+export interface MacroPeriodPresentation {
+  translationKey: string
+  parameters: Record<string, number>
+}
+
+export function presentMacroPeriod(point: MacroDataPoint): MacroPeriodPresentation | null {
+  if (point.indicator !== 'GDP') {
+    return null
+  }
+  const year = Number(point.date.slice(0, 4))
+  const month = Number(point.date.slice(5, 7))
+  if (!Number.isInteger(year) || !Number.isInteger(month)) {
+    return null
+  }
+  if (point.period === String(year)) {
+    return periodPresentation('macro.periods.annual', year)
+  }
+  if (point.region === 'CN') {
+    return chinaGdpPeriod(year, month)
+  }
+  if (point.region === 'US' && [1, 4, 7, 10].includes(month)) {
+    return periodPresentation('macro.periods.quarter', year, (month - 1) / 3 + 1)
+  }
+  return null
+}
+
+function chinaGdpPeriod(year: number, month: number): MacroPeriodPresentation | null {
+  if (month === 3) {
+    return periodPresentation('macro.periods.quarterToDate', year, 1)
+  }
+  if (month === 6) {
+    return periodPresentation('macro.periods.halfYear', year)
+  }
+  if (month === 9) {
+    return periodPresentation('macro.periods.firstThreeQuarters', year)
+  }
+  if (month === 12) {
+    return periodPresentation('macro.periods.annual', year)
+  }
+  return null
+}
+
+function periodPresentation(translationKey: string, year: number, quarter?: number): MacroPeriodPresentation {
+  return {
+    translationKey,
+    parameters: quarter == null ? {year} : {year, quarter},
+  }
 }
 
 interface DisplayValue {
@@ -130,7 +184,7 @@ function isCount(point: MacroDataPoint): boolean {
 
 function isPercentage(point: MacroDataPoint): boolean {
   if (point.indicator === 'CPI' || point.indicator === 'PPI') {
-    return point.region === 'CN'
+    return true
   }
   return point.indicator === 'RETAIL_SALES' ||
     point.indicator === 'INDUSTRIAL_PRODUCTION' || point.indicator === 'RESERVE_REQUIREMENT_RATIO' ||

@@ -66,9 +66,12 @@ class InstrumentFactsQueryImpl(
             InstrumentSnapshotType.FINANCIAL_REPORT,
             MAX_REPORT_SCAN_COUNT,
         )
-        if (snapshots.isEmpty()) {
-            snapshots = collectorRegistry.collectAll(instrumentId, InstrumentSnapshotType.FINANCIAL_REPORT)
+        if (snapshots.size < reportCount.coerceIn(MIN_REPORT_COUNT, MAX_REPORT_COUNT)) {
+            val collected = collectorRegistry.collectAll(instrumentId, InstrumentSnapshotType.FINANCIAL_REPORT)
                 .map { snapshot -> instrumentSnapshotProvider.save(snapshot) }
+            if (collected.isNotEmpty()) {
+                snapshots = collected
+            }
         }
         for (snapshot in snapshots) {
             val payload = snapshot.payload as? FinancialReportSnapshotPayload ?: continue

@@ -11,6 +11,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import java.time.LocalDate
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -30,6 +31,7 @@ import tools.jackson.databind.ObjectMapper
  * @author RollW
  */
 @Service
+@Order(10)
 class FredMacroCollector(
     private val client: FredClient,
     private val objectMapper: ObjectMapper,
@@ -56,10 +58,13 @@ class FredMacroCollector(
         if (!observations.isArray) {
             unavailable()
         }
-        return MacroRecentWindow.filter(
-            observations.mapNotNull { node -> parseObservation(node, indicator, series) },
-            indicator,
-        )
+        val parsed = observations.mapNotNull { node -> parseObservation(node, indicator, series) }
+        val normalized = when (series.normalization) {
+            Normalization.NONE -> parsed
+            Normalization.ANNUAL_GDP -> AnnualGdpNormalizer.fromQuarterlyAnnualized(parsed)
+            Normalization.YEAR_OVER_YEAR -> YearOverYearNormalizer.fromMonthlyLevels(parsed)
+        }
+        return MacroRecentWindow.filter(normalized, indicator)
     }
 
     private fun parseObservation(node: JsonNode, indicator: MacroIndicator, series: Series): MacroDataPoint? {
@@ -100,7 +105,14 @@ class FredMacroCollector(
         val id: String,
         val sourceUnit: String,
         val targetUnit: String,
+        val normalization: Normalization = Normalization.NONE,
     )
+
+    private enum class Normalization {
+        NONE,
+        ANNUAL_GDP,
+        YEAR_OVER_YEAR,
+    }
 
     companion object {
         private const val MISSING_VALUE = "."
@@ -108,9 +120,21 @@ class FredMacroCollector(
         // INTEREST_RATE maps to the Federal Funds Rate. PMI is supplied by Jin10 because FRED has
         // no reliable free series.
         private val SERIES: Map<MacroIndicator, Series> = mapOf(
-            MacroIndicatorCatalog.GDP to Series("GDP", "B USD", "USD"),
-            MacroIndicatorCatalog.CPI to Series("CPIAUCSL", "index", "index"),
-            MacroIndicatorCatalog.PPI to Series("PPIACO", "index", "index"),
+            MacroIndicatorCatalog.GDP to Series("GDP", "B USD", "USD", Normalization.ANNUAL_GDP),
+            MacroIndicatorCatalog.CPI to Series("CPIAUCNS", "index", "index", Normalization.YEAR_OVER_YEAR),
+            MacroIndicatorCatalog.PPI to Series("PPIACO", "index", "index", Normalization.YEAR_OVER_YEAR),
+            MacroIndicatorCatalog.RETAIL_SALES to Series(
+                "MRTSSM44X72USN",
+                "level",
+                "level",
+                Normalization.YEAR_OVER_YEAR,
+            ),
+            MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION to Series(
+                "INDPRO",
+                "index",
+                "index",
+                Normalization.YEAR_OVER_YEAR,
+            ),
             MacroIndicatorCatalog.M2 to Series("M2SL", "B USD", "USD"),
             MacroIndicatorCatalog.INTEREST_RATE to Series("FEDFUNDS", "%", "%"),
             MacroIndicatorCatalog.UNEMPLOYMENT to Series("UNRATE", "%", "%"),

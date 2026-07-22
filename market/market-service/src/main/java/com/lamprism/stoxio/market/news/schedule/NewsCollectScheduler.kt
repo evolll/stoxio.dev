@@ -89,7 +89,7 @@ class NewsCollectScheduler(
     companion object {
         private const val JOB_KEY = "market.news.collect"
         private const val DEFAULT_SCHEDULE_KEY = "market.news.collect.default"
-        private const val DEFAULT_CRON = "0 */30 * * * ?"
+        private const val DEFAULT_CRON = "0 0 * * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val DEFAULT_LIMIT = 20
 

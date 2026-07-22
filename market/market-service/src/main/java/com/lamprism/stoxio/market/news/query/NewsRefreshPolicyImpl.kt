@@ -17,7 +17,10 @@ class NewsRefreshPolicyImpl : NewsRefreshPolicy {
 
     override fun shouldRefresh(target: NewsRefreshTarget, latestStoredAt: Instant?): Boolean {
         val now = Instant.now()
-        if (latestStoredAt != null && latestStoredAt.isAfter(now.minus(MAX_STORED_NEWS_AGE))) {
+        if (latestStoredAt == null) {
+            return true
+        }
+        if (latestStoredAt.isAfter(now.minus(MAX_STORED_NEWS_AGE))) {
             return false
         }
         val attempt = attempts[keyOf(target)] ?: return true

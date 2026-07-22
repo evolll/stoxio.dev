@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.composition
 
 import com.lamprism.stoxio.market.InstrumentId
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -10,11 +11,22 @@ import java.time.LocalDate
  */
 interface CompositionArchive {
 
+    fun hasCompositions(
+        ownerType: CompositionOwnerType,
+        type: CompositionType,
+    ): Boolean
+
     fun latestCompositionDate(
         ownerType: CompositionOwnerType,
         ownerId: String,
         type: CompositionType,
     ): LocalDate?
+
+    fun latestCompositionUpdatedAt(
+        ownerType: CompositionOwnerType,
+        ownerId: String,
+        type: CompositionType,
+    ): Instant?
 
     fun compositions(
         ownerType: CompositionOwnerType,

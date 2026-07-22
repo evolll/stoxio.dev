@@ -47,7 +47,7 @@ class WorldBankMacroCollector(
 
     override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
         val countryCode = COUNTRY_CODES[region] ?: return emptyList()
-        val series = SERIES[indicator] ?: return emptyList()
+        val series = SERIES[region]?.get(indicator) ?: return emptyList()
         val today = LocalDate.now(clock.withZone(ZoneOffset.UTC))
         val currentYear = today.year
         val startYear = MacroRecentWindow.earliestDate(indicator, today).year
@@ -117,15 +117,17 @@ class WorldBankMacroCollector(
         )
 
         private val SERIES = mapOf(
-            MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CD", "USD", "USD"),
-            MacroIndicatorCatalog.CPI to Series("FP.CPI.TOTL", "index", "index"),
-            MacroIndicatorCatalog.UNEMPLOYMENT to Series("SL.UEM.TOTL.ZS", "%", "%"),
+            MacroRegion.CN to mapOf(
+                MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CN", "CNY", "CNY"),
+            ),
+            MacroRegion.US to mapOf(
+                MacroIndicatorCatalog.GDP to Series("NY.GDP.MKTP.CN", "USD", "USD"),
+            ),
         )
 
         private val SUPPORTED_INDICATORS = mapOf(
-            // CN GDP and CPI use incompatible native units in the primary collector.
-            MacroRegion.CN to setOf(MacroIndicatorCatalog.UNEMPLOYMENT),
-            MacroRegion.US to SERIES.keys,
+            MacroRegion.CN to SERIES.getValue(MacroRegion.CN).keys,
+            MacroRegion.US to SERIES.getValue(MacroRegion.US).keys,
         )
     }
 }

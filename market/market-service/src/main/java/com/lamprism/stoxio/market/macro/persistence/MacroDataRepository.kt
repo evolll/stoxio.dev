@@ -2,9 +2,12 @@ package com.lamprism.stoxio.market.macro.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.macro.MacroIndicator
+import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
@@ -27,22 +30,25 @@ class MacroDataRepository(
      * Returns the most recent data point for [indicator] in [region] by data date, or null if none
      * is stored.
      */
-    fun latestByIndicator(region: MacroRegion, indicator: MacroIndicator): MacroDataEntity? =
-        findAll(
+    fun latestByIndicator(region: MacroRegion, indicator: MacroIndicator): MacroDataEntity? {
+        val rows = findAll(
             { root, _, cb ->
                 cb.and(
                     cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
                     cb.equal(root.get(MacroDataEntity_.region), region),
                 )
             },
-            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
-        ).content.firstOrNull()
+            PageRequest.of(0, queryLimit(indicator, 1), Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE)),
+        ).content
+        return normalizedRows(region, indicator, rows).firstOrNull()
+    }
 
     /**
      * Returns up to [limit] most recent data points for [indicator] in [region], oldest first.
      */
-    fun historyByIndicator(region: MacroRegion, indicator: MacroIndicator, limit: Int): List<MacroDataEntity> =
-        findAll(
+    fun historyByIndicator(region: MacroRegion, indicator: MacroIndicator, limit: Int): List<MacroDataEntity> {
+        val safeLimit = limit.coerceAtMost(MacroRecentWindow.limitFor(indicator))
+        val rows = findAll(
             { root, _, cb ->
                 cb.and(
                     cb.equal(root.get(MacroDataEntity_.indicator), indicator.code),
@@ -55,10 +61,12 @@ class MacroDataRepository(
             },
             PageRequest.of(
                 0,
-                limit.coerceAtMost(MacroRecentWindow.limitFor(indicator)),
+                queryLimit(indicator, safeLimit),
                 Sort.by(Sort.Direction.DESC, MacroDataEntity_.DATA_DATE),
             ),
-        ).content.reversed()
+        ).content
+        return normalizedRows(region, indicator, rows).take(safeLimit).reversed()
+    }
 
     /**
      * Inserts a new observation or refreshes the existing observation for the same indicator,
@@ -80,6 +88,7 @@ class MacroDataRepository(
         if (existing != null) {
             existing.value = entity.value
             existing.period = entity.period
+            existing.updatedAt = Instant.now()
             return save(existing)
         }
         return save(entity)
@@ -96,7 +105,10 @@ class MacroDataRepository(
         return rows
             .groupBy { entity -> MacroIndicator.of(entity.indicator).code }
             .values
-            .mapNotNull { entities -> entities.maxByOrNull { entity -> entity.dataDate } }
+            .mapNotNull { entities ->
+                val indicator = MacroIndicator.of(entities.first().indicator)
+                normalizedRows(region, indicator, entities).firstOrNull()
+            }
             .sortedBy { entity -> MacroIndicator.of(entity.indicator).code }
     }
 
@@ -128,7 +140,69 @@ class MacroDataRepository(
         return result?.dataDate
     }
 
+    private fun normalizedRows(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        rows: List<MacroDataEntity>,
+    ): List<MacroDataEntity> {
+        if (indicator != MacroIndicatorCatalog.GDP) {
+            if (indicator !in MONTHLY_COMPARABLE_INDICATORS) {
+                return rows.sortedByDescending { entity -> entity.dataDate }
+            }
+            return validMonthlyRows(region, indicator, rows)
+                .sortedWith(
+                    compareByDescending<MacroDataEntity> { entity -> entity.updatedAt }
+                        .thenByDescending { entity -> entity.dataDate },
+                )
+                .distinctBy { entity -> YearMonth.from(entity.dataDate) }
+                .sortedByDescending { entity -> entity.dataDate }
+        }
+        return rows
+            .filter { entity -> entity.dataDate.monthValue == 12 }
+            .sortedByDescending { entity -> entity.dataDate }
+            .distinctBy { entity -> entity.dataDate.year }
+    }
+
+    private fun validMonthlyRows(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        rows: List<MacroDataEntity>,
+    ): List<MacroDataEntity> {
+        return rows.filter { entity ->
+            when {
+                region == MacroRegion.US && indicator in YEAR_OVER_YEAR_INDICATORS ->
+                    entity.period == YearMonth.from(entity.dataDate).toString()
+                indicator == MacroIndicatorCatalog.UNEMPLOYMENT ->
+                    entity.period != entity.dataDate.year.toString()
+                else -> true
+            }
+        }
+    }
+
+    private fun queryLimit(indicator: MacroIndicator, limit: Int): Int {
+        return when {
+            indicator == MacroIndicatorCatalog.GDP -> (limit + 1) * GDP_SOURCE_PERIODS_PER_YEAR
+            indicator in MONTHLY_COMPARABLE_INDICATORS -> (limit + 1) * MONTHLY_SOURCE_PERIODS_PER_MONTH
+            else -> limit
+        }
+    }
+
     private companion object {
         private const val MAX_LATEST_ROWS = 5_000
+        private const val GDP_SOURCE_PERIODS_PER_YEAR = 4
+        private const val MONTHLY_SOURCE_PERIODS_PER_MONTH = 2
+        private val MONTHLY_COMPARABLE_INDICATORS = setOf(
+            MacroIndicatorCatalog.CPI,
+            MacroIndicatorCatalog.PPI,
+            MacroIndicatorCatalog.RETAIL_SALES,
+            MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION,
+            MacroIndicatorCatalog.UNEMPLOYMENT,
+        )
+        private val YEAR_OVER_YEAR_INDICATORS = setOf(
+            MacroIndicatorCatalog.CPI,
+            MacroIndicatorCatalog.PPI,
+            MacroIndicatorCatalog.RETAIL_SALES,
+            MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION,
+        )
     }
 }

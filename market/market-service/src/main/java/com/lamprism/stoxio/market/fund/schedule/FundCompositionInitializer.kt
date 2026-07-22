@@ -26,7 +26,7 @@ class FundCompositionInitializer(
     @Order(Ordered.LOWEST_PRECEDENCE)
     fun initialize() {
         executor.execute {
-            runCatching { scheduler.refresh() }
+            runCatching { scheduler.initializeMissing() }
                 .onFailure { cause -> logger.warn("Initial fund composition refresh failed", cause) }
         }
     }

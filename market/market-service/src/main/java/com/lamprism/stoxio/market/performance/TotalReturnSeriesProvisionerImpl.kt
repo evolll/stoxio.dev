@@ -85,6 +85,15 @@ class TotalReturnSeriesProvisionerImpl(
         if (sourceCandles.size < 2) {
             return false
         }
+        val storedDates = candleRepository.findByCodeAndDateRange(
+            instrumentId,
+            startDate,
+            endDate,
+            CandleAdjustmentBasis.TOTAL_RETURN,
+        ).mapTo(hashSetOf()) { entity -> entity.barAt.toLocalDate() }
+        if (sourceCandles.all { candle -> candle.date in storedDates }) {
+            return true
+        }
         val actions = if (instrumentId.type == InstrumentType.INDEX) {
             emptyList()
         } else {

@@ -38,7 +38,7 @@ class BoardCompositionSyncJob(
             ),
             metadata = JobScheduleMetadata(
                 title = "Board composition sync",
-                description = "Daily synchronization of complete canonical board memberships.",
+                description = "Weekly synchronization of complete canonical board memberships.",
             ),
         ),
     )
@@ -57,7 +57,7 @@ class BoardCompositionSyncJob(
     companion object {
         private const val JOB_KEY = "market.board.composition.sync"
         private const val DEFAULT_SCHEDULE_KEY = "market.board.composition.sync.default"
-        private const val DEFAULT_CRON = "0 0 4 * * ?"
+        private const val DEFAULT_CRON = "0 0 4 * * MON"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
     }
 }

@@ -247,7 +247,7 @@ class MarketQueryImpl(
         quoteCache.getIfPresent(id.canonical)?.let { return it }
         val stored = quoteRepository.latestByCode(id)
         if (stored != null && stored.last.signum() != 0 &&
-            (isQuoteFresh(stored.ts) || marketClosePolicy.isClosed(id))
+            (isQuoteFresh(stored.ts) || marketClosePolicy.canReuseSnapshot(id, stored.tradeDate))
         ) {
             return canonicalQuote(id, stored.toQuote()).also { quoteCache.put(id.canonical, it) }
         }
@@ -275,7 +275,7 @@ class MarketQueryImpl(
             }
             val stored = quoteRepository.latestByCode(id)
             if (stored != null && stored.last.signum() != 0 &&
-                (isQuoteFresh(stored.ts) || marketClosePolicy.isClosed(id))
+                (isQuoteFresh(stored.ts) || marketClosePolicy.canReuseSnapshot(id, stored.tradeDate))
             ) {
                 val quote = canonicalQuote(id, stored.toQuote())
                 quoteCache.put(id.canonical, quote)

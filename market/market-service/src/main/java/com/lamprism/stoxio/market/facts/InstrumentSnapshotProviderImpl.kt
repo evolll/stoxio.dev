@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.facts
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.facts.persistence.InstrumentSnapshotEntity
 import com.lamprism.stoxio.market.facts.persistence.InstrumentSnapshotRepository
+import java.time.Instant
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -42,6 +43,7 @@ class InstrumentSnapshotProviderImpl(
             return instrumentSnapshotRepository.save(InstrumentSnapshotEntity.from(snapshot)).toSnapshot()
         }
         existing.payload = snapshot.payload
+        existing.updatedAt = Instant.now()
         return instrumentSnapshotRepository.save(existing).toSnapshot()
     }
 

@@ -7,6 +7,14 @@ metadata:
 
 ## Query strategy
 
+### Missing-data invariant
+
+Refresh cadence applies only when storage already contains data suitable for the requested scope,
+type, and range. When a read has no corresponding stored data, or the requested range is incomplete,
+it must attempt the upstream source immediately before returning unavailable. Missing data is not a
+freshness state: market-closed, low-frequency, TTL, and scheduled-refresh rules must never suppress
+first collection or gap filling.
+
 Unified three-tier data read architecture: **L1 in-process Caffeine cache → L2 Postgres → L3 real-time upstream collector**.
 All reads orchestrated by `MarketQueryImpl`. Cache keys are always based on `id.canonical` (`TYPE.code`),
 **naturally covering all InstrumentTypes** (STOCK/CURRENCY/FUND/INDEX/ETF/BOND/FUTURES) — no per-type branching.
@@ -53,9 +61,10 @@ and more reliable than real-time fetching.
 ### Currency (CURRENCY) and Fund (FUND)
 - Forex uses the same push2 endpoint as stocks (`EastMoneyForexCollector`, secid prefix from
   `ForexMarketMap` 119/120/133), integrated into the unified cache and batch pipeline
-- `ExchangeRateProvider` has its own separate cache (converted rates + 30min negative cache). This
-  is **not redundant** with the service-layer quoteCache (one caches "raw quotes", the other caches
-  "triangulated conversion results") — they are stacked, do not merge
+- `ExchangeRateProvider` has its own separate cache for successful converted rates. This is **not
+  redundant** with the service-layer quoteCache (one caches "raw quotes", the other caches
+  "triangulated conversion results") — they are stacked, do not merge. Failed or missing rates are
+  never cached, so a later request can immediately retry upstream collection
 - Funds use a standalone endpoint (`EastMoneyFundClient`, fundgz/fund.eastmoney.com), **no batch
   interface**, fetched one-by-one with rate limiting
 

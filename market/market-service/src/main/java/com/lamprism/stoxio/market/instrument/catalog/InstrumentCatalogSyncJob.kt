@@ -42,7 +42,7 @@ class InstrumentCatalogSyncJob(
                 ),
                 metadata = JobScheduleMetadata(
                     title = "Instrument catalog sync",
-                    description = "Daily synchronization of complete instrument catalogs.",
+                    description = "Weekly synchronization of complete instrument catalogs.",
                 ),
             ),
         )
@@ -72,7 +72,7 @@ class InstrumentCatalogSyncJob(
     companion object {
         private const val JOB_KEY = "market.instrument.catalog.sync"
         private const val DEFAULT_SCHEDULE_KEY = "market.instrument.catalog.sync.default"
-        private const val DEFAULT_CRON = "0 30 3 * * ?"
+        private const val DEFAULT_CRON = "0 30 3 * * MON"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
     }
 }

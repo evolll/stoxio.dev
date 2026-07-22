@@ -9,13 +9,12 @@ import com.lamprism.stoxio.job.JobScheduleDefinition
 import com.lamprism.stoxio.job.JobScheduleMetadata
 import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
-import com.lamprism.stoxio.market.config.MarketSourceHealth
-import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
+import com.lamprism.stoxio.market.macro.collector.MacroDataRefresher
 import com.lamprism.stoxio.market.macro.collector.MacroCollectorRegistry
-import com.lamprism.stoxio.market.macro.persistence.MacroDataEntity.Companion.toEntity
 import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
+import com.lamprism.stoxio.market.macro.policy.MacroRefreshPolicy
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -33,7 +32,8 @@ import org.springframework.stereotype.Service
 class MacroCollectScheduler(
     private val macroCollectorRegistry: MacroCollectorRegistry,
     private val macroDataRepository: MacroDataRepository,
-    private val healthMonitor: MarketSourceHealth,
+    private val macroDataRefresher: MacroDataRefresher,
+    private val refreshPolicy: MacroRefreshPolicy,
 ) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(MacroCollectScheduler::class.java)
@@ -56,7 +56,7 @@ class MacroCollectScheduler(
                 ),
                 metadata = JobScheduleMetadata(
                     title = "Macro data collection",
-                    description = "Daily macroeconomic indicator refresh.",
+                    description = "Publication-cadence macroeconomic indicator refresh.",
                 ),
             ),
         )
@@ -84,20 +84,10 @@ class MacroCollectScheduler(
     }
 
     private fun collectPair(region: MacroRegion, indicator: MacroIndicator) {
-        val collector = macroCollectorRegistry.collectorFor(region, indicator) ?: return
-        val healthKey = MacroCollectorRegistry.healthKeyOf(collector)
-        val permit = healthMonitor.tryAcquire(healthKey) ?: return
-        val points = runCatching { collector.fetch(region, indicator) }
-            .onSuccess { healthMonitor.recordSuccess(permit) }
-            .getOrElse { cause ->
-                healthMonitor.recordFailure(permit)
-                throw cause
-            }
-        points.forEach { store(it) }
-    }
-
-    private fun store(point: MacroDataPoint) {
-        macroDataRepository.saveMacroData(point.toEntity())
+        if (!refreshPolicy.shouldRefresh(indicator, macroDataRepository.latestByIndicator(region, indicator))) {
+            return
+        }
+        macroDataRefresher.refresh(region, indicator)
     }
 
     companion object {

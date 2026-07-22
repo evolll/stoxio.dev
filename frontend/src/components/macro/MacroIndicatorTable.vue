@@ -3,10 +3,18 @@ import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {MacroDataPoint} from '@/lib/types'
 import {formatNumber} from '@/lib/format'
-import {MACRO_INDICATORS, presentMacroPoint, type MacroDisplayPoint, type MacroIndicatorKey} from '@/lib/macro'
+import {
+  macroIndicatorsForRegion,
+  presentMacroPeriod,
+  presentMacroPoint,
+  type MacroDisplayPoint,
+  type MacroIndicatorKey,
+  type MacroRegion,
+} from '@/lib/macro'
 
 const props = defineProps<{
   points: MacroDataPoint[]
+  region: MacroRegion
   selectedIndicator: MacroIndicatorKey
   loading: boolean
 }>()
@@ -27,11 +35,18 @@ const pointByIndicator = computed(() =>
   new Map(props.points.map((point) => [point.indicator, presentMacroPoint(point)])),
 )
 
-const rows = computed<IndicatorRow[]>(() => MACRO_INDICATORS.map((indicator) => ({
+const rows = computed<IndicatorRow[]>(() => macroIndicatorsForRegion(props.region).map((indicator) => ({
   key: indicator.key,
   label: t(`macro.indicators.${indicator.key}`),
   point: pointByIndicator.value.get(indicator.key) ?? null,
 })))
+
+function periodLabel(point: MacroDataPoint): string {
+  const period = presentMacroPeriod(point)
+  return period
+    ? t(period.translationKey, period.parameters)
+    : point.period ?? point.date
+}
 
 function select(indicator: MacroIndicatorKey) {
   emit('select', indicator)
@@ -40,12 +55,11 @@ function select(indicator: MacroIndicatorKey) {
 
 <template>
   <section class="min-w-0">
-    <div class="flex items-start justify-between gap-3 px-1">
+    <div class="px-1">
       <div>
         <h2 class="font-display text-base font-semibold text-foreground">{{ t('macro.indicatorTable') }}</h2>
         <p class="mt-1 text-xs text-muted-foreground">{{ t('macro.indicatorTableSubtitle') }}</p>
       </div>
-      <span class="shrink-0 text-xs text-muted-foreground">{{ t('macro.indicatorCount', {count: props.points.length}) }}</span>
     </div>
 
     <div v-if="props.loading" class="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
@@ -77,9 +91,13 @@ function select(indicator: MacroIndicatorKey) {
             <span v-if="row.point.unit" class="ml-1 text-xs font-normal text-muted-foreground">{{ row.point.unit }}</span>
           </span>
           <span v-else class="text-base font-semibold text-muted-foreground">--</span>
-          <span class="shrink-0 text-[11px] tabular-nums text-muted-foreground">{{ row.point?.date ?? '--' }}</span>
+          <span
+            class="min-w-0 truncate text-right text-[11px] tabular-nums text-muted-foreground"
+            :title="row.point ? periodLabel(row.point) : undefined"
+          >
+            {{ row.point ? periodLabel(row.point) : '--' }}
+          </span>
         </div>
-        <span class="mt-1 block text-[11px] uppercase tracking-wider text-muted-foreground">{{ row.key }}</span>
       </button>
     </div>
   </section>

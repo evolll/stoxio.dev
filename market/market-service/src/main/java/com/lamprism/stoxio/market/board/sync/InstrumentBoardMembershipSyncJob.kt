@@ -38,7 +38,7 @@ class InstrumentBoardMembershipSyncJob(
             ),
             metadata = JobScheduleMetadata(
                 title = "Overseas board membership sync",
-                description = "Daily canonical classification of known overseas instruments.",
+                description = "Monthly canonical classification of known overseas instruments.",
             ),
         ),
     )
@@ -57,7 +57,7 @@ class InstrumentBoardMembershipSyncJob(
     companion object {
         private const val JOB_KEY = "market.board.overseas-membership.sync"
         private const val DEFAULT_SCHEDULE_KEY = "market.board.overseas-membership.sync.default"
-        private const val DEFAULT_CRON = "0 30 4 * * ?"
+        private const val DEFAULT_CRON = "0 30 4 1 * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
     }
 }

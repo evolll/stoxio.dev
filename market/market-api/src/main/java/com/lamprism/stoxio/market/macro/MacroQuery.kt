@@ -3,8 +3,8 @@ package com.lamprism.stoxio.market.macro
 /**
  * Read-side macroeconomic data API consumed by the REST layer and the agent tools.
  *
- * Reads come from persisted data rather than upstream sources so that callers stay fast and are
- * insulated from upstream outages; collection into storage is a separate concern.
+ * Reads prefer persisted data. A missing requested series is collected on demand before the query
+ * returns unavailable, while periodic freshness remains a separate scheduling concern.
  *
  * @author RollW
  */

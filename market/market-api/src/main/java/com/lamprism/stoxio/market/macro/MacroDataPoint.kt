@@ -10,7 +10,7 @@ import java.time.LocalDate
  * @param region the economic region this observation is for
  * @param date the reporting date
  * @param value the complete numeric indicator value without a unit
- * @param period human-readable period label, e.g. "2026年第一季度" for GDP quarterly
+ * @param period source reporting period when available, e.g. "2026" for annual GDP
  *
  * @author RollW
  */

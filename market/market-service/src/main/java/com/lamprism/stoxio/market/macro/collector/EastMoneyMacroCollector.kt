@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 
@@ -25,6 +26,7 @@ import tools.jackson.databind.ObjectMapper
  * @author RollW
  */
 @Service
+@Order(10)
 class EastMoneyMacroCollector(
     private val client: EastMoneyMacroClient,
     objectMapper: ObjectMapper,
@@ -47,10 +49,13 @@ class EastMoneyMacroCollector(
             .getOrElse { cause ->
                 throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE, cause)
             }
-        return MacroRecentWindow.filter(
-            parser.parse(body, indicator, report.valueColumn, report.sourceUnit, report.targetUnit),
-            indicator,
-        )
+        val parsed = parser.parse(body, indicator, report.valueColumn, report.sourceUnit, report.targetUnit)
+        val normalized = if (indicator == MacroIndicatorCatalog.GDP) {
+            AnnualGdpNormalizer.fromCumulativeQuarterly(parsed)
+        } else {
+            parsed
+        }
+        return MacroRecentWindow.filter(normalized, indicator)
     }
 
     /**
@@ -81,7 +86,7 @@ class EastMoneyMacroCollector(
             ),
             MacroIndicatorCatalog.CPI to Report("RPT_ECONOMY_CPI", "NATIONAL_SAME", PERCENT_UNIT, PERCENT_UNIT),
             MacroIndicatorCatalog.PPI to Report("RPT_ECONOMY_PPI", "NATIONAL_SAME", PERCENT_UNIT, PERCENT_UNIT),
-            MacroIndicatorCatalog.PMI to Report("RPT_ECONOMY_PMI", "NATIONAL_SAME", INDEX_UNIT, INDEX_UNIT),
+            MacroIndicatorCatalog.PMI to Report("RPT_ECONOMY_PMI", "MAKE_INDEX", INDEX_UNIT, INDEX_UNIT),
             MacroIndicatorCatalog.RETAIL_SALES to Report(
                 "RPT_ECONOMY_TOTAL_RETAIL",
                 "RETAIL_TOTAL_SAME",

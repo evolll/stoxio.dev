@@ -3,7 +3,7 @@ import {computed, shallowRef, useTemplateRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {MacroDataPoint} from '@/lib/types'
 import {formatNumber} from '@/lib/format'
-import {presentMacroPoint, type MacroDisplayPoint, type MacroIndicatorKey} from '@/lib/macro'
+import {presentMacroPeriod, presentMacroPoint, type MacroDisplayPoint, type MacroIndicatorKey} from '@/lib/macro'
 
 const props = defineProps<{
   indicator: MacroIndicatorKey
@@ -150,7 +150,14 @@ function pointButtonStyle(point: PlotPoint): {left: string; top: string} {
 }
 
 function pointLabel(point: PlotPoint): string {
-  return `${point.point.date}: ${formatNumber(point.point.value, 2)}${point.point.unit ? ` ${point.point.unit}` : ''}`
+  return `${periodLabel(point.point)}: ${formatNumber(point.point.value, 2)}${point.point.unit ? ` ${point.point.unit}` : ''}`
+}
+
+function periodLabel(point: MacroDataPoint): string {
+  const period = presentMacroPeriod(point)
+  return period
+    ? t(period.translationKey, period.parameters)
+    : point.period ?? point.date
 }
 </script>
 
@@ -164,7 +171,7 @@ function pointLabel(point: PlotPoint): string {
         </p>
       </div>
       <span v-if="interactionPoint" class="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {{ interactionPoint.point.date }}
+        {{ periodLabel(interactionPoint.point) }}
       </span>
     </div>
 
@@ -179,7 +186,7 @@ function pointLabel(point: PlotPoint): string {
     </div>
     <div v-else class="mt-4">
       <div v-if="interactionPoint" class="mb-2 flex items-baseline justify-between gap-3 text-xs">
-        <span class="text-muted-foreground">{{ interactionPoint.point.date }}</span>
+        <span class="text-muted-foreground">{{ periodLabel(interactionPoint.point) }}</span>
         <span class="font-mono font-semibold tabular-nums text-foreground">
           {{ formatNumber(interactionPoint.point.value, 2) }}
           <span v-if="interactionPoint.point.unit" class="ml-1 font-sans text-xs font-normal text-muted-foreground">
@@ -276,8 +283,15 @@ function pointLabel(point: PlotPoint): string {
         </span>
       </div>
       <div class="mt-2 flex justify-between text-[11px] tabular-nums text-muted-foreground">
-        <span>{{ orderedHistory[0].date }}</span>
-        <span>{{ orderedHistory[orderedHistory.length - 1].date }}</span>
+        <span class="max-w-[48%] truncate" :title="periodLabel(orderedHistory[0])">
+          {{ periodLabel(orderedHistory[0]) }}
+        </span>
+        <span
+          class="max-w-[48%] truncate text-right"
+          :title="periodLabel(orderedHistory[orderedHistory.length - 1])"
+        >
+          {{ periodLabel(orderedHistory[orderedHistory.length - 1]) }}
+        </span>
       </div>
     </div>
   </section>

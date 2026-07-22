@@ -1,5 +1,8 @@
 package com.lamprism.stoxio.market.board.sync
 
+import com.lamprism.stoxio.market.composition.CompositionArchive
+import com.lamprism.stoxio.market.composition.CompositionOwnerType
+import com.lamprism.stoxio.market.composition.CompositionType
 import java.util.concurrent.Executor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Component
 @Component
 class InstrumentBoardMembershipInitializer(
     private val synchronizer: InstrumentBoardMembershipSynchronizer,
+    private val compositionArchive: CompositionArchive,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) {
 
@@ -25,6 +29,9 @@ class InstrumentBoardMembershipInitializer(
     @EventListener(ApplicationReadyEvent::class)
     @Order(Ordered.LOWEST_PRECEDENCE)
     fun initialize() {
+        if (compositionArchive.hasCompositions(CompositionOwnerType.INSTRUMENT, CompositionType.BOARD_MEMBER)) {
+            return
+        }
         executor.execute {
             runCatching { synchronizer.synchronizeKnown() }
                 .onFailure { cause -> logger.warn("Initial overseas board membership sync failed", cause) }

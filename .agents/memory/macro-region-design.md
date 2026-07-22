@@ -36,18 +36,30 @@ World Bank fallback.
   It also supplies CN `RETAIL_SALES`, `NEW_LOANS`, and `RESERVE_REQUIREMENT_RATIO` from the corresponding
   EastMoney reports.
 - `FredMacroCollector` (region US): `FredClient` → `api.stlouisfed.org/fred/series/observations`, key-gated by
-  `market.source.fred.api-key` (blank → supports=false). Series map: GDP→GDP, CPI→CPIAUCSL, PPI→PPIACO,
-  M2→M2SL, INTEREST_RATE→FEDFUNDS, UNEMPLOYMENT→UNRATE, PAYROLL_EMPLOYMENT→PAYEMS,
+  `market.source.fred.api-key` (blank → supports=false). Annual GDP is normalized from GDP; monthly
+  CPIAUCNS, PPIACO, MRTSSM44X72USN, and INDPRO levels are normalized to year-over-year percentages for
+  CPI, PPI, retail sales, and industrial production. Other series include M2→M2SL,
+  INTEREST_RATE→FEDFUNDS, UNEMPLOYMENT→UNRATE, PAYROLL_EMPLOYMENT→PAYEMS,
   INITIAL_UNEMPLOYMENT_CLAIMS→ICSA, CONSUMER_SENTIMENT→UMCSENT, TREASURY_3M→DGS3MO, TREASURY_1Y→DGS1,
   TREASURY_3Y→DGS3, TREASURY_10Y→DGS10. It does not provide PMI.
   FRED skips observations with value "." (its missing marker).
 - `Jin10MacroCollector` (CN/US): follows the paged `reports/list_v2` feed used by AKShare. It provides US PMI,
-  US retail sales, US industrial production, US trade balance, nonfarm payrolls, initial jobless claims, and
+  US trade balance, nonfarm payrolls, initial jobless claims, and
   consumer sentiment, plus CN industrial production, trade balance, and foreign-exchange reserves. It paginates
   only through the recent macro window and is source-health monitored.
 - `ChinaBondTreasuryYieldCollector` (region CN): ChinaBond history table → 3M/1Y/3Y/10Y treasury yields.
-- `WorldBankMacroCollector` (CN/US fallback): keyless annual GDP/CPI/UNEMPLOYMENT fallback, lower priority than
-  the region-specific collectors and gated by the overseas switch.
+- `NbsUrbanUnemploymentCollector` (region CN): National Bureau of Statistics monthly national urban surveyed
+  unemployment rate, aligned to the monthly percentage semantics of US UNRATE.
+- `WorldBankMacroCollector` (CN/US fallback): keyless annual nominal GDP in local currency only. Annual CPI or
+  unemployment data must not backfill the monthly product indicators.
+
+## Cross-region comparability
+
+- A shared indicator must use the same observation frequency and unit type in every region.
+- GDP is annual nominal GDP in local currency. CPI, PPI, retail sales, and industrial production are monthly
+  year-over-year percentages. Unemployment is a monthly percentage. PMI is a monthly manufacturing index. Trade balance is
+  a monthly USD amount. M2 is a monthly local-currency amount. Treasury tenors are daily percentage yields.
+- A fallback with different frequency or transformation semantics is unsupported rather than silently mixed.
 
 ## Persistence + scheduling
 - `macro_data` table has `region varchar(8)`; uniqueness is `(indicator, region, data_date)`; indexes

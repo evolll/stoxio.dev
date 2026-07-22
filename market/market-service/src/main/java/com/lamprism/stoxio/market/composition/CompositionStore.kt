@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.composition.persistence.CompositionConstituent
 import com.lamprism.stoxio.market.composition.persistence.CompositionRepository
 import com.lamprism.stoxio.market.composition.persistence.CompositionSnapshotEntity
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -24,11 +25,22 @@ class CompositionStore(
     private val identifierGenerator: IdentifierGenerator,
 ) : CompositionArchive, CompositionRecorder {
 
+    override fun hasCompositions(
+        ownerType: CompositionOwnerType,
+        type: CompositionType,
+    ): Boolean = snapshotRepository.hasCompositions(ownerType, type)
+
     override fun latestCompositionDate(
         ownerType: CompositionOwnerType,
         ownerId: String,
         type: CompositionType,
     ): LocalDate? = snapshotRepository.findLatestCompositionDate(ownerType, ownerId, type)
+
+    override fun latestCompositionUpdatedAt(
+        ownerType: CompositionOwnerType,
+        ownerId: String,
+        type: CompositionType,
+    ): Instant? = snapshotRepository.findLatestCompositionUpdatedAt(ownerType, ownerId, type)
 
     override fun compositions(
         ownerType: CompositionOwnerType,
@@ -94,6 +106,7 @@ class CompositionStore(
     ): CompositionSnapshotEntity {
         val snapshot = snapshotRepository.findExact(ownerType, ownerId, type, asOfDate, provider)
             ?: CompositionSnapshotEntity().also { it.resourceId = identifierGenerator.nextId() }
+        snapshot.updatedAt = Instant.now()
         snapshot.ownerType = ownerType
         snapshot.ownerResourceId = ownerId
         snapshot.compositionType = type

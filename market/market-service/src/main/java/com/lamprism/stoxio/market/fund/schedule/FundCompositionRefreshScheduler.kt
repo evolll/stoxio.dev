@@ -10,6 +10,9 @@ import com.lamprism.stoxio.job.JobScheduleMetadata
 import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.composition.CompositionArchive
+import com.lamprism.stoxio.market.composition.CompositionOwnerType
+import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
@@ -34,6 +37,8 @@ import org.springframework.stereotype.Service
 class FundCompositionRefreshScheduler(
     private val watchedInstrumentQuery: WatchedInstrumentQuery,
     private val fundCompositionRefresher: FundCompositionRefresher,
+    private val compositionArchive: CompositionArchive,
+    private val refreshPolicy: FundCompositionRefreshPolicy,
 ) : JobRunner, JobScheduleContributor {
 
     private val logger = LoggerFactory.getLogger(FundCompositionRefreshScheduler::class.java)
@@ -56,7 +61,7 @@ class FundCompositionRefreshScheduler(
                 ),
                 metadata = JobScheduleMetadata(
                     title = "Fund composition refresh",
-                    description = "Daily disclosed composition refresh for watched funds.",
+                    description = "Cadence-aware disclosed composition refresh for watched funds.",
                 ),
             ),
         )
@@ -68,6 +73,14 @@ class FundCompositionRefreshScheduler(
     }
 
     fun refresh() {
+        refresh(missingOnly = false)
+    }
+
+    fun initializeMissing() {
+        refresh(missingOnly = true)
+    }
+
+    private fun refresh(missingOnly: Boolean) {
         var pageNumber = 0
         while (true) {
             val page = watchedInstrumentQuery.watchedIds(
@@ -79,13 +92,34 @@ class FundCompositionRefreshScheduler(
                 items = page.content,
                 label = { fund -> "fund composition for ${fund.canonical}" },
             ) { fund ->
-                fundCompositionRefresher.refresh(fund)
+                if (shouldRefresh(fund.canonical, missingOnly)) {
+                    fundCompositionRefresher.refresh(fund)
+                }
             }
             if (!page.hasNext()) {
                 return
             }
             pageNumber++
         }
+    }
+
+    private fun hasStoredComposition(instrumentId: String): Boolean =
+        compositionArchive.latestCompositionDate(
+            CompositionOwnerType.INSTRUMENT,
+            instrumentId,
+            CompositionType.PORTFOLIO_CONSTITUENT,
+        ) != null
+
+    private fun shouldRefresh(instrumentId: String, missingOnly: Boolean): Boolean {
+        if (missingOnly) {
+            return !hasStoredComposition(instrumentId)
+        }
+        val lastSuccessfulAt = compositionArchive.latestCompositionUpdatedAt(
+            CompositionOwnerType.INSTRUMENT,
+            instrumentId,
+            CompositionType.PORTFOLIO_CONSTITUENT,
+        )
+        return refreshPolicy.shouldRefresh(lastSuccessfulAt)
     }
 
     companion object {

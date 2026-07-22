@@ -10,11 +10,13 @@ import com.lamprism.stoxio.job.JobScheduleMetadata
 import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.market.calendar.MarketClosePolicy
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.candle.CollectedCandleWriter
+import com.lamprism.stoxio.market.candle.coverage.DailyCandlePublicationCalendar
+import com.lamprism.stoxio.market.candle.persistence.CandleRepository
 import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.event.DailyInstrumentMetricPublisher
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
@@ -22,6 +24,7 @@ import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.market.quote.persistence.QuoteRepository
 import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -49,6 +52,10 @@ class MarketCollectScheduler(
     private val collectedCandleWriter: CollectedCandleWriter,
     private val dailyInstrumentMetricPublisher: DailyInstrumentMetricPublisher,
     private val eventPublisher: ApplicationEventPublisher,
+    private val quoteRepository: QuoteRepository,
+    private val candleRepository: CandleRepository,
+    private val marketClosePolicy: MarketClosePolicy,
+    private val dailyCandlePublicationCalendar: DailyCandlePublicationCalendar,
     private val clock: Clock,
 ) : JobRunner, JobScheduleContributor {
 
@@ -119,7 +126,17 @@ class MarketCollectScheduler(
      */
     private fun collectQuotesBatched(instruments: List<InstrumentId>) {
         val pending = LinkedHashMap<String, InstrumentId>()
-        instruments.forEach { id -> pending[id.canonical] = id }
+        instruments.forEach { id ->
+            val stored = quoteRepository.latestByCode(id)
+            if (stored == null || stored.last.signum() == 0 ||
+                !marketClosePolicy.canReuseSnapshot(id, stored.tradeDate)
+            ) {
+                pending[id.canonical] = id
+            }
+        }
+        if (pending.isEmpty()) {
+            return
+        }
         val collectors = quoteCollectorsFor(instruments)
         for (collector in collectors) {
             val supported = pending.values.filter { id -> collector.supportsQuote(id) }
@@ -168,8 +185,18 @@ class MarketCollectScheduler(
             items = instruments,
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
-            val endDate = MarketRegion.tradeDateOf(id.region, clock.instant())
-            val startDate = endDate.minusDays(DAILY_CANDLE_LOOKBACK_DAYS)
+            val endDate = dailyCandlePublicationCalendar.latestExpectedDate(id, clock)
+            if (candleRepository.existsByCodeAndDate(id, endDate, CandleAdjustmentBasis.FORWARD_ADJUSTED)) {
+                return@forEachIsolated
+            }
+            val latestDate = candleRepository.recentByCode(
+                id,
+                1,
+                CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            ).firstOrNull()?.barAt?.toLocalDate()
+            val missingStart = latestDate?.plusDays(1) ?: endDate.minusDays(INITIAL_CANDLE_LOOKBACK_DAYS)
+            val revisionStart = endDate.minusDays(CANDLE_REVISION_LOOKBACK_DAYS)
+            val startDate = minOf(missingStart, revisionStart)
             val collectors = priceDataCollectorRegistry.candleCollectors(
                 id,
                 CandlePeriod.DAILY,
@@ -223,6 +250,7 @@ class MarketCollectScheduler(
         private const val DEFAULT_CRON = "0 0 9 * * ?"
         private const val DEFAULT_ZONE = "Asia/Shanghai"
         private const val COLLECTION_BATCH_SIZE = 200
-        private const val DAILY_CANDLE_LOOKBACK_DAYS = 180L
+        private const val INITIAL_CANDLE_LOOKBACK_DAYS = 180L
+        private const val CANDLE_REVISION_LOOKBACK_DAYS = 7L
     }
 }

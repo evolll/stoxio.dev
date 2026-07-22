@@ -111,8 +111,6 @@ class Jin10MacroCollector(
 
         private val SERIES = mapOf(
             (MacroRegion.US to MacroIndicatorCatalog.PMI) to Series("74", INDEX_UNIT, INDEX_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.RETAIL_SALES) to Series("39", PERCENT_UNIT, PERCENT_UNIT),
-            (MacroRegion.US to MacroIndicatorCatalog.INDUSTRIAL_PRODUCTION) to Series("20", PERCENT_UNIT, PERCENT_UNIT),
             (MacroRegion.US to MacroIndicatorCatalog.TRADE_BALANCE) to Series("42", USD_HUNDRED_MILLION_UNIT, USD_UNIT),
             (MacroRegion.US to MacroIndicatorCatalog.PAYROLL_EMPLOYMENT) to Series(
                 "33",

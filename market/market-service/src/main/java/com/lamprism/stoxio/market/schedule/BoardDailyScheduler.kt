@@ -19,6 +19,7 @@ import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
+import com.lamprism.stoxio.market.calendar.MarketClosePolicy
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.calendar.TradingCalendar
 import java.time.Instant
@@ -43,6 +44,7 @@ class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
     private val tradingCalendar: TradingCalendar,
+    private val marketClosePolicy: MarketClosePolicy,
     private val boardIdentityResolver: BoardIdentityResolver,
     private val dailySnapshotCollectors: List<BoardDailySnapshotCollector>,
     private val dailyCloseCollectors: List<BoardDailyCloseCollector>,
@@ -84,7 +86,25 @@ class BoardDailyScheduler(
         if (!tradingCalendar.isTradingDay(Region.CN, today)) {
             return
         }
-        val collectedBoardIds = collectSnapshot(today)
+        collectAll(today)
+    }
+
+    fun collectLatest() {
+        val date = marketClosePolicy.latestCompletedSession(Region.CN) ?: return
+        collectAll(date)
+    }
+
+    fun collectLatest(boardId: String) {
+        val date = marketClosePolicy.latestCompletedSession(Region.CN) ?: return
+        if (boardDailyRepository.findByBoardAndDate(boardId, date) != null) {
+            return
+        }
+        val board = boardRepository.findByBoardId(boardId) ?: return
+        storeClose(board, date)
+    }
+
+    private fun collectAll(date: LocalDate) {
+        val collectedBoardIds = collectSnapshot(date)
         var pageNumber = 0
         while (true) {
             val page = boardRepository.findAllBoardsPaged(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
@@ -93,8 +113,10 @@ class BoardDailyScheduler(
                 items = page.content,
                 label = { board -> "board daily for ${board.resourceId}" },
             ) { board ->
-                if (board.resourceId !in collectedBoardIds) {
-                    storeClose(board, today)
+                if (board.resourceId !in collectedBoardIds &&
+                    boardDailyRepository.findByBoardAndDate(board.resourceId, date) == null
+                ) {
+                    storeClose(board, date)
                 }
             }
             if (!page.hasNext()) {

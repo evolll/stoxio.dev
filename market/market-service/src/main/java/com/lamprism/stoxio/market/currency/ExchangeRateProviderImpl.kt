@@ -46,11 +46,6 @@ class ExchangeRateProviderImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build<String, BigDecimal>()
 
-    private val failureCache = Caffeine.newBuilder()
-        .expireAfterWrite(Duration.ofMinutes(FAILURE_CACHE_MINUTES))
-        .maximumSize(CACHE_MAX_SIZE)
-        .build<String, Boolean>()
-
     override fun latestRate(from: String, to: String): BigDecimal {
         return lookupLatestRate(from, to) ?: unavailable(from, to, null)
     }
@@ -61,14 +56,9 @@ class ExchangeRateProviderImpl(
         }
         val key = "$from:$to"
         latestRateCache.getIfPresent(key)?.let { return it }
-        if (failureCache.getIfPresent(key) != null) {
-            return null
-        }
         val rate = computeLatestRate(from, to)
         if (rate != null) {
             latestRateCache.put(key, rate)
-        } else {
-            failureCache.put(key, true)
         }
         return rate
     }
@@ -200,7 +190,6 @@ class ExchangeRateProviderImpl(
         private const val USD = "USD"
         private const val LATEST_CACHE_MINUTES = 10L
         private const val DATED_CACHE_HOURS = 12L
-        private const val FAILURE_CACHE_MINUTES = 30L
         private const val STALE_FALLBACK_DAYS = 7L
         private const val CACHE_MAX_SIZE = 10_000L
         private val MATH_CONTEXT = MathContext(12, RoundingMode.HALF_UP)

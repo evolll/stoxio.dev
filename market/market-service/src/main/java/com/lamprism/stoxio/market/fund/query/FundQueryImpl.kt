@@ -14,6 +14,7 @@ import com.lamprism.stoxio.market.composition.CompositionSnapshot
 import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.FundQuery
 import com.lamprism.stoxio.market.fund.FundValuation
+import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
 import com.lamprism.stoxio.market.fund.nav.FundNavReader
 import com.lamprism.stoxio.market.fund.nav.FundNavSnapshot
 import com.lamprism.stoxio.market.quote.persistence.QuoteRepository
@@ -48,6 +49,7 @@ class FundQueryImpl(
     private val compositionArchive: CompositionArchive,
     private val quoteRepository: QuoteRepository,
     private val marketClosePolicy: MarketClosePolicy,
+    private val fundCompositionRefresher: FundCompositionRefresher,
 ) : FundQuery {
 
     private val navCache: Cache<String, FundNavSnapshot> = Caffeine.newBuilder()
@@ -55,7 +57,11 @@ class FundQueryImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build()
 
-    override fun composition(id: InstrumentId): CompositionSnapshot? = displayedComposition(id)
+    override fun composition(id: InstrumentId): CompositionSnapshot? {
+        displayedComposition(id)?.let { return it }
+        runCatching { fundCompositionRefresher.refresh(id) }
+        return displayedComposition(id)
+    }
 
     /**
      * The composition shown on the fund detail page: the latest quarterly timely top-constituents
@@ -114,11 +120,8 @@ class FundQueryImpl(
     }
 
     private fun storedNavWhenClosed(id: InstrumentId): FundNavSnapshot? {
-        if (!marketClosePolicy.isClosed(id)) {
-            return null
-        }
         val stored = quoteRepository.latestByCode(id) ?: return null
-        if (stored.last.signum() == 0) {
+        if (stored.last.signum() == 0 || !marketClosePolicy.canReuseSnapshot(id, stored.tradeDate)) {
             return null
         }
         return FundNavSnapshot(

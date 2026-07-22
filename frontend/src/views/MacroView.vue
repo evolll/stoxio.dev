@@ -3,9 +3,7 @@ import {computed, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {macroApi} from '@/lib/services'
 import type {MacroDataPoint} from '@/lib/types'
-import {formatNumber} from '@/lib/format'
 import {
-  MACRO_INDICATORS,
   MACRO_REGIONS,
   formatMacroValue,
   type MacroIndicatorKey,
@@ -32,11 +30,9 @@ const selectedRegionName = computed(() => t(`macro.regions.${selectedRegion.valu
 const selectedPoint = computed(() =>
   latest.value.find((point) => point.indicator === selectedIndicator.value) ?? null,
 )
-const availableCount = computed(() => latest.value.length)
 const latestDate = computed(() =>
   latest.value.reduce((latestValue, point) => point.date > latestValue ? point.date : latestValue, ''),
 )
-const totalIndicatorCount = MACRO_INDICATORS.length
 
 async function loadRegion() {
   const token = ++regionRequest
@@ -142,17 +138,9 @@ watch([selectedIndicator, selectedPoint], () => {
               {{ latestDate ? t('macro.latestDate', {date: latestDate}) : t('macro.noLatestDate') }}
             </div>
           </div>
-          <div class="flex items-end gap-8">
-            <div>
-              <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t('macro.available') }}</div>
-              <div class="mt-1 text-xl font-semibold tabular-nums">
-                {{ formatNumber(availableCount, 0) }}<span class="text-sm font-normal text-muted-foreground">/{{ totalIndicatorCount }}</span>
-              </div>
-            </div>
-            <div>
-              <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t('macro.selected') }}</div>
-              <div class="mt-1 text-xl font-semibold tabular-nums">{{ formatMacroValue(selectedPoint) }}</div>
-            </div>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t('macro.selected') }}</div>
+            <div class="mt-1 text-xl font-semibold tabular-nums">{{ formatMacroValue(selectedPoint) }}</div>
           </div>
         </section>
 
@@ -165,6 +153,7 @@ watch([selectedIndicator, selectedPoint], () => {
         <div class="mt-8 grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
           <MacroIndicatorTable
             :points="latest"
+            :region="selectedRegion"
             :selected-indicator="selectedIndicator"
             :loading="loading"
             @select="selectIndicator"

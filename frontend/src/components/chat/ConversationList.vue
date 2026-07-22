@@ -331,7 +331,7 @@ defineExpose({ load, applyTitleHint, lastConversation })
       </div>
 
       <!-- Expanded: full sidebar content -->
-      <div v-else key="expanded" class="flex w-full flex-1 flex-col">
+      <div v-else key="expanded" class="flex min-h-0 w-full flex-1 flex-col">
       <!-- Header -->
       <div class="flex items-center justify-between border-b border-border/40 px-3 py-3">
         <div class="flex items-center gap-1.5">
@@ -366,7 +366,7 @@ defineExpose({ load, applyTitleHint, lastConversation })
       </div>
 
       <!-- Grouped list (ChatGPT-style: single-line titles, hover actions, time buckets) -->
-      <div v-else ref="listScroll" class="flex-1 overflow-y-auto px-2 py-2">
+      <div v-else ref="listScroll" class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         <div v-for="g in groups" :key="g.key" class="mb-2">
           <div class="flex items-center gap-1 px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             <Pin v-if="g.key === 'pinned'" class="size-3" />
