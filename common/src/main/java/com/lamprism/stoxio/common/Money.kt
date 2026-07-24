@@ -17,7 +17,17 @@ class Money private constructor(
     val currency: String,
 ) {
 
-    fun toCompactString(): String = "$currency${amount.toPlainString()}"
+    /**
+     * Formats the amount for model-facing tool output.
+     *
+     * The domain value keeps its original precision. Only the rendered value is rounded to
+     * six fractional digits to keep tool responses bounded.
+     */
+    fun toCompactString(): String {
+        val compactScale = amount.scale().coerceAtMost(MAX_COMPACT_SCALE)
+        val compactAmount = amount.setScale(compactScale, RoundingMode.HALF_UP)
+        return "$currency${compactAmount.toPlainString()}"
+    }
 
     operator fun plus(other: Money): Money {
         require(currency == other.currency) {
@@ -73,6 +83,8 @@ class Money private constructor(
     }
 
     companion object {
+
+        private const val MAX_COMPACT_SCALE = 6
 
         @JsonCreator
         @JvmStatic

@@ -1,4 +1,5 @@
 import type {PortfolioSummary, Position} from './portfolio'
+import type {VisualDirective} from '../visuals/types'
 
 /**
  * An inline directive embedded in an assistant message via a ```directive fenced JSON block.
@@ -6,8 +7,8 @@ import type {PortfolioSummary, Position} from './portfolio'
  * Discriminated by `type`. `instrumentId` / `instrumentIds` carry canonical ids (TYPE.code).
  *
  * Two families: by-reference (chart/instrument/portfolio/calendar/compare carry only an id; the
- * widget fetches its own data) and by-value (timeline/steps carry their data inline, transcribed by
- * the model from tool results — generic, not bound to any instrument).
+ * widget fetches its own data) and by-value (timeline/steps/visual carry inline data). Diagram is a
+ * legacy by-value type retained only to render historical messages.
  */
 export type ChatDirective =
   | { type: 'chart'; instrumentId: string; period?: string }
@@ -18,6 +19,7 @@ export type ChatDirective =
   | { type: 'timeline'; items: TimelineItem[] }
   | { type: 'steps'; current?: number; items: StepItem[] }
   | { type: 'diagram'; title?: string; nodes: DiagramNode[]; edges: DiagramEdge[] }
+  | VisualDirective
 
 export type DiagramTag = 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'danger'
 

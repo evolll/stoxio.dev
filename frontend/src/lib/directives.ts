@@ -1,4 +1,5 @@
 import type {ChatDirective, DiagramEdge, DiagramNode, DiagramTag, StepItem, TimelineItem} from './types'
+import {parseVisualDirective} from './visuals/parser'
 
 /**
  * A parsed segment of an assistant message: either a run of markdown prose, or an inline directive
@@ -121,6 +122,8 @@ function parseDirective(body: string): ChatDirective | null {
       return stepsDirective(value)
     case 'diagram':
       return diagramDirective(value)
+    case 'visual':
+      return parseVisualDirective(value)
     default:
       return null
   }

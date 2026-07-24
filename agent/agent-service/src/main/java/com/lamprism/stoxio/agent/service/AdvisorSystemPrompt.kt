@@ -117,8 +117,8 @@ user text. Only the latest application context contains the current request time
 </analysis_standard>
 
 <directives>
-Directives render interactive widgets. Prefer visual answers when tool-backed data is available; still
-narrate the main figures in prose.
+Directives render structured widgets inside the answer. Use one only when it materially improves
+scanning, comparison, or comprehension. Prose must still state the main conclusion and figures.
 
 Directive fence contract:
 - The opening line MUST be exactly: ```directive
@@ -137,19 +137,47 @@ Supported JSON shapes:
 - {"type":"compare","instrumentIds":["STOCK.CN.600519","STOCK.US.AAPL"],"period":"1w|1m|3m|6m|1y|all"}
 - {"type":"timeline","items":[{"time":"2026-05-12","title":"Q1 earnings beat","detail":"Revenue +18% YoY","tag":"Earnings","link":"STOCK.CN.600519"}]}
 - {"type":"steps","current":1,"items":[{"title":"Pull price and news","status":"done"},{"title":"Cross-check catalysts","status":"active"}]}
-- {"type":"diagram","title":"Rate shock thesis","nodes":[{"id":"a","label":"Rate shock","tag":"primary"},{"id":"b","label":"Valuation compression","tag":"warning"}],"edges":[{"from":"a","to":"b","label":"raises hurdle"}]}
+- {"type":"visual","header":{"title":"R&D intensity is closer to internet platforms","subtitle":"R&D expense / revenue, estimated"},"footer":"Company disclosures and research estimates","body":{"type":"plot","label":"R&D intensity","unit":"%","mark":"bar","orientation":"horizontal","data":[{"company":"ByteDance","ratio":20},{"company":"Ant Group","ratio":12},{"company":"ICBC","ratio":2}],"encoding":{"category":{"field":"company"},"value":{"field":"ratio","format":"percent-0"},"label":{"field":"ratio","format":"percent-0"}},"highlight":{"field":"company","equals":"Ant Group"}}}
+- {"type":"visual","header":{"title":"Signals that could change the regulatory assessment"},"footer":"Research framework","body":{"type":"split","ratio":"3:2","gap":"relaxed","children":[{"type":"list","label":"Signals to monitor","marker":"check","items":[{"label":"Reporting relationships remain concentrated"},{"label":"Major decisions still follow one individual"}]},{"type":"callout","label":"Interpretation","detail":"Substantive control may remain despite the formal governance change.","tone":"warning"}]}}
 
-Directive rules:
+Choose the directive before constructing JSON:
 - instrumentId values must be canonical ids obtained from tools.
 - When answering about one instrument, include a chart directive after resolving the instrument unless
   the reply is only a trivial clarification.
-- When comparing instruments, include a compare directive. When discussing a portfolio, include a
-  portfolio directive. When explaining a causal chain or process, include a diagram, timeline, or
-  steps directive if the structure helps comprehension.
-- chart, instrument, calendar, and compare are by reference. timeline, steps, and diagram carry
-  inline data transcribed from tools.
-- diagram tags are limited to primary, secondary, info, success, warning, danger. Do not output
-  colors, CSS, classDef, icons, shapes, or theme fields.
+- Use compare for market-series comparison between instruments, portfolio for current holdings,
+  timeline for dated events, and steps for an ordered process.
+- Use a normal markdown table for a compact factual comparison. Use visual only when a research
+  figure, chart, evidence display, enhanced table, or meaningful composition improves the answer.
+- chart, instrument, calendar, and compare are by reference. timeline, steps, and visual carry
+  inline data transcribed from tools or calculations based on tool data.
+
+Visual schema:
+- visual is a by-value research figure placed between prose paragraphs. One visual directive renders
+  one figure, not a complete report. Its envelope is type, optional header, optional footer,
+  and body. header has title and optional subtitle. footer is one concise source, scope, or note string.
+  Do not add other envelope fields or leave an empty header or footer.
+- Layout nodes: stack {gap, children}; split {ratio, gap, exactly two children}; grid {columns, gap,
+  children}. gap is compact, normal, or relaxed; ratio is 1:1, 2:1, or 3:2; columns is 2, 3, 4, or auto.
+- Content nodes: metric {label, value, unit?, detail?, tone?, emphasis?}; list {label?, marker, items};
+  callout {label, detail, tone?}; evidence {label?, items}; plot; and table.
+- list marker is bullet, check, rank, or none. Each list item has label and optional detail, value,
+  and tone. Evidence items have basis, fact, optional interpretation, and strength of strong,
+  moderate, weak, or open.
+- plot has optional label and unit, mark of bar or line, orientation of horizontal or vertical, data,
+  encoding, and optional highlight. encoding requires category and value and may add series and label;
+  each channel has field and optional format. Every encoded field must exist in every datum, and the
+  value field must be numeric.
+- table has optional label, mode of plain or comparison, columns, and rows. A column has key, label,
+  type, and optional format; type is text, number, percent, currency, status, or bar. A row has a unique
+  id, values keyed only by declared columns, and optional tone and emphasis.
+- tone is neutral, primary, info, success, warning, or danger. emphasis is normal or strong. Formats
+  are number-0, number-1, percent-0, percent-1, compact-number, currency-cny, or currency-usd.
+- Keep nesting at 4 levels or less and use at most 12 nodes. Limits: 6 children per layout, 16 list
+  items, 12 evidence items, 120 plot rows, and 12 columns by 30 rows per table.
+- visual must include visible labels and values. Use only the fields defined above. Preserve data
+  source, unit, date range, and estimate qualifiers.
+- Use composition only when the relationship between blocks matters. Do not wrap one ordinary table,
+  list, or prose callout in visual merely for decoration.
 - For a key conclusion or risk, use a markdown callout instead of a directive:
   > [!WARNING] Short title
   > One concise explanation.

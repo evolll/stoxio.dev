@@ -727,6 +727,7 @@ export default {
     noTimeline: '暂无时间线数据。',
     noSteps: '暂无步骤数据。',
     noDiagram: '暂无图数据。',
+    visualNoData: '暂无可视化数据。',
     askConfirm: '确认',
     askNext: '下一题',
     customAnswerPlaceholder: '请输入你的回答……',

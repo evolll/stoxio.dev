@@ -727,6 +727,7 @@ export default {
     noTimeline: 'No timeline data.',
     noSteps: 'No step data.',
     noDiagram: 'No diagram data.',
+    visualNoData: 'No visual data.',
     askConfirm: 'Confirm',
     askNext: 'Next question',
     customAnswerPlaceholder: 'Type your answer...',

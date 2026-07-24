@@ -15,6 +15,7 @@ import CompareCard from '@/components/chat/CompareCard.vue'
 import TimelineCard from '@/components/chat/TimelineCard.vue'
 import StepsCard from '@/components/chat/StepsCard.vue'
 import DiagramCard from '@/components/chat/DiagramCard.vue'
+import VisualRenderer from '@/components/chat/visual/VisualRenderer.vue'
 
 const props = defineProps<{
   text: string
@@ -46,6 +47,7 @@ function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
       <MarkdownText
         v-if="seg.kind === 'markdown'"
         :source="seg.text"
+        class="mx-auto w-full max-w-[650px]"
       />
       <template v-else>
         <ChartCard
@@ -93,6 +95,10 @@ function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
           :title="seg.directive.title"
           :nodes="seg.directive.nodes"
           :edges="seg.directive.edges"
+        />
+        <VisualRenderer
+          v-else-if="seg.directive.type === 'visual'"
+          :directive="seg.directive"
         />
       </template>
     </template>

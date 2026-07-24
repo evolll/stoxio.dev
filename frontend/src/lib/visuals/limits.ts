@@ -1,0 +1,17 @@
+export const VISUAL_LIMITS = {
+  headerTitleLength: 80,
+  headerSubtitleLength: 160,
+  footerLength: 200,
+  labelLength: 100,
+  detailLength: 240,
+  fieldLength: 40,
+  maxDepth: 4,
+  maxNodes: 12,
+  maxChildren: 6,
+  maxListItems: 16,
+  maxEvidenceItems: 12,
+  maxPlotDataPoints: 120,
+  maxPlotFields: 12,
+  maxTableColumns: 12,
+  maxTableRows: 30,
+} as const

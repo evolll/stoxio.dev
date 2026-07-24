@@ -549,25 +549,36 @@
 }
 
 .md-prose blockquote.md-callout {
-  border-left: 3px solid var(--callout-color);
-  background: color-mix(in oklch, var(--callout-color) 6%, var(--background));
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  padding: 0.6em 0.9em;
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0.15rem;
+  align-items: start;
+  margin: 0 0 0.75em;
+  padding: 0.75em 0.9em;
+  border: 0;
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--callout-color) 7%, var(--background));
   color: var(--foreground);
 }
-.md-prose blockquote.md-callout .md-callout-title {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  font-weight: 600;
+.md-prose blockquote.md-callout .md-callout-icon {
+  grid-column: 1;
+  grid-row: 1;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.2em;
   color: var(--callout-color);
-  margin-bottom: 0.3em;
-  font-size: 0.95em;
 }
-.md-prose blockquote.md-callout .md-callout-title svg {
-  width: 1em;
-  height: 1em;
-  flex-shrink: 0;
+.md-prose blockquote.md-callout .md-callout-title {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--callout-color);
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.7;
+}
+.md-prose blockquote.md-callout > :not(.md-callout-title):not(.md-callout-icon) {
+  grid-column: 2;
 }
 .md-prose blockquote.md-callout > :last-child {
   margin-bottom: 0;
@@ -578,36 +589,45 @@
 .md-prose blockquote.md-callout-warning { --callout-color: var(--chart-4); }
 .md-prose blockquote.md-callout-caution { --callout-color: var(--destructive); }
 
-/* Tables: tabular nums for the financial data they usually carry, muted header,
-   subtle row separators, horizontal scroll on overflow via the wrapper below. */
+/* Tables follow the research-visual comparison table: quiet headers, row rules,
+   and a neutral row hover without adding another card surface. */
 .md-prose .md-table-wrap {
   overflow-x: auto;
   margin: 0 0 0.75em;
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
   border-radius: var(--radius-md);
 }
 .md-prose table {
   width: 100%;
+  min-width: 100%;
   border-collapse: collapse;
   margin: 0;
-  font-size: 0.9em;
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
 .md-prose thead th {
-  background: var(--muted);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--muted) 45%, var(--background));
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+  font-weight: 500;
   text-align: left;
-  color: var(--foreground);
 }
 .md-prose th,
 .md-prose td {
-  border: 1px solid var(--border);
-  padding: 0.45em 0.7em;
+  padding: 0.62em 0.65em;
+  border: 0;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
+  text-align: left;
+  vertical-align: middle;
 }
-.md-prose tbody tr {
+.md-prose tbody td {
   transition: background-color 0.15s ease;
 }
-.md-prose tbody tr:hover {
-  background: var(--accent);
+.md-prose tbody tr:hover td {
+  background: var(--muted);
+}
+.md-prose tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .md-prose hr {
