@@ -2,16 +2,18 @@ import {axisBottom, axisLeft, axisTop} from 'd3-axis'
 import {buildBarGeometry} from '../geometry/barGeometry'
 import {truncateLabel} from '../geometry/shared'
 import type {BarMarkGeometry} from '../geometry/types'
+import {renderPlotAnnotations, renderPointAnnotationLabels} from './annotations'
 import {formatBarLabel, formatMarkReadout} from './format'
+import {renderPlotLegend} from './legend'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
-import {createPlotSeriesColor, PLOT_THEME} from './theme'
+import {createPlotSeriesTheme, plotAnnotationTheme, PLOT_THEME} from './theme'
 import type {PlotRenderContext} from './types'
 
 export function renderBarPlot(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
   const geometry = buildBarGeometry(node, width)
   const svg = createPlotSvg(context.container, geometry.width, geometry.height, context.ariaLabel)
-  const seriesColor = createPlotSeriesColor(node)
+  const seriesTheme = createPlotSeriesTheme(node)
 
   if (geometry.orientation === 'horizontal') {
     const valueAxis = svg.append('g')
@@ -47,16 +49,30 @@ export function renderBarPlot(context: PlotRenderContext): void {
     styleCategoryAxis(categoryAxis)
   }
 
+  renderPlotAnnotations({
+    svg,
+    node,
+    ...geometry,
+    valueAxis: geometry.orientation === 'horizontal' ? 'x' : 'y',
+    valuePosition: (value) => geometry.valueScale(value),
+    categoryPosition: (category) => {
+      const position = geometry.categoryScale(String(category))
+      return position === undefined ? undefined : position + geometry.categoryScale.bandwidth() / 2
+    },
+  })
+
   const marks = svg.append('g')
     .selectAll<SVGGElement, BarMarkGeometry>('g')
     .data(geometry.marks, (mark) => mark.key)
     .join('g')
-    .attr('tabindex', 0)
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (mark) => formatMarkReadout(node, mark, locale))
-    .style('color', (mark) => mark.highlighted ? PLOT_THEME.primary : seriesColor(mark.series))
-    .style('outline', 'none')
-    .style('transition', 'opacity 150ms ease')
+    .attr('class', (mark) => [
+      'outline-none transition-opacity motion-reduce:transition-none',
+      mark.annotation
+        ? plotAnnotationTheme(mark.annotation.tone).textClass
+        : seriesTheme(mark.series).textClass,
+    ].join(' '))
 
   const hitAreas = marks.append('rect')
     .attr('data-visual-bar-hit', '')
@@ -64,8 +80,9 @@ export function renderBarPlot(context: PlotRenderContext): void {
     .attr('y', (mark) => mark.hitY)
     .attr('width', (mark) => mark.hitWidth)
     .attr('height', (mark) => mark.hitHeight)
+    .attr('rx', 4)
     .attr('fill', 'transparent')
-    .style('pointer-events', 'all')
+    .attr('class', 'pointer-events-all')
 
   marks.append('rect')
     .attr('x', (mark) => mark.x)
@@ -74,7 +91,7 @@ export function renderBarPlot(context: PlotRenderContext): void {
     .attr('height', (mark) => mark.height)
     .attr('rx', 3)
     .attr('fill', 'currentColor')
-    .style('pointer-events', 'none')
+    .attr('class', 'pointer-events-none')
 
   marks.append('text')
     .attr('x', (mark) => geometry.orientation === 'horizontal' ? mark.x + mark.width + 8 : mark.x + mark.width / 2)
@@ -84,12 +101,29 @@ export function renderBarPlot(context: PlotRenderContext): void {
     .attr('font-family', 'inherit')
     .attr('font-size', 11)
     .attr('font-weight', 500)
-    .style('font-variant-numeric', 'tabular-nums')
-    .style('pointer-events', 'none')
+    .attr('class', 'pointer-events-none tabular-nums')
     .text((mark) => formatBarLabel(node, mark, locale))
 
+  renderPointAnnotationLabels(svg, geometry.marks, {
+    x: (mark) => geometry.orientation === 'horizontal' ? mark.x + mark.width + 8 : mark.x + mark.width / 2,
+    y: (mark) => geometry.orientation === 'horizontal' ? mark.y + mark.height / 2 - 7 : Math.max(12, mark.y - 22),
+    textAnchor: geometry.orientation === 'horizontal' ? 'start' : 'middle',
+  })
+
+  renderPlotLegend({
+    container: context.container,
+    node,
+    backgroundClass: (series) => seriesTheme(series).backgroundClass,
+    onActivate: (series) => {
+      dimMarks('opacity-25', (mark) => mark.series === series)
+    },
+    onClear: () => {
+      clearMarkOpacity()
+    },
+  })
+
   function activate(mark: BarMarkGeometry): void {
-    marks.style('opacity', (candidate) => candidate.key === mark.key ? 1 : 0.3)
+    dimMarks('opacity-30', (candidate) => candidate.key === mark.key)
     hitAreas
       .attr('fill', (candidate) => candidate.key === mark.key ? PLOT_THEME.muted : 'transparent')
       .attr('fill-opacity', (candidate) => candidate.key === mark.key ? 0.45 : 0)
@@ -97,14 +131,21 @@ export function renderBarPlot(context: PlotRenderContext): void {
   }
 
   function clear(): void {
-    marks.style('opacity', 1)
+    clearMarkOpacity()
     hitAreas.attr('fill', 'transparent').attr('fill-opacity', 0)
     onReadout(null)
+  }
+
+  function dimMarks(inactiveClass: 'opacity-25' | 'opacity-30', active: (mark: BarMarkGeometry) => boolean): void {
+    clearMarkOpacity()
+    marks.classed(inactiveClass, (mark) => !active(mark))
+  }
+
+  function clearMarkOpacity(): void {
+    marks.classed('opacity-25', false).classed('opacity-30', false)
   }
 
   marks
     .on('pointerenter', (_event, mark) => activate(mark))
     .on('pointerleave', clear)
-    .on('focus', (_event, mark) => activate(mark))
-    .on('blur', clear)
 }

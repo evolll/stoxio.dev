@@ -3,16 +3,18 @@ import {pointer} from 'd3-selection'
 import {buildLineGeometry, nearestLineCategory} from '../geometry/lineGeometry'
 import {truncateLabel} from '../geometry/shared'
 import type {LinePointGeometry, LineSeriesGeometry} from '../geometry/types'
+import {renderPlotAnnotations, renderPointAnnotationLabels} from './annotations'
 import {formatLineReadout, formatPlotValue} from './format'
+import {renderPlotLegend} from './legend'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
-import {createPlotSeriesColor, PLOT_THEME} from './theme'
+import {createPlotSeriesTheme, plotAnnotationTheme, PLOT_THEME} from './theme'
 import type {PlotRenderContext} from './types'
 
 export function renderLinePlot(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
   const geometry = buildLineGeometry(node, width)
   const svg = createPlotSvg(context.container, geometry.width, geometry.height, context.ariaLabel)
-  const seriesColor = createPlotSeriesColor(node)
+  const seriesTheme = createPlotSeriesTheme(node)
   const svgElement = svg.node()
   if (!svgElement) {
     return
@@ -28,11 +30,20 @@ export function renderLinePlot(context: PlotRenderContext): void {
 
   const categoryAxis = svg.append('g')
     .attr('transform', `translate(0,${geometry.plotBottom})`)
-    .call(axisBottom(geometry.categoryScale)
-      .tickSize(0)
-      .tickPadding(12)
-      .tickFormat((value) => truncateLabel(String(value), width < 480 ? 6 : 10)))
+    .call((geometry.categoryIsNumeric
+      ? axisBottom(geometry.categoryScale as never).ticks(Math.min(8, Math.max(4, Math.floor(width / 100))))
+      : axisBottom(geometry.categoryScale as never).tickSize(0).tickPadding(12)
+    ).tickFormat((value) => truncateLabel(formatCategoryTick(value, geometry.categoryIsNumeric), width < 480 ? 6 : 10)))
   styleCategoryAxis(categoryAxis)
+
+  renderPlotAnnotations({
+    svg,
+    node,
+    ...geometry,
+    valueAxis: 'y',
+    valuePosition: (value) => geometry.valueScale(value),
+    categoryPosition: (category) => geometry.categoryPosition(String(category)),
+  })
 
   const focusLayer = svg.append('g').attr('display', 'none')
   focusLayer.append('rect')
@@ -40,6 +51,7 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .attr('y', geometry.plotTop)
     .attr('width', 24)
     .attr('height', geometry.plotBottom - geometry.plotTop)
+    .attr('rx', 4)
     .attr('fill', PLOT_THEME.focus)
     .attr('fill-opacity', 0.1)
   focusLayer.append('line')
@@ -52,13 +64,14 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .selectAll<SVGGElement, LineSeriesGeometry>('g')
     .data(geometry.series, (series) => series.key)
     .join('g')
-    .style('color', (series) => seriesColor(series.label))
+    .attr('class', (series) => `transition-opacity motion-reduce:transition-none ${seriesTheme(series.label).textClass}`)
 
   seriesGroups.append('path')
     .attr('d', (series) => series.path)
     .attr('fill', 'none')
     .attr('stroke', 'currentColor')
     .attr('stroke-width', 2.5)
+    .attr('stroke-dasharray', (series) => seriesTheme(series.label).dasharray ?? null)
 
   const circles = seriesGroups
     .selectAll<SVGCircleElement, LinePointGeometry>('circle')
@@ -67,13 +80,19 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .attr('cx', (point) => point.x)
     .attr('cy', (point) => point.y)
     .attr('r', 3.5)
-    .attr('fill', (point) => point.highlighted ? PLOT_THEME.primary : PLOT_THEME.background)
-    .attr('stroke', (point) => point.highlighted ? PLOT_THEME.primary : 'currentColor')
+    .attr('fill', (point) => point.annotation ? 'currentColor' : PLOT_THEME.background)
+    .attr('stroke', 'currentColor')
     .attr('stroke-width', 2)
-    .attr('tabindex', 0)
     .attr('role', 'graphics-symbol')
-    .style('outline', 'none')
-    .style('transition', 'r 150ms ease')
+    .attr('class', (point) => [
+      'outline-none transition-all duration-150 motion-reduce:transition-none',
+      point.annotation ? plotAnnotationTheme(point.annotation.tone).textClass : '',
+    ].join(' '))
+
+  renderPointAnnotationLabels(svg, geometry.points, {
+    x: (point) => point.x + 8,
+    y: (point) => Math.max(12, point.y - 9),
+  })
 
   seriesGroups.each(function (series, seriesIndex) {
     const lastPoint = series.points[series.points.length - 1]
@@ -89,8 +108,20 @@ export function renderLinePlot(context: PlotRenderContext): void {
       .attr('font-family', 'inherit')
       .attr('font-size', 11)
       .attr('font-weight', 500)
-      .style('font-variant-numeric', 'tabular-nums')
+      .attr('class', 'tabular-nums')
       .text(`${label}${formatPlotValue(node, lastPoint.value, locale)}`)
+  })
+
+  renderPlotLegend({
+    container: context.container,
+    node,
+    backgroundClass: (series) => seriesTheme(series).backgroundClass,
+    onActivate: (series) => {
+      seriesGroups.classed('opacity-25', (candidate) => candidate.label !== series)
+    },
+    onClear: () => {
+      seriesGroups.classed('opacity-25', false)
+    },
   })
 
   function activateCategory(category: string): void {
@@ -114,8 +145,8 @@ export function renderLinePlot(context: PlotRenderContext): void {
 
   circles
     .attr('aria-label', (point) => formatLineReadout(node, point.category, [point], locale))
-    .on('focus', (_event, point) => activateCategory(point.category))
-    .on('blur', clear)
+    .on('pointerenter', (_event, point) => activateCategory(point.category))
+    .on('pointerleave', clear)
 
   svg.append('rect')
     .attr('data-visual-line-hit', '')
@@ -124,8 +155,7 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .attr('width', geometry.plotRight - geometry.plotLeft)
     .attr('height', geometry.plotBottom - geometry.plotTop)
     .attr('fill', 'transparent')
-    .style('cursor', 'crosshair')
-    .style('pointer-events', 'all')
+    .attr('class', 'pointer-events-all cursor-crosshair')
     .on('pointermove', (event) => {
       const [x] = pointer(event, svgElement)
       const category = nearestLineCategory(geometry, x)
@@ -134,4 +164,12 @@ export function renderLinePlot(context: PlotRenderContext): void {
       }
     })
     .on('pointerleave', clear)
+}
+
+function formatCategoryTick(value: unknown, numeric: boolean): string {
+  if (!numeric) {
+    return String(value)
+  }
+  const number = Number(value)
+  return Number.isInteger(number) ? String(number) : number.toFixed(2)
 }

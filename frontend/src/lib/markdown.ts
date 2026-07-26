@@ -122,7 +122,7 @@ md.renderer.rules.table_close = () => '</table>\n</div>\n'
 // the model can highlight a conclusion or a risk in place — the body stays full markdown.
 // Implemented as a blockquote transform (not a directive) because a callout IS prose: it must keep
 // inline bold/links/lists, and it streams line-by-line without waiting for a fence to close.
-const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i
+const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\s*(.*)$/i
 
 // Default titles, Chinese-first to match the app's language mandate; a custom title after the marker
 // (e.g. `> [!WARNING] 估值偏高`) overrides these.

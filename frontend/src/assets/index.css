@@ -57,11 +57,11 @@
   --ring: #E8453C;
 
   /* ── Charts ── */
-  --chart-1: #E8453C;
-  --chart-2: #3B82F6;
-  --chart-3: #10B981;
-  --chart-4: #F59E0B;
-  --chart-5: #8B5CF6;
+  --chart-1: #D9534F;
+  --chart-2: #1769AA;
+  --chart-3: #087F5B;
+  --chart-4: #A66A00;
+  --chart-5: #A65A88;
 
   /* ── Sidebar ── */
   --sidebar: #FAFAFA;
@@ -123,11 +123,11 @@
   --ring: #FF6B5A;
 
   /* ── Charts: brighter for dark bg ── */
-  --chart-1: #FF6B5A;
-  --chart-2: #58A6FF;
-  --chart-3: #3FB950;
-  --chart-4: #D29922;
-  --chart-5: #BC8CFF;
+  --chart-1: #FF8177;
+  --chart-2: #70B5F0;
+  --chart-3: #55D0A6;
+  --chart-4: #F0B44D;
+  --chart-5: #D48BBC;
 
   /* ── Sidebar ── */
   --sidebar: #0D1117;
@@ -439,6 +439,13 @@
   line-height: 1.7;
   word-break: break-word;
 }
+
+/* Chart marks are hover targets; keep any programmatic focus from covering the data. */
+[data-visual-svg]:focus,
+[data-visual-svg] :focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
 .md-prose > :first-child {
   margin-top: 0;
 }
@@ -631,9 +638,36 @@
 }
 
 .md-prose hr {
+  width: 2.5rem;
   border: none;
   border-top: 1px solid var(--border);
-  margin: 1.25em 0;
+  margin: 1.25em auto;
+}
+
+/* Keep assistant prose, including Markdown callouts, on one centered reading measure.
+   This is intentionally placed after element spacing rules so their margin shorthands
+   cannot move a block back to the chat edge. */
+.assistant-prose > :not(.md-table-wrap) {
+  width: min(100%, 840px);
+  max-width: 840px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.assistant-prose > .md-table-wrap {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.assistant-prose > blockquote.md-callout {
+  width: min(100%, 840px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.assistant-prose > hr {
+  width: 2.5rem;
 }
 
 .md-prose img {

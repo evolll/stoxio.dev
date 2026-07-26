@@ -1,7 +1,7 @@
 import {select, type Selection} from 'd3-selection'
 import {PLOT_THEME} from './theme'
 
-type PlotSvg = Selection<SVGSVGElement, unknown, null, undefined>
+export type PlotSvg = Selection<SVGSVGElement, unknown, null, undefined>
 type PlotAxis = Selection<SVGGElement, unknown, null, undefined>
 
 export function createPlotSvg(container: HTMLElement, width: number, height: number, ariaLabel: string): PlotSvg {
@@ -12,11 +12,8 @@ export function createPlotSvg(container: HTMLElement, width: number, height: num
     .attr('height', height)
     .attr('role', 'img')
     .attr('aria-label', ariaLabel)
-    .style('display', 'block')
-    .style('width', '100%')
-    .style('height', 'auto')
-    .style('overflow', 'visible')
-    .style('touch-action', 'none')
+    .attr('data-visual-svg', 'true')
+    .attr('class', 'block h-auto w-full touch-none overflow-visible')
 }
 
 export function styleValueAxis(axis: PlotAxis): void {

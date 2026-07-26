@@ -26,7 +26,7 @@ function strengthDotClass(strength: VisualEvidenceItem['strength']): string {
       <article
         v-for="(item, index) in node.items"
         :key="`${item.basis}:${index}`"
-        class="grid grid-cols-[minmax(6rem,0.32fr)_minmax(0,1fr)] gap-4 px-1.5 py-3 transition-colors hover:bg-muted/40 [&+article]:border-t [&+article]:border-border/70 max-[520px]:grid-cols-1 max-[520px]:gap-1.5 motion-reduce:transition-none"
+        class="grid grid-cols-[minmax(6rem,0.32fr)_minmax(0,1fr)] gap-4 rounded-md px-1.5 py-3 transition-colors hover:bg-muted/40 [&+article]:border-t [&+article]:border-border/70 max-[520px]:grid-cols-1 max-[520px]:gap-1.5 motion-reduce:transition-none"
       >
         <header class="flex items-baseline gap-2 text-xs leading-[1.45] text-muted-foreground">
           <i class="size-[0.42rem] shrink-0 rounded-full" :class="strengthDotClass(item.strength)" aria-hidden="true" />

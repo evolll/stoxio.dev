@@ -1,3 +1,4 @@
+import {parseDocument} from 'yaml'
 import type {ChatDirective, DiagramEdge, DiagramNode, DiagramTag, StepItem, TimelineItem} from './types'
 import {parseVisualDirective} from './visuals/parser'
 
@@ -8,12 +9,12 @@ import {parseVisualDirective} from './visuals/parser'
 export type MessageSegment =
   | { kind: 'markdown'; text: string }
   | { kind: 'directive'; directive: ChatDirective }
+  | { kind: 'invalid-directive'; title?: string }
 
 interface DirectiveFence {
   start: number
   end: number
   body: string
-  source: string
 }
 
 /**
@@ -21,7 +22,7 @@ interface DirectiveFence {
  * renders exactly where the model placed it.
  *
  * Streaming-safe: a trailing directive fence that has not been closed yet is withheld, so a
- * half-arrived JSON block is never shown as raw text or parsed early.
+ * half-arrived directive document is never shown as raw text or parsed early.
  */
 export function parseMessageSegments(text: string): MessageSegment[] {
   if (!text) {
@@ -36,7 +37,8 @@ export function parseMessageSegments(text: string): MessageSegment[] {
     if (directive) {
       segments.push({kind: 'directive', directive})
     } else {
-      pushMarkdown(segments, next.source)
+      const title = invalidDirectiveTitle(next.body)
+      segments.push({kind: 'invalid-directive', ...(title ? {title} : {})})
     }
     cursor = next.end
     next = nextFence(text, cursor)
@@ -63,7 +65,6 @@ function nextFence(text: string, from: number): DirectiveFence | null {
     start: openingStart,
     end: closingEnd,
     body: text.slice(bodyStart + 1, closingStart),
-    source: text.slice(openingStart, closingEnd),
   }
 }
 
@@ -100,7 +101,7 @@ function pushMarkdown(segments: MessageSegment[], text: string): void {
 }
 
 function parseDirective(body: string): ChatDirective | null {
-  const value = parseJsonObject(body)
+  const value = parseDirectiveDocument(body)
   if (!value) {
     return null
   }
@@ -129,7 +130,19 @@ function parseDirective(body: string): ChatDirective | null {
   }
 }
 
-function chartDirective(value: JsonObject): ChatDirective | null {
+function invalidDirectiveTitle(body: string): string | null {
+  const value = parseDirectiveDocument(body)
+  if (!value) {
+    return null
+  }
+  const header = value.header
+  if (isDirectiveObject(header)) {
+    return stringField(header, 'title')
+  }
+  return stringField(value, 'title')
+}
+
+function chartDirective(value: DirectiveObject): ChatDirective | null {
   const instrumentId = stringField(value, 'instrumentId')
   if (!instrumentId) {
     return null
@@ -141,7 +154,7 @@ function chartDirective(value: JsonObject): ChatDirective | null {
   }
 }
 
-function instrumentDirective(value: JsonObject): ChatDirective | null {
+function instrumentDirective(value: DirectiveObject): ChatDirective | null {
   const instrumentId = stringField(value, 'instrumentId')
   if (!instrumentId) {
     return null
@@ -152,7 +165,7 @@ function instrumentDirective(value: JsonObject): ChatDirective | null {
   }
 }
 
-function calendarDirective(value: JsonObject): ChatDirective | null {
+function calendarDirective(value: DirectiveObject): ChatDirective | null {
   const instrumentId = stringField(value, 'instrumentId')
   if (!instrumentId) {
     return null
@@ -163,7 +176,7 @@ function calendarDirective(value: JsonObject): ChatDirective | null {
   }
 }
 
-function compareDirective(value: JsonObject): ChatDirective | null {
+function compareDirective(value: DirectiveObject): ChatDirective | null {
   const instrumentIds = stringArrayField(value, 'instrumentIds')
   if (instrumentIds.length === 0) {
     return null
@@ -175,7 +188,7 @@ function compareDirective(value: JsonObject): ChatDirective | null {
   }
 }
 
-function timelineDirective(value: JsonObject): ChatDirective {
+function timelineDirective(value: DirectiveObject): ChatDirective {
   return {
     type: 'timeline',
     items: objectArrayField(value, 'items')
@@ -184,7 +197,7 @@ function timelineDirective(value: JsonObject): ChatDirective {
   }
 }
 
-function timelineItem(value: JsonObject): TimelineItem | null {
+function timelineItem(value: DirectiveObject): TimelineItem | null {
   const time = stringField(value, 'time')
   const title = stringField(value, 'title')
   if (!time || !title) {
@@ -199,7 +212,7 @@ function timelineItem(value: JsonObject): TimelineItem | null {
   }
 }
 
-function stepsDirective(value: JsonObject): ChatDirective {
+function stepsDirective(value: DirectiveObject): ChatDirective {
   return {
     type: 'steps',
     current: numberField(value, 'current'),
@@ -209,7 +222,7 @@ function stepsDirective(value: JsonObject): ChatDirective {
   }
 }
 
-function stepItem(value: JsonObject): StepItem | null {
+function stepItem(value: DirectiveObject): StepItem | null {
   const title = stringField(value, 'title')
   if (!title) {
     return null
@@ -221,7 +234,7 @@ function stepItem(value: JsonObject): StepItem | null {
   }
 }
 
-function diagramDirective(value: JsonObject): ChatDirective {
+function diagramDirective(value: DirectiveObject): ChatDirective {
   return {
     type: 'diagram',
     title: optionalStringField(value, 'title'),
@@ -234,7 +247,7 @@ function diagramDirective(value: JsonObject): ChatDirective {
   }
 }
 
-function diagramNode(value: JsonObject): DiagramNode | null {
+function diagramNode(value: DirectiveObject): DiagramNode | null {
   const id = stringField(value, 'id')
   const label = stringField(value, 'label')
   if (!id || !label) {
@@ -248,7 +261,7 @@ function diagramNode(value: JsonObject): DiagramNode | null {
   }
 }
 
-function diagramEdge(value: JsonObject): DiagramEdge | null {
+function diagramEdge(value: DirectiveObject): DiagramEdge | null {
   const from = stringField(value, 'from')
   const to = stringField(value, 'to')
   if (!from || !to) {
@@ -261,51 +274,74 @@ function diagramEdge(value: JsonObject): DiagramEdge | null {
   }
 }
 
-function parseJsonObject(body: string): JsonObject | null {
+function parseDirectiveDocument(body: string): DirectiveObject | null {
   const trimmed = body.trim()
-  if (!trimmed.startsWith('{')) {
+  if (!trimmed) {
     return null
   }
   try {
-    const parsed = JSON.parse(trimmed) as JsonValue
-    return isJsonObject(parsed) ? parsed : null
+    const document = parseDocument(trimmed, {
+      version: '1.2',
+      uniqueKeys: true,
+    })
+    if (document.errors.length === 0 && document.warnings.length === 0) {
+      return directiveObjectFromDocument(document)
+    }
+    // Duplicate keys are recoverable at the node level: YAML keeps the last value, then
+    // the visual parser validates that child and places a local fallback when its fields fail.
+    if (document.warnings.length > 0 || document.errors.some((error) => error.code !== 'DUPLICATE_KEY')) {
+      return null
+    }
+    const recovered = parseDocument(trimmed, {
+      version: '1.2',
+      uniqueKeys: false,
+    })
+    if (recovered.errors.length > 0 || recovered.warnings.length > 0) {
+      return null
+    }
+    return directiveObjectFromDocument(recovered)
   } catch {
     return null
   }
 }
 
-function objectArrayField(value: JsonObject, field: string): JsonObject[] {
-  const fieldValue = value[field]
-  return Array.isArray(fieldValue) ? fieldValue.filter(isJsonObject) : []
+function directiveObjectFromDocument(document: ReturnType<typeof parseDocument>): DirectiveObject | null {
+  const parsed = document.toJS({maxAliasCount: 0}) as DirectiveValue
+  return isDirectiveObject(parsed) ? parsed : null
 }
 
-function stringArrayField(value: JsonObject, field: string): string[] {
+function objectArrayField(value: DirectiveObject, field: string): DirectiveObject[] {
+  const fieldValue = value[field]
+  return Array.isArray(fieldValue) ? fieldValue.filter(isDirectiveObject) : []
+}
+
+function stringArrayField(value: DirectiveObject, field: string): string[] {
   const fieldValue = value[field]
   return Array.isArray(fieldValue) ? fieldValue.filter(isNonEmptyString) : []
 }
 
-function stringField(value: JsonObject, field: string): string | null {
+function stringField(value: DirectiveObject, field: string): string | null {
   const fieldValue = value[field]
   return isNonEmptyString(fieldValue) ? fieldValue : null
 }
 
-function optionalStringField(value: JsonObject, field: string): string | undefined {
+function optionalStringField(value: DirectiveObject, field: string): string | undefined {
   return stringField(value, field) ?? undefined
 }
 
-function numberField(value: JsonObject, field: string): number | undefined {
+function numberField(value: DirectiveObject, field: string): number | undefined {
   const fieldValue = value[field]
   return typeof fieldValue === 'number' && Number.isFinite(fieldValue) ? fieldValue : undefined
 }
 
-function stepStatusField(value: JsonObject, field: string): StepItem['status'] {
+function stepStatusField(value: DirectiveObject, field: string): StepItem['status'] {
   const fieldValue = value[field]
   return fieldValue === 'done' || fieldValue === 'active' || fieldValue === 'pending'
     ? fieldValue
     : undefined
 }
 
-function diagramTagField(value: JsonObject, field: string): DiagramTag | undefined {
+function diagramTagField(value: DirectiveObject, field: string): DiagramTag | undefined {
   const fieldValue = value[field]
   return fieldValue === 'primary'
     || fieldValue === 'secondary'
@@ -317,25 +353,25 @@ function diagramTagField(value: JsonObject, field: string): DiagramTag | undefin
     : undefined
 }
 
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
+function isDirectiveObject(value: DirectiveValue | undefined): value is DirectiveObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function isNonEmptyString(value: JsonValue | undefined): value is string {
+function isNonEmptyString(value: DirectiveValue | undefined): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
-type JsonObject = {
-  readonly [key: string]: JsonValue | undefined
+type DirectiveObject = {
+  readonly [key: string]: DirectiveValue | undefined
 }
 
-type JsonValue =
+type DirectiveValue =
   | string
   | number
   | boolean
   | null
-  | JsonObject
-  | JsonValue[]
+  | DirectiveObject
+  | DirectiveValue[]
 
 const DIRECTIVE_OPENER = '```directive'
 const FENCE_CLOSING = '```'

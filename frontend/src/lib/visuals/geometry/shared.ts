@@ -1,4 +1,9 @@
-import type {VisualDataValue, VisualDatum, VisualPlotNode} from '../types'
+import type {
+  VisualDataValue,
+  VisualDatum,
+  VisualPlotNode,
+  VisualPointAnnotation,
+} from '../types'
 
 export const PLOT_WIDTH = 700
 export const PLOT_HEIGHT = 300
@@ -10,9 +15,25 @@ export interface PlotMargin {
   left: number
 }
 
-export function isHighlighted(node: VisualPlotNode, datum: VisualDatum): boolean {
-  const highlight = node.highlight
-  return Boolean(highlight && valuesEqual(datum[highlight.field], highlight.equals))
+export function pointAnnotation(node: VisualPlotNode, datum: VisualDatum): VisualPointAnnotation | undefined {
+  const categoryField = node.encoding.x.field
+  const seriesField = node.encoding.series?.field
+  return node.annotations.find((annotation): annotation is VisualPointAnnotation => annotation.type === 'point'
+    && valuesEqual(datum[categoryField], annotation.x)
+    && (annotation.series === undefined
+      || seriesField !== undefined && valuesEqual(datum[seriesField], annotation.series)))
+}
+
+export function annotationValues(node: VisualPlotNode): number[] {
+  return node.annotations.flatMap((annotation) => {
+    if (annotation.type === 'reference-line') {
+      return [annotation.value]
+    }
+    if (annotation.type === 'range') {
+      return [annotation.from, annotation.to]
+    }
+    return []
+  })
 }
 
 export function unique(values: string[]): string[] {
@@ -41,6 +62,6 @@ export function lineMargin(width: number): PlotMargin {
     : {top: 24, right: 112, bottom: 48, left: 54}
 }
 
-function valuesEqual(left: VisualDataValue | undefined, right: VisualDataValue): boolean {
+export function valuesEqual(left: VisualDataValue | undefined, right: VisualDataValue): boolean {
   return typeof left === typeof right && left === right
 }

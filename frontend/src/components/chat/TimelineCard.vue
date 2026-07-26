@@ -21,15 +21,15 @@ const { t } = useI18n()
       <li
         v-for="(item, i) in items"
         :key="i"
-        class="relative pl-6"
+        class="relative rounded-md py-1.5 pr-2 pl-7 transition-colors hover:bg-muted/45 motion-reduce:transition-none"
       >
         <span
           v-if="i < items.length - 1"
-          class="absolute left-[5px] top-2 h-full w-px bg-border"
+          class="absolute left-[11px] top-3 h-full w-px bg-border"
           aria-hidden="true"
         />
         <span
-          class="absolute left-0 top-1 size-[11px] rounded-full border-2 border-primary bg-background"
+          class="absolute left-1.5 top-2.5 size-[11px] rounded-full border-2 border-primary bg-background"
           aria-hidden="true"
         />
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

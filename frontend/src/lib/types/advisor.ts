@@ -2,7 +2,7 @@ import type {PortfolioSummary, Position} from './portfolio'
 import type {VisualDirective} from '../visuals/types'
 
 /**
- * An inline directive embedded in an assistant message via a ```directive fenced JSON block.
+ * An inline directive embedded in an assistant message via a ```directive fenced YAML document.
  * The model places it in its prose; the frontend renders the matching widget in that position.
  * Discriminated by `type`. `instrumentId` / `instrumentIds` carry canonical ids (TYPE.code).
  *

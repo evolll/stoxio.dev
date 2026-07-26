@@ -3,10 +3,10 @@ import type {BarMarkGeometry, LinePointGeometry} from '../geometry/types'
 import type {VisualPlotNode} from '../types'
 
 export function formatPlotValue(node: VisualPlotNode, value: number, locale: string): string {
-  const formatted = formatVisualValue(value, node.encoding.value.format, locale)
-  const format = node.encoding.value.format
-  const includesPercent = node.unit === '%' && (format === 'percent-0' || format === 'percent-1')
-  return node.unit && !includesPercent ? `${formatted} ${node.unit}` : formatted
+  const format = node.encoding.y.format ?? (node.unit === '%' ? 'percent' : undefined)
+  const formatted = formatVisualValue(value, format, locale, node.encoding.y.currency)
+  const includesUnit = format === 'percent' || format === 'currency'
+  return node.unit && !includesUnit ? `${formatted} ${node.unit}` : formatted
 }
 
 export function formatMarkReadout(
@@ -27,7 +27,7 @@ export function formatBarLabel(
   if (!labelChannel) {
     return formatPlotValue(node, mark.value, locale)
   }
-  return formatVisualValue(mark.datum[labelChannel.field], labelChannel.format, locale)
+  return formatVisualValue(mark.datum[labelChannel.field], labelChannel.format, locale, labelChannel.currency)
 }
 
 export function formatLineReadout(

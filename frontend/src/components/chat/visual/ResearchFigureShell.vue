@@ -16,7 +16,8 @@ defineProps<{
     <div class="min-w-0">
       <slot />
     </div>
-    <footer v-if="footer" class="mt-3.5 border-t border-border/70 pt-2.5 text-xs leading-relaxed text-muted-foreground">
+    <footer v-if="footer" class="mt-3.5 text-xs leading-relaxed text-muted-foreground">
+      <span class="mb-2 block w-10 border-t border-border/70" aria-hidden="true" />
       {{ footer }}
     </footer>
   </figure>

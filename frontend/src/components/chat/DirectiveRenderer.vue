@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // Renders one assistant message: prose with inline directive widgets. The model embeds widgets via
-// ```directive fenced JSON blocks; we split the text into ordered markdown / directive segments and
+// ```directive fenced YAML documents; we split the text into ordered markdown / directive segments and
 // render each in place, so a chart lands exactly where the model put it. Streaming-safe: an unclosed
 // trailing fence is withheld by the parser until it completes.
 import {computed} from 'vue'
 import {parseMessageSegments} from '@/lib/directives'
 import type {DirectiveSnapshot} from '@/lib/types'
 import MarkdownText from '@/components/MarkdownText.vue'
+import DirectiveFallback from '@/components/chat/DirectiveFallback.vue'
 import ChartCard from '@/components/chat/ChartCard.vue'
 import InstrumentCard from '@/components/chat/InstrumentCard.vue'
 import PortfolioCard from '@/components/chat/PortfolioCard.vue'
@@ -47,7 +48,11 @@ function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
       <MarkdownText
         v-if="seg.kind === 'markdown'"
         :source="seg.text"
-        class="mx-auto w-full max-w-[650px]"
+        class="assistant-prose w-full"
+      />
+      <DirectiveFallback
+        v-else-if="seg.kind === 'invalid-directive'"
+        :title="seg.title"
       />
       <template v-else>
         <ChartCard

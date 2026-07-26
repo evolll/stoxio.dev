@@ -223,13 +223,14 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                     />
                     <AgentProcessGroup
                       v-else
+                      class="mx-auto w-full max-w-[840px]"
                       :steps="segment.steps"
                       :running="chat.sending && turnIndex === panel.turns.value.length - 1"
                     />
                   </template>
                   <p
                     v-if="panel.responseHasText(turn) && !(chat.sending && turnIndex === panel.turns.value.length - 1)"
-                    class="text-xs text-muted-foreground"
+                    class="mx-auto w-full max-w-[840px] text-xs text-muted-foreground"
                   >
                     {{ t('chat.disclaimer') }}
                   </p>

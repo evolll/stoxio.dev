@@ -1,5 +1,5 @@
-import type {ScaleBand, ScaleLinear, ScalePoint} from 'd3-scale'
-import type {VisualDatum, VisualPlotNode} from '../types'
+import type {ScaleBand, ScaleContinuousNumeric, ScaleLinear, ScalePoint} from 'd3-scale'
+import type {VisualDatum, VisualPlotNode, VisualPointAnnotation} from '../types'
 
 export interface PlotBounds {
   width: number
@@ -16,7 +16,7 @@ export interface BarMarkGeometry {
   series: string
   value: number
   datum: VisualDatum
-  highlighted: boolean
+  annotation?: VisualPointAnnotation
   x: number
   y: number
   width: number
@@ -30,7 +30,7 @@ export interface BarMarkGeometry {
 export interface BarGeometry extends PlotBounds {
   orientation: VisualPlotNode['orientation']
   categoryScale: ScaleBand<string>
-  valueScale: ScaleLinear<number, number>
+  valueScale: ScaleContinuousNumeric<number, number>
   marks: BarMarkGeometry[]
 }
 
@@ -40,7 +40,7 @@ export interface LinePointGeometry {
   series: string
   value: number
   datum: VisualDatum
-  highlighted: boolean
+  annotation?: VisualPointAnnotation
   x: number
   y: number
 }
@@ -53,8 +53,10 @@ export interface LineSeriesGeometry {
 }
 
 export interface LineGeometry extends PlotBounds {
-  categoryScale: ScalePoint<string>
-  valueScale: ScaleLinear<number, number>
+  categoryScale: ScalePoint<string> | ScaleLinear<number, number>
+  categoryPosition: (category: string) => number | undefined
+  categoryIsNumeric: boolean
+  valueScale: ScaleContinuousNumeric<number, number>
   series: LineSeriesGeometry[]
   points: LinePointGeometry[]
 }

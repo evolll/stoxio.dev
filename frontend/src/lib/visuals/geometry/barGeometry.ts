@@ -1,19 +1,22 @@
 import {extent} from 'd3-array'
 import {scaleBand, scaleLinear} from 'd3-scale'
 import type {VisualPlotNode} from '../types'
-import {barMargin, isHighlighted, PLOT_HEIGHT, PLOT_WIDTH, unique} from './shared'
+import {annotationValues, barMargin, pointAnnotation, PLOT_HEIGHT, PLOT_WIDTH, unique} from './shared'
 import type {BarGeometry} from './types'
 
 export function buildBarGeometry(node: VisualPlotNode, width = PLOT_WIDTH): BarGeometry {
   const margin = barMargin(node.orientation, width)
   const plotRight = width - margin.right
   const plotBottom = PLOT_HEIGHT - margin.bottom
-  const categoryField = node.encoding.category.field
-  const valueField = node.encoding.value.field
+  const categoryField = node.encoding.x.field
+  const valueField = node.encoding.y.field
   const seriesField = node.encoding.series?.field
   const categories = unique(node.data.map((datum) => String(datum[categoryField])))
   const seriesValues = unique(node.data.map((datum) => seriesField ? String(datum[seriesField]) : ''))
-  const values = node.data.map((datum) => datum[valueField] as number)
+  const values = [
+    ...node.data.map((datum) => datum[valueField] as number),
+    ...annotationValues(node),
+  ]
   const [minimum = 0, maximum = 0] = extent(values)
   const domainMinimum = Math.min(0, minimum)
   const domainMaximum = Math.max(0, maximum)
@@ -36,7 +39,7 @@ export function buildBarGeometry(node: VisualPlotNode, width = PLOT_WIDTH): BarG
         series,
         value,
         datum,
-        highlighted: isHighlighted(node, datum),
+        annotation: pointAnnotation(node, datum),
         x: Math.min(baseline, end),
         y,
         width: Math.max(1, Math.abs(end - baseline)),
@@ -77,7 +80,7 @@ export function buildBarGeometry(node: VisualPlotNode, width = PLOT_WIDTH): BarG
       series,
       value,
       datum,
-      highlighted: isHighlighted(node, datum),
+      annotation: pointAnnotation(node, datum),
       x,
       y: Math.min(baseline, end),
       width: seriesScale.bandwidth(),

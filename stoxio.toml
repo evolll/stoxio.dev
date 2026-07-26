@@ -5,7 +5,7 @@
 port = 6900
 
 [logging]
-level = ['com.lamprism:debug', "org.apache.http:debug", "org.apache.http.wire:debug"]
+level = ['com.lamprism:debug', "org.apache.http:debug", "org.apache.http.wire:debug", "com.lamprism.stoxio.agent.service:debug", "com.lamprism.stoxio.market.news.readability:info"]
 
 # -- Database --
 [database]

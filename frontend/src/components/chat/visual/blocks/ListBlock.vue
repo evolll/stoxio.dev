@@ -7,7 +7,22 @@ defineProps<{
 }>()
 
 function markerClass(tone: VisualListNode['items'][number]['tone']): string {
-  return tone === 'primary' || tone === 'danger' ? 'text-primary' : 'text-muted-foreground'
+  if (tone === 'primary') {
+    return 'text-primary'
+  }
+  if (tone === 'info') {
+    return 'text-chart-2'
+  }
+  if (tone === 'success') {
+    return 'text-chart-3'
+  }
+  if (tone === 'warning') {
+    return 'text-chart-4'
+  }
+  if (tone === 'danger') {
+    return 'text-destructive'
+  }
+  return 'text-muted-foreground'
 }
 </script>
 
@@ -18,7 +33,7 @@ function markerClass(tone: VisualListNode['items'][number]['tone']): string {
       <li
         v-for="(item, index) in node.items"
         :key="`${item.label}:${index}`"
-        class="grid items-start gap-2.5 px-1.5 py-2.5 transition-colors hover:bg-muted/50"
+        class="grid items-start gap-2.5 rounded-md px-1.5 py-2.5 transition-colors hover:bg-muted/50 motion-reduce:transition-none"
         :class="node.marker === 'none' ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[1.15rem_minmax(0,1fr)_auto]'"
       >
         <span

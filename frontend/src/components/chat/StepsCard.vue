@@ -35,17 +35,17 @@ const resolved = computed<{ step: StepItem; status: Status }[]>(() =>
       <li
         v-for="(entry, i) in resolved"
         :key="i"
-        class="relative pl-7"
+        class="relative rounded-md py-1.5 pr-2 pl-9 transition-colors hover:bg-muted/45 motion-reduce:transition-none"
       >
         <span
           v-if="i < resolved.length - 1"
-          class="absolute left-[10px] top-6 h-[calc(100%-0.5rem)] w-px"
+          class="absolute left-[15px] top-7 h-[calc(100%-0.5rem)] w-px"
           :class="entry.status === 'done' ? 'bg-primary' : 'bg-border'"
           aria-hidden="true"
         />
         <!-- Marker: numbered/hollow for pending, filled for active, check for done. -->
         <span
-          class="absolute left-0 top-0 flex size-[21px] items-center justify-center rounded-full border text-[11px] font-semibold"
+          class="absolute left-1 top-1.5 flex size-[21px] items-center justify-center rounded-full border text-[11px] font-semibold"
           :class="{
             'border-primary bg-primary text-primary-foreground': entry.status === 'done',
             'border-primary bg-primary/15 text-primary': entry.status === 'active',
