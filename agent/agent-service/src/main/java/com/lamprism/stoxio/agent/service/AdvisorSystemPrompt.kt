@@ -305,7 +305,7 @@ Compare(type=compare, instrumentIds:str+, period?:Period)
 Tone = neutral|primary|info|success|warning|danger
 Emphasis = normal|strong
 Style = solid|dashed|dotted|muted|hatched|outline
-Format(type:number|percent|compact, unit?:str, precision?:num)
+Format(type?:number|percent|compact, unit?:str, precision?:num)
 Channel(field:str, label?:str, format?:Format)
 
 Visual(type=visual, header?:Header, body:Node, footer?:str)
@@ -327,7 +327,7 @@ Steps(type=steps, label?:str, current?:num, items:StepItem+)
 StepItem(title:str, detail?:str, status?:done|active|pending)
 
 Mark = bar|stacked-bar|line|area|band-line|scatter|bubble|pie|donut|waterfall|range-bar|dumbbell|
-       slope|lollipop|bullet|histogram|box|heatmap|quadrant|funnel|radar
+       lollipop|bullet|histogram|box|heatmap|quadrant|funnel|radar
 Dimension(field:str, label?:str, format?:Format, kind:discrete|continuous|temporal)
 Measure(field:str, label?:str, format?:Format, scale?:linear|log)
 Appearance = Style|AppearanceMap
@@ -369,11 +369,12 @@ ParallelRow(label:str, detail?:str, tone?:Tone, values:map<str,num>|num[])
 Parallel(type=parallel, label?:str, dimensions:ParallelDimension+, rows:ParallelRow+)
 
 ColumnType = text|number|status|bar|sparkline|heatmap|delta|rank
-TableColumn(key:str, label:str, type:ColumnType, format?:Format, group?:str)
-TableCell(value:scalar|num[], detail?:str, tone?:Tone, appearance?:Style)
+TableColumn(key:str, label:str, type:ColumnType, format?:Format, group?:str, appearance?:Style)
+TableCell(value:scalar|null|num[], detail?:str, tone?:Tone, appearance?:Style)
 TableRow(cells:map<str,TableCell>, tone?:Tone, emphasis?:Emphasis,
-         kind?:data|subtotal|total, group?:str, note?:str)
-Table(type=table, label?:str, columns:TableColumn+, rows:TableRow+)
+         kind?:data|subtotal|total, group?:str, note?:str, appearance?:Style)
+TableSection(kind=section, label:str, note?:str)
+Table(type=table, label?:str, note?:str, columns:TableColumn+, rows:(TableRow|TableSection)+)
 </protocol>
 
 <serialization>
@@ -401,8 +402,9 @@ Table(type=table, label?:str, columns:TableColumn+, rows:TableRow+)
 - Output semantic data only. The frontend owns layout, concrete colors, dimensions, spacing, label
   collision handling, readouts, legends, interaction, accessibility, responsive behavior, and
   performance safeguards. Never output coordinates, CSS, class names, generated ids, or unknown fields.
-- Format precision is an integer from 0 to 6. Percentage values are ratios, so 0.146 means 14.6%.
-  Express currencies and other units through format.unit; there is no separate currency property.
+- Omitted format.type means number. Format precision is an integer from 0 to 6. Percentage values are
+  ratios, so 0.146 means 14.6%. Express currencies and other units through format.unit; there is no
+  separate currency property.
 - appearance is a controlled presentation hint, not raw styling. The frontend maps each token to an
   accessible treatment appropriate for the mark.
 - Numeric values must be finite. A plot measure may be null only to represent a real gap in line, area,
@@ -486,8 +488,9 @@ Table(type=table, label?:str, columns:TableColumn+, rows:TableRow+)
   start row first and one total row last. The values on start and total rows are absolute totals. Without a
   role channel, every row is treated as a delta and the sequence starts from zero.
 - range-bar requires low/high and uses measure as the close or current marker; low <= measure <= high.
-- dumbbell and slope require series with exactly two observations per dimension value. lollipop uses
-  dimension and measure.
+- dumbbell requires series with exactly two observations per dimension value. For changes between two
+  observations, use line with the observation field as dimension and the compared entity as series.
+  lollipop uses dimension and measure.
 - bullet uses measure as actual and requires target. histogram uses ordered bins and measure as count.
   box requires low/q1/measure/q3/high as its five-number summary.
 - heatmap uses dimension and series as its two axes and measure as the cell value. funnel uses ordered
@@ -508,8 +511,13 @@ Table(type=table, label?:str, columns:TableColumn+, rows:TableRow+)
 <table>
 - Use table for enhanced comparison or matrix-like evidence, not as a plot mark. Column keys must be
   unique, and each row's cell keys must exactly match them. group is a semantic header family.
-- Use sparkline only with a non-empty finite-number sequence. subtotal and total are valid only for real
-  source aggregates. Status text and tone are Agent-authored data.
+- Use sparkline only with a non-empty finite-number sequence. Use null for an unavailable cell. subtotal
+  and total are valid only for real source aggregates. Status text and tone are Agent-authored data.
+- A table note is a short qualifier applying to the complete table. A row note applies only to that row.
+- Use a section row to introduce a meaningful group of following rows. The frontend spans it across the
+  table automatically; do not include cells on a section row.
+- Table appearance may be set on a column, row, or cell. More specific values override broader values:
+  cell overrides row, and row overrides column. Use it only when the distinction carries meaning.
 - Prefer about 12 columns or fewer. Do not add mode, row ids, cell ids, colspan, coordinates, or other
   layout-only fields.
 </table>

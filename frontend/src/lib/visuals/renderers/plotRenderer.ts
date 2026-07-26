@@ -42,7 +42,6 @@ export const PLOT_RENDERERS: Readonly<Record<VisualPlotMark, PlotRenderer>> = {
   histogram: renderHistogram,
   'range-bar': renderRangeBar,
   dumbbell: renderDumbbell,
-  slope: renderDumbbell,
   lollipop: renderLollipop,
   bullet: renderBullet,
   waterfall: renderWaterfall,

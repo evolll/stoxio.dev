@@ -113,7 +113,7 @@ export function renderPlotLegend(options: PlotLegendOptions): void {
 }
 
 function legendSwatchMode(mark: VisualPlotNode['mark']): 'line' | 'square' {
-  return mark === 'line' || mark === 'area' || mark === 'band-line' || mark === 'slope'
+  return mark === 'line' || mark === 'area' || mark === 'band-line'
     ? 'line'
     : 'square'
 }

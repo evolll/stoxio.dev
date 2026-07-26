@@ -14,7 +14,6 @@ export type VisualPlotMark =
   | 'waterfall'
   | 'range-bar'
   | 'dumbbell'
-  | 'slope'
   | 'lollipop'
   | 'bullet'
   | 'histogram'
@@ -425,10 +424,11 @@ export interface VisualTableColumn {
   type: 'text' | 'number' | 'status' | 'bar' | 'sparkline' | 'heatmap' | 'delta' | 'rank'
   format?: VisualFormat
   group?: string
+  appearance?: VisualAppearanceStyle
 }
 
 export interface VisualTableCell {
-  value: VisualDataValue | number[]
+  value: VisualDataValue | number[] | null
   detail?: string
   tone?: VisualTone
   appearance?: VisualAppearanceStyle
@@ -440,14 +440,17 @@ export interface VisualTableRow {
   cells: VisualTableCells
   tone: VisualTone
   emphasis: VisualEmphasis
-  kind: 'data' | 'subtotal' | 'total'
+  kind: 'data' | 'subtotal' | 'total' | 'section'
+  label?: string
   group?: string
   note?: string
+  appearance?: VisualAppearanceStyle
 }
 
 export interface VisualTableNode {
   type: 'table'
   label?: string
+  note?: string
   columns: VisualTableColumn[]
   rows: VisualTableRow[]
 }

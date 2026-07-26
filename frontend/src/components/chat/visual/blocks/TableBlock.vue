@@ -3,7 +3,16 @@ import {ArrowDown, ArrowUp, ArrowUpDown} from 'lucide-vue-next'
 import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {formatVisualValue} from '@/lib/visuals/formats'
-import type {VisualDataValue, VisualFormat, VisualTableCell, VisualTableColumn, VisualTableNode, VisualTableRow, VisualTone} from '@/lib/visuals/types'
+import type {
+  VisualAppearanceStyle,
+  VisualDataValue,
+  VisualFormat,
+  VisualTableCell,
+  VisualTableColumn,
+  VisualTableNode,
+  VisualTableRow,
+  VisualTone,
+} from '@/lib/visuals/types'
 import TableSparkline from './TableSparkline.vue'
 
 const props = defineProps<{
@@ -70,19 +79,28 @@ const columnMinimums = computed(() => new Map(props.node.columns.map((column) =>
     .filter((value): value is number => typeof value === 'number')
   return [column.key, Math.min(...values, 0)]
 })))
+const pinnedTotalIndex = computed(() => {
+  let index = -1
+  props.node.rows.forEach((row, rowIndex) => {
+    if (row.kind === 'total') {
+      index = rowIndex
+    }
+  })
+  return index
+})
 
 function displayValue(column: VisualTableColumn, value: VisualTableCell | undefined): string {
   if (value === undefined) {
     return '—'
   }
   const normalized = cellValue(value)
-  if (normalized === undefined || Array.isArray(normalized)) {
+  if (normalized === undefined || normalized === null || Array.isArray(normalized)) {
     return '—'
   }
   return formatVisualValue(normalized, column.format ?? defaultFormat(column), locale.value)
 }
 
-function cellValue(value: VisualTableCell | undefined): VisualDataValue | number[] | undefined {
+function cellValue(value: VisualTableCell | undefined): VisualDataValue | number[] | null | undefined {
   return value?.value
 }
 
@@ -126,23 +144,30 @@ function rowClass(row: VisualTableRow): string {
   }
   const kindClass: Record<VisualTableRow['kind'], string> = {
     data: '',
-    subtotal: '[&>td]:border-t [&>td]:border-border/80 font-medium',
-    total: '[&>td]:border-t-2 [&>td]:border-border font-semibold text-foreground',
+    subtotal: '[&>td]:bg-muted/15 font-semibold text-foreground',
+    total: 'font-semibold text-foreground',
+    section: '',
   }
   return `${row.emphasis === 'strong' ? 'font-medium text-primary' : ''} ${toneClass[row.tone]} ${kindClass[row.kind]}`
 }
 
-function firstColumnClass(index: number, header: boolean): string {
-  if (index !== 0) {
-    return ''
-  }
-  return header
-    ? 'sticky left-0 z-30 bg-muted/95 backdrop-blur-sm'
-    : 'sticky left-0 z-[5] bg-background/95 backdrop-blur-sm'
+function headerFirstColumnClass(index: number): string {
+  return index === 0 ? 'sticky left-0 z-30 bg-muted/75 backdrop-blur-md' : ''
 }
 
-function columnHeaderClass(index: number): string {
-  return firstColumnClass(index, true)
+function isPinnedTotal(rowIndex: number): boolean {
+  return rowIndex === pinnedTotalIndex.value
+}
+
+function bodyCellPositionClass(rowIndex: number, columnIndex: number): string {
+  if (isPinnedTotal(rowIndex)) {
+    return columnIndex === 0
+      ? 'sticky bottom-0 left-0 z-20 bg-background/80 backdrop-blur-xl'
+      : 'sticky bottom-0 z-10 bg-background/80 backdrop-blur-xl'
+  }
+  return columnIndex === 0
+    ? 'sticky left-0 z-[5] bg-background/75 backdrop-blur-xl'
+    : 'relative'
 }
 
 function isSparkline(value: VisualTableCell | undefined): boolean {
@@ -259,20 +284,38 @@ function statusClass(row: VisualTableRow, value?: VisualTableCell): string {
   return toneClass[cellTone(value, row.tone)]
 }
 
-function appearanceClass(value: VisualTableCell | undefined): string {
-  switch (value?.appearance) {
+function effectiveAppearance(row: VisualTableRow, column: VisualTableColumn): VisualAppearanceStyle | undefined {
+  return row.cells[column.key]?.appearance ?? row.appearance ?? column.appearance
+}
+
+function appearanceClass(appearance: VisualAppearanceStyle | undefined): string {
+  switch (appearance) {
     case 'muted':
       return 'text-muted-foreground opacity-70'
-    case 'outline':
-      return 'outline outline-1 -outline-offset-1 outline-border/80'
-    case 'hatched':
-    case 'dashed':
-      return 'bg-[repeating-linear-gradient(135deg,transparent,transparent_5px,hsl(var(--muted))_5px,hsl(var(--muted))_7px)]'
-    case 'dotted':
-      return 'bg-muted/45'
     default:
       return ''
   }
+}
+
+function appearanceOverlayClass(appearance: VisualAppearanceStyle | undefined): string {
+  switch (appearance) {
+    case 'solid':
+      return 'bg-primary/10'
+    case 'outline':
+      return 'bg-primary/8'
+    case 'hatched':
+      return 'bg-[repeating-linear-gradient(135deg,transparent,transparent_5px,var(--muted)_5px,var(--muted)_7px)]'
+    case 'dashed':
+      return 'bg-[repeating-linear-gradient(90deg,transparent,transparent_8px,var(--muted)_8px,var(--muted)_12px)]'
+    case 'dotted':
+      return 'bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[size:8px_8px]'
+    default:
+      return ''
+  }
+}
+
+function hasAppearanceOverlay(appearance: VisualAppearanceStyle | undefined): boolean {
+  return appearance !== undefined && appearance !== 'muted'
 }
 </script>
 
@@ -281,7 +324,7 @@ function appearanceClass(value: VisualTableCell | undefined): string {
     <h3 v-if="node.label" class="mb-2 text-sm font-semibold text-foreground">{{ node.label }}</h3>
     <div data-visual-table class="max-h-[36rem] min-w-0 overflow-auto rounded-lg border border-border/70">
       <table
-        class="w-full min-w-full border-collapse text-sm text-foreground"
+        class="w-full min-w-full border-separate border-spacing-0 text-sm text-foreground"
         :class="{'min-w-[42rem]': node.columns.length > 5}"
       >
         <thead>
@@ -290,8 +333,8 @@ function appearanceClass(value: VisualTableCell | undefined): string {
               <th
                 :colspan="group.columns.length"
                 :rowspan="group.standalone ? 2 : 1"
-                class="sticky top-0 z-20 border-b border-border/75 bg-muted/95 px-2.5 py-2 text-left align-middle text-xs font-semibold text-muted-foreground backdrop-blur-sm max-[520px]:px-1.5 max-[520px]:py-2"
-                :class="firstColumnClass(node.columns.indexOf(group.columns[0]!), true)"
+                class="sticky top-0 z-20 border-b border-border/75 bg-muted/75 px-2.5 py-2 text-left align-middle text-xs font-semibold text-muted-foreground backdrop-blur-md max-[520px]:px-1.5 max-[520px]:py-2"
+                :class="headerFirstColumnClass(node.columns.indexOf(group.columns[0]!))"
               >
                 <button
                   v-if="group.standalone"
@@ -312,8 +355,8 @@ function appearanceClass(value: VisualTableCell | undefined): string {
             <template v-for="(column, columnIndex) in node.columns" :key="column.key">
               <th
                 v-if="!hasColumnGroups || column.group"
-                class="sticky top-0 z-10 border-b border-border/75 bg-muted/95 px-2.5 py-2.5 text-left align-middle text-xs font-medium text-muted-foreground backdrop-blur-sm max-[520px]:px-1.5 max-[520px]:py-2"
-                :class="[{'text-right tabular-nums': numericColumn(column)}, columnHeaderClass(columnIndex), hasColumnGroups ? 'top-8' : '']"
+                class="sticky top-0 z-10 border-b border-border/75 bg-muted/75 px-2.5 py-2.5 text-left align-middle text-xs font-medium text-muted-foreground backdrop-blur-md max-[520px]:px-1.5 max-[520px]:py-2"
+                :class="[{'text-right tabular-nums': numericColumn(column)}, headerFirstColumnClass(columnIndex), hasColumnGroups ? 'top-8' : '']"
                 :aria-sort="sortState(column)"
               >
                 <button
@@ -331,53 +374,83 @@ function appearanceClass(value: VisualTableCell | undefined): string {
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="item in sortedRows"
-            :key="item.index"
-            class="last:[&>td]:border-b-0 hover:[&>td]:bg-muted/60"
-            :class="rowClass(item.row)"
-            :data-row-kind="item.row.kind"
-          >
-            <td
-              v-for="(column, columnIndex) in node.columns"
-              :key="column.key"
-              class="border-b border-border/75 px-2.5 py-2.5 text-left align-middle transition-colors max-[520px]:px-1.5 max-[520px]:py-2 motion-reduce:transition-none"
-              :class="[{'text-right tabular-nums': numericColumn(column)}, firstColumnClass(columnIndex, false), appearanceClass(item.row.cells[column.key])]"
-              :title="cellDetail(item.row.cells[column.key])"
+          <template v-for="item in sortedRows" :key="item.index">
+            <tr v-if="item.row.kind === 'section'" data-row-kind="section">
+              <td
+                :colspan="node.columns.length"
+                class="border-b border-border/75 bg-muted/55 px-3 py-2.5 text-left"
+              >
+                <strong class="text-sm font-semibold text-foreground">{{ item.row.label }}</strong>
+                <span v-if="item.row.note" class="ml-2 text-xs font-normal text-muted-foreground">{{ item.row.note }}</span>
+              </td>
+            </tr>
+            <tr
+              v-else
+              class="group/table-row last:[&>td]:border-b-0"
+              :class="rowClass(item.row)"
+              :data-row-kind="item.row.kind"
             >
-              <div v-if="columnIndex === 0 && item.row.group" class="mb-0.5 text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
+              <td
+                v-for="(column, columnIndex) in node.columns"
+                :key="column.key"
+                class="border-b border-border/75 px-2.5 py-2.5 text-left align-middle transition-colors before:pointer-events-none before:absolute before:inset-0 before:z-[1] before:bg-transparent before:transition-colors group-hover/table-row:before:bg-foreground/5 dark:group-hover/table-row:before:bg-foreground/8 max-[520px]:px-1.5 max-[520px]:py-2 motion-reduce:transition-none motion-reduce:before:transition-none"
+                :class="[
+                  {'text-right tabular-nums': numericColumn(column)},
+                  bodyCellPositionClass(item.index, columnIndex),
+                  appearanceClass(effectiveAppearance(item.row, column)),
+                ]"
+              >
+              <i
+                v-if="isPinnedTotal(item.index)"
+                class="pointer-events-none absolute inset-x-0 top-0 z-[2] h-px bg-border"
+                aria-hidden="true"
+              />
+              <i
+                v-if="hasAppearanceOverlay(effectiveAppearance(item.row, column))"
+                class="pointer-events-none absolute inset-0 z-0"
+                :class="appearanceOverlayClass(effectiveAppearance(item.row, column))"
+                aria-hidden="true"
+              />
+              <div v-if="columnIndex === 0 && item.row.group" class="relative z-10 mb-0.5 text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
                 {{ item.row.group }}
               </div>
-              <div v-if="columnIndex === 0 && item.row.note" class="mb-1 text-xs font-normal leading-snug text-muted-foreground">
+              <div v-if="columnIndex === 0 && item.row.note" class="relative z-10 mb-1 text-xs font-normal leading-snug text-muted-foreground">
                 {{ item.row.note }}
               </div>
-              <TableSparkline
-                v-if="column.type === 'sparkline' && isSparkline(item.row.cells[column.key])"
-                :values="sparklineValues(item.row.cells[column.key])"
-              />
-              <div v-else-if="column.type === 'heatmap'" class="px-1.5 py-1" :class="heatmapClass(column, item.row.cells[column.key])">
-                {{ displayValue(column, item.row.cells[column.key]) }}
-              </div>
-              <div v-else-if="column.type === 'bar'" class="relative min-w-28 overflow-hidden rounded-md bg-muted/70 px-1.5 py-1 max-[520px]:min-w-14">
-                <i
-                  class="absolute inset-y-0 left-0 rounded-[inherit] bg-chart-2/20"
-                  :style="{width: barWidth(column, item.row.cells[column.key])}"
-                  aria-hidden="true"
+              <div class="relative z-10 min-w-0">
+                <TableSparkline
+                  v-if="column.type === 'sparkline' && isSparkline(item.row.cells[column.key])"
+                  :values="sparklineValues(item.row.cells[column.key])"
                 />
-                <span class="relative z-10">{{ displayValue(column, item.row.cells[column.key]) }}</span>
+                <div v-else-if="column.type === 'heatmap'" class="px-1.5 py-1" :class="heatmapClass(column, item.row.cells[column.key])">
+                  {{ displayValue(column, item.row.cells[column.key]) }}
+                </div>
+                <div v-else-if="column.type === 'bar'" class="relative min-w-28 overflow-hidden rounded-md bg-muted/70 px-1.5 py-1 max-[520px]:min-w-14">
+                  <i
+                    class="absolute inset-y-0 left-0 rounded-[inherit] bg-chart-2/20"
+                    :style="{width: barWidth(column, item.row.cells[column.key])}"
+                    aria-hidden="true"
+                  />
+                  <span class="relative z-10">{{ displayValue(column, item.row.cells[column.key]) }}</span>
+                </div>
+                <span v-else-if="column.type === 'status'" class="inline-flex max-w-full rounded-md px-2 py-0.5 text-xs font-medium" :class="statusClass(item.row, item.row.cells[column.key])">
+                  <span class="truncate">{{ displayValue(column, item.row.cells[column.key]) }}</span>
+                </span>
+                <span v-else-if="column.type === 'delta'" :class="deltaClass(item.row.cells[column.key])">
+                  {{ isPositiveDelta(item.row.cells[column.key]) ? '+' : '' }}{{ displayValue(column, item.row.cells[column.key]) }}
+                </span>
+                <template v-else-if="column.type === 'rank'">#{{ displayValue(column, item.row.cells[column.key]) }}</template>
+                <template v-else>{{ displayValue(column, item.row.cells[column.key]) }}</template>
+                <div v-if="cellDetail(item.row.cells[column.key])" class="mt-0.5 text-xs font-normal leading-snug text-muted-foreground">
+                  {{ cellDetail(item.row.cells[column.key]) }}
+                </div>
               </div>
-              <span v-else-if="column.type === 'status'" class="inline-flex max-w-full rounded-md px-2 py-0.5 text-xs font-medium" :class="statusClass(item.row, item.row.cells[column.key])">
-                <span class="truncate">{{ displayValue(column, item.row.cells[column.key]) }}</span>
-              </span>
-              <span v-else-if="column.type === 'delta'" :class="deltaClass(item.row.cells[column.key])">
-                {{ isPositiveDelta(item.row.cells[column.key]) ? '+' : '' }}{{ displayValue(column, item.row.cells[column.key]) }}
-              </span>
-              <template v-else-if="column.type === 'rank'">#{{ displayValue(column, item.row.cells[column.key]) }}</template>
-              <template v-else>{{ displayValue(column, item.row.cells[column.key]) }}</template>
             </td>
-          </tr>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
+    <p v-if="node.note" class="mt-2 text-xs leading-relaxed text-muted-foreground">{{ node.note }}</p>
   </section>
 </template>

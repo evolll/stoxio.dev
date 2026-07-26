@@ -70,7 +70,7 @@ interface ParseContext {
 }
 
 export function parseVisualDirective(value: unknown): VisualDirective | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['type', 'header', 'footer', 'body'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['type', 'header', 'footer', 'body'])) {
     return null
   }
   if (value.type !== 'visual') {
@@ -97,7 +97,7 @@ function parseHeader(value: unknown): VisualHeader | null | undefined {
   if (value === undefined) {
     return undefined
   }
-  if (!isObject(value) || !hasOnlyKeys(value, ['title', 'subtitle'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['title', 'subtitle'])) {
     return null
   }
   const title = requiredString(value.title)
@@ -156,12 +156,12 @@ function parseNode(value: unknown, depth: number, context: ParseContext): Visual
 }
 
 function parseGroup(value: JsonObject, depth: number, context: ParseContext): VisualGroupNode | null {
-  if (!hasOnlyKeys(value, ['type', 'strategy', 'children'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'strategy', 'children'])) {
     return null
   }
   const strategy = parseGroupStrategy(value.strategy)
   const children = parseChildren(value.children, depth, context)
-  return strategy && children ? {type: 'group', strategy, children} : null
+  return children ? {type: 'group', strategy, children} : null
 }
 
 function parseChildren(value: unknown, depth: number, context: ParseContext): VisualNode[] | null {
@@ -187,7 +187,7 @@ function parseFallbackNode(value: unknown): VisualFallbackNode {
 }
 
 function parseMetric(value: JsonObject): VisualMetricNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'value', 'unit', 'detail', 'tone', 'emphasis'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'value', 'unit', 'detail', 'tone', 'emphasis'])) {
     return null
   }
   const label = requiredString(value.label)
@@ -209,7 +209,7 @@ function parseMetric(value: JsonObject): VisualMetricNode | null {
 }
 
 function parseList(value: JsonObject): VisualListNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'marker', 'items'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'marker', 'items'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -221,7 +221,7 @@ function parseList(value: JsonObject): VisualListNode | null {
   }
   const items: VisualListItem[] = []
   for (const itemValue of value.items) {
-    if (!isObject(itemValue) || !hasOnlyKeys(itemValue, ['label', 'detail', 'value', 'tone'])) {
+    if (!isObject(itemValue) || !hasSafeExtensionKeys(itemValue, ['label', 'detail', 'value', 'tone'])) {
       return null
     }
     const itemLabel = requiredString(itemValue.label)
@@ -241,7 +241,7 @@ function parseList(value: JsonObject): VisualListNode | null {
 }
 
 function parseMarkdown(value: JsonObject): VisualMarkdownNode | null {
-  if (!hasOnlyKeys(value, ['type', 'content'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'content'])) {
     return null
   }
   const content = requiredString(value.content)
@@ -252,7 +252,7 @@ function parseMarkdown(value: JsonObject): VisualMarkdownNode | null {
 }
 
 function parseCallout(value: JsonObject): VisualCalloutNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'detail', 'tone'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'detail', 'tone'])) {
     return null
   }
   const label = requiredString(value.label)
@@ -261,7 +261,7 @@ function parseCallout(value: JsonObject): VisualCalloutNode | null {
 }
 
 function parseEvidence(value: JsonObject): VisualEvidenceNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'items'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'items'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -270,7 +270,7 @@ function parseEvidence(value: JsonObject): VisualEvidenceNode | null {
   }
   const items: VisualEvidenceItem[] = []
   for (const itemValue of value.items) {
-    if (!isObject(itemValue) || !hasOnlyKeys(itemValue, ['basis', 'fact', 'interpretation', 'strength'])) {
+    if (!isObject(itemValue) || !hasSafeExtensionKeys(itemValue, ['basis', 'fact', 'interpretation', 'strength'])) {
       return null
     }
     const basis = requiredString(itemValue.basis)
@@ -286,7 +286,7 @@ function parseEvidence(value: JsonObject): VisualEvidenceNode | null {
 }
 
 function parseTimeline(value: JsonObject): VisualTimelineNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'items'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'items'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -297,7 +297,7 @@ function parseTimeline(value: JsonObject): VisualTimelineNode | null {
   }
   const items: VisualTimelineItem[] = []
   for (const itemValue of itemValues) {
-    if (!isObject(itemValue) || !hasOnlyKeys(itemValue, ['time', 'title', 'detail', 'tag'])) {
+    if (!isObject(itemValue) || !hasSafeExtensionKeys(itemValue, ['time', 'title', 'detail', 'tag'])) {
       return null
     }
     const time = requiredString(itemValue.time)
@@ -313,7 +313,7 @@ function parseTimeline(value: JsonObject): VisualTimelineNode | null {
 }
 
 function parseSteps(value: JsonObject): VisualStepsNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'current', 'items'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'current', 'items'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -323,7 +323,7 @@ function parseSteps(value: JsonObject): VisualStepsNode | null {
   }
   const items: VisualStepItem[] = []
   for (const itemValue of value.items) {
-    if (!isObject(itemValue) || !hasOnlyKeys(itemValue, ['title', 'detail', 'status'])) {
+    if (!isObject(itemValue) || !hasSafeExtensionKeys(itemValue, ['title', 'detail', 'status'])) {
       return null
     }
     const title = requiredString(itemValue.title)
@@ -342,19 +342,20 @@ function parseSteps(value: JsonObject): VisualStepsNode | null {
 }
 
 function parseFlow(value: JsonObject): VisualFlowNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'nodes', 'edges'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'nodes', 'edges', 'links'])) {
     return null
   }
   const label = optionalString(value.label)
+  const edgeValues = parseEdgeCollection(value)
   if (label === null || !Array.isArray(value.nodes) || value.nodes.length === 0
-    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxFlowNodes || !Array.isArray(value.edges)
-    || value.edges.length > VISUAL_SAFETY_LIMITS.maxFlowEdges) {
+    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxFlowNodes || !edgeValues
+    || edgeValues.length > VISUAL_SAFETY_LIMITS.maxFlowEdges) {
     return null
   }
   const nodes: VisualFlowNodeItem[] = []
   const nodeLabels = new Set<string>()
   for (const nodeValue of value.nodes) {
-    if (!isObject(nodeValue) || !hasOnlyKeys(nodeValue, ['label', 'detail', 'tone'])) {
+    if (!isObject(nodeValue) || !hasSafeExtensionKeys(nodeValue, ['label', 'detail', 'tone'])) {
       return null
     }
     const nodeLabel = requiredString(nodeValue.label)
@@ -370,23 +371,21 @@ function parseFlow(value: JsonObject): VisualFlowNode | null {
     })
   }
   const edges: VisualFlowEdge[] = []
-  for (const edgeValue of value.edges) {
-    if (!isObject(edgeValue) || !hasOnlyKeys(edgeValue, ['from', 'to', 'label', 'value', 'tone', 'relation'])) {
+  for (const edgeValue of edgeValues) {
+    if (!isObject(edgeValue) || !hasSafeExtensionKeys(edgeValue, ['from', 'to', 'source', 'target', 'label', 'value', 'tone', 'relation'])) {
       return null
     }
-    const from = requiredString(edgeValue.from)
-    const to = requiredString(edgeValue.to)
+    const endpoints = parseEdgeEndpoints(edgeValue)
     const edgeLabel = optionalString(edgeValue.label)
     const edgeValueNumber = edgeValue.value === undefined ? undefined : finiteNumber(edgeValue.value)
     const relation = optionalString(edgeValue.relation)
-    if (!from || !to || edgeLabel === null || edgeValue.value !== undefined && edgeValueNumber === null
-      || relation === null || !nodeLabels.has(from) || !nodeLabels.has(to)) {
+    if (!endpoints || edgeLabel === null || edgeValue.value !== undefined && edgeValueNumber === null
+      || relation === null || !nodeLabels.has(endpoints.from) || !nodeLabels.has(endpoints.to)) {
       return null
     }
     const numericValue = edgeValueNumber === null ? undefined : edgeValueNumber
     edges.push({
-      from,
-      to,
+      ...endpoints,
       ...(edgeLabel ? {label: edgeLabel} : {}),
       ...(numericValue === undefined ? {} : {value: numericValue}),
       tone: parseTone(edgeValue.tone),
@@ -397,7 +396,7 @@ function parseFlow(value: JsonObject): VisualFlowNode | null {
 }
 
 function parseIntervalFlow(value: JsonObject): VisualIntervalFlowNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'dimension', 'items', 'edges'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'dimension', 'items', 'edges', 'links'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -416,15 +415,16 @@ function parseIntervalFlow(value: JsonObject): VisualIntervalFlowNode | null {
     itemLabels.add(item.label)
     items.push(item)
   }
-  if (!Array.isArray(value.edges) || value.edges.length > VISUAL_SAFETY_LIMITS.maxFlowEdges) {
+  const edgeValues = parseEdgeCollection(value)
+  if (!edgeValues || edgeValues.length > VISUAL_SAFETY_LIMITS.maxFlowEdges) {
     return null
   }
-  const edges = parseIntervalFlowEdges(value.edges, itemLabels)
+  const edges = parseIntervalFlowEdges(edgeValues, itemLabels)
   return edges ? {type: 'interval-flow', ...(label ? {label} : {}), dimension, items, edges} : null
 }
 
 function parseIntervalFlowDimension(value: unknown): VisualIntervalFlowDimension | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['kind', 'label'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['kind', 'label'])) {
     return null
   }
   const kind = value.kind === 'continuous' || value.kind === 'temporal' ? value.kind : null
@@ -433,7 +433,7 @@ function parseIntervalFlowDimension(value: unknown): VisualIntervalFlowDimension
 }
 
 function parseIntervalFlowItem(value: unknown, dimension: VisualIntervalFlowDimension): VisualIntervalFlowItem | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['label', 'start', 'end', 'detail', 'group', 'endLabel', 'tone'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['label', 'start', 'end', 'detail', 'group', 'endLabel', 'tone'])) {
     return null
   }
   const label = requiredString(value.label)
@@ -460,21 +460,19 @@ function parseIntervalFlowItem(value: unknown, dimension: VisualIntervalFlowDime
 function parseIntervalFlowEdges(values: unknown[], itemLabels: Set<string>): VisualFlowEdge[] | null {
   const edges: VisualFlowEdge[] = []
   for (const value of values) {
-    if (!isObject(value) || !hasOnlyKeys(value, ['from', 'to', 'label', 'value', 'tone', 'relation'])) {
+    if (!isObject(value) || !hasSafeExtensionKeys(value, ['from', 'to', 'source', 'target', 'label', 'value', 'tone', 'relation'])) {
       return null
     }
-    const from = requiredString(value.from)
-    const to = requiredString(value.to)
+    const endpoints = parseEdgeEndpoints(value)
     const label = optionalString(value.label)
     const relation = optionalString(value.relation)
     const amount = value.value === undefined ? undefined : finiteNumber(value.value)
-    if (!from || !to || label === null || relation === null || value.value !== undefined && amount === null
-      || !itemLabels.has(from) || !itemLabels.has(to)) {
+    if (!endpoints || label === null || relation === null || value.value !== undefined && amount === null
+      || !itemLabels.has(endpoints.from) || !itemLabels.has(endpoints.to)) {
       return null
     }
     edges.push({
-      from,
-      to,
+      ...endpoints,
       ...(label ? {label} : {}),
       ...(amount === undefined || amount === null ? {} : {value: amount}),
       ...(relation ? {relation} : {}),
@@ -485,19 +483,20 @@ function parseIntervalFlowEdges(values: unknown[], itemLabels: Set<string>): Vis
 }
 
 function parseSankey(value: JsonObject): VisualSankeyNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'nodes', 'edges'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'nodes', 'edges', 'links'])) {
     return null
   }
   const label = optionalString(value.label)
+  const edgeValues = parseEdgeCollection(value)
   if (label === null || !Array.isArray(value.nodes) || value.nodes.length === 0
-    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxSankeyNodes || !Array.isArray(value.edges)
-    || value.edges.length === 0 || value.edges.length > VISUAL_SAFETY_LIMITS.maxSankeyLinks) {
+    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxSankeyNodes || !edgeValues
+    || edgeValues.length === 0 || edgeValues.length > VISUAL_SAFETY_LIMITS.maxSankeyLinks) {
     return null
   }
   const nodes: VisualSankeyNodeItem[] = []
   const nodeLabels = new Set<string>()
   for (const nodeValue of value.nodes) {
-    if (!isObject(nodeValue) || !hasOnlyKeys(nodeValue, ['label', 'detail', 'tone'])) {
+    if (!isObject(nodeValue) || !hasSafeExtensionKeys(nodeValue, ['label', 'detail', 'tone'])) {
       return null
     }
     const nodeLabel = requiredString(nodeValue.label)
@@ -509,21 +508,19 @@ function parseSankey(value: JsonObject): VisualSankeyNode | null {
     nodes.push({label: nodeLabel, ...(detail ? {detail} : {}), tone: parseTone(nodeValue.tone)})
   }
   const edges: VisualSankeyEdge[] = []
-  for (const edgeValue of value.edges) {
-    if (!isObject(edgeValue) || !hasOnlyKeys(edgeValue, ['from', 'to', 'value', 'label', 'tone'])) {
+  for (const edgeValue of edgeValues) {
+    if (!isObject(edgeValue) || !hasSafeExtensionKeys(edgeValue, ['from', 'to', 'source', 'target', 'value', 'label', 'tone'])) {
       return null
     }
-    const from = requiredString(edgeValue.from)
-    const to = requiredString(edgeValue.to)
+    const endpoints = parseEdgeEndpoints(edgeValue)
     const numericValue = finiteNumber(edgeValue.value)
     const edgeLabel = optionalString(edgeValue.label)
-    if (!from || !to || from === to || numericValue === null || numericValue <= 0
-      || edgeLabel === null || !nodeLabels.has(from) || !nodeLabels.has(to)) {
+    if (!endpoints || endpoints.from === endpoints.to || numericValue === null || numericValue <= 0
+      || edgeLabel === null || !nodeLabels.has(endpoints.from) || !nodeLabels.has(endpoints.to)) {
       return null
     }
     edges.push({
-      from,
-      to,
+      ...endpoints,
       value: numericValue,
       ...(edgeLabel ? {label: edgeLabel} : {}),
       tone: parseTone(edgeValue.tone),
@@ -533,7 +530,7 @@ function parseSankey(value: JsonObject): VisualSankeyNode | null {
 }
 
 function parseSunburst(value: JsonObject): VisualSunburstNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'root'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'root'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -545,19 +542,20 @@ function parseSunburst(value: JsonObject): VisualSunburstNode | null {
 }
 
 function parseChord(value: JsonObject): VisualChordNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'nodes', 'edges'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'nodes', 'edges', 'links'])) {
     return null
   }
   const label = optionalString(value.label)
+  const edgeValues = parseEdgeCollection(value)
   if (label === null || !Array.isArray(value.nodes) || value.nodes.length < 2
-    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxChordNodes || !Array.isArray(value.edges)
-    || value.edges.length === 0 || value.edges.length > VISUAL_SAFETY_LIMITS.maxChordLinks) {
+    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxChordNodes || !edgeValues
+    || edgeValues.length === 0 || edgeValues.length > VISUAL_SAFETY_LIMITS.maxChordLinks) {
     return null
   }
   const nodes: VisualChordNodeItem[] = []
   const nodeLabels = new Set<string>()
   for (const nodeValue of value.nodes) {
-    if (!isObject(nodeValue) || !hasOnlyKeys(nodeValue, ['label', 'tone'])) {
+    if (!isObject(nodeValue) || !hasSafeExtensionKeys(nodeValue, ['label', 'tone'])) {
       return null
     }
     const nodeLabel = requiredString(nodeValue.label)
@@ -568,21 +566,19 @@ function parseChord(value: JsonObject): VisualChordNode | null {
     nodes.push({label: nodeLabel, tone: parseTone(nodeValue.tone)})
   }
   const edges: VisualChordEdge[] = []
-  for (const edgeValue of value.edges) {
-    if (!isObject(edgeValue) || !hasOnlyKeys(edgeValue, ['from', 'to', 'value', 'label', 'tone'])) {
+  for (const edgeValue of edgeValues) {
+    if (!isObject(edgeValue) || !hasSafeExtensionKeys(edgeValue, ['from', 'to', 'source', 'target', 'value', 'label', 'tone'])) {
       return null
     }
-    const from = requiredString(edgeValue.from)
-    const to = requiredString(edgeValue.to)
+    const endpoints = parseEdgeEndpoints(edgeValue)
     const numericValue = finiteNumber(edgeValue.value)
     const edgeLabel = optionalString(edgeValue.label)
-    if (!from || !to || numericValue === null || numericValue <= 0 || edgeLabel === null
-      || !nodeLabels.has(from) || !nodeLabels.has(to)) {
+    if (!endpoints || numericValue === null || numericValue <= 0 || edgeLabel === null
+      || !nodeLabels.has(endpoints.from) || !nodeLabels.has(endpoints.to)) {
       return null
     }
     edges.push({
-      from,
-      to,
+      ...endpoints,
       value: numericValue,
       ...(edgeLabel ? {label: edgeLabel} : {}),
       tone: parseTone(edgeValue.tone),
@@ -592,19 +588,20 @@ function parseChord(value: JsonObject): VisualChordNode | null {
 }
 
 function parseNetwork(value: JsonObject): VisualNetworkNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'nodes', 'edges'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'nodes', 'edges', 'links'])) {
     return null
   }
   const label = optionalString(value.label)
+  const edgeValues = parseEdgeCollection(value)
   if (label === null || !Array.isArray(value.nodes) || value.nodes.length === 0
-    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxNetworkNodes || !Array.isArray(value.edges)
-    || value.edges.length > VISUAL_SAFETY_LIMITS.maxNetworkEdges) {
+    || value.nodes.length > VISUAL_SAFETY_LIMITS.maxNetworkNodes || !edgeValues
+    || edgeValues.length > VISUAL_SAFETY_LIMITS.maxNetworkEdges) {
     return null
   }
   const nodes: VisualNetworkNodeItem[] = []
   const nodeLabels = new Set<string>()
   for (const nodeValue of value.nodes) {
-    if (!isObject(nodeValue) || !hasOnlyKeys(nodeValue, ['label', 'detail', 'tone'])) {
+    if (!isObject(nodeValue) || !hasSafeExtensionKeys(nodeValue, ['label', 'detail', 'tone'])) {
       return null
     }
     const nodeLabel = requiredString(nodeValue.label)
@@ -616,23 +613,21 @@ function parseNetwork(value: JsonObject): VisualNetworkNode | null {
     nodes.push({label: nodeLabel, ...(detail ? {detail} : {}), tone: parseTone(nodeValue.tone)})
   }
   const edges: VisualNetworkEdge[] = []
-  for (const edgeValue of value.edges) {
-    if (!isObject(edgeValue) || !hasOnlyKeys(edgeValue, ['from', 'to', 'value', 'label', 'tone'])) {
+  for (const edgeValue of edgeValues) {
+    if (!isObject(edgeValue) || !hasSafeExtensionKeys(edgeValue, ['from', 'to', 'source', 'target', 'value', 'label', 'tone'])) {
       return null
     }
-    const from = requiredString(edgeValue.from)
-    const to = requiredString(edgeValue.to)
+    const endpoints = parseEdgeEndpoints(edgeValue)
     const numericValue = edgeValue.value === undefined ? undefined : finiteNumber(edgeValue.value)
     const edgeLabel = optionalString(edgeValue.label)
-    if (!from || !to || from === to || edgeLabel === null || edgeValue.value !== undefined && numericValue === null
+    if (!endpoints || endpoints.from === endpoints.to || edgeLabel === null || edgeValue.value !== undefined && numericValue === null
       || numericValue !== null && numericValue !== undefined && numericValue < 0
-      || !nodeLabels.has(from) || !nodeLabels.has(to)) {
+      || !nodeLabels.has(endpoints.from) || !nodeLabels.has(endpoints.to)) {
       return null
     }
     const value = numericValue === null ? undefined : numericValue
     edges.push({
-      from,
-      to,
+      ...endpoints,
       ...(value === undefined ? {} : {value}),
       ...(edgeLabel ? {label: edgeLabel} : {}),
       tone: parseTone(edgeValue.tone),
@@ -642,7 +637,7 @@ function parseNetwork(value: JsonObject): VisualNetworkNode | null {
 }
 
 function parseParallel(value: JsonObject): VisualParallelNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'dimensions', 'rows'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'dimensions', 'rows'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -654,12 +649,12 @@ function parseParallel(value: JsonObject): VisualParallelNode | null {
   const dimensions: VisualParallelDimension[] = []
   const dimensionKeys = new Set<string>()
   for (const dimensionValue of value.dimensions) {
-    if (!isObject(dimensionValue) || !hasOnlyKeys(dimensionValue, ['key', 'label', 'format'])) {
+    if (!isObject(dimensionValue) || !hasSafeExtensionKeys(dimensionValue, ['key', 'label', 'format', 'unit', 'precision'])) {
       return null
     }
     const key = requiredString(dimensionValue.key)
     const dimensionLabel = requiredString(dimensionValue.label)
-    const format = parseFormat(dimensionValue.format)
+    const format = parseChannelFormat(dimensionValue)
     if (!key || !dimensionLabel || format === null || dimensionKeys.has(key)) {
       return null
     }
@@ -673,7 +668,7 @@ function parseParallel(value: JsonObject): VisualParallelNode | null {
   const rows: VisualParallelRow[] = []
   const rowLabels = new Set<string>()
   for (const rowValue of value.rows) {
-    if (!isObject(rowValue) || !hasOnlyKeys(rowValue, ['label', 'detail', 'tone', 'values'])) {
+    if (!isObject(rowValue) || !hasSafeExtensionKeys(rowValue, ['label', 'detail', 'tone', 'values'])) {
       return null
     }
     const rowLabel = requiredString(rowValue.label)
@@ -724,7 +719,7 @@ function parseParallelValues(
 }
 
 function parseHierarchy(value: JsonObject): VisualHierarchyNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'root'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'root'])) {
     return null
   }
   const label = optionalString(value.label)
@@ -734,7 +729,7 @@ function parseHierarchy(value: JsonObject): VisualHierarchyNode | null {
 
 function parseHierarchyItem(value: unknown, depth: number): VisualHierarchyItem | null {
   if (!isObject(value) || depth > VISUAL_SAFETY_LIMITS.maxHierarchyDepth
-    || !hasOnlyKeys(value, ['label', 'detail', 'value', 'tone', 'children'])) {
+    || !hasSafeExtensionKeys(value, ['label', 'detail', 'value', 'tone', 'children'])) {
     return null
   }
   const label = requiredString(value.label)
@@ -765,14 +760,14 @@ function parseHierarchyItem(value: unknown, depth: number): VisualHierarchyItem 
 }
 
 function parsePlot(value: JsonObject): VisualPlotNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'data', 'dimension', 'layers', 'facet', 'annotations'])) {
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'data', 'dimension', 'layers', 'facet', 'annotations'])) {
     return null
   }
   const label = optionalString(value.label)
   const data = parseData(value.data, VISUAL_SAFETY_LIMITS.maxPlotDataPoints)
   const dimension = parsePlotDimension(value.dimension)
   const facet = value.facet === undefined ? undefined : parsePlotFacet(value.facet)
-  if (label === null || !data || !dimension || value.facet !== undefined && !facet
+  if (label === null || !data || !dimension
     || data.some((datum) => datum[dimension.field] === undefined)
     || facet && data.some((datum) => datum[facet.field] === undefined)) {
     return null
@@ -794,15 +789,13 @@ function parsePlot(value: JsonObject): VisualPlotNode | null {
 }
 
 function parsePlotFacet(value: unknown): VisualPlotFacet | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['field', 'label', 'scales'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['field', 'label', 'scales'])) {
     return null
   }
   const field = requiredString(value.field)
   const label = optionalString(value.label)
-  const scales = value.scales === undefined || value.scales === 'shared'
-    ? 'shared'
-    : value.scales === 'independent' ? 'independent' : null
-  return field && label !== null && scales ? {field, ...(label ? {label} : {}), scales} : null
+  const scales = value.scales === 'independent' ? 'independent' : 'shared'
+  return field && label !== null ? {field, ...(label ? {label} : {}), scales} : null
 }
 
 function parsePlotLayers(
@@ -822,7 +815,7 @@ function parsePlotLayers(
 }
 
 function parsePlotLayer(value: unknown): VisualPlotLayer | null {
-  if (!isObject(value) || !hasOnlyKeys(value, [
+  if (!isObject(value) || !hasSafeExtensionKeys(value, [
     'mark', 'measure', 'series', 'label', 'appearance', 'size', 'low', 'high', 'q1', 'q3', 'target', 'role',
     'stack', 'curve', 'quadrantLabels',
   ])) {
@@ -844,7 +837,7 @@ function parsePlotLayer(value: unknown): VisualPlotLayer | null {
   const curve = parsePlotCurve(value.curve)
   const quadrantLabels = value.quadrantLabels === undefined ? undefined : parseQuadrantLabels(value.quadrantLabels)
   if (!mark || !measure || value.series !== undefined && !series || value.label !== undefined && !label
-    || value.appearance !== undefined && !appearance || value.size !== undefined && !size
+    || value.size !== undefined && !size
     || value.low !== undefined && !low || value.high !== undefined && !high
     || value.q1 !== undefined && !q1 || value.q3 !== undefined && !q3 || value.target !== undefined && !target
     || value.role !== undefined && !role
@@ -875,7 +868,7 @@ function parseAppearance(value: unknown): VisualAppearance | null {
   if (style) {
     return style
   }
-  if (!isObject(value) || !hasOnlyKeys(value, ['field', 'styles'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['field', 'styles'])) {
     return null
   }
   const field = requiredString(value.field)
@@ -885,12 +878,11 @@ function parseAppearance(value: unknown): VisualAppearance | null {
   const styles: Record<string, VisualAppearanceStyle> = {}
   for (const [key, styleValue] of Object.entries(value.styles)) {
     const parsedStyle = parseAppearanceStyle(styleValue)
-    if (!requiredString(key) || !parsedStyle) {
-      return null
+    if (requiredString(key) && parsedStyle) {
+      styles[key] = parsedStyle
     }
-    styles[key] = parsedStyle
   }
-  return {field, styles}
+  return Object.keys(styles).length > 0 ? {field, styles} : null
 }
 
 function parseAppearanceStyle(value: unknown): VisualAppearanceStyle | null {
@@ -899,11 +891,11 @@ function parseAppearanceStyle(value: unknown): VisualAppearanceStyle | null {
 }
 
 function parseEncodingChannel(value: unknown): VisualEncodingChannel | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['field', 'format', 'label'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['field', 'format', 'unit', 'precision', 'label'])) {
     return null
   }
   const field = requiredString(value.field)
-  const format = parseFormat(value.format)
+  const format = parseChannelFormat(value)
   const label = optionalString(value.label)
   if (!field || format === null || label === null) {
     return null
@@ -916,18 +908,16 @@ function parseEncodingChannel(value: unknown): VisualEncodingChannel | null {
 }
 
 function parsePlotDimension(value: unknown): VisualPlotDimension | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['field', 'kind', 'format', 'label'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['field', 'kind', 'format', 'unit', 'precision', 'label'])) {
     return null
   }
   const channel = parseEncodingChannelWithout(value, 'kind')
-  const kind = value.kind === 'discrete' || value.kind === 'continuous' || value.kind === 'temporal'
-    ? value.kind
-    : null
-  return channel && kind ? {...channel, kind} : null
+  const kind = value.kind === 'continuous' || value.kind === 'temporal' ? value.kind : 'discrete'
+  return channel ? {...channel, kind} : null
 }
 
 function parsePlotMeasure(value: unknown): VisualPlotMeasure | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['field', 'scale', 'format', 'label'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['field', 'scale', 'format', 'unit', 'precision', 'label'])) {
     return null
   }
   const channel = parseEncodingChannelWithout(value, 'scale')
@@ -946,15 +936,15 @@ function parseEncodingChannelWithout(value: JsonObject, omittedKey: string): Vis
 }
 
 function parsePlotScale(value: unknown): VisualPlotScale | null {
-  return value === undefined || value === 'linear' ? 'linear' : value === 'log' ? 'log' : null
+  return value === 'log' ? 'log' : 'linear'
 }
 
 function parsePlotStack(value: unknown): VisualPlotStack | null {
-  return value === undefined || value === 'absolute' ? 'absolute' : value === 'percent' ? 'percent' : null
+  return value === 'percent' ? 'percent' : 'absolute'
 }
 
 function parsePlotCurve(value: unknown): VisualPlotCurve | null {
-  return value === undefined || value === 'linear' ? 'linear' : value === 'step' ? 'step' : null
+  return value === 'step' ? 'step' : 'linear'
 }
 
 function plotLayerFallback(value: unknown): VisualPlotLayerFallback {
@@ -967,7 +957,7 @@ function plotLayerFallback(value: unknown): VisualPlotLayerFallback {
 }
 
 function parseQuadrantLabels(value: unknown): VisualQuadrantLabels | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'])) {
     return null
   }
   const topLeft = requiredString(value.topLeft)
@@ -1008,7 +998,7 @@ function parsePlotAnnotation(value: unknown, dimension: VisualPlotDimension): Vi
   const common = {...(label ? {label} : {}), tone}
   switch (value.type) {
     case 'point': {
-      if (!hasOnlyKeys(value, ['type', 'at', 'measure', 'series', 'label', 'tone'])) {
+      if (!hasSafeExtensionKeys(value, ['type', 'at', 'measure', 'series', 'label', 'tone'])) {
         return null
       }
       const at = parseDimensionValue(value.at, dimension.kind)
@@ -1019,7 +1009,7 @@ function parsePlotAnnotation(value: unknown, dimension: VisualPlotDimension): Vi
         : null
     }
     case 'reference': {
-      if (!hasOnlyKeys(value, ['type', 'value', 'measure', 'label', 'tone'])) {
+      if (!hasSafeExtensionKeys(value, ['type', 'value', 'measure', 'label', 'tone'])) {
         return null
       }
       const referenceValue = finiteNumber(value.value)
@@ -1029,7 +1019,7 @@ function parsePlotAnnotation(value: unknown, dimension: VisualPlotDimension): Vi
         : {type: 'reference', value: referenceValue, ...(measure ? {measure} : {}), ...common}
     }
     case 'measure-range': {
-      if (!hasOnlyKeys(value, ['type', 'from', 'to', 'measure', 'label', 'tone'])) {
+      if (!hasSafeExtensionKeys(value, ['type', 'from', 'to', 'measure', 'label', 'tone'])) {
         return null
       }
       const from = finiteNumber(value.from)
@@ -1040,14 +1030,14 @@ function parsePlotAnnotation(value: unknown, dimension: VisualPlotDimension): Vi
         : null
     }
     case 'event': {
-      if (!hasOnlyKeys(value, ['type', 'at', 'label', 'tone'])) {
+      if (!hasSafeExtensionKeys(value, ['type', 'at', 'label', 'tone'])) {
         return null
       }
       const at = parseDimensionValue(value.at, dimension.kind)
       return at === null ? null : {type: 'event', at, ...common}
     }
     case 'interval': {
-      if (!hasOnlyKeys(value, ['type', 'from', 'to', 'label', 'tone'])) {
+      if (!hasSafeExtensionKeys(value, ['type', 'from', 'to', 'label', 'tone'])) {
         return null
       }
       const from = parseDimensionValue(value.from, dimension.kind)
@@ -1066,18 +1056,21 @@ function parsePlotMark(value: unknown): VisualPlotMark | null {
   return value === 'bar' || value === 'stacked-bar' || value === 'line' || value === 'area'
     || value === 'band-line' || value === 'scatter' || value === 'bubble' || value === 'pie'
     || value === 'donut' || value === 'waterfall' || value === 'range-bar' || value === 'dumbbell'
-    || value === 'slope' || value === 'lollipop' || value === 'bullet' || value === 'histogram'
+    || value === 'lollipop' || value === 'bullet' || value === 'histogram'
     || value === 'box' || value === 'heatmap' || value === 'quadrant' || value === 'funnel' || value === 'radar'
     ? value
     : null
 }
 
 function parseTable(value: JsonObject): VisualTableNode | null {
-  if (!hasOnlyKeys(value, ['type', 'label', 'columns', 'rows'])) {
+  // `mode` is a parser-only recovery field. The canonical table protocol has one column/row shape.
+  if (!hasSafeExtensionKeys(value, ['type', 'label', 'note', 'mode', 'columns', 'rows'])) {
     return null
   }
   const label = optionalString(value.label)
-  if (label === null || !Array.isArray(value.columns) || value.columns.length === 0 || value.columns.length > VISUAL_SAFETY_LIMITS.maxTableColumns) {
+  const tableNote = optionalString(value.note)
+  if (label === null || tableNote === null || !Array.isArray(value.columns) || value.columns.length === 0
+    || value.columns.length > VISUAL_SAFETY_LIMITS.maxTableColumns) {
     return null
   }
   const columns: VisualTableColumn[] = []
@@ -1094,14 +1087,23 @@ function parseTable(value: JsonObject): VisualTableNode | null {
   const rows: VisualTableRow[] = []
   const columnKeys = new Set(columns.map((column) => column.key))
   for (const rowValue of value.rows) {
-    if (!isObject(rowValue) || !hasOnlyKeys(rowValue, ['cells', 'tone', 'emphasis', 'kind', 'group', 'note'])) {
+    // `values` is a parser-only alias for `cells`; both forms together are ambiguous.
+    if (!isObject(rowValue) || !hasSafeExtensionKeys(rowValue, [
+      'cells', 'values', 'tone', 'emphasis', 'kind', 'label', 'group', 'note', 'appearance',
+    ])
+      || rowValue.cells !== undefined && rowValue.values !== undefined) {
       return null
     }
-    const cells = parseTableCells(rowValue.cells, columns)
     const kind = parseTableRowKind(rowValue.kind)
+    const cells = kind === 'section' && rowValue.cells === undefined && rowValue.values === undefined
+      ? emptyTableCells(columns)
+      : parseTableCells(rowValue.cells ?? rowValue.values, columns)
+    const rowLabel = optionalString(rowValue.label)
     const group = optionalString(rowValue.group)
     const note = optionalString(rowValue.note)
-    if (!cells || !kind || group === null || note === null || Object.keys(cells).some((key) => !columnKeys.has(key))) {
+    const appearance = rowValue.appearance === undefined ? undefined : parseAppearanceStyle(rowValue.appearance)
+    if (!cells || !kind || rowLabel === null || kind === 'section' && !rowLabel
+      || group === null || note === null || Object.keys(cells).some((key) => !columnKeys.has(key))) {
       return null
     }
     rows.push({
@@ -1109,25 +1111,33 @@ function parseTable(value: JsonObject): VisualTableNode | null {
       tone: parseTone(rowValue.tone),
       emphasis: parseEmphasis(rowValue.emphasis),
       kind,
+      ...(rowLabel ? {label: rowLabel} : {}),
       ...(group ? {group} : {}),
       ...(note ? {note} : {}),
+      ...(appearance ? {appearance} : {}),
     })
   }
-  return {type: 'table', ...(label ? {label} : {}), columns, rows}
+  return {type: 'table', ...(label ? {label} : {}), ...(tableNote ? {note: tableNote} : {}), columns, rows}
 }
 
 function parseTableColumn(value: unknown): VisualTableColumn | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['key', 'label', 'type', 'format', 'group'])) {
+  if (!isObject(value) || !hasSafeExtensionKeys(value, [
+    'key', 'label', 'type', 'format', 'unit', 'precision', 'group', 'appearance',
+  ])) {
     return null
   }
   const key = requiredString(value.key)
   const label = requiredString(value.label)
   const group = optionalString(value.group)
-  const type = value.type === 'text' || value.type === 'number' || value.type === 'status' || value.type === 'bar'
+  const appearance = value.appearance === undefined ? undefined : parseAppearanceStyle(value.appearance)
+  // `type: percent` is normalized for recovery; percent is canonically a number format.
+  const type = value.type === 'percent'
+    ? 'number'
+    : value.type === 'text' || value.type === 'number' || value.type === 'status' || value.type === 'bar'
     || value.type === 'sparkline' || value.type === 'heatmap' || value.type === 'delta' || value.type === 'rank'
     ? value.type
     : null
-  const format = parseFormat(value.format)
+  const format = parseChannelFormat(value, value.type === 'percent' ? 'percent' : 'number')
   if (!key || !label || !type || format === null || group === null) {
     return null
   }
@@ -1137,11 +1147,16 @@ function parseTableColumn(value: unknown): VisualTableColumn | null {
     type,
     ...(format ? {format} : {}),
     ...(group ? {group} : {}),
+    ...(appearance ? {appearance} : {}),
   }
 }
 
 function parseTableRowKind(value: unknown): VisualTableRow['kind'] | null {
-  return value === undefined || value === 'data' ? 'data' : value === 'subtotal' || value === 'total' ? value : null
+  return value === 'subtotal' || value === 'total' || value === 'section' ? value : 'data'
+}
+
+function emptyTableCells(columns: VisualTableColumn[]): VisualTableCells {
+  return Object.fromEntries(columns.map((column) => [column.key, {value: null}]))
 }
 
 function parseTableCells(value: unknown, columns: VisualTableColumn[]): VisualTableCells | null {
@@ -1158,17 +1173,26 @@ function parseTableCells(value: unknown, columns: VisualTableColumn[]): VisualTa
     }
     cells[key] = cell
   }
-  return Object.keys(cells).length === columns.length ? cells : null
+  for (const column of columns) {
+    // Preserve a partially generated row without inventing data for omitted cells.
+    cells[column.key] ??= {value: null}
+  }
+  return cells
 }
 
 function parseTableCell(value: unknown): VisualTableCell | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['value', 'detail', 'tone', 'appearance'])) {
+  if (!isObject(value)) {
+    // Scalar cells are parser-only shorthand for the canonical `{value: ...}` mapping.
+    const cellValue = parseTableCellValue(value)
+    return cellValue === undefined ? null : {value: cellValue}
+  }
+  if (!hasSafeExtensionKeys(value, ['value', 'detail', 'tone', 'appearance'])) {
     return null
   }
   const cellValue = parseTableCellValue(value.value)
   const detail = optionalString(value.detail)
   const appearance = value.appearance === undefined ? undefined : parseAppearanceStyle(value.appearance)
-  if (cellValue === null || detail === null || value.appearance !== undefined && !appearance) {
+  if (cellValue === undefined || detail === null) {
     return null
   }
   return {
@@ -1179,15 +1203,25 @@ function parseTableCell(value: unknown): VisualTableCell | null {
   }
 }
 
-function parseTableCellValue(value: unknown): VisualTableCell['value'] | null {
+function parseTableCellValue(value: unknown): VisualTableCell['value'] | undefined {
+  if (value === null) {
+    return null
+  }
+  if (typeof value === 'string' && value.trim().length === 0) {
+    // Empty generated cells carry the same absence semantics as canonical null cells.
+    return null
+  }
   if (Array.isArray(value) && value.length > 0 && value.length <= VISUAL_SAFETY_LIMITS.maxTableSparklinePoints
     && value.every((entry) => finiteNumber(entry) !== null)) {
     return value as number[]
   }
-  return parseDataValue(value)
+  return parseDataValue(value) ?? undefined
 }
 
 function isTableCellAllowed(type: VisualTableColumn['type'], cell: VisualTableCell): boolean {
+  if (cell.value === null) {
+    return true
+  }
   if (type === 'sparkline') {
     return Array.isArray(cell.value)
   }
@@ -1266,7 +1300,7 @@ function validatePlotLayer(layer: VisualPlotLayer, data: VisualDatum[], dimensio
   }
   if ((layer.mark === 'bubble' && !layer.size) || (layer.mark === 'bullet' && !layer.target)
     || (layer.mark === 'stacked-bar' || layer.mark === 'heatmap' || layer.mark === 'radar'
-      || layer.mark === 'dumbbell' || layer.mark === 'slope') && !layer.series) {
+      || layer.mark === 'dumbbell') && !layer.series) {
     return false
   }
   if (layer.measure.scale === 'log' && data.some((datum) => {
@@ -1301,7 +1335,7 @@ function validatePlotLayerValues(layer: VisualPlotLayer, data: VisualDatum[], di
     && data.some((datum) => !isOrderedValues(datum, [layer.low!, layer.q1!, layer.measure, layer.q3!, layer.high!]))) {
     return false
   }
-  if ((layer.mark === 'dumbbell' || layer.mark === 'slope') && layer.series
+  if (layer.mark === 'dumbbell' && layer.series
     && !hasExactSeriesCardinality(data, dimension.field, layer.series.field, 2)) {
     return false
   }
@@ -1409,13 +1443,10 @@ function parsePlotDataValue(value: unknown): VisualDatum[string] | undefined {
   return parseDataValue(value) ?? undefined
 }
 
-function parseGroupStrategy(value: unknown): VisualGroupStrategy | null {
-  if (value === undefined) {
-    return 'auto'
-  }
+function parseGroupStrategy(value: unknown): VisualGroupStrategy {
   return value === 'auto' || value === 'flow' || value === 'compare' || value === 'focus' || value === 'matrix'
     ? value
-    : null
+    : 'auto'
 }
 
 function containsNonMarkdownNode(node: VisualNode): boolean {
@@ -1435,11 +1466,8 @@ function parseTone(value: unknown): VisualTone {
 }
 
 function parseAnnotationTone(value: unknown): VisualTone | null {
-  if (value === undefined) {
-    return 'primary'
-  }
   return value === 'neutral' || value === 'primary' || value === 'info' || value === 'success'
-    || value === 'warning' || value === 'danger' ? value : null
+    || value === 'warning' || value === 'danger' ? value : 'primary'
 }
 
 function parseEmphasis(value: unknown): VisualEmphasis {
@@ -1453,10 +1481,10 @@ function parseEvidenceStrength(value: unknown): VisualEvidenceItem['strength'] |
 }
 
 function parseStepStatus(value: unknown): VisualStepItem['status'] | null {
-  if (value === undefined) {
+  if (value === undefined || value !== 'done' && value !== 'active' && value !== 'pending') {
     return undefined
   }
-  return value === 'done' || value === 'active' || value === 'pending' ? value : null
+  return value
 }
 
 function parseCurrentStep(value: unknown, itemCount: number): number | null | undefined {
@@ -1472,17 +1500,55 @@ function parseFormat(value: unknown): VisualFormat | null | undefined {
   if (value === undefined) {
     return undefined
   }
-  if (!isObject(value) || !hasOnlyKeys(value, ['type', 'unit', 'precision'])) {
+  if (value === 'number' || value === 'percent' || value === 'compact') {
+    // String formats are accepted only as parser recovery; canonical output uses a mapping.
+    return {type: value}
+  }
+  if (!isObject(value) || !hasSafeExtensionKeys(value, ['type', 'unit', 'precision'])) {
     return null
   }
-  const type = value.type === 'number' || value.type === 'percent' || value.type === 'compact' ? value.type : null
+  const type = value.type === 'percent' || value.type === 'compact' ? value.type : 'number'
   const unit = optionalString(value.unit)
-  const precision = value.precision === undefined ? undefined : finiteNumber(value.precision)
-  if (!type || unit === null || precision === null || precision !== undefined
-    && (!Number.isInteger(precision) || precision < 0 || precision > 6)) {
+  const precision = parsePrecision(value.precision)
+  if (unit === null) {
     return null
   }
-  return {type, ...(unit ? {unit} : {}), ...(precision === undefined ? {} : {precision})}
+  return {type, ...(unit ? {unit} : {}), ...(precision === undefined || precision === null ? {} : {precision})}
+}
+
+function parseChannelFormat(value: JsonObject, defaultType: VisualFormat['type'] = 'number'): VisualFormat | null | undefined {
+  // Top-level unit/precision are parser-only recovery aliases for format.unit/format.precision.
+  const format = parseFormat(value.format)
+  const unit = optionalString(value.unit)
+  const precision = parsePrecision(value.precision)
+  if (format === null || unit === null || precision === null
+    || format && defaultType !== 'number' && format.type !== defaultType) {
+    return null
+  }
+  if (format?.unit && unit && format.unit !== unit
+    || format?.precision !== undefined && precision !== undefined && format.precision !== precision) {
+    return null
+  }
+  if (!format && !unit && precision === undefined && defaultType === 'number') {
+    return undefined
+  }
+  return {
+    type: format?.type ?? defaultType,
+    ...(format?.unit || unit ? {unit: format?.unit ?? unit!} : {}),
+    ...(format?.precision !== undefined || precision !== undefined
+      ? {precision: format?.precision ?? precision!}
+      : {}),
+  }
+}
+
+function parsePrecision(value: unknown): number | null | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  const precision = finiteNumber(value)
+  return precision !== null && Number.isInteger(precision) && precision >= 0 && precision <= 6
+    ? precision
+    : null
 }
 
 function parseDataValue(value: unknown): VisualDataValue | null {
@@ -1505,7 +1571,13 @@ function requiredString(value: unknown): string | null {
 }
 
 function optionalString(value: unknown): string | null | undefined {
-  return value === undefined ? undefined : requiredString(value)
+  if (value === undefined || value === null) {
+    return undefined
+  }
+  if (typeof value === 'string' && value.trim().length === 0) {
+    return undefined
+  }
+  return requiredString(value)
 }
 
 function displayString(value: unknown): string | null {
@@ -1519,9 +1591,35 @@ function optionalDisplayString(value: unknown): string | null | undefined {
   return value === undefined ? undefined : displayString(value)
 }
 
-function hasOnlyKeys(value: JsonObject, allowedKeys: readonly string[]): boolean {
-  const allowed = new Set(allowedKeys)
-  return Object.keys(value).every((key) => allowed.has(key))
+function parseEdgeCollection(value: JsonObject): unknown[] | null {
+  // `links` is a parser-only alias; canonical relationship nodes always use `edges`.
+  if (value.edges !== undefined && value.links !== undefined) {
+    return null
+  }
+  const edges = value.edges ?? value.links
+  return edges === undefined ? [] : Array.isArray(edges) ? edges : null
+}
+
+function parseEdgeEndpoints(value: JsonObject): {from: string; to: string} | null {
+  // source/target are parser-only aliases for the canonical from/to endpoints.
+  const from = requiredString(value.from ?? value.source)
+  const to = requiredString(value.to ?? value.target)
+  const explicitFrom = optionalString(value.from)
+  const explicitTo = optionalString(value.to)
+  const source = optionalString(value.source)
+  const target = optionalString(value.target)
+  if (!from || !to || explicitFrom === null || explicitTo === null || source === null || target === null
+    || (explicitFrom && source && explicitFrom !== source) || (explicitTo && target && explicitTo !== target)) {
+    return null
+  }
+  return {from, to}
+}
+
+function hasSafeExtensionKeys(value: JsonObject, knownKeys: readonly string[]): boolean {
+  // Extension fields are ignored, but prototype-related keys never enter the normalized model.
+  const known = new Set(knownKeys)
+  return Object.keys(value).every((key) => known.has(key)
+    || key !== '__proto__' && key !== 'prototype' && key !== 'constructor')
 }
 
 function isObject(value: unknown): value is JsonObject {

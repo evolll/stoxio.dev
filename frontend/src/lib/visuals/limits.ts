@@ -28,6 +28,6 @@ export const VISUAL_SAFETY_LIMITS = {
   maxHierarchyDepth: 8,
   maxHierarchyChildren: 64,
   maxTableSparklinePoints: 256,
-  maxTableColumns: 32,
+  maxTableColumns: 64,
   maxTableRows: 500,
 } as const
