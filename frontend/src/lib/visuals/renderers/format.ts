@@ -1,12 +1,9 @@
 import {formatVisualValue} from '../formats'
 import type {BarMarkGeometry, LinePointGeometry} from '../geometry/types'
-import type {VisualPlotNode} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 
 export function formatPlotValue(node: VisualPlotNode, value: number, locale: string): string {
-  const format = node.encoding.y.format ?? (node.unit === '%' ? 'percent' : undefined)
-  const formatted = formatVisualValue(value, format, locale, node.encoding.y.currency)
-  const includesUnit = format === 'percent' || format === 'currency'
-  return node.unit && !includesUnit ? `${formatted} ${node.unit}` : formatted
+  return formatVisualValue(value, node.encoding.y.format, locale)
 }
 
 export function formatMarkReadout(
@@ -27,7 +24,8 @@ export function formatBarLabel(
   if (!labelChannel) {
     return formatPlotValue(node, mark.value, locale)
   }
-  return formatVisualValue(mark.datum[labelChannel.field], labelChannel.format, locale, labelChannel.currency)
+  const value = mark.datum[labelChannel.field]
+  return value === null ? '' : formatVisualValue(value, labelChannel.format, locale)
 }
 
 export function formatLineReadout(

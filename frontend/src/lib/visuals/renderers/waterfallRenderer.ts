@@ -28,7 +28,7 @@ export function renderWaterfall(context: PlotRenderContext): void {
       continue
     }
     const value = numberValue(datum, node.encoding.y.field)
-    const role = waterfallRole(datum)
+    const role = waterfallRole(node, datum)
     if (role === 'start' || role === 'total') {
       ranges.push({category: categories[index]!, value, start: 0, end: value, role})
       cumulative = value
@@ -82,8 +82,9 @@ export function renderWaterfall(context: PlotRenderContext): void {
   })
 }
 
-function waterfallRole(datum: VisualDatum): WaterfallRole {
-  return datum.role === 'start' || datum.role === 'delta' || datum.role === 'total' ? datum.role : 'delta'
+function waterfallRole(node: PlotRenderContext['node'], datum: VisualDatum): WaterfallRole {
+  const role = node.encoding.role ? datum[node.encoding.role.field] : undefined
+  return role === 'start' || role === 'delta' || role === 'total' ? role : 'delta'
 }
 
 function waterfallClass(range: WaterfallRange): string {

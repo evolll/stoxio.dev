@@ -1,9 +1,8 @@
 import type {
   VisualDataValue,
   VisualDatum,
-  VisualPlotNode,
-  VisualPointAnnotation,
 } from '../types'
+import type {RenderablePlotNode as VisualPlotNode, RenderablePointAnnotation as VisualPointAnnotation} from '../renderers/plotModel'
 
 export const PLOT_WIDTH = 700
 export const PLOT_HEIGHT = 300
@@ -62,6 +61,6 @@ export function lineMargin(width: number): PlotMargin {
     : {top: 24, right: 112, bottom: 48, left: 54}
 }
 
-export function valuesEqual(left: VisualDataValue | undefined, right: VisualDataValue): boolean {
+export function valuesEqual(left: VisualDataValue | null | undefined, right: VisualDataValue): boolean {
   return typeof left === typeof right && left === right
 }

@@ -62,7 +62,13 @@ function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth
   try {
     graph = layout({
       nodes: node.nodes.map((item) => ({...item, id: item.label})),
-      links: node.links.map((item) => ({...item})),
+      links: node.edges.map((item) => ({
+        source: item.from,
+        target: item.to,
+        value: item.value,
+        ...(item.label ? {label: item.label} : {}),
+        tone: item.tone,
+      })),
     })
   } catch {
     renderSankeyFallback(container, node, currentLocale)
@@ -197,12 +203,12 @@ function renderSankeyFallback(container: HTMLElement, node: VisualSankeyNode, cu
   fallback.append('ul')
     .attr('class', 'grid gap-1.5')
     .selectAll('li')
-    .data(node.links)
+    .data(node.edges)
     .join('li')
     .attr('class', 'flex min-w-0 items-baseline justify-between gap-4 border-b border-border/60 pb-1.5 last:border-b-0')
     .each(function (link) {
       const item = select(this)
-      item.append('span').attr('class', 'min-w-0 truncate').text(`${link.source} -> ${link.target}`)
+      item.append('span').attr('class', 'min-w-0 truncate').text(`${link.from} -> ${link.to}`)
       item.append('span').attr('class', 'shrink-0 tabular-nums text-muted-foreground').text(formatValue(link.value, currentLocale))
     })
 }

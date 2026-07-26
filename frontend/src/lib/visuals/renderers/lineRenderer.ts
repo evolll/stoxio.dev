@@ -1,5 +1,6 @@
 import {axisBottom, axisLeft} from 'd3-axis'
-import {pointer} from 'd3-selection'
+import {pointer, select} from 'd3-selection'
+import {curveStepAfter, line} from 'd3-shape'
 import {buildLineGeometry, nearestLineCategory} from '../geometry/lineGeometry'
 import {truncateLabel} from '../geometry/shared'
 import type {LinePointGeometry, LineSeriesGeometry} from '../geometry/types'
@@ -9,6 +10,7 @@ import {renderPlotLegend} from './legend'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
 import {createPlotSeriesTheme, plotAnnotationTheme, PLOT_THEME} from './theme'
 import type {PlotRenderContext} from './types'
+import {appearanceDasharray, appearanceFor, appearanceOpacity, appearanceValueFor} from './appearance'
 
 export function renderLinePlot(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
@@ -33,7 +35,7 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .call((geometry.categoryIsNumeric
       ? axisBottom(geometry.categoryScale as never).ticks(Math.min(8, Math.max(4, Math.floor(width / 100))))
       : axisBottom(geometry.categoryScale as never).tickSize(0).tickPadding(12)
-    ).tickFormat((value) => truncateLabel(formatCategoryTick(value, geometry.categoryIsNumeric), width < 480 ? 6 : 10)))
+    ).tickFormat((value) => truncateLabel(formatCategoryTick(value, geometry.dimensionKind, locale), width < 480 ? 8 : 12)))
   styleCategoryAxis(categoryAxis)
 
   renderPlotAnnotations({
@@ -66,16 +68,29 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .join('g')
     .attr('class', (series) => `transition-opacity motion-reduce:transition-none ${seriesTheme(series.label).textClass}`)
 
-  seriesGroups.append('path')
-    .attr('d', (series) => series.path)
+  seriesGroups.each(function (series) {
+    const group = select(this)
+    const segments = appearanceSegments(series.points, node)
+    group.selectAll<SVGPathElement, AppearanceSegment>('path[data-appearance-segment]')
+      .data(segments)
+      .join('path')
+      .attr('data-appearance-segment', '')
+      .attr('d', (segment) => segment.path)
+      .attr('fill', 'none')
+      .attr('stroke', 'currentColor')
+      .attr('stroke-width', 2.5)
+      .attr('stroke-dasharray', (segment) => appearanceDasharray(segment.style) ?? seriesTheme(series.label).dasharray ?? null)
+      .attr('opacity', (segment) => appearanceOpacity(segment.style))
+      .attr('data-appearance-value', (segment) => segment.value)
+  })
+  seriesGroups.selectAll('path[data-appearance-segment]')
     .attr('fill', 'none')
     .attr('stroke', 'currentColor')
     .attr('stroke-width', 2.5)
-    .attr('stroke-dasharray', (series) => seriesTheme(series.label).dasharray ?? null)
 
   const circles = seriesGroups
     .selectAll<SVGCircleElement, LinePointGeometry>('circle')
-    .data((series) => series.points, (point) => point.key)
+    .data((series) => series.points.filter((point) => Number.isFinite(point.value)), (point) => point.key)
     .join('circle')
     .attr('cx', (point) => point.x)
     .attr('cy', (point) => point.y)
@@ -95,7 +110,7 @@ export function renderLinePlot(context: PlotRenderContext): void {
   })
 
   seriesGroups.each(function (series, seriesIndex) {
-    const lastPoint = series.points[series.points.length - 1]
+    const lastPoint = [...series.points].reverse().find((point) => Number.isFinite(point.value))
     if (!lastPoint) {
       return
     }
@@ -166,9 +181,46 @@ export function renderLinePlot(context: PlotRenderContext): void {
     .on('pointerleave', clear)
 }
 
-function formatCategoryTick(value: unknown, numeric: boolean): string {
-  if (!numeric) {
+interface AppearanceSegment {
+  style: ReturnType<typeof appearanceFor>
+  value: string | null
+  path: string
+}
+
+function appearanceSegments(points: LinePointGeometry[], node: PlotRenderContext['node']): AppearanceSegment[] {
+  const segments: Array<{style: ReturnType<typeof appearanceFor>; value: string | null; points: LinePointGeometry[]}> = []
+  for (const point of points) {
+    const style = appearanceFor(node, point.datum)
+    const value = appearanceValueFor(node, point.datum)
+    const current = segments[segments.length - 1]
+    if (!current || current.style !== style || current.value !== value || !Number.isFinite(point.value)) {
+      const boundary = current && Number.isFinite(point.value) ? current.points[current.points.length - 1] : undefined
+      segments.push({style, value, points: boundary ? [boundary, point] : [point]})
+    } else {
+      current.points.push(point)
+    }
+  }
+  const generator = line<LinePointGeometry>()
+    .defined((point) => Number.isFinite(point.value))
+    .x((point) => point.x)
+    .y((point) => point.y)
+  if (node.curve === 'step') {
+    generator.curve(curveStepAfter)
+  }
+  return segments
+    .map((segment) => ({style: segment.style, value: segment.value, path: generator(segment.points) ?? ''}))
+    .filter((segment) => segment.path.length > 0)
+}
+
+function formatCategoryTick(value: unknown, kind: 'discrete' | 'continuous' | 'temporal', locale: string): string {
+  if (kind === 'discrete') {
     return String(value)
+  }
+  if (kind === 'temporal') {
+    const date = value instanceof Date ? value : new Date(String(value))
+    return Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat(locale, {year: 'numeric', month: 'short'}).format(date)
+      : String(value)
   }
   const number = Number(value)
   return Number.isInteger(number) ? String(number) : number.toFixed(2)

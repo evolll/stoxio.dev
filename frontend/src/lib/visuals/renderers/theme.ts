@@ -1,4 +1,5 @@
-import type {VisualPlotNode, VisualTone} from '../types'
+import type {VisualTone} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 
 export const PLOT_THEME = {
   background: 'var(--background)',

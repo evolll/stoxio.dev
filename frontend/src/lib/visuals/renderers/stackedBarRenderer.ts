@@ -1,6 +1,6 @@
 import {axisLeft, axisTop} from 'd3-axis'
 import {scaleBand, scaleLinear} from 'd3-scale'
-import {stack, type Series} from 'd3-shape'
+import {stack, type Series, type SeriesPoint} from 'd3-shape'
 import {PLOT_HEIGHT} from '../geometry/shared'
 import {renderPlotAnnotations} from './annotations'
 import {formatPlotValue} from './format'
@@ -9,8 +9,18 @@ import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
 import {createPlotColorTheme, PLOT_THEME} from './theme'
 import {numberValueForSeries} from './plotData'
 import {categoryValues, createValueScale, drawVerticalAxes, numberValue, seriesFor, seriesValuesFor, type CartesianBounds, verticalBounds} from './plotHelpers'
-import type {VisualDatum, VisualPlotNode} from '../types'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 import type {PlotRenderContext} from './types'
+import {appearanceDasharray, appearanceFor, appearanceOpacity, appearanceValueFor, createAppearancePatterns, type AppearancePatterns} from './appearance'
+
+interface StackedMark {
+  range: SeriesPoint<VisualDatum>
+  category: string
+  series: string
+  datum: VisualDatum
+}
+
 export function renderStackedBar(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
   const categories = categoryValues(node)
@@ -48,6 +58,7 @@ export function renderStackedBar(context: PlotRenderContext): void {
     ? scaleLinear([0, 1], [bounds.plotBottom, bounds.plotTop]).nice()
     : createValueScale(node, displayTotals, [bounds.plotBottom, bounds.plotTop])
   const svg = createPlotSvg(context.container, width, PLOT_HEIGHT, context.ariaLabel)
+  const patterns = createAppearancePatterns(svg)
   const theme = createPlotColorTheme(seriesValues)
   drawVerticalAxes(svg, categoryScale, valueScale, bounds, width)
   const bars = svg.append('g')
@@ -55,15 +66,20 @@ export function renderStackedBar(context: PlotRenderContext): void {
     .data(layers)
     .join('g')
     .attr('class', (layer) => `${theme(layer.key).textClass} transition-opacity motion-reduce:transition-none`)
-  bars.selectAll<SVGRectElement, [number, number]>('rect')
-    .data((layer) => layer.map((range, index) => ({range, category: categories[index], series: layer.key})))
+  bars.selectAll<SVGRectElement, StackedMark>('rect')
+    .data((layer) => layer.map((range, index) => stackedMark(node, range, categories[index] ?? '', layer.key)))
     .join('rect')
     .attr('x', (item) => categoryScale(item.category) ?? bounds.plotLeft)
     .attr('y', (item) => valueScale(item.range[1]))
     .attr('width', categoryScale.bandwidth())
     .attr('height', (item) => Math.max(1, valueScale(item.range[0]) - valueScale(item.range[1])))
     .attr('rx', 3)
-    .attr('fill', 'currentColor')
+    .attr('fill', (item) => stackedFill(node, item.datum, patterns))
+    .attr('fill-opacity', (item) => appearanceOpacity(appearanceFor(node, item.datum)))
+    .attr('stroke', 'currentColor')
+    .attr('stroke-width', (item) => appearanceFor(node, item.datum) === 'solid' ? 0 : 1.5)
+    .attr('stroke-dasharray', (item) => appearanceDasharray(appearanceFor(node, item.datum)))
+    .attr('data-appearance-value', (item) => appearanceValueFor(node, item.datum))
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (item) => `${item.category} · ${item.series} · ${formatStackValue(node, numberValueForSeries(node, seriesDataRows[categories.indexOf(item.category)]!, item.series), totals[categories.indexOf(item.category)] ?? 0, locale)}`)
   renderPlotLegend({
@@ -109,6 +125,7 @@ function renderHorizontalStackedBar(
     ? scaleLinear([0, 1], [bounds.plotLeft, bounds.plotRight]).nice()
     : createValueScale(node, totals, [bounds.plotLeft, bounds.plotRight])
   const svg = createPlotSvg(context.container, width, PLOT_HEIGHT, context.ariaLabel)
+  const patterns = createAppearancePatterns(svg)
   const theme = createPlotColorTheme(seriesValues)
   const valueAxis = svg.append('g')
     .attr('transform', `translate(0,${bounds.plotTop})`)
@@ -130,8 +147,8 @@ function renderHorizontalStackedBar(
     },
   })
   const bars = svg.append('g')
-    .selectAll<SVGGElement, {range: [number, number]; category: string; series: string}>('g')
-    .data(layers.flatMap((layer) => layer.map((range, index) => ({range, category: categories[index] ?? '', series: layer.key}))))
+    .selectAll<SVGGElement, StackedMark>('g')
+    .data(layers.flatMap((layer) => layer.map((range, index) => stackedMark(node, range, categories[index] ?? '', layer.key))))
     .join('g')
     .attr('class', (item) => `${theme(item.series).textClass} cursor-pointer transition-opacity motion-reduce:transition-none`)
   bars.append('rect')
@@ -140,7 +157,12 @@ function renderHorizontalStackedBar(
     .attr('width', (item) => Math.max(1, valueScale(item.range[1]) - valueScale(item.range[0])))
     .attr('height', categoryScale.bandwidth())
     .attr('rx', 3)
-    .attr('fill', 'currentColor')
+    .attr('fill', (item) => stackedFill(node, item.datum, patterns))
+    .attr('fill-opacity', (item) => appearanceOpacity(appearanceFor(node, item.datum)))
+    .attr('stroke', 'currentColor')
+    .attr('stroke-width', (item) => appearanceFor(node, item.datum) === 'solid' ? 0 : 1.5)
+    .attr('stroke-dasharray', (item) => appearanceDasharray(appearanceFor(node, item.datum)))
+    .attr('data-appearance-value', (item) => appearanceValueFor(node, item.datum))
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (item) => `${item.category} · ${item.series} · ${formatStackValue(node, numberValueForSeries(node, seriesDataRows[categories.indexOf(item.category)]!, item.series), totals[categories.indexOf(item.category)] ?? 0, locale)}`)
   bars.on('pointerenter', (_event, item) => {
@@ -159,10 +181,27 @@ function renderHorizontalStackedBar(
   })
 }
 
+function stackedMark(node: VisualPlotNode, range: SeriesPoint<VisualDatum>, category: string, series: string): StackedMark {
+  const datum = node.data.find((item) => String(item[node.encoding.x.field]) === category
+    && seriesFor(node, item) === series) ?? {}
+  return {range, category, series, datum}
+}
+
+function stackedFill(node: VisualPlotNode, datum: VisualDatum, patterns: AppearancePatterns): string {
+  const style = appearanceFor(node, datum)
+  if (style === 'outline') {
+    return 'none'
+  }
+  if (style === 'hatched' || style === 'dashed') {
+    return `url(#${patterns.hatched})`
+  }
+  return style === 'dotted' ? `url(#${patterns.dotted})` : 'currentColor'
+}
+
 function formatStackValue(node: VisualPlotNode, value: number, total: number, locale: string): string {
   if (node.stack === 'percent') {
     const ratio = total > 0 ? value / total : 0
-    return formatPlotValue({...node, encoding: {...node.encoding, y: {...node.encoding.y, format: 'percent'}}}, ratio, locale)
+    return formatPlotValue({...node, encoding: {...node.encoding, y: {...node.encoding.y, format: {type: 'percent'}}}}, ratio, locale)
   }
   return formatPlotValue(node, value, locale)
 }

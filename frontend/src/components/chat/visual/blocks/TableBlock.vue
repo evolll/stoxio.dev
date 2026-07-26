@@ -3,7 +3,7 @@ import {ArrowDown, ArrowUp, ArrowUpDown} from 'lucide-vue-next'
 import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {formatVisualValue} from '@/lib/visuals/formats'
-import type {VisualDataValue, VisualTableCell, VisualTableColumn, VisualTableNode, VisualTableRow, VisualTableValue, VisualTone} from '@/lib/visuals/types'
+import type {VisualDataValue, VisualFormat, VisualTableCell, VisualTableColumn, VisualTableNode, VisualTableRow, VisualTone} from '@/lib/visuals/types'
 import TableSparkline from './TableSparkline.vue'
 
 const props = defineProps<{
@@ -49,7 +49,7 @@ const sortedRows = computed(() => {
     return decoratedRows
   }
   const dataRows = decoratedRows.filter((item) => item.row.kind === 'data').sort((left, right) => {
-    const comparison = compareValues(left.row.values[column.key], right.row.values[column.key], column)
+    const comparison = compareValues(left.row.cells[column.key], right.row.cells[column.key], column)
     return sortDirection.value === 'asc' ? comparison : -comparison
   })
   let dataIndex = 0
@@ -58,20 +58,20 @@ const sortedRows = computed(() => {
 
 const columnMaximums = computed(() => new Map(props.node.columns.map((column) => {
   const values = props.node.rows
-    .map((row) => row.values[column.key])
+    .map((row) => row.cells[column.key])
     .map((value) => cellValue(value))
     .filter((value): value is number => typeof value === 'number')
   return [column.key, Math.max(...values.map(Math.abs), 0)]
 })))
 const columnMinimums = computed(() => new Map(props.node.columns.map((column) => {
   const values = props.node.rows
-    .map((row) => row.values[column.key])
+    .map((row) => row.cells[column.key])
     .map((value) => cellValue(value))
     .filter((value): value is number => typeof value === 'number')
   return [column.key, Math.min(...values, 0)]
 })))
 
-function displayValue(column: VisualTableColumn, value: VisualTableValue | undefined): string {
+function displayValue(column: VisualTableColumn, value: VisualTableCell | undefined): string {
   if (value === undefined) {
     return '—'
   }
@@ -79,57 +79,37 @@ function displayValue(column: VisualTableColumn, value: VisualTableValue | undef
   if (normalized === undefined || Array.isArray(normalized)) {
     return '—'
   }
-  return formatVisualValue(normalized, column.format ?? defaultFormat(column), locale.value, column.currency)
+  return formatVisualValue(normalized, column.format ?? defaultFormat(column), locale.value)
 }
 
-function cellValue(value: VisualTableValue | undefined): VisualDataValue | number[] | undefined {
-  if (value === undefined) {
-    return undefined
-  }
-  if (Array.isArray(value)) {
-    return value
-  }
-  return isTableCell(value) ? value.value : value
+function cellValue(value: VisualTableCell | undefined): VisualDataValue | number[] | undefined {
+  return value?.value
 }
 
-function cellDetail(value: VisualTableValue | undefined): string | undefined {
-  return value !== undefined && !Array.isArray(value) && isTableCell(value) ? value.detail : undefined
+function cellDetail(value: VisualTableCell | undefined): string | undefined {
+  return value?.detail
 }
 
-function cellState(value: VisualTableValue | undefined): VisualTableCell['state'] {
-  return value !== undefined && !Array.isArray(value) && isTableCell(value) ? value.state : undefined
+function cellTone(value: VisualTableCell | undefined, fallback: VisualTone): VisualTone {
+  return value?.tone ?? fallback
 }
 
-function cellTone(value: VisualTableValue | undefined, fallback: VisualTone): VisualTone {
-  return value !== undefined && !Array.isArray(value) && isTableCell(value) ? value.tone ?? fallback : fallback
-}
-
-function isTableCell(value: VisualTableValue): value is VisualTableCell {
-  return typeof value === 'object' && !Array.isArray(value) && 'value' in value
-}
-
-function defaultFormat(column: VisualTableColumn) {
-  if (column.type === 'percent') {
-    return 'percent' as const
-  }
-  if (column.type === 'currency') {
-    return 'currency' as const
-  }
+function defaultFormat(column: VisualTableColumn): VisualFormat | undefined {
   if (column.type === 'number' || column.type === 'bar') {
-    return 'number' as const
+    return {type: 'number'}
   }
   if (column.type === 'delta' || column.type === 'rank' || column.type === 'heatmap') {
-    return 'number' as const
+    return {type: 'number'}
   }
   return undefined
 }
 
 function numericColumn(column: VisualTableColumn): boolean {
-  return column.type === 'number' || column.type === 'percent' || column.type === 'currency' || column.type === 'bar'
+  return column.type === 'number' || column.type === 'bar'
     || column.type === 'heatmap' || column.type === 'delta' || column.type === 'rank'
 }
 
-function barWidth(column: VisualTableColumn, value: VisualTableValue | undefined): string {
+function barWidth(column: VisualTableColumn, value: VisualTableCell | undefined): string {
   const maximum = columnMaximums.value.get(column.key) ?? 0
   const normalized = cellValue(value)
   return typeof normalized === 'number' && maximum > 0 ? `${Math.abs(normalized) / maximum * 100}%` : '0%'
@@ -165,20 +145,20 @@ function columnHeaderClass(index: number): string {
   return firstColumnClass(index, true)
 }
 
-function isSparkline(value: VisualTableValue | undefined): value is number[] {
-  return Array.isArray(value)
+function isSparkline(value: VisualTableCell | undefined): boolean {
+  return Array.isArray(value?.value)
 }
 
-function sparklineValues(value: VisualTableValue | undefined): number[] {
-  return isSparkline(value) ? value : []
+function sparklineValues(value: VisualTableCell | undefined): number[] {
+  return value && Array.isArray(value.value) ? value.value : []
 }
 
-function isPositiveDelta(value: VisualTableValue | undefined): boolean {
+function isPositiveDelta(value: VisualTableCell | undefined): boolean {
   const normalized = cellValue(value)
   return typeof normalized === 'number' && normalized > 0
 }
 
-function heatmapClass(column: VisualTableColumn, value: VisualTableValue | undefined): string {
+function heatmapClass(column: VisualTableColumn, value: VisualTableCell | undefined): string {
   const normalized = cellValue(value)
   if (typeof normalized !== 'number') {
     return 'bg-muted/30'
@@ -199,7 +179,7 @@ function heatmapClass(column: VisualTableColumn, value: VisualTableValue | undef
   return 'bg-muted/40'
 }
 
-function deltaClass(value: VisualTableValue | undefined): string {
+function deltaClass(value: VisualTableCell | undefined): string {
   const normalized = cellValue(value)
   if (typeof normalized !== 'number') {
     return 'text-muted-foreground'
@@ -207,7 +187,7 @@ function deltaClass(value: VisualTableValue | undefined): string {
   return normalized > 0 ? 'text-chart-3' : normalized < 0 ? 'text-destructive' : 'text-muted-foreground'
 }
 
-function compareValues(left: VisualTableValue | undefined, right: VisualTableValue | undefined, column: VisualTableColumn): number {
+function compareValues(left: VisualTableCell | undefined, right: VisualTableCell | undefined, column: VisualTableColumn): number {
   const leftValue = sortableValue(left)
   const rightValue = sortableValue(right)
   if (leftValue === null && rightValue === null) {
@@ -228,7 +208,7 @@ function compareValues(left: VisualTableValue | undefined, right: VisualTableVal
   })
 }
 
-function sortableValue(value: VisualTableValue | undefined): string | number | null {
+function sortableValue(value: VisualTableCell | undefined): string | number | null {
   const normalized = cellValue(value)
   return Array.isArray(normalized) || normalized === undefined ? null : normalized
 }
@@ -267,7 +247,7 @@ function sortLabel(column: VisualTableColumn): string {
   return t('chat.tableSort', {label: column.label})
 }
 
-function statusClass(row: VisualTableRow, value?: VisualTableValue): string {
+function statusClass(row: VisualTableRow, value?: VisualTableCell): string {
   const toneClass: Record<VisualTone, string> = {
     neutral: 'bg-muted text-muted-foreground',
     primary: 'bg-primary/12 text-primary',
@@ -279,21 +259,20 @@ function statusClass(row: VisualTableRow, value?: VisualTableValue): string {
   return toneClass[cellTone(value, row.tone)]
 }
 
-function stateClass(value: VisualTableValue | undefined): string {
-  const state = cellState(value)
-  if (state === 'hit') {
-    return 'border-l-2 border-chart-3/70 bg-chart-3/8'
+function appearanceClass(value: VisualTableCell | undefined): string {
+  switch (value?.appearance) {
+    case 'muted':
+      return 'text-muted-foreground opacity-70'
+    case 'outline':
+      return 'outline outline-1 -outline-offset-1 outline-border/80'
+    case 'hatched':
+    case 'dashed':
+      return 'bg-[repeating-linear-gradient(135deg,transparent,transparent_5px,hsl(var(--muted))_5px,hsl(var(--muted))_7px)]'
+    case 'dotted':
+      return 'bg-muted/45'
+    default:
+      return ''
   }
-  if (state === 'open') {
-    return 'border-l-2 border-chart-4/70 bg-chart-4/8'
-  }
-  if (state === 'rejected') {
-    return 'border-l-2 border-destructive/70 bg-destructive/8'
-  }
-  if (state === 'empty') {
-    return 'border-l-2 border-border/70 bg-muted/35 text-muted-foreground'
-  }
-  return ''
 }
 </script>
 
@@ -363,8 +342,8 @@ function stateClass(value: VisualTableValue | undefined): string {
               v-for="(column, columnIndex) in node.columns"
               :key="column.key"
               class="border-b border-border/75 px-2.5 py-2.5 text-left align-middle transition-colors max-[520px]:px-1.5 max-[520px]:py-2 motion-reduce:transition-none"
-              :class="[{'text-right tabular-nums': numericColumn(column)}, firstColumnClass(columnIndex, false), stateClass(item.row.values[column.key])]"
-              :title="cellDetail(item.row.values[column.key])"
+              :class="[{'text-right tabular-nums': numericColumn(column)}, firstColumnClass(columnIndex, false), appearanceClass(item.row.cells[column.key])]"
+              :title="cellDetail(item.row.cells[column.key])"
             >
               <div v-if="columnIndex === 0 && item.row.group" class="mb-0.5 text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground">
                 {{ item.row.group }}
@@ -373,28 +352,28 @@ function stateClass(value: VisualTableValue | undefined): string {
                 {{ item.row.note }}
               </div>
               <TableSparkline
-                v-if="column.type === 'sparkline' && isSparkline(item.row.values[column.key])"
-                :values="sparklineValues(item.row.values[column.key])"
+                v-if="column.type === 'sparkline' && isSparkline(item.row.cells[column.key])"
+                :values="sparklineValues(item.row.cells[column.key])"
               />
-              <div v-else-if="column.type === 'heatmap'" class="rounded-md px-1.5 py-1" :class="[heatmapClass(column, item.row.values[column.key]), stateClass(item.row.values[column.key])]">
-                {{ displayValue(column, item.row.values[column.key]) }}
+              <div v-else-if="column.type === 'heatmap'" class="px-1.5 py-1" :class="heatmapClass(column, item.row.cells[column.key])">
+                {{ displayValue(column, item.row.cells[column.key]) }}
               </div>
               <div v-else-if="column.type === 'bar'" class="relative min-w-28 overflow-hidden rounded-md bg-muted/70 px-1.5 py-1 max-[520px]:min-w-14">
                 <i
                   class="absolute inset-y-0 left-0 rounded-[inherit] bg-chart-2/20"
-                  :style="{width: barWidth(column, item.row.values[column.key])}"
+                  :style="{width: barWidth(column, item.row.cells[column.key])}"
                   aria-hidden="true"
                 />
-                <span class="relative z-10">{{ displayValue(column, item.row.values[column.key]) }}</span>
+                <span class="relative z-10">{{ displayValue(column, item.row.cells[column.key]) }}</span>
               </div>
-              <span v-else-if="column.type === 'status'" class="inline-flex max-w-full rounded-full px-2 py-0.5 text-xs font-medium" :class="[statusClass(item.row, item.row.values[column.key]), stateClass(item.row.values[column.key])]">
-                <span class="truncate">{{ displayValue(column, item.row.values[column.key]) }}</span>
+              <span v-else-if="column.type === 'status'" class="inline-flex max-w-full rounded-md px-2 py-0.5 text-xs font-medium" :class="statusClass(item.row, item.row.cells[column.key])">
+                <span class="truncate">{{ displayValue(column, item.row.cells[column.key]) }}</span>
               </span>
-              <span v-else-if="column.type === 'delta'" :class="deltaClass(item.row.values[column.key])">
-                {{ isPositiveDelta(item.row.values[column.key]) ? '+' : '' }}{{ displayValue(column, item.row.values[column.key]) }}
+              <span v-else-if="column.type === 'delta'" :class="deltaClass(item.row.cells[column.key])">
+                {{ isPositiveDelta(item.row.cells[column.key]) ? '+' : '' }}{{ displayValue(column, item.row.cells[column.key]) }}
               </span>
-              <template v-else-if="column.type === 'rank'">#{{ displayValue(column, item.row.values[column.key]) }}</template>
-              <template v-else>{{ displayValue(column, item.row.values[column.key]) }}</template>
+              <template v-else-if="column.type === 'rank'">#{{ displayValue(column, item.row.cells[column.key]) }}</template>
+              <template v-else>{{ displayValue(column, item.row.cells[column.key]) }}</template>
             </td>
           </tr>
         </tbody>

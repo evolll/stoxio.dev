@@ -8,11 +8,13 @@ import {renderPlotLegend} from './legend'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
 import {createPlotSeriesTheme, plotAnnotationTheme, PLOT_THEME} from './theme'
 import type {PlotRenderContext} from './types'
+import {appearanceDasharray, appearanceFor, appearanceOpacity, appearanceValueFor, createAppearancePatterns} from './appearance'
 
 export function renderBarPlot(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
   const geometry = buildBarGeometry(node, width)
   const svg = createPlotSvg(context.container, geometry.width, geometry.height, context.ariaLabel)
+  const patterns = createAppearancePatterns(svg)
   const seriesTheme = createPlotSeriesTheme(node)
 
   if (geometry.orientation === 'horizontal') {
@@ -90,7 +92,24 @@ export function renderBarPlot(context: PlotRenderContext): void {
     .attr('width', (mark) => mark.width)
     .attr('height', (mark) => mark.height)
     .attr('rx', 3)
-    .attr('fill', 'currentColor')
+    .attr('fill', (mark) => {
+      const style = appearanceFor(node, mark.datum)
+      if (style === 'outline') {
+        return 'none'
+      }
+      if (style === 'hatched' || style === 'dashed') {
+        return `url(#${patterns.hatched})`
+      }
+      return style === 'dotted' ? `url(#${patterns.dotted})` : 'currentColor'
+    })
+    .attr('fill-opacity', (mark) => {
+      const style = appearanceFor(node, mark.datum)
+      return appearanceOpacity(style)
+    })
+    .attr('stroke', 'currentColor')
+    .attr('stroke-width', (mark) => appearanceFor(node, mark.datum) === 'solid' ? 0 : 1.5)
+    .attr('stroke-dasharray', (mark) => appearanceDasharray(appearanceFor(node, mark.datum)))
+    .attr('data-appearance-value', (mark) => appearanceValueFor(node, mark.datum))
     .attr('class', 'pointer-events-none')
 
   marks.append('text')

@@ -34,6 +34,7 @@ watchEffect((onCleanup) => {
     width: plotWidth.value,
     locale: locale.value,
     ariaLabel: ariaLabel.value,
+    unavailableLabel: t('chat.visualUnavailable'),
     onReadout: (value) => {
       readout.value = value
     },

@@ -8,7 +8,8 @@ import {renderPlotLegend} from './legend'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
 import {createPlotColorTheme, PLOT_THEME} from './theme'
 import {categoryValues, createValueScale, numberValue, valueDomain, verticalBounds} from './plotHelpers'
-import type {VisualDatum, VisualPlotLayer, VisualPlotNode} from '../types'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotLayer as VisualPlotLayer, RenderablePlotNode as VisualPlotNode} from './plotModel'
 import type {PlotRenderContext} from './types'
 
 interface LayerRuntime {
@@ -39,9 +40,13 @@ export function renderLayeredPlot(context: PlotRenderContext): void {
   const secondaryNode: VisualPlotNode = {
     ...node,
     encoding: {...node.encoding, y: secondaryLayer!.y},
+    scale: secondaryLayer!.y.scale,
     domain: undefined,
   }
-  const secondaryScale = createValueScale(secondaryNode, secondaryValues, [bounds.plotBottom, bounds.plotTop])
+  const sharedScale = compatibleMeasures(node.encoding.y, secondaryLayer!.y) && node.scale === secondaryNode.scale
+  const secondaryScale = sharedScale
+    ? primaryScale
+    : createValueScale(secondaryNode, secondaryValues, [bounds.plotBottom, bounds.plotTop])
   const svg = createPlotSvg(context.container, width, bounds.height, context.ariaLabel)
   const primaryAxis = svg.append('g')
     .attr('transform', `translate(${bounds.plotLeft},0)`)
@@ -51,10 +56,12 @@ export function renderLayeredPlot(context: PlotRenderContext): void {
     .attr('transform', `translate(0,${bounds.plotBottom})`)
     .call(axisBottom(categoryScale).tickSize(0).tickPadding(12).tickFormat((value) => String(value).slice(0, width < 480 ? 7 : 12)))
   styleCategoryAxis(categoryAxis)
-  const secondaryAxis = svg.append('g')
-    .attr('transform', `translate(${bounds.plotRight},0)`)
-    .call(axisRight(secondaryScale).ticks(5).tickSize(0).tickPadding(9))
-  styleValueAxis(secondaryAxis)
+  if (!sharedScale) {
+    const secondaryAxis = svg.append('g')
+      .attr('transform', `translate(${bounds.plotRight},0)`)
+      .call(axisRight(secondaryScale).ticks(5).tickSize(0).tickPadding(9))
+    styleValueAxis(secondaryAxis)
+  }
   const layerKeys = layers.map((layer) => layer.y.label ?? layer.y.field)
   const theme = createPlotColorTheme(layerKeys)
   const runtimeLayers: LayerRuntime[] = []
@@ -86,6 +93,11 @@ export function renderLayeredPlot(context: PlotRenderContext): void {
     onClear: () => runtimeLayers.forEach((layer) => layer.group.classed('opacity-25', false)),
     swatchMode: layers.some((layer) => layer.mark === 'line' || layer.mark === 'area') ? 'line' : 'square',
   })
+}
+
+function compatibleMeasures(primary: VisualPlotNode['encoding']['y'], secondary: VisualPlotNode['encoding']['y']): boolean {
+  return primary.format?.type === secondary.format?.type
+    && primary.format?.unit === secondary.format?.unit
 }
 
 function renderBars(

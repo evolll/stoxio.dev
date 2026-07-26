@@ -1,7 +1,8 @@
 import {extent} from 'd3-array'
-import {scaleLinear, scaleLog, scalePoint} from 'd3-scale'
-import {line} from 'd3-shape'
-import type {VisualPlotNode} from '../types'
+import {scaleLinear, scaleLog, scalePoint, scaleTime} from 'd3-scale'
+import {curveStepAfter, line} from 'd3-shape'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from '../renderers/plotModel'
 import {annotationValues, lineMargin, pointAnnotation, PLOT_HEIGHT, PLOT_WIDTH, unique} from './shared'
 import type {LineGeometry, LinePointGeometry} from './types'
 
@@ -13,11 +14,10 @@ export function buildLineGeometry(node: VisualPlotNode, width = PLOT_WIDTH): Lin
   const valueField = node.encoding.y.field
   const seriesField = node.encoding.series?.field
   const categories = unique(node.data.map((datum) => String(datum[categoryField])))
-  const categoryIsNumeric = node.data.every((datum) => typeof datum[categoryField] === 'number'
-    && Number.isFinite(datum[categoryField]))
+  const categoryIsNumeric = node.dimensionKind !== 'discrete'
   const seriesValues = unique(node.data.map((datum) => seriesField ? String(datum[seriesField]) : ''))
   const values = [
-    ...node.data.map((datum) => datum[valueField] as number),
+    ...node.data.map((datum) => datum[valueField]).filter((value): value is number => typeof value === 'number'),
     ...annotationValues(node),
   ]
   const domainValues = node.scale === 'log' ? values.filter((value) => value > 0) : values
@@ -26,15 +26,29 @@ export function buildLineGeometry(node: VisualPlotNode, width = PLOT_WIDTH): Lin
   const valueScale = node.scale === 'log'
     ? scaleLog([minimum / Math.pow(10, 0.12), maximum * Math.pow(10, 0.12)], [plotBottom, margin.top]).nice()
     : scaleLinear([minimum - span * 0.12, maximum + span * 0.12], [plotBottom, margin.top]).nice()
-  const numericCategories = categoryIsNumeric
+  const numericCategories = node.dimensionKind === 'continuous'
     ? node.data.map((datum) => datum[categoryField] as number)
     : []
-  const categoryScale = categoryIsNumeric
+  const temporalCategories = node.dimensionKind === 'temporal'
+    ? node.data.map((datum) => new Date(String(datum[categoryField])))
+    : []
+  const categoryScale: LineGeometry['categoryScale'] = node.dimensionKind === 'continuous'
     ? scaleLinear(numericDomain(numericCategories), [margin.left, plotRight]).nice()
-    : scalePoint(categories, [margin.left, plotRight]).padding(0.35)
+    : node.dimensionKind === 'temporal'
+      ? scaleTime([
+        new Date(Math.min(...temporalCategories.map((value) => value.getTime()))),
+        new Date(Math.max(...temporalCategories.map((value) => value.getTime()))),
+      ], [margin.left, plotRight]).nice()
+      : scalePoint(categories, [margin.left, plotRight]).padding(0.35)
   const categoryPosition = (category: string): number | undefined => {
-    if (!categoryIsNumeric) {
+    if (node.dimensionKind === 'discrete') {
       return (categoryScale as ReturnType<typeof scalePoint<string>>)(category)
+    }
+    if (node.dimensionKind === 'temporal') {
+      const temporalCategory = new Date(category)
+      return Number.isFinite(temporalCategory.getTime())
+        ? Number((categoryScale as ReturnType<typeof scaleTime>)(temporalCategory))
+        : undefined
     }
     const numericCategory = Number(category)
     return Number.isFinite(numericCategory)
@@ -42,13 +56,18 @@ export function buildLineGeometry(node: VisualPlotNode, width = PLOT_WIDTH): Lin
       : undefined
   }
   const pathGenerator = line<LinePointGeometry>()
+    .defined((point) => Number.isFinite(point.value))
     .x((point) => point.x)
     .y((point) => point.y)
+  if (node.curve === 'step') {
+    pathGenerator.curve(curveStepAfter)
+  }
   const points: LinePointGeometry[] = []
   const series = seriesValues.map((seriesValue) => {
     const matchingData = node.data.filter((datum) => (seriesField ? String(datum[seriesField]) : '') === seriesValue)
-    if (categoryIsNumeric) {
-      matchingData.sort((left, right) => Number(left[categoryField]) - Number(right[categoryField]))
+    if (node.dimensionKind !== 'discrete') {
+      matchingData.sort((left, right) => dimensionNumber(left[categoryField], node.dimensionKind)
+        - dimensionNumber(right[categoryField], node.dimensionKind))
     }
     const seriesPoints = matchingData.map((datum, index) => {
       const category = String(datum[categoryField])
@@ -62,7 +81,9 @@ export function buildLineGeometry(node: VisualPlotNode, width = PLOT_WIDTH): Lin
         x: categoryPosition(category) ?? margin.left,
         y: valueScale(datum[valueField] as number),
       }
-      points.push(point)
+      if (Number.isFinite(point.value)) {
+        points.push(point)
+      }
       return point
     })
     return {
@@ -82,10 +103,15 @@ export function buildLineGeometry(node: VisualPlotNode, width = PLOT_WIDTH): Lin
     categoryScale,
     categoryPosition,
     categoryIsNumeric,
+    dimensionKind: node.dimensionKind,
     valueScale,
     series,
     points,
   }
+}
+
+function dimensionNumber(value: VisualDatum[string], kind: VisualPlotNode['dimensionKind']): number {
+  return kind === 'temporal' ? Date.parse(String(value)) : Number(value)
 }
 
 function numericDomain(values: number[]): [number, number] {

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import {select} from 'd3-selection'
 import {axisTop} from 'd3-axis'
-import {scaleBand, scaleLinear} from 'd3-scale'
+import {scaleBand, scaleLinear, scaleTime} from 'd3-scale'
 import {useResizeObserver} from '@vueuse/core'
 import {shallowRef, useTemplateRef, watchEffect} from 'vue'
-import type {VisualFlowNode} from '@/lib/visuals/types'
+import type {VisualDataValue, VisualLifecycleNode} from '@/lib/visuals/types'
 import {visualPalette} from '@/lib/visuals/palette'
 import {truncateLabel} from '@/lib/visuals/geometry/shared'
 
 const props = defineProps<{
-  node: VisualFlowNode
+  node: VisualLifecycleNode
 }>()
 
 const host = useTemplateRef<HTMLElement>('host')
@@ -34,13 +34,13 @@ watchEffect((onCleanup) => {
   })
 })
 
-function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidth: number): void {
-  const nodes = node.nodes.filter((item) => item.start !== undefined && item.end !== undefined)
+function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, chartWidth: number): void {
+  const nodes = node.items
   if (nodes.length === 0) {
     return
   }
-  const minYear = Math.min(...nodes.map((item) => item.start!))
-  const maxYear = Math.max(...nodes.map((item) => item.end!))
+  const minimum = Math.min(...nodes.map((item) => dimensionNumber(item.start, node.dimension.kind)))
+  const maximum = Math.max(...nodes.map((item) => dimensionNumber(item.end, node.dimension.kind)))
   const labelWidth = chartWidth < 720 ? 132 : 168
   const endpointWidth = chartWidth < 720 ? 156 : 190
   const plotLeft = labelWidth
@@ -50,7 +50,12 @@ function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidt
   const groups = Array.from(new Set(nodes.map((item) => item.group ?? '')))
   const rows = nodes.map((item) => ({item, group: item.group ?? ''}))
   const rowHeightWithGroups = rows.length * rowHeight + groups.filter(Boolean).length * groupGap + 54
-  const xScale = scaleLinear([minYear, maxYear], [plotLeft, plotRight]).nice()
+  const xScale = node.dimension.kind === 'temporal'
+    ? scaleTime([new Date(minimum), new Date(maximum)], [plotLeft, plotRight]).nice()
+    : scaleLinear([minimum, maximum], [plotLeft, plotRight]).nice()
+  const positionFor = (value: VisualDataValue): number => xScale(node.dimension.kind === 'temporal'
+    ? new Date(dimensionNumber(value, node.dimension.kind)) as never
+    : dimensionNumber(value, node.dimension.kind) as never)
   const yScale = scaleBand(rows.map((_row, index) => String(index)), [48, rowHeightWithGroups - 26]).padding(0.24)
   const root = select(container)
     .append('svg')
@@ -63,7 +68,7 @@ function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidt
     .attr('class', 'block h-auto min-w-[34rem] overflow-visible')
   const axis = root.append('g')
     .attr('transform', `translate(0,38)`)
-    .call(axisTop(xScale).ticks(Math.min(8, Math.max(3, Math.floor(chartWidth / 110)))).tickSize(-(rowHeightWithGroups - 64)).tickPadding(8))
+    .call(axisTop(xScale as never).ticks(Math.min(8, Math.max(3, Math.floor(chartWidth / 110)))).tickSize(-(rowHeightWithGroups - 64)).tickPadding(8))
   axis.select('.domain').remove()
   axis.selectAll('.tick line').attr('class', 'stroke-border/70')
   axis.selectAll('.tick text').attr('class', 'fill-muted-foreground').attr('font-size', 10).attr('font-family', 'inherit')
@@ -87,8 +92,8 @@ function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidt
     if (!from || !to || !fromPosition || !toPosition) {
       return
     }
-    const startX = xScale(from.end!)
-    const endX = xScale(to.end!)
+    const startX = positionFor(from.end)
+    const endX = positionFor(to.end)
     const controlX = Math.max(startX + 20, (startX + endX) / 2)
     edgeLayer.append('path')
       .attr('d', `M${startX},${fromPosition.y} C${controlX},${fromPosition.y} ${controlX},${toPosition.y} ${endX},${toPosition.y}`)
@@ -125,27 +130,27 @@ function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidt
       .attr('font-size', 11)
       .text(truncateLabel(item.label, chartWidth < 720 ? 16 : 22))
     group.append('line')
-      .attr('x1', xScale(item.start!))
-      .attr('x2', xScale(item.end!))
+      .attr('x1', positionFor(item.start))
+      .attr('x2', positionFor(item.end))
       .attr('y1', rowPosition.y)
       .attr('y2', rowPosition.y)
-      .attr('stroke-width', item.status === 'dissolved' ? 2 : 4)
+      .attr('stroke-width', 4)
       .attr('stroke-linecap', 'round')
       .attr('class', visualPalette(item.tone, index).edge)
     group.append('circle')
-      .attr('cx', xScale(item.start!))
+      .attr('cx', positionFor(item.start))
       .attr('cy', rowPosition.y)
       .attr('r', 3)
       .attr('class', `${visualPalette(item.tone, index).fill} stroke-background stroke-2`)
     group.append('circle')
-      .attr('cx', xScale(item.end!))
+      .attr('cx', positionFor(item.end))
       .attr('cy', rowPosition.y)
-      .attr('r', item.status === 'ipo' ? 5 : 3.5)
-      .attr('class', `${item.status === 'dissolved' ? 'fill-destructive' : visualPalette(item.tone, index).fill} stroke-background stroke-2`)
+      .attr('r', 3.5)
+      .attr('class', `${visualPalette(item.tone, index).fill} stroke-background stroke-2`)
     const outcomeLabel = item.outcome ?? item.status
     if (outcomeLabel) {
       group.append('text')
-        .attr('x', xScale(item.end!) + 7)
+        .attr('x', positionFor(item.end) + 7)
         .attr('y', rowPosition.y + 4)
         .attr('class', 'fill-muted-foreground')
         .attr('font-size', 10)
@@ -159,6 +164,10 @@ function renderLifecycle(container: HTMLElement, node: VisualFlowNode, chartWidt
       root.selectAll<SVGGElement, unknown>('g').classed('opacity-25', false)
     })
   })
+}
+
+function dimensionNumber(value: VisualDataValue, kind: VisualLifecycleNode['dimension']['kind']): number {
+  return kind === 'temporal' ? Date.parse(String(value)) : Number(value)
 }
 </script>
 

@@ -1,7 +1,6 @@
 export type VisualTone = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'danger'
 export type VisualEmphasis = 'normal' | 'strong'
 export type VisualGroupStrategy = 'auto' | 'flow' | 'compare' | 'focus' | 'matrix'
-export type VisualCurrency = 'CNY' | 'USD'
 export type VisualPlotMark =
   | 'bar'
   | 'stacked-bar'
@@ -24,15 +23,17 @@ export type VisualPlotMark =
   | 'quadrant'
   | 'funnel'
   | 'radar'
-export type VisualFormat =
-  | 'number'
-  | 'percent'
-  | 'compact'
-  | 'currency'
+export type VisualFormatType = 'number' | 'percent' | 'compact'
+export interface VisualFormat {
+  type: VisualFormatType
+  unit?: string
+  precision?: number
+}
+export type VisualDimensionKind = 'discrete' | 'continuous' | 'temporal'
 export type VisualPlotScale = 'linear' | 'log'
 export type VisualPlotStack = 'absolute' | 'percent'
-export type VisualFlowStatus = 'acquired' | 'independent' | 'ipo' | 'licensed' | 'dissolved'
-export type VisualTableCellState = 'hit' | 'open' | 'empty' | 'rejected'
+export type VisualPlotCurve = 'linear' | 'step'
+export type VisualAppearanceStyle = 'solid' | 'dashed' | 'dotted' | 'muted' | 'hatched' | 'outline'
 
 export interface VisualHeader {
   title: string
@@ -63,6 +64,7 @@ export type VisualNode =
   | VisualNetworkNode
   | VisualParallelNode
   | VisualFlowNode
+  | VisualLifecycleNode
   | VisualHierarchyNode
   | VisualTableNode
 
@@ -154,29 +156,52 @@ export interface VisualStepsNode {
 }
 
 export type VisualDataValue = string | number
-export type VisualDatum = Record<string, VisualDataValue>
+export type VisualPlotDataValue = VisualDataValue | null
+export type VisualDatum = Record<string, VisualPlotDataValue>
 
 export interface VisualEncodingChannel {
   field: string
   format?: VisualFormat
-  currency?: VisualCurrency
-  /** Semantic display label supplied by the agent, not a layout instruction. */
   label?: string
 }
 
-export interface VisualPlotEncoding {
-  /** Canonical plot channels used by both the parser and renderers. */
-  x: VisualEncodingChannel
-  y: VisualEncodingChannel
-  /** Semantic grouping series; the renderer chooses color, line style, or faceting. */
+export interface VisualPlotDimension extends VisualEncodingChannel {
+  kind: VisualDimensionKind
+}
+
+export interface VisualPlotMeasure extends VisualEncodingChannel {
+  scale: VisualPlotScale
+}
+
+export interface VisualPlotLayer {
+  mark: VisualPlotMark
+  measure: VisualPlotMeasure
   series?: VisualEncodingChannel
   label?: VisualEncodingChannel
+  appearance?: VisualAppearance
   size?: VisualEncodingChannel
   low?: VisualEncodingChannel
   high?: VisualEncodingChannel
   q1?: VisualEncodingChannel
   q3?: VisualEncodingChannel
   target?: VisualEncodingChannel
+  role?: VisualEncodingChannel
+  stack: VisualPlotStack
+  curve: VisualPlotCurve
+  quadrantLabels?: VisualQuadrantLabels
+}
+
+export interface VisualAppearanceMapping {
+  field: string
+  styles: Record<string, VisualAppearanceStyle>
+}
+
+export type VisualAppearance = VisualAppearanceStyle | VisualAppearanceMapping
+
+/** Parser-owned placeholder that keeps valid sibling layers renderable. */
+export interface VisualPlotLayerFallback {
+  fallback: true
+  label?: string
 }
 
 export type VisualPlotAnnotation =
@@ -184,6 +209,7 @@ export type VisualPlotAnnotation =
   | VisualReferenceLineAnnotation
   | VisualRangeAnnotation
   | VisualEventAnnotation
+  | VisualIntervalAnnotation
 
 interface VisualAnnotationBase {
   label?: string
@@ -192,60 +218,51 @@ interface VisualAnnotationBase {
 
 export interface VisualPointAnnotation extends VisualAnnotationBase {
   type: 'point'
-  x: VisualDataValue
+  at: VisualDataValue
+  measure?: string
   series?: VisualDataValue
 }
 
 export interface VisualReferenceLineAnnotation extends VisualAnnotationBase {
-  type: 'reference-line'
+  type: 'reference'
   value: number
+  measure?: string
 }
 
 export interface VisualRangeAnnotation extends VisualAnnotationBase {
-  type: 'range'
+  type: 'measure-range'
   from: number
   to: number
+  measure?: string
 }
 
 export interface VisualEventAnnotation extends VisualAnnotationBase {
   type: 'event'
-  x: VisualDataValue
+  at: VisualDataValue
+}
+
+export interface VisualIntervalAnnotation extends VisualAnnotationBase {
+  type: 'interval'
+  from: VisualDataValue
+  to: VisualDataValue
 }
 
 export interface VisualPlotFacet {
   field: string
-  shared: boolean
-}
-
-export interface VisualPlotLayer {
-  mark: VisualPlotMark
-  y: VisualEncodingChannel
-  label?: VisualEncodingChannel
-  low?: VisualEncodingChannel
-  high?: VisualEncodingChannel
-  target?: VisualEncodingChannel
+  label?: string
+  scales: 'shared' | 'independent'
 }
 
 export interface VisualPlotNode {
   type: 'plot'
   label?: string
-  unit?: string
-  mark: VisualPlotMark
-  orientation: 'horizontal' | 'vertical'
   data: VisualDatum[]
-  encoding: VisualPlotEncoding
-  quadrantLabels?: VisualQuadrantLabels
+  dimension: VisualPlotDimension
+  layers: Array<VisualPlotLayer | VisualPlotLayerFallback>
   annotations: VisualPlotAnnotation[]
-  scale: VisualPlotScale
-  stack: VisualPlotStack
   facet?: VisualPlotFacet
-  layers?: VisualPlotLayer[]
-  /** Renderer-owned shared domain used by faceted plots. */
-  domain?: VisualPlotDomain
-}
-
-export interface VisualPlotDomain {
-  value?: [number, number]
+  /** Renderer-owned domains used by faceted plots. */
+  measureDomains?: Record<string, [number, number]>
 }
 
 export interface VisualQuadrantLabels {
@@ -259,11 +276,6 @@ export interface VisualFlowNodeItem {
   label: string
   detail?: string
   tone: VisualTone
-  start?: number
-  end?: number
-  group?: string
-  outcome?: string
-  status?: VisualFlowStatus
 }
 
 export interface VisualFlowEdge {
@@ -272,7 +284,31 @@ export interface VisualFlowEdge {
   label?: string
   value?: number
   tone: VisualTone
-  relation?: 'acquisition' | 'sale' | 'license' | 'partnership' | 'other'
+  relation?: string
+}
+
+export interface VisualLifecycleDimension {
+  kind: 'continuous' | 'temporal'
+  label?: string
+}
+
+export interface VisualLifecycleItem {
+  label: string
+  start: VisualDataValue
+  end: VisualDataValue
+  detail?: string
+  group?: string
+  outcome?: string
+  status?: string
+  tone: VisualTone
+}
+
+export interface VisualLifecycleNode {
+  type: 'lifecycle'
+  label?: string
+  dimension: VisualLifecycleDimension
+  items: VisualLifecycleItem[]
+  edges: VisualFlowEdge[]
 }
 
 export interface VisualFlowNode {
@@ -288,9 +324,9 @@ export interface VisualSankeyNodeItem {
   tone: VisualTone
 }
 
-export interface VisualSankeyLink {
-  source: string
-  target: string
+export interface VisualSankeyEdge {
+  from: string
+  to: string
   value: number
   label?: string
   tone: VisualTone
@@ -300,7 +336,7 @@ export interface VisualSankeyNode {
   type: 'sankey'
   label?: string
   nodes: VisualSankeyNodeItem[]
-  links: VisualSankeyLink[]
+  edges: VisualSankeyEdge[]
 }
 
 export interface VisualSunburstNode {
@@ -314,9 +350,9 @@ export interface VisualChordNodeItem {
   tone: VisualTone
 }
 
-export interface VisualChordLink {
-  source: string
-  target: string
+export interface VisualChordEdge {
+  from: string
+  to: string
   value: number
   label?: string
   tone: VisualTone
@@ -326,7 +362,7 @@ export interface VisualChordNode {
   type: 'chord'
   label?: string
   nodes: VisualChordNodeItem[]
-  links: VisualChordLink[]
+  edges: VisualChordEdge[]
 }
 
 export interface VisualNetworkNodeItem {
@@ -354,7 +390,6 @@ export interface VisualParallelDimension {
   key: string
   label: string
   format?: VisualFormat
-  currency?: VisualCurrency
 }
 
 export interface VisualParallelRow {
@@ -388,24 +423,22 @@ export interface VisualHierarchyNode {
 export interface VisualTableColumn {
   key: string
   label: string
-  type: 'text' | 'number' | 'percent' | 'currency' | 'status' | 'bar' | 'sparkline' | 'heatmap' | 'delta' | 'rank'
+  type: 'text' | 'number' | 'status' | 'bar' | 'sparkline' | 'heatmap' | 'delta' | 'rank'
   format?: VisualFormat
-  currency?: VisualCurrency
   group?: string
 }
 
 export interface VisualTableCell {
-  value: VisualDataValue
-  state?: VisualTableCellState
+  value: VisualDataValue | number[]
   detail?: string
   tone?: VisualTone
+  appearance?: VisualAppearanceStyle
 }
 
-export type VisualTableValue = VisualDataValue | number[] | VisualTableCell
-export type VisualTableValues = Record<string, VisualTableValue>
+export type VisualTableCells = Record<string, VisualTableCell>
 
 export interface VisualTableRow {
-  values: VisualTableValues
+  cells: VisualTableCells
   tone: VisualTone
   emphasis: VisualEmphasis
   kind: 'data' | 'subtotal' | 'total'
@@ -416,7 +449,6 @@ export interface VisualTableRow {
 export interface VisualTableNode {
   type: 'table'
   label?: string
-  mode: 'plain' | 'comparison'
   columns: VisualTableColumn[]
   rows: VisualTableRow[]
 }

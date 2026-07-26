@@ -6,7 +6,6 @@ import {useResizeObserver} from '@vueuse/core'
 import type {VisualFlowNode} from '@/lib/visuals/types'
 import {visualPalette} from '@/lib/visuals/palette'
 import {truncateLabel} from '@/lib/visuals/geometry/shared'
-import LifecycleFlowBlock from './LifecycleFlowBlock.vue'
 
 interface FlowPosition {
   x: number
@@ -26,9 +25,6 @@ interface FlowPorts {
 const props = defineProps<{
   node: VisualFlowNode
 }>()
-
-const lifecycle = computed(() => props.node.nodes.length > 0
-  && props.node.nodes.every((item) => item.start !== undefined && item.end !== undefined))
 
 const host = useTemplateRef<HTMLElement>('host')
 const width = shallowRef(700)
@@ -355,8 +351,7 @@ function channelY(chartHeight: number, route: FlowRoute, routeMargin: number, ro
 </script>
 
 <template>
-  <LifecycleFlowBlock v-if="lifecycle" :node="node" />
-  <section v-else class="min-w-0">
+  <section class="min-w-0">
     <h3 v-if="node.label" class="mb-2 text-sm font-semibold text-foreground">{{ node.label }}</h3>
     <div ref="host" class="min-w-0 overflow-x-auto" />
   </section>

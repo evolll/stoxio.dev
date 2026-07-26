@@ -1,4 +1,4 @@
-import {area, line} from 'd3-shape'
+import {area, curveStepAfter, line} from 'd3-shape'
 import {PLOT_HEIGHT} from '../geometry/shared'
 import {renderPlotAnnotations} from './annotations'
 import {formatLineReadout} from './format'
@@ -38,8 +38,13 @@ export function renderBandLine(context: PlotRenderContext): void {
     .y0((datum) => valueScale(numberValue(datum, node.encoding.low!.field)))
     .y1((datum) => valueScale(numberValue(datum, node.encoding.high!.field)))
   const lineGenerator = line<VisualDatum>()
+    .defined((datum) => Number.isFinite(numberValue(datum, node.encoding.y.field)))
     .x((datum) => categoryScale.position(String(datum[node.encoding.x.field])) ?? bounds.plotLeft)
     .y((datum) => valueScale(numberValue(datum, node.encoding.y.field)))
+  if (node.curve === 'step') {
+    bandGenerator.curve(curveStepAfter)
+    lineGenerator.curve(curveStepAfter)
+  }
   const seriesGroups = svg.append('g')
     .selectAll<SVGGElement, string>('g')
     .data(seriesValues)

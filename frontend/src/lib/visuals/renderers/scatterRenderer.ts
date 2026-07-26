@@ -1,36 +1,35 @@
 import {axisBottom, axisLeft} from 'd3-axis'
-import {scaleLinear, scaleSqrt} from 'd3-scale'
+import {scaleSqrt} from 'd3-scale'
 import type {Selection} from 'd3-selection'
-import type {VisualDatum, VisualPlotNode, VisualQuadrantLabels} from '../types'
+import type {VisualDatum, VisualQuadrantLabels} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 import {PLOT_HEIGHT} from '../geometry/shared'
 import {renderPlotAnnotations} from './annotations'
 import {formatPlotValue} from './format'
 import {renderPlotLegend} from './legend'
-import {createValueScale, numericDomain, numberValue, seriesFor, seriesValuesFor, verticalBounds, type CartesianBounds} from './plotHelpers'
+import {createPointCategoryScale, createValueScale, numericDomain, numberValue, seriesFor, seriesValuesFor, verticalBounds, type CartesianBounds} from './plotHelpers'
 import {createPlotSvg, styleCategoryAxis, styleValueAxis} from './svg'
 import {createPlotColorTheme, PLOT_THEME} from './theme'
 import type {PlotRenderContext} from './types'
+import {appearanceDasharray, appearanceFor, appearanceOpacity, appearanceValueFor} from './appearance'
 
 export function renderScatter(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
   const bounds = verticalBounds(width)
-  const xScale = scaleLinear(
-    numericDomain(node.data.map((datum) => numberValue(datum, node.encoding.x.field))),
-    [bounds.plotLeft, bounds.plotRight],
-  ).nice()
+  const xScale = createPointCategoryScale(node, [bounds.plotLeft, bounds.plotRight])
   const yScale = createValueScale(node, node.data.map((datum) => numberValue(datum, node.encoding.y.field)), [bounds.plotBottom, bounds.plotTop])
   const svg = createPlotSvg(context.container, width, PLOT_HEIGHT, context.ariaLabel)
   const seriesValues = seriesValuesFor(node)
   const seriesTheme = createPlotColorTheme(seriesValues)
   if (node.mark === 'quadrant') {
-    renderQuadrantGuides(svg, bounds, xScale, yScale, node.quadrantLabels)
+    renderQuadrantGuides(svg, bounds, xScale.scale as never, yScale, node.quadrantLabels)
   }
   const sizeScale = node.encoding.size
     ? scaleSqrt(numericDomain(node.data.map((datum) => numberValue(datum, node.encoding.size!.field))), [4, 16])
     : () => 5
   const xAxis = svg.append('g')
     .attr('transform', `translate(0,${bounds.plotBottom})`)
-    .call(axisBottom(xScale).ticks(6).tickPadding(10))
+    .call(axisBottom(xScale.scale as never).ticks(6).tickPadding(10))
   styleCategoryAxis(xAxis)
   const yAxis = svg.append('g')
     .attr('transform', `translate(${bounds.plotLeft},0)`)
@@ -42,29 +41,31 @@ export function renderScatter(context: PlotRenderContext): void {
     ...bounds,
     valueAxis: 'y',
     valuePosition: (value) => yScale(value),
-    categoryPosition: (category) => typeof category === 'number' ? xScale(category) : undefined,
+    categoryPosition: (category) => xScale.position(String(category)),
   })
   const points = svg.append('g')
     .selectAll<SVGCircleElement, VisualDatum>('circle')
     .data(node.data)
     .join('circle')
-    .attr('cx', (datum) => xScale(numberValue(datum, node.encoding.x.field)))
+    .attr('cx', (datum) => xScale.position(String(datum[node.encoding.x.field])) ?? bounds.plotLeft)
     .attr('cy', (datum) => yScale(numberValue(datum, node.encoding.y.field)))
     .attr('r', (datum) => node.encoding.size ? sizeScale(numberValue(datum, node.encoding.size.field)) : 5)
     .attr('class', (datum) => `${seriesTheme(seriesFor(node, datum)).textClass} cursor-pointer transition-opacity motion-reduce:transition-none`)
-    .attr('fill', 'currentColor')
-    .attr('fill-opacity', 0.72)
-    .attr('stroke', PLOT_THEME.background)
-    .attr('stroke-width', 1.5)
+    .attr('fill', (datum) => appearanceFor(node, datum) === 'outline' ? 'none' : 'currentColor')
+    .attr('fill-opacity', (datum) => 0.72 * appearanceOpacity(appearanceFor(node, datum)))
+    .attr('stroke', (datum) => appearanceFor(node, datum) === 'solid' ? PLOT_THEME.background : 'currentColor')
+    .attr('stroke-width', (datum) => appearanceFor(node, datum) === 'solid' ? 1.5 : 2)
+    .attr('stroke-dasharray', (datum) => appearanceDasharray(appearanceFor(node, datum)))
+    .attr('data-appearance-value', (datum) => appearanceValueFor(node, datum))
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (datum) => scatterReadout(node, datum, locale))
   const pointLabels = svg.append('g')
     .attr('aria-hidden', 'true')
     .attr('class', 'pointer-events-none')
     .selectAll<SVGTextElement, VisualDatum>('text')
-    .data(node.mark === 'quadrant' ? node.data : [])
+    .data(node.mark === 'quadrant' || node.encoding.label ? node.data : [])
     .join('text')
-    .attr('x', (datum) => xScale(numberValue(datum, node.encoding.x.field)) + 7)
+    .attr('x', (datum) => (xScale.position(String(datum[node.encoding.x.field])) ?? bounds.plotLeft) + 7)
     .attr('y', (datum) => yScale(numberValue(datum, node.encoding.y.field)) - 7)
     .attr('font-family', 'inherit')
     .attr('font-size', 11)
@@ -152,7 +153,10 @@ function renderQuadrantGuides(
 }
 
 function scatterReadout(node: VisualPlotNode, datum: VisualDatum, locale: string): string {
-  const x = formatPlotValue({...node, encoding: {...node.encoding, y: node.encoding.x}}, numberValue(datum, node.encoding.x.field), locale)
+  const dimensionValue = datum[node.encoding.x.field]
+  const x = dimensionValue === null ? '' : typeof dimensionValue === 'number'
+    ? formatPlotValue({...node, encoding: {...node.encoding, y: {...node.encoding.x, scale: 'linear'}}}, dimensionValue, locale)
+    : dimensionValue
   const y = formatPlotValue(node, numberValue(datum, node.encoding.y.field), locale)
   const series = seriesFor(node, datum)
   return `${x} · ${series ? `${series} · ` : ''}${y}`

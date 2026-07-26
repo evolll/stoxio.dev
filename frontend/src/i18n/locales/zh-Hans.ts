@@ -728,6 +728,7 @@ export default {
     noSteps: '暂无步骤数据。',
     noDiagram: '暂无图数据。',
     visualNoData: '暂无可视化数据。',
+    visualUnavailable: '这部分可视化暂时无法展示，请参考相邻正文。',
     invalidDirective: '这部分可视化暂时无法展示，请参考相邻正文。',
     tableSort: '按 {label} 排序',
     tableSortAscending: '升序',

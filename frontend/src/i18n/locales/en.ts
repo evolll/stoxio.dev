@@ -728,6 +728,7 @@ export default {
     noSteps: 'No step data.',
     noDiagram: 'No diagram data.',
     visualNoData: 'No visual data.',
+    visualUnavailable: 'This visualization is temporarily unavailable. Please refer to the adjacent text.',
     invalidDirective: 'This visualization cannot be displayed. Refer to the surrounding analysis.',
     tableSort: 'Sort by {label}',
     tableSortAscending: 'Ascending',

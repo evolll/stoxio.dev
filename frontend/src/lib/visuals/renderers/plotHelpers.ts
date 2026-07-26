@@ -1,8 +1,9 @@
 import {extent} from 'd3-array'
-import {scaleLinear, scaleLog, scalePoint, type ScaleContinuousNumeric, type ScaleLinear, type ScalePoint} from 'd3-scale'
+import {scaleLinear, scaleLog, scalePoint, scaleTime, type ScaleContinuousNumeric, type ScaleLinear, type ScalePoint, type ScaleTime} from 'd3-scale'
 import {axisBottom, axisLeft} from 'd3-axis'
 import type {Selection} from 'd3-selection'
-import type {VisualDatum, VisualPlotNode} from '../types'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 import {annotationValues, PLOT_HEIGHT, unique} from '../geometry/shared'
 import {styleCategoryAxis, styleValueAxis} from './svg'
 
@@ -16,14 +17,14 @@ export interface CartesianBounds {
 }
 
 export interface PointCategoryScale {
-  scale: ScalePoint<string> | ScaleLinear<number, number>
+  scale: ScalePoint<string> | ScaleLinear<number, number> | ScaleTime<number, number>
   position: (category: string) => number | undefined
   numeric: boolean
 }
 
 export function drawVerticalAxes(
   svg: Selection<SVGSVGElement, unknown, null, undefined>,
-  categoryScale: ScalePoint<string> | ScaleLinear<number, number>,
+  categoryScale: PointCategoryScale['scale'],
   valueScale: {(value: number): number},
   bounds: CartesianBounds,
   width: number,
@@ -34,7 +35,9 @@ export function drawVerticalAxes(
       .tickSize(0)
       .tickPadding(12)
       .tickFormat((value) => {
-        const label = typeof value === 'number' ? formatNumericTick(value) : String(value)
+        const label = value instanceof Date
+          ? formatTemporalTick(value)
+          : typeof value === 'number' ? formatNumericTick(value) : String(value)
         return label.slice(0, width < 480 ? 7 : 14)
       }))
   styleCategoryAxis(categoryAxis)
@@ -42,6 +45,12 @@ export function drawVerticalAxes(
     .attr('transform', `translate(${bounds.plotLeft},0)`)
     .call(axisLeft(valueScale as never).ticks(5).tickSize(-(bounds.plotRight - bounds.plotLeft)).tickPadding(9))
   styleValueAxis(valueAxis)
+}
+
+function formatTemporalTick(value: Date): string {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  return `${year}-${month}`
 }
 
 function formatNumericTick(value: number): string {
@@ -55,8 +64,10 @@ export function verticalBounds(width: number): CartesianBounds {
 export function categoryValues(node: VisualPlotNode): string[] {
   const field = node.encoding.x.field
   const values = unique(node.data.map((datum) => String(datum[field])))
-  if (node.data.every((datum) => typeof datum[field] === 'number' && Number.isFinite(datum[field]))) {
+  if (node.dimensionKind === 'continuous') {
     values.sort((left, right) => Number(left) - Number(right))
+  } else if (node.dimensionKind === 'temporal') {
+    values.sort((left, right) => Date.parse(left) - Date.parse(right))
   }
   return values
 }
@@ -73,10 +84,23 @@ export function seriesFor(node: VisualPlotNode, datum: VisualDatum): string {
 export function createPointCategoryScale(node: VisualPlotNode, range: [number, number]): PointCategoryScale {
   const field = node.encoding.x.field
   const categories = categoryValues(node)
-  const numeric = node.data.every((datum) => typeof datum[field] === 'number' && Number.isFinite(datum[field]))
-  if (!numeric) {
+  if (node.dimensionKind === 'discrete') {
     const scale = scalePoint(categories, range).padding(0.35)
     return {scale, position: (category) => scale(category), numeric: false}
+  }
+  if (node.dimensionKind === 'temporal') {
+    const values = node.data.map((datum) => new Date(String(datum[field])))
+    const minimum = new Date(Math.min(...values.map((value) => value.getTime())))
+    const maximum = new Date(Math.max(...values.map((value) => value.getTime())))
+    const scale = scaleTime([minimum, maximum], range).nice()
+    return {
+      scale,
+      position: (category) => {
+        const value = new Date(category)
+        return Number.isFinite(value.getTime()) ? scale(value) : undefined
+      },
+      numeric: true,
+    }
   }
   const values = node.data.map((datum) => datum[field] as number)
   const minimum = Math.min(...values)
@@ -94,7 +118,7 @@ export function createPointCategoryScale(node: VisualPlotNode, range: [number, n
 }
 
 export function numberValue(datum: VisualDatum, field: string): number {
-  return typeof datum[field] === 'number' ? datum[field] : 0
+  return typeof datum[field] === 'number' ? datum[field] : Number.NaN
 }
 
 export function valueDomain(node: VisualPlotNode, values: number[]): [number, number] {
@@ -119,7 +143,7 @@ export function createValueScale(
 }
 
 export function numericDomain(values: number[]): [number, number] {
-  const [minimum = 0, maximum = 1] = extent(values)
+  const [minimum = 0, maximum = 1] = extent(values.filter(Number.isFinite))
   if (minimum === maximum) {
     return [minimum - 1, maximum + 1]
   }
@@ -127,7 +151,7 @@ export function numericDomain(values: number[]): [number, number] {
 }
 
 function positiveDomain(values: number[]): [number, number] {
-  const positiveValues = values.filter((value) => value > 0)
+  const positiveValues = values.filter((value) => Number.isFinite(value) && value > 0)
   const [minimum = 1, maximum = 10] = extent(positiveValues)
   if (minimum === maximum) {
     return [minimum / 10, maximum * 10]

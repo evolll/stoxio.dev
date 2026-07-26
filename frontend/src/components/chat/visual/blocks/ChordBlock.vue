@@ -39,9 +39,9 @@ watchEffect((onCleanup) => {
 function renderChord(container: HTMLElement, node: VisualChordNode, chartWidth: number, currentLocale: string): void {
   const nodeIndex = new Map(node.nodes.map((item, index) => [item.label, index]))
   const matrix = node.nodes.map(() => node.nodes.map(() => 0))
-  for (const link of node.links) {
-    const source = nodeIndex.get(link.source)
-    const target = nodeIndex.get(link.target)
+  for (const link of node.edges) {
+    const source = nodeIndex.get(link.from)
+    const target = nodeIndex.get(link.to)
     if (source !== undefined && target !== undefined) {
       matrix[source]![target]! += link.value
     }
@@ -153,9 +153,9 @@ function renderChord(container: HTMLElement, node: VisualChordNode, chartWidth: 
 }
 
 function linkTone(item: Chord, node: VisualChordNode, nodeIndex: Map<string, number>): VisualTone {
-  const matching = node.links.find((link) => {
-    const sourceIndex = nodeIndex.get(link.source)
-    const targetIndex = nodeIndex.get(link.target)
+  const matching = node.edges.find((link) => {
+    const sourceIndex = nodeIndex.get(link.from)
+    const targetIndex = nodeIndex.get(link.to)
     return sourceIndex === item.source.index && targetIndex === item.target.index
       || sourceIndex === item.target.index && targetIndex === item.source.index
   })
@@ -165,9 +165,9 @@ function linkTone(item: Chord, node: VisualChordNode, nodeIndex: Map<string, num
 function chordReadout(item: Chord, node: VisualChordNode, nodeIndex: Map<string, number>, currentLocale: string): string {
   const source = node.nodes[item.source.index]!.label
   const target = node.nodes[item.target.index]!.label
-  const matching = node.links.find((link) => {
-    const sourceIndex = nodeIndex.get(link.source)
-    const targetIndex = nodeIndex.get(link.target)
+  const matching = node.edges.find((link) => {
+    const sourceIndex = nodeIndex.get(link.from)
+    const targetIndex = nodeIndex.get(link.to)
     return sourceIndex === item.source.index && targetIndex === item.target.index
   })
   const label = matching?.label ? `, ${matching.label}` : ''

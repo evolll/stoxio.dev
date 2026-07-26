@@ -145,17 +145,16 @@ function dimensionScale(
 }
 
 function rowReadout(row: VisualParallelRow, dimensions: VisualParallelDimension[], currentLocale: string): string {
-  const values = dimensions.map((dimension) => `${dimension.label}: ${formatValue(row.values[dimension.key], dimension.format, dimension.currency, currentLocale)}`)
+  const values = dimensions.map((dimension) => `${dimension.label}: ${formatValue(row.values[dimension.key], dimension.format, currentLocale)}`)
   return `${row.label}: ${values.join(', ')}`
 }
 
 function formatValue(
   value: number,
   format: VisualParallelDimension['format'],
-  currency: VisualParallelDimension['currency'],
   currentLocale: string,
 ): string {
-  return formatVisualValue(value, format, currentLocale, currency)
+  return formatVisualValue(value, format, currentLocale)
 }
 </script>
 

@@ -1,4 +1,5 @@
-import type {VisualDatum, VisualPlotNode} from '../types'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 import {categoryValues, numberValue, seriesFor} from './plotHelpers'
 
 export function seriesData(node: VisualPlotNode, series: string): VisualDatum[] {

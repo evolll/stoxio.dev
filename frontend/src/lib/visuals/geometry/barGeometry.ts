@@ -1,6 +1,6 @@
 import {extent} from 'd3-array'
 import {scaleBand, scaleLinear} from 'd3-scale'
-import type {VisualPlotNode} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from '../renderers/plotModel'
 import {annotationValues, barMargin, pointAnnotation, PLOT_HEIGHT, PLOT_WIDTH, unique} from './shared'
 import type {BarGeometry} from './types'
 

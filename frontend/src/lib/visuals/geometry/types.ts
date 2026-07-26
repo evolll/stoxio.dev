@@ -1,5 +1,6 @@
-import type {ScaleBand, ScaleContinuousNumeric, ScaleLinear, ScalePoint} from 'd3-scale'
-import type {VisualDatum, VisualPlotNode, VisualPointAnnotation} from '../types'
+import type {ScaleBand, ScaleContinuousNumeric, ScaleLinear, ScalePoint, ScaleTime} from 'd3-scale'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode, RenderablePointAnnotation as VisualPointAnnotation} from '../renderers/plotModel'
 
 export interface PlotBounds {
   width: number
@@ -53,9 +54,10 @@ export interface LineSeriesGeometry {
 }
 
 export interface LineGeometry extends PlotBounds {
-  categoryScale: ScalePoint<string> | ScaleLinear<number, number>
+  categoryScale: ScalePoint<string> | ScaleLinear<number, number> | ScaleTime<number, number>
   categoryPosition: (category: string) => number | undefined
   categoryIsNumeric: boolean
+  dimensionKind: VisualPlotNode['dimensionKind']
   valueScale: ScaleContinuousNumeric<number, number>
   series: LineSeriesGeometry[]
   points: LinePointGeometry[]

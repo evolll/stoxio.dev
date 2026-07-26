@@ -1,5 +1,6 @@
 import type {Selection} from 'd3-selection'
-import type {VisualDataValue, VisualPlotNode, VisualPointAnnotation} from '../types'
+import type {VisualDataValue} from '../types'
+import type {RenderablePlotNode as VisualPlotNode, RenderablePointAnnotation as VisualPointAnnotation} from './plotModel'
 import type {PlotBounds} from '../geometry/types'
 import type {PlotSvg} from './svg'
 import {plotAnnotationTheme} from './theme'
@@ -35,6 +36,8 @@ export function renderPlotAnnotations(context: PlotAnnotationContext): void {
   for (const annotation of node.annotations) {
     if (annotation.type === 'range') {
       renderRange(layer, context, annotation)
+    } else if (annotation.type === 'interval') {
+      renderInterval(layer, context, annotation)
     }
   }
   for (const annotation of node.annotations) {
@@ -43,6 +46,39 @@ export function renderPlotAnnotations(context: PlotAnnotationContext): void {
     } else if (annotation.type === 'event') {
       renderEvent(layer, context, annotation)
     }
+  }
+}
+
+function renderInterval(
+  layer: AnnotationLayer,
+  context: PlotAnnotationContext,
+  annotation: Extract<VisualPlotNode['annotations'][number], {type: 'interval'}>,
+): void {
+  const from = context.categoryPosition(annotation.from)
+  const to = context.categoryPosition(annotation.to)
+  if (from === undefined || to === undefined) {
+    return
+  }
+  const start = Math.min(from, to)
+  const end = Math.max(from, to)
+  const theme = plotAnnotationTheme(annotation.tone)
+  const isHorizontalCategoryAxis = context.valueAxis === 'y'
+  layer.append('rect')
+    .attr('x', isHorizontalCategoryAxis ? start : context.plotLeft)
+    .attr('y', isHorizontalCategoryAxis ? context.plotTop : start)
+    .attr('width', isHorizontalCategoryAxis ? end - start : context.plotRight - context.plotLeft)
+    .attr('height', isHorizontalCategoryAxis ? context.plotBottom - context.plotTop : end - start)
+    .attr('rx', 4)
+    .attr('class', theme.surfaceClass)
+  if (annotation.label) {
+    appendLabel(
+      layer,
+      annotation.label,
+      isHorizontalCategoryAxis ? start + 6 : context.plotLeft + 6,
+      isHorizontalCategoryAxis ? context.plotTop + 13 : start + 13,
+      theme.fillClass,
+      'start',
+    )
   }
 }
 

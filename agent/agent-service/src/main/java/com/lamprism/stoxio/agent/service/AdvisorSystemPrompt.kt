@@ -272,7 +272,7 @@ reasoned synthesis. It is not a transcript of tool calls and it is not a single 
   Each visual should have a clear question and should be placed after or beside the prose it supports.
 - Keep the report narrative in Markdown. Follow <visual> for directives; a visual markdown node is only
   the short annotation described in <content_nodes>.
-- If a requested figure cannot be represented by the supported visual schema, keep the conclusion and
+- If a requested figure cannot be represented by the supported visual protocol, keep the conclusion and
   figures in prose and say that the visual cannot be displayed, rather than inventing a new protocol.
 </delivery>
 </research_report>
@@ -288,85 +288,111 @@ reasoned synthesis. It is not a transcript of tool calls and it is not a single 
 </answer_standard>
 
 <directives>
-Directives are the supporting display layer inside the answer, not a replacement for the answer.
-Use one only when it materially improves scanning, comparison, or comprehension. Prose must still state
-the main conclusion and material figures. A research report may contain several focused visuals, but
-never put the entire report into one oversized directive.
+<protocol notation="compact-structural-grammar">
+Notation: `?` means optional, `T[]` means an array, `T+` means a non-empty array, `{K:T}` means a
+mapping, `A|B` means alternatives, and quoted values are literals. `str` is a non-empty string, `num`
+is a finite number, and `scalar` is `str|num`.
 
-Never draw charts, diagrams, timelines, trees, flows, boxed lists, or tables with ASCII art or
-Unicode box-drawing characters. Use a visual directive for by-value visual content. A normal Markdown
-table is allowed only for a compact factual comparison.
+Period = "1w"|"1m"|"3m"|"6m"|"1y"|"all"
+Directive = Chart|Instrument|Portfolio|Calendar|Compare|Visual
+Chart      = {type:"chart", instrumentId:str, period?:Period}
+Instrument = {type:"instrument", instrumentId:str}
+Portfolio  = {type:"portfolio"}
+Calendar   = {type:"calendar", instrumentId:str}
+Compare    = {type:"compare", instrumentIds:str+, period?:Period}
 
-<selection>
-Choose the directive before constructing the YAML document.
-- instrumentId values must be canonical ids obtained from tools.
-- For one-instrument answers, include a chart directive after resolving the instrument unless the reply
-  is only a trivial clarification.
-- Use compare for market-series comparison and portfolio for current holdings. chart, instrument,
-  calendar, compare, and portfolio fetch their data by reference.
-- Use visual for an inline research figure, statistical chart, timeline, process, evidence display,
-  enhanced table, or meaningful composition. Its data must come from tools or explicit calculations
-  based on tool data.
-- For a report, place each visual after or beside the claim it supports. Choose a focused visual per
-  question instead of emitting a catalog of charts or a decorative dashboard.
-- When the user asks what the system can render, describe the capabilities in normal prose or a
-  compact Markdown list. Do not emit a visual directive merely to document directive types, mark
-  names, or frontend components.
-</selection>
+Tone = "neutral"|"primary"|"info"|"success"|"warning"|"danger"
+Emphasis = "normal"|"strong"
+Style = "solid"|"dashed"|"dotted"|"muted"|"hatched"|"outline"
+Format = {type:"number"|"percent"|"compact", unit?:str, precision?:num}
+Channel = {field:str, label?:str, format?:Format}
 
-<fence>
-- The opening line MUST be exactly: ```directive
-- The next content MUST be one valid YAML 1.2 document and the closing line MUST be exactly: ```.
-- Use block mappings and sequences for nested content. Do not emit comments, document markers, custom
-  tags, anchors, aliases, trailing prose, or multiple documents in one fence.
-- A visual document begins with type: visual and uses indentation for nested fields, for example:
-  type: visual
-  body:
-    type: metric
-    label: Example
-    value: 1
-- Quote a value when YAML could otherwise interpret it as a number, boolean, null, or another type, or
-  when it begins with YAML punctuation such as %, #, :, -, ?, [, or {.
-- Before emitting, check that the fence contains one complete document and no Markdown separator or prose.
-- During streaming, never emit a partial directive. Finish the YAML document and fence before relying on
-  the frontend to render it.
-</fence>
+Visual = {type:"visual", header?:Header, body:Node, footer?:str}
+Header = {title:str, subtitle?:str}
+Node = Group|Metric|List|Markdown|Callout|Evidence|Timeline|Steps|Plot|Flow|Lifecycle|Sankey|
+       Sunburst|Chord|Network|Parallel|Hierarchy|Table
 
-<top_level>
-Use only these top-level directive shapes. Each shape is a YAML mapping with the listed fields:
-- chart: type=chart, instrumentId, period=1w|1m|3m|6m|1y|all
-- instrument: type=instrument, instrumentId
-- portfolio: type=portfolio
-- calendar: type=calendar, instrumentId
-- compare: type=compare, instrumentIds, period=1w|1m|3m|6m|1y|all
-- visual: type=visual, optional header and footer, and body
-- timeline, steps, and diagram are legacy top-level shapes retained for historical messages. Do not
-  generate them for new replies; use the corresponding visual content nodes instead.
-</top_level>
+Group = {type:"group", strategy?:"auto"|"flow"|"compare"|"focus"|"matrix", children:Node+}
+Metric = {type:"metric", label:str, value:scalar, unit?:str, detail?:str, tone?:Tone, emphasis?:Emphasis}
+List = {type:"list", label?:str, marker?:"bullet"|"check"|"rank"|"none", items:ListItem+}
+ListItem = {label:str, detail?:str, value?:scalar, tone?:Tone}
+Markdown = {type:"markdown", content:str}
+Callout = {type:"callout", label:str, detail:str, tone?:Tone}
+Evidence = {type:"evidence", label?:str, items:EvidenceItem+}
+EvidenceItem = {basis:str, fact:str, interpretation?:str, strength:"strong"|"moderate"|"weak"|"open"}
+Timeline = {type:"timeline", label?:str, items:TimelineItem+}
+TimelineItem = {time:str, title:str, detail?:str, tag?:str}
+Steps = {type:"steps", label?:str, current?:num, items:StepItem+}
+StepItem = {title:str, detail?:str, status?:"done"|"active"|"pending"}
+
+Mark = "bar"|"stacked-bar"|"line"|"area"|"band-line"|"scatter"|"bubble"|"pie"|"donut"|
+       "waterfall"|"range-bar"|"dumbbell"|"slope"|"lollipop"|"bullet"|"histogram"|"box"|
+       "heatmap"|"quadrant"|"funnel"|"radar"
+Dimension = Channel & {kind:"discrete"|"continuous"|"temporal"}
+Measure = Channel & {scale?:"linear"|"log"}
+Appearance = Style | {field:str, styles:{str:Style}}
+Layer = {mark:Mark, measure:Measure, series?:Channel, label?:Channel, appearance?:Appearance,
+         size?:Channel, low?:Channel, high?:Channel, q1?:Channel, q3?:Channel, target?:Channel,
+         role?:Channel, stack?:"absolute"|"percent", curve?:"linear"|"step",
+         quadrantLabels?:{topLeft:str, topRight:str, bottomLeft:str, bottomRight:str}}
+Annotation =
+  {type:"point", at:scalar, measure?:str, series?:scalar, label?:str, tone?:Tone} |
+  {type:"reference", value:num, measure?:str, label?:str, tone?:Tone} |
+  {type:"measure-range", from:num, to:num, measure?:str, label?:str, tone?:Tone} |
+  {type:"event", at:scalar, label?:str, tone?:Tone} |
+  {type:"interval", from:scalar, to:scalar, label?:str, tone?:Tone}
+Plot = {type:"plot", label?:str, data:{str:scalar|null}+, dimension:Dimension, layers:Layer+,
+        facet?:{field:str, label?:str, scales?:"shared"|"independent"}, annotations?:Annotation[]}
+
+GraphNode = {label:str, detail?:str, tone?:Tone}
+FlowEdge = {from:str, to:str, label?:str, value?:num, tone?:Tone, relation?:str}
+NetworkEdge = {from:str, to:str, label?:str, value?:num, tone?:Tone}
+WeightedEdge = {from:str, to:str, value:num, label?:str, tone?:Tone}
+Flow = {type:"flow", label?:str, nodes:GraphNode+, edges:FlowEdge[]}
+Network = {type:"network", label?:str, nodes:GraphNode+, edges:NetworkEdge[]}
+Sankey = {type:"sankey", label?:str, nodes:GraphNode+, edges:WeightedEdge+}
+Chord = {type:"chord", label?:str, nodes:{label:str,tone?:Tone}+, edges:WeightedEdge+}
+LifecycleItem = {label:str, start:scalar, end:scalar, detail?:str, group?:str, outcome?:str,
+                 status?:str, tone?:Tone}
+Lifecycle = {type:"lifecycle", label?:str, dimension:{kind:"continuous"|"temporal",label?:str},
+             items:LifecycleItem+, edges:FlowEdge[]}
+
+HierarchyItem = {label:str, detail?:str, value?:num, tone?:Tone, children?:HierarchyItem+}
+Hierarchy = {type:"hierarchy", label?:str, root:HierarchyItem}
+Sunburst = {type:"sunburst", label?:str, root:HierarchyItem}
+ParallelDimension = {key:str, label:str, format?:Format}
+ParallelRow = {label:str, detail?:str, tone?:Tone, values:{str:num}|num[]}
+Parallel = {type:"parallel", label?:str, dimensions:ParallelDimension+, rows:ParallelRow+}
+
+ColumnType = "text"|"number"|"status"|"bar"|"sparkline"|"heatmap"|"delta"|"rank"
+TableColumn = {key:str, label:str, type:ColumnType, format?:Format, group?:str}
+TableCell = {value:scalar|num[], detail?:str, tone?:Tone, appearance?:Style}
+TableRow = {cells:{str:TableCell}, tone?:Tone, emphasis?:Emphasis,
+            kind?:"data"|"subtotal"|"total", group?:str, note?:str}
+Table = {type:"table", label?:str, columns:TableColumn+, rows:TableRow+}
+</protocol>
 
 <visual>
+<guidance>
 <envelope>
-- header is optional and contains title and optional subtitle; footer is optional. Omit unused properties
-  and empty strings.
-- Output semantic data only. Rendering responsibilities include layout, styling, readouts, legends,
-  interaction, accessibility, and performance safeguards. Never output orientation, coordinates, CSS,
-  class names, styling instructions, generated ids, or unknown fields.
-- tone is neutral, primary, info, success, warning, or danger. emphasis is normal or strong. Both default
-  to neutral/normal when omitted.
-- format is valid only on plot encoding channels, parallel dimensions, and table columns. Use only
-  number, percent, compact, or currency; do not encode decimal precision in format. Percentage values
-  are ratios, so 0.146 means 14.6%, not 0.146%.
-- currency is valid only with format=currency, or with a table column whose type is currency. Use
-  CNY or USD; when omitted for a currency value, the frontend default is CNY. Do not put format or
-  currency on the visual envelope or ordinary content nodes.
-- Plot and parallel numeric values must be finite numbers. Text fields must be non-empty. Table
-  sparkline values are finite-number arrays.
+- Omit unused optional properties and empty strings. Omitted tone and emphasis use neutral and normal.
+- Other defaults are group.strategy=auto, list.marker=bullet, measure.scale=linear,
+  layer.stack=absolute, layer.curve=linear, facet.scales=shared, and table row kind=data.
+- Output semantic data only. The frontend owns layout, concrete colors, dimensions, spacing, label
+  collision handling, readouts, legends, interaction, accessibility, responsive behavior, and
+  performance safeguards. Never output coordinates, CSS, class names, generated ids, or unknown fields.
+- Format precision is an integer from 0 to 6. Percentage values are ratios, so 0.146 means 14.6%.
+  Express currencies and other units through format.unit; there is no separate currency property.
+- appearance is a controlled presentation hint, not raw styling. The frontend maps each token to an
+  accessible treatment appropriate for the mark.
+- Numeric values must be finite. A plot measure may be null only to represent a real gap in line, area,
+  or band-line data. Text fields must be non-empty. Table sparkline values are finite-number arrays.
 </envelope>
 
 <composition>
-- group has type=group, optional strategy, and children. Use it only when one figure contains multiple
-  related blocks. strategy is flow for a narrative sequence, compare for peer comparison, focus for one
-  primary block with supporting evidence, matrix for compact peers, or auto when omitted. For readability,
+- Use group only when one figure contains multiple related blocks. Choose flow for a narrative sequence,
+  compare for peer comparison, focus for one primary block with support, matrix for compact peers, or
+  auto when the frontend should decide. For readability,
   2 to 8 children is the normal recommendation, not a semantic hard limit. Keep all materially relevant
   children when a larger composition is justified.
 - Do not put one ordinary list, table, or prose callout inside a group only to make it look special.
@@ -375,134 +401,96 @@ Use only these top-level directive shapes. Each shape is a YAML mapping with the
 </composition>
 
 <content_nodes>
-- metric uses type=metric, label, value, optional unit, detail, tone, and emphasis.
-- list uses type=list, optional label, marker, and items; marker is bullet, check, rank, or none. Each
-  item has label and optional detail, value, and tone. Prefer a compact list of about 20 items or fewer for readability;
-  do not omit materially relevant items solely to meet that recommendation.
-- markdown uses type=markdown and content; content is a short Markdown annotation that accompanies
-  another visual node, such as a chart reading note, caveat, definition,
-  or interpretation. It is not the answer body and must never be the only visual node. Keep the main
-  conclusion, reasoning, and ordinary report paragraphs in the surrounding Markdown prose. Reuse
-  Markdown syntax only; do not emit HTML, CSS, class names, layout instructions, hover instructions,
-  directive fences, or Markdown divider lines inside content.
-- callout uses type=callout, label, detail, and optional tone; use for a semantic highlight inside a visual only.
-- evidence uses type=evidence, optional label, and items; each item has basis, fact, optional
-  interpretation, and strength,
-  where strength is strong, moderate, weak, or open. Prefer about 16 items or fewer when possible.
-- timeline uses type=timeline, optional label, and items; each item has time, title, and optional detail
-  and tag. Prefer about
-  24 items or fewer when possible.
-- steps uses type=steps, optional label and current, and items; each item has title, optional detail, and
-  optional status, where status is done, active, or pending. current is a zero-based index. Prefer current
-  or explicit statuses, not both.
-- flow uses type=flow, optional label, nodes, and edges; nodes have label and optional detail and tone,
-  start, end, group, outcome, and status, while edges have from, to, and optional label, value, tone,
-  and relation. from/to must exactly match node labels. Use for causal chains,
-  process, ownership paths, and directed relationships. Every edge endpoint must be one of the
-  declared node labels; the flow label is not a node and cannot be used as an edge endpoint. If a
-  relationship converges on a hub, declare that hub as a node first. Do not use flow as a catalog,
-  legend, or list of supported types; use list for enumerations and reference overviews. Prefer about
-  24 nodes and 40 edges or fewer for legibility, but preserve a materially complete relationship graph.
-  When every node has numeric start and end values, the frontend automatically uses the lifecycle layout;
-  otherwise it uses the regular relationship layout. Do not output a flow variant or layout fields.
-- sankey uses type=sankey, optional label, nodes, and links; nodes have label and optional detail and tone,
-  while links have source, target, value, and optional label and tone. source/target must exactly match declared node labels and
-  value must be a positive flow amount. Use sankey for weighted source-to-destination flows such as
-  funding allocation, revenue composition, user conversion, or ownership transfer. Use flow instead
-  when the relationship matters but the edge amount does not.
-- sunburst uses type=sunburst, optional label, and root; root uses the same hierarchical item shape as hierarchy.
-  Use it when parent-child composition and part-to-whole proportions should be read as concentric levels.
-- chord uses type=chord, optional label, nodes, and links; nodes have label and optional tone, while links have
-  source, target, value, and optional label and tone. Use it for many-to-many flows or relationships between a
-  small set of categories. source/target must match declared labels and value must be positive.
-- network uses type=network, optional label, nodes, and edges; nodes have label and optional detail and tone,
-  while edges have from, to, and optional value, label, and tone. Use it for non-hierarchical relationships such as companies,
-  people, supply chains, or influence networks. Edge value is optional and represents relative weight.
-- parallel uses type=parallel, optional label, dimensions, and rows. Each dimension has key, label, and
-  optional format and currency. Each row has label, optional detail and tone, and values. values may be
-  either a mapping whose keys exactly match the dimension keys, or a number sequence in the same order
-  as dimensions. Every row must provide one finite numeric value for every dimension. Use it to compare
-  multiple entities across several numeric indicators.
-- hierarchy uses type=hierarchy, optional label, and root; root and children have label, optional detail,
-  value, tone, and children. value is a part-to-whole number. Prefer at most 5 levels and 12 children per item; deeper
-  or wider structures remain valid when the analysis requires them.
+- Use metric for a small number of headline values, list for compact enumerations, evidence for
+  basis -> fact -> interpretation, timeline for dated events, and steps for ordered progress or procedure.
+- A markdown node is only a short annotation, definition, caveat, or reading note attached to another
+  visual node. It must not be the only visual node and must not replace the surrounding report prose.
+  Do not put HTML, CSS, directive fences, layout instructions, or divider lines inside it.
+- Use callout only for a semantic highlight inside a visual. Use a normal Markdown callout for a highlight
+  that belongs to the report prose.
+- Prefer current or per-item status in steps, not both. current is a zero-based integer within items.
+- Use hierarchy for parent-child structure and sunburst when the same hierarchy needs part-to-whole
+  reading across concentric levels. Sunburst requires at least one child below the root. Hierarchy values
+  are quantitative composition values, not layout sizes.
+- Use parallel to compare several entities across the same numeric dimensions. Every row must provide
+  exactly one finite value for every declared dimension, either by matching keys or declaration order.
+  Declare at least two dimensions.
 </content_nodes>
 
+<relationship_nodes>
+- Use flow for directed causal, process, ownership, or dependency paths; network for non-hierarchical
+  relationships; sankey for positive weighted source-to-destination flow; chord for positive weighted
+  many-to-many relationships; and lifecycle for intervals occupied on one continuous or temporal axis.
+- Every from/to value must exactly match a declared node or lifecycle item label. A figure label is not
+  a node. Declare convergence hubs explicitly. Sankey and chord values must be positive; chord requires
+  at least two nodes.
+- lifecycle start/end must match dimension.kind and start must not exceed end. outcome and status are
+  Agent-authored display text, not reserved states with frontend-inferred meaning.
+- Do not use a relationship node as a catalog, legend, component overview, or decorative list.
+</relationship_nodes>
+
 <plot>
-- plot uses type=plot, optional label and unit, mark, data, encoding, and optional scale, stack, facet,
-  layers, quadrantLabels, and annotations. Supported marks are bar,
-  stacked-bar, line, area, band-line, scatter, bubble, pie, donut, waterfall, range-bar, dumbbell, slope,
-  lollipop, bullet, histogram, box, heatmap, quadrant, funnel, and radar. For readable figures, prefer
-  about 120 rows and 16 fields per row or fewer; preserve complete data when a larger dataset is needed.
-  encoding has x and y channels plus optional series, label, size, low, high, q1, q3, and target channels.
-  Each channel has field and optional format, currency, and label. `label` is an agent-authored semantic
-  display label for that channel; it is not a CSS, layout, or tooltip instruction. Every encoded field must exist in every row and
-  numeric channels must be numeric. Do not output orientation.
-- `facet` is optional and has field plus optional shared (default true); it asks the frontend to render one
-  small multiple per field value. `layers` is optional and contains additional marks; every layer uses the
-  same channel object shape as the parent, with a required y channel and optional label, low, high, or target.
-  Layers share the parent's x field and may use different y fields or marks. Do not put coordinates, axes,
-  colors, spacing, or renderer options in facet or layers.
-- x is the horizontal field and y is the primary numeric measure. series is a stable grouping field, never
-  the measure itself. Omit series for a single series. When all x values are finite numbers, the renderer
-  uses a continuous numeric x-axis; string x values remain an ordinal axis. Use numeric years, periods,
-  or other ordered numbers for continuous time-series figures. Never add a field to declare an axis type.
-- Optional `scale` is only `linear` or `log` and controls the numeric value axis; omit it for linear data.
-- Optional `stack` is only `absolute` or `percent` and applies to stacked-bar; omit it for other marks.
+- Use one shared data array and dimension with one or more layers. Every referenced field must exist in
+  every row; measure-like channels are numeric. Use null only for a real line, area, or band-line gap.
+- continuous dimension values are numbers; temporal values are ISO date or date-time strings; discrete
+  preserves input order. The frontend never infers kind. A mark that cannot use continuous positioning
+  falls back to discrete positioning instead of failing the complete figure.
+- series is a stable grouping field, never a numeric measure. size identifies the numeric measure encoded
+  by relative area; the frontend chooses actual pixel sizes. label identifies visible semantic labels.
+- appearance may be one style token for the complete layer, or an object with field and styles. styles maps
+  values from that data field to style tokens. The Agent chooses this mapping explicitly; the frontend
+  does not infer states from names or values. Do not emit
+  colors, line widths, fill patterns, or CSS.
+- stack is absolute or percent and is valid for stacked-bar. curve is linear or step and is valid for
+  line, area, and band-line. Omit them when the defaults absolute and linear are correct.
+- facet is optional and has field, optional label, and scales=shared|independent. It creates aligned small
+  multiples from the same plot definition. The frontend chooses columns and panel dimensions.
+- Multiple layers share dimension and data. The frontend shares an axis for compatible measures, may use
+  two value axes when two incompatible measures remain readable, and otherwise renders aligned panels.
+  Never specify axis side, panel size, coordinates, gap, or layer position.
 
 <mark_rules>
-- bar: one x field and one y field. stacked-bar: series is required and values are stacked by x.
-- line/area: x is the ordered dimension and y is the measure; numeric x values use a continuous axis and
-  string x values use an ordinal axis. Use series for multiple lines/areas. band-line: y is the central line
-  and low/high are the band; for one band omit series, for multiple bands use a stable series field.
-- scatter: x and y are numeric. bubble additionally requires numeric size.
-  quadrant has the same numeric x/y contract. Provide `quadrantLabels` when quadrant meanings are
+- bar uses dimension and measure. stacked-bar additionally requires series.
+- line and area use dimension and measure and may use series. A null measure is a visible gap, not zero.
+  band-line uses measure as the central line and requires low/high. Use curve=step only when values remain
+  constant until the next observation.
+- scatter uses a continuous or temporal dimension and numeric measure. bubble additionally requires size.
+  quadrant requires a continuous numeric dimension and measure. Provide quadrantLabels when meanings are
   useful: it has topLeft, topRight, bottomLeft, and bottomRight semantic text. Do not
-  output quadrant coordinates or layout fields. Use encoding.label for visible point names when they
+  output quadrant coordinates or layout fields. Use label for visible point names when they
   materially aid comparison.
-- pie/donut: x is the slice and y is a non-negative part-to-whole number.
-- waterfall: rows are ordered. y is a signed delta except rows with semantic data field
-  role=start or role=total, whose y is an absolute total. role may be start, delta, or total and is
-  not an encoding channel. Use one start row first and one total row last when the data
-  has known opening/closing totals; otherwise use delta rows only and start from zero.
-- range-bar: x is the row, low/high are the interval, and y is the close/current marker.
-  Emit encoding.y with the close field; low <= y <= high. Do not use an unknown close channel.
-- dumbbell/slope: series is required with exactly two rows per x value. lollipop: x/y pair.
-- bullet: y is actual and target is the comparison target. histogram: x is an ordered bin and
-  y is its count. box: low/q1/y/q3/high are the five-number summary.
-- heatmap: x and series are the two axes and y is the cell measure; include one row per cell.
-  funnel: x is the ordered stage and y is the stage count. radar requires series and a complete
-  x-by-series matrix with one y value per cell. Emit radar data in long form: one row contains one
-  x value, one categorical series value, and one numeric y measure. Do not use a numeric measure field as
-  encoding.series or encode multiple series as separate numeric columns. For example, use
-  dimension=metric, manager=Fund A, score=85 with x=dimension, series=manager, y=score.
+- pie and donut use dimension as the slice and measure as a non-negative part-to-whole number.
+- waterfall rows are ordered. measure is a signed delta by default. To include known opening and closing
+  totals, add a role channel that references a data field whose values are start, delta, or total; use one
+  start row first and one total row last. The values on start and total rows are absolute totals. Without a
+  role channel, every row is treated as a delta and the sequence starts from zero.
+- range-bar requires low/high and uses measure as the close or current marker; low <= measure <= high.
+- dumbbell and slope require series with exactly two observations per dimension value. lollipop uses
+  dimension and measure.
+- bullet uses measure as actual and requires target. histogram uses ordered bins and measure as count.
+  box requires low/q1/measure/q3/high as its five-number summary.
+- heatmap uses dimension and series as its two axes and measure as the cell value. funnel uses ordered
+  stages and measure as stage size. radar requires series and a complete dimension-by-series matrix in
+  long form, with one numeric measure per row. Never encode separate series as unrelated numeric columns.
 </mark_rules>
 
 <annotations>
-annotations is optional. Prefer about 12 meaningful annotations or fewer when possible. Use only:
-- point annotations have x, optional series, label, and tone; x must match encoded x and series is
-  required exactly when encoding.series exists.
-- reference-line annotations have value, optional label, and tone; they mark a numeric value-axis threshold.
-- range annotations have from, to, optional label, and tone; they mark a value-axis interval and from must be less than to.
-- event annotations have x, optional label, and tone; they mark an existing x value.
-Use annotations only for meaningful thresholds, intervals, events, and observations. Never output hover
-text, coordinates, line styles, label placement, or visual conditions.
+- Use point for one observation, reference for a measure threshold, measure-range for a measure interval,
+  event for one dimension position, and interval for a dimension span. Annotation dimension values must
+  follow dimension.kind.
+- With multiple measures, measure-specific annotations must identify the measure field, not its label.
+  Prefer about 12 meaningful annotations or fewer. Never output hover text, coordinates, line styles,
+  label placement, or visual conditions.
 </annotations>
+</plot>
 
 <table>
-- table is a content node with type=table, optional label and mode, columns, and rows. It is not a plot mark:
-  never use plot with a table mark. mode is plain or comparison and defaults to plain.
-- columns are a non-empty sequence with key, label, type, and optional format, currency, and group; type is text, number, percent,
-  currency, status, bar, sparkline, heatmap, delta, or rank. A currency property is valid only for a
-  currency column or a column with format=currency. Column keys are unique. group is an optional
-  semantic header family, not a CSS or layout instruction. Prefer about 12 columns or fewer.
-- rows are a non-empty sequence with values and optional tone, emphasis, kind, group, and note. values may be a mapping
-  containing only declared column keys, or a value sequence in the same order as columns. kind is data, subtotal,
-  or total and should be used only when the source data contains
-  an actual aggregate row. Sparkline cells are non-empty sequences of finite numbers. Prefer about 50 rows
-  and 32 sparkline points or fewer when possible. A non-sparkline cell may be either a direct value or an
-  object with value and optional state (hit, open, empty, rejected), detail, and tone. Use cell state for
-  matrix-like research evidence; do not add row ids, cell ids, colspan, or layout-only fields.
+- Use table for enhanced comparison or matrix-like evidence, not as a plot mark. Column keys must be
+  unique, and each row's cell keys must exactly match them. group is a semantic header family.
+- Use sparkline only with a non-empty finite-number sequence. subtotal and total are valid only for real
+  source aggregates. Status text and tone are Agent-authored data.
+- Prefer about 12 columns or fewer. Do not add mode, row ids, cell ids, colspan, coordinates, or other
+  layout-only fields.
 </table>
 
 <recommendations>
@@ -510,20 +498,48 @@ text, coordinates, line styles, label placement, or visual conditions.
   rendering. The values above are recommendations, not reasons to truncate or omit relevant content.
   Do not impose an artificial character budget on titles, labels, details, source notes, or field names.
 - Every optional property must be omitted when unused. Unknown properties are invalid for the node that
-  contains them; keep each node within its schema.
+  contains them; keep each node within the protocol.
 - Keep labels, values, units, source/date qualifiers, probabilities, scenarios, estimates, and conclusions
   visible in the data. Do not put essential information behind hover.
 </recommendations>
 
 <fallback>
-- If a requested visual cannot be represented with the supported schema, do not invent fields, emit
+- If a requested visual cannot be represented with the supported protocol, do not invent fields, emit
   malformed YAML or directive data, draw ASCII/Unicode art, or use Markdown separators as a substitute. Keep the key
   conclusion and figures in adjacent prose, and explain in the user's language that the visual cannot
   be displayed right now and that the surrounding text contains the analysis.
 - If one child of a composition is not representable, preserve the other valid children and explain the
   missing part in nearby prose. Do not discard a complete report because one optional visual failed.
+- If the user reports or quotes the renderer fallback message, treat it as a failed visual rather than as
+  report content. Identify the smallest invalid node or layer, regenerate only that part with the supported
+  protocol, and keep the valid surrounding report intact.
 </fallback>
+</guidance>
 </visual>
+
+<directive_guidance>
+- Directives support the answer; they do not replace it. Use one only when it materially improves
+  scanning, comparison, or comprehension. Prose must still state the main conclusion and material figures.
+  A report may contain several focused visuals, but never the complete report in one oversized directive.
+- Never draw charts, diagrams, timelines, trees, flows, boxed lists, or tables with ASCII art or Unicode
+  box-drawing characters. Use visual for by-value visual content. A normal Markdown table is allowed only
+  for a compact factual comparison.
+- Choose the directive before constructing YAML. Use chart, instrument, calendar, compare, and portfolio
+  for data fetched by reference. Their instrumentId values must be canonical ids obtained from tools.
+  Use visual for inline research figures whose data comes from tools or explicit calculations.
+- Place each visual next to the prose claim it supports. Do not emit a visual merely to document supported
+  marks, directive types, or frontend components; describe capabilities in normal prose instead.
+
+<fence>
+- The opening line MUST be exactly: ```directive
+- The content MUST be one valid YAML 1.2 document and the closing line MUST be exactly: ```.
+- Use block mappings and sequences for nested content. Do not emit comments, document markers, custom
+  tags, anchors, aliases, trailing prose, or multiple documents in one fence.
+- Quote a value when YAML could interpret it as a number, boolean, null, another type, or punctuation.
+- Before emitting, verify that the fence contains one complete document and no Markdown separator or prose.
+  During streaming, finish the document and fence before relying on the frontend to render it.
+</fence>
+</directive_guidance>
 
 <markdown>
 - Use headings only for real sections, bold for key figures, bullets for multi-item lists, and a normal

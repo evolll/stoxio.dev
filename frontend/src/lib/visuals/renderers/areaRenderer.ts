@@ -1,4 +1,4 @@
-import {area, line} from 'd3-shape'
+import {area, curveStepAfter, line} from 'd3-shape'
 import {PLOT_HEIGHT} from '../geometry/shared'
 import {renderPlotAnnotations} from './annotations'
 import {formatLineReadout} from './format'
@@ -8,7 +8,8 @@ import {seriesData} from './plotData'
 import {createPlotSvg} from './svg'
 import {createPlotColorTheme} from './theme'
 import {createPointCategoryScale, createValueScale, drawVerticalAxes, numberValue, seriesValuesFor, verticalBounds} from './plotHelpers'
-import type {VisualDatum, VisualPlotNode} from '../types'
+import type {VisualDatum} from '../types'
+import type {RenderablePlotNode as VisualPlotNode} from './plotModel'
 import type {PlotRenderContext} from './types'
 export function renderArea(context: PlotRenderContext): void {
   const {node, width, locale, onReadout} = context
@@ -30,12 +31,18 @@ export function renderArea(context: PlotRenderContext): void {
   })
   const baseline = node.scale === 'log' ? valueScale(valueDomainMinimum(node)) : valueScale(0)
   const areaGenerator = area<VisualDatum>()
+    .defined((datum) => Number.isFinite(numberValue(datum, node.encoding.y.field)))
     .x((datum) => categoryScale.position(String(datum[node.encoding.x.field])) ?? bounds.plotLeft)
     .y0(baseline)
     .y1((datum) => valueScale(numberValue(datum, node.encoding.y.field)))
   const lineGenerator = line<VisualDatum>()
+    .defined((datum) => Number.isFinite(numberValue(datum, node.encoding.y.field)))
     .x((datum) => categoryScale.position(String(datum[node.encoding.x.field])) ?? bounds.plotLeft)
     .y((datum) => valueScale(numberValue(datum, node.encoding.y.field)))
+  if (node.curve === 'step') {
+    areaGenerator.curve(curveStepAfter)
+    lineGenerator.curve(curveStepAfter)
+  }
   const seriesGroups = svg.append('g')
     .selectAll<SVGGElement, string>('g')
     .data(seriesValues)
@@ -55,6 +62,7 @@ export function renderArea(context: PlotRenderContext): void {
   renderCategoryInteraction(svg, bounds, Array.from(new Set(categories)), categoryScale.position, (category) => {
     const points = node.data
       .filter((datum) => String(datum[node.encoding.x.field]) === category)
+      .filter((datum) => Number.isFinite(numberValue(datum, node.encoding.y.field)))
       .map((datum) => ({
         category,
         series: node.encoding.series ? String(datum[node.encoding.series.field]) : '',
