@@ -4,12 +4,12 @@ import {axisTop} from 'd3-axis'
 import {scaleBand, scaleLinear, scaleTime} from 'd3-scale'
 import {useResizeObserver} from '@vueuse/core'
 import {shallowRef, useTemplateRef, watchEffect} from 'vue'
-import type {VisualDataValue, VisualLifecycleNode} from '@/lib/visuals/types'
+import type {VisualDataValue, VisualIntervalFlowNode} from '@/lib/visuals/types'
 import {visualPalette} from '@/lib/visuals/palette'
 import {truncateLabel} from '@/lib/visuals/geometry/shared'
 
 const props = defineProps<{
-  node: VisualLifecycleNode
+  node: VisualIntervalFlowNode
 }>()
 
 const host = useTemplateRef<HTMLElement>('host')
@@ -28,13 +28,13 @@ watchEffect((onCleanup) => {
   if (!container) {
     return
   }
-  renderLifecycle(container, props.node, width.value)
+  renderIntervalFlow(container, props.node, width.value)
   onCleanup(() => {
     select(container).selectAll('*').remove()
   })
 })
 
-function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, chartWidth: number): void {
+function renderIntervalFlow(container: HTMLElement, node: VisualIntervalFlowNode, chartWidth: number): void {
   const nodes = node.items
   if (nodes.length === 0) {
     return
@@ -63,7 +63,7 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
     .attr('width', chartWidth)
     .attr('height', rowHeightWithGroups)
     .attr('role', 'img')
-    .attr('aria-label', node.label ?? 'Lifecycle flow')
+    .attr('aria-label', node.label ?? 'Interval flow')
     .attr('data-visual-svg', 'true')
     .attr('class', 'block h-auto min-w-[34rem] overflow-visible')
   const axis = root.append('g')
@@ -73,7 +73,7 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
   axis.selectAll('.tick line').attr('class', 'stroke-border/70')
   axis.selectAll('.tick text').attr('class', 'fill-muted-foreground').attr('font-size', 10).attr('font-family', 'inherit')
   const position = new Map(nodes.map((item, index) => [item.label, {x: yScale(String(index)) ?? 48, y: (yScale(String(index)) ?? 48) + yScale.bandwidth() / 2}] as const))
-  const markerId = `visual-lifecycle-arrow-${markerSequence++}`
+  const markerId = `visual-interval-flow-arrow-${markerSequence++}`
   const marker = root.append('defs').append('marker')
     .attr('id', markerId)
     .attr('viewBox', '0 0 8 8')
@@ -93,8 +93,8 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
       return
     }
     const startX = positionFor(from.end)
-    const endX = positionFor(to.end)
-    const controlX = Math.max(startX + 20, (startX + endX) / 2)
+    const endX = positionFor(to.start)
+    const controlX = startX === endX ? startX + 20 : (startX + endX) / 2
     edgeLayer.append('path')
       .attr('d', `M${startX},${fromPosition.y} C${controlX},${fromPosition.y} ${controlX},${toPosition.y} ${endX},${toPosition.y}`)
       .attr('fill', 'none')
@@ -122,7 +122,7 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
     const group = root.append('g')
       .attr('class', 'cursor-pointer outline-none transition-opacity motion-reduce:transition-none')
       .attr('role', 'graphics-symbol')
-      .attr('aria-label', `${item.label}: ${item.start} - ${item.end}${item.outcome ? ` · ${item.outcome}` : ''}`)
+      .attr('aria-label', `${item.label}: ${item.start} - ${item.end}${item.endLabel ? ` · ${item.endLabel}` : ''}`)
     group.append('text')
       .attr('x', 8)
       .attr('y', rowPosition.y + 4)
@@ -147,14 +147,13 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
       .attr('cy', rowPosition.y)
       .attr('r', 3.5)
       .attr('class', `${visualPalette(item.tone, index).fill} stroke-background stroke-2`)
-    const outcomeLabel = item.outcome ?? item.status
-    if (outcomeLabel) {
+    if (item.endLabel) {
       group.append('text')
         .attr('x', positionFor(item.end) + 7)
         .attr('y', rowPosition.y + 4)
         .attr('class', 'fill-muted-foreground')
         .attr('font-size', 10)
-        .text(truncateLabel(outcomeLabel, 18))
+        .text(truncateLabel(item.endLabel, 18))
     }
     group.append('title').text(item.detail ? `${item.label}: ${item.detail}` : item.label)
     group.on('pointerenter', () => {
@@ -166,7 +165,7 @@ function renderLifecycle(container: HTMLElement, node: VisualLifecycleNode, char
   })
 }
 
-function dimensionNumber(value: VisualDataValue, kind: VisualLifecycleNode['dimension']['kind']): number {
+function dimensionNumber(value: VisualDataValue, kind: VisualIntervalFlowNode['dimension']['kind']): number {
   return kind === 'temporal' ? Date.parse(String(value)) : Number(value)
 }
 </script>

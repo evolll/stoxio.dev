@@ -17,7 +17,7 @@ import SunburstBlock from './blocks/SunburstBlock.vue'
 import TableBlock from './blocks/TableBlock.vue'
 import TimelineBlock from './blocks/TimelineBlock.vue'
 import VisualFallbackBlock from './blocks/VisualFallbackBlock.vue'
-import LifecycleBlock from './blocks/LifecycleFlowBlock.vue'
+import IntervalFlowBlock from './blocks/IntervalFlowBlock.vue'
 
 const renderers: Record<VisualContentNode['type'], Component> = {
   fallback: VisualFallbackBlock,
@@ -27,7 +27,7 @@ const renderers: Record<VisualContentNode['type'], Component> = {
   callout: CalloutBlock,
   evidence: EvidenceBlock,
   flow: FlowBlock,
-  lifecycle: LifecycleBlock,
+  'interval-flow': IntervalFlowBlock,
   hierarchy: HierarchyBlock,
   timeline: TimelineBlock,
   steps: StepsBlock,

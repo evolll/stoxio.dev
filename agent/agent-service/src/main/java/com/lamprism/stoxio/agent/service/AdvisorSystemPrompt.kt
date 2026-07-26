@@ -289,88 +289,108 @@ reasoned synthesis. It is not a transcript of tool calls and it is not a single 
 
 <directives>
 <protocol notation="compact-structural-grammar">
-Notation: `?` means optional, `T[]` means an array, `T+` means a non-empty array, `{K:T}` means a
-mapping, `A|B` means alternatives, and quoted values are literals. `str` is a non-empty string, `num`
-is a finite number, and `scalar` is `str|num`.
+This section defines valid data, not its serialization. `Name(field:T)` describes a mapping shape;
+`field?` is optional, `field=value` is a required literal, `T[]` is an array, `T+` is a non-empty
+array, `map<K,T>` is a mapping, and `A|B` lists alternatives. `str` is a non-empty string, `num` is a
+finite number, and `scalar` is `str|num`.
 
-Period = "1w"|"1m"|"3m"|"6m"|"1y"|"all"
+Period = 1w|1m|3m|6m|1y|all
 Directive = Chart|Instrument|Portfolio|Calendar|Compare|Visual
-Chart      = {type:"chart", instrumentId:str, period?:Period}
-Instrument = {type:"instrument", instrumentId:str}
-Portfolio  = {type:"portfolio"}
-Calendar   = {type:"calendar", instrumentId:str}
-Compare    = {type:"compare", instrumentIds:str+, period?:Period}
+Chart(type=chart, instrumentId:str, period?:Period)
+Instrument(type=instrument, instrumentId:str)
+Portfolio(type=portfolio)
+Calendar(type=calendar, instrumentId:str)
+Compare(type=compare, instrumentIds:str+, period?:Period)
 
-Tone = "neutral"|"primary"|"info"|"success"|"warning"|"danger"
-Emphasis = "normal"|"strong"
-Style = "solid"|"dashed"|"dotted"|"muted"|"hatched"|"outline"
-Format = {type:"number"|"percent"|"compact", unit?:str, precision?:num}
-Channel = {field:str, label?:str, format?:Format}
+Tone = neutral|primary|info|success|warning|danger
+Emphasis = normal|strong
+Style = solid|dashed|dotted|muted|hatched|outline
+Format(type:number|percent|compact, unit?:str, precision?:num)
+Channel(field:str, label?:str, format?:Format)
 
-Visual = {type:"visual", header?:Header, body:Node, footer?:str}
-Header = {title:str, subtitle?:str}
-Node = Group|Metric|List|Markdown|Callout|Evidence|Timeline|Steps|Plot|Flow|Lifecycle|Sankey|
+Visual(type=visual, header?:Header, body:Node, footer?:str)
+Header(title:str, subtitle?:str)
+Node = Group|Metric|List|Markdown|Callout|Evidence|Timeline|Steps|Plot|Flow|IntervalFlow|Sankey|
        Sunburst|Chord|Network|Parallel|Hierarchy|Table
 
-Group = {type:"group", strategy?:"auto"|"flow"|"compare"|"focus"|"matrix", children:Node+}
-Metric = {type:"metric", label:str, value:scalar, unit?:str, detail?:str, tone?:Tone, emphasis?:Emphasis}
-List = {type:"list", label?:str, marker?:"bullet"|"check"|"rank"|"none", items:ListItem+}
-ListItem = {label:str, detail?:str, value?:scalar, tone?:Tone}
-Markdown = {type:"markdown", content:str}
-Callout = {type:"callout", label:str, detail:str, tone?:Tone}
-Evidence = {type:"evidence", label?:str, items:EvidenceItem+}
-EvidenceItem = {basis:str, fact:str, interpretation?:str, strength:"strong"|"moderate"|"weak"|"open"}
-Timeline = {type:"timeline", label?:str, items:TimelineItem+}
-TimelineItem = {time:str, title:str, detail?:str, tag?:str}
-Steps = {type:"steps", label?:str, current?:num, items:StepItem+}
-StepItem = {title:str, detail?:str, status?:"done"|"active"|"pending"}
+Group(type=group, strategy?:auto|flow|compare|focus|matrix, children:Node+)
+Metric(type=metric, label:str, value:scalar, unit?:str, detail?:str, tone?:Tone, emphasis?:Emphasis)
+List(type=list, label?:str, marker?:bullet|check|rank|none, items:ListItem+)
+ListItem(label:str, detail?:str, value?:scalar, tone?:Tone)
+Markdown(type=markdown, content:str)
+Callout(type=callout, label:str, detail:str, tone?:Tone)
+Evidence(type=evidence, label?:str, items:EvidenceItem+)
+EvidenceItem(basis:str, fact:str, interpretation?:str, strength:strong|moderate|weak|open)
+Timeline(type=timeline, label?:str, items:TimelineItem+)
+TimelineItem(time:str, title:str, detail?:str, tag?:str)
+Steps(type=steps, label?:str, current?:num, items:StepItem+)
+StepItem(title:str, detail?:str, status?:done|active|pending)
 
-Mark = "bar"|"stacked-bar"|"line"|"area"|"band-line"|"scatter"|"bubble"|"pie"|"donut"|
-       "waterfall"|"range-bar"|"dumbbell"|"slope"|"lollipop"|"bullet"|"histogram"|"box"|
-       "heatmap"|"quadrant"|"funnel"|"radar"
-Dimension = Channel & {kind:"discrete"|"continuous"|"temporal"}
-Measure = Channel & {scale?:"linear"|"log"}
-Appearance = Style | {field:str, styles:{str:Style}}
-Layer = {mark:Mark, measure:Measure, series?:Channel, label?:Channel, appearance?:Appearance,
-         size?:Channel, low?:Channel, high?:Channel, q1?:Channel, q3?:Channel, target?:Channel,
-         role?:Channel, stack?:"absolute"|"percent", curve?:"linear"|"step",
-         quadrantLabels?:{topLeft:str, topRight:str, bottomLeft:str, bottomRight:str}}
+Mark = bar|stacked-bar|line|area|band-line|scatter|bubble|pie|donut|waterfall|range-bar|dumbbell|
+       slope|lollipop|bullet|histogram|box|heatmap|quadrant|funnel|radar
+Dimension(field:str, label?:str, format?:Format, kind:discrete|continuous|temporal)
+Measure(field:str, label?:str, format?:Format, scale?:linear|log)
+Appearance = Style|AppearanceMap
+AppearanceMap(field:str, styles:map<str,Style>)
+Layer(mark:Mark, measure:Measure, series?:Channel, label?:Channel, appearance?:Appearance,
+      size?:Channel, low?:Channel, high?:Channel, q1?:Channel, q3?:Channel, target?:Channel,
+      role?:Channel, stack?:absolute|percent, curve?:linear|step, quadrantLabels?:QuadrantLabels)
+QuadrantLabels(topLeft:str, topRight:str, bottomLeft:str, bottomRight:str)
 Annotation =
-  {type:"point", at:scalar, measure?:str, series?:scalar, label?:str, tone?:Tone} |
-  {type:"reference", value:num, measure?:str, label?:str, tone?:Tone} |
-  {type:"measure-range", from:num, to:num, measure?:str, label?:str, tone?:Tone} |
-  {type:"event", at:scalar, label?:str, tone?:Tone} |
-  {type:"interval", from:scalar, to:scalar, label?:str, tone?:Tone}
-Plot = {type:"plot", label?:str, data:{str:scalar|null}+, dimension:Dimension, layers:Layer+,
-        facet?:{field:str, label?:str, scales?:"shared"|"independent"}, annotations?:Annotation[]}
+  PointAnnotation(type=point, at:scalar, measure?:str, series?:scalar, label?:str, tone?:Tone) |
+  ReferenceAnnotation(type=reference, value:num, measure?:str, label?:str, tone?:Tone) |
+  MeasureRangeAnnotation(type=measure-range, from:num, to:num, measure?:str, label?:str, tone?:Tone) |
+  EventAnnotation(type=event, at:scalar, label?:str, tone?:Tone) |
+  IntervalAnnotation(type=interval, from:scalar, to:scalar, label?:str, tone?:Tone)
+Plot(type=plot, label?:str, data:map<str,scalar|null>+, dimension:Dimension, layers:Layer+,
+     facet?:Facet, annotations?:Annotation[])
+Facet(field:str, label?:str, scales?:shared|independent)
 
-GraphNode = {label:str, detail?:str, tone?:Tone}
-FlowEdge = {from:str, to:str, label?:str, value?:num, tone?:Tone, relation?:str}
-NetworkEdge = {from:str, to:str, label?:str, value?:num, tone?:Tone}
-WeightedEdge = {from:str, to:str, value:num, label?:str, tone?:Tone}
-Flow = {type:"flow", label?:str, nodes:GraphNode+, edges:FlowEdge[]}
-Network = {type:"network", label?:str, nodes:GraphNode+, edges:NetworkEdge[]}
-Sankey = {type:"sankey", label?:str, nodes:GraphNode+, edges:WeightedEdge+}
-Chord = {type:"chord", label?:str, nodes:{label:str,tone?:Tone}+, edges:WeightedEdge+}
-LifecycleItem = {label:str, start:scalar, end:scalar, detail?:str, group?:str, outcome?:str,
-                 status?:str, tone?:Tone}
-Lifecycle = {type:"lifecycle", label?:str, dimension:{kind:"continuous"|"temporal",label?:str},
-             items:LifecycleItem+, edges:FlowEdge[]}
+GraphNode(label:str, detail?:str, tone?:Tone)
+FlowEdge(from:str, to:str, label?:str, value?:num, tone?:Tone, relation?:str)
+NetworkEdge(from:str, to:str, label?:str, value?:num, tone?:Tone)
+WeightedEdge(from:str, to:str, value:num, label?:str, tone?:Tone)
+Flow(type=flow, label?:str, nodes:GraphNode+, edges:FlowEdge[])
+Network(type=network, label?:str, nodes:GraphNode+, edges:NetworkEdge[])
+Sankey(type=sankey, label?:str, nodes:GraphNode+, edges:WeightedEdge+)
+ChordNode(label:str, tone?:Tone)
+Chord(type=chord, label?:str, nodes:ChordNode+, edges:WeightedEdge+)
+IntervalFlowItem(label:str, start:scalar, end:scalar, detail?:str, group?:str, endLabel?:str,
+                 tone?:Tone)
+IntervalFlowDimension(kind:continuous|temporal, label?:str)
+IntervalFlow(type=interval-flow, label?:str, dimension:IntervalFlowDimension,
+             items:IntervalFlowItem+, edges:FlowEdge[])
 
-HierarchyItem = {label:str, detail?:str, value?:num, tone?:Tone, children?:HierarchyItem+}
-Hierarchy = {type:"hierarchy", label?:str, root:HierarchyItem}
-Sunburst = {type:"sunburst", label?:str, root:HierarchyItem}
-ParallelDimension = {key:str, label:str, format?:Format}
-ParallelRow = {label:str, detail?:str, tone?:Tone, values:{str:num}|num[]}
-Parallel = {type:"parallel", label?:str, dimensions:ParallelDimension+, rows:ParallelRow+}
+HierarchyItem(label:str, detail?:str, value?:num, tone?:Tone, children?:HierarchyItem+)
+Hierarchy(type=hierarchy, label?:str, root:HierarchyItem)
+Sunburst(type=sunburst, label?:str, root:HierarchyItem)
+ParallelDimension(key:str, label:str, format?:Format)
+ParallelRow(label:str, detail?:str, tone?:Tone, values:map<str,num>|num[])
+Parallel(type=parallel, label?:str, dimensions:ParallelDimension+, rows:ParallelRow+)
 
-ColumnType = "text"|"number"|"status"|"bar"|"sparkline"|"heatmap"|"delta"|"rank"
-TableColumn = {key:str, label:str, type:ColumnType, format?:Format, group?:str}
-TableCell = {value:scalar|num[], detail?:str, tone?:Tone, appearance?:Style}
-TableRow = {cells:{str:TableCell}, tone?:Tone, emphasis?:Emphasis,
-            kind?:"data"|"subtotal"|"total", group?:str, note?:str}
-Table = {type:"table", label?:str, columns:TableColumn+, rows:TableRow+}
+ColumnType = text|number|status|bar|sparkline|heatmap|delta|rank
+TableColumn(key:str, label:str, type:ColumnType, format?:Format, group?:str)
+TableCell(value:scalar|num[], detail?:str, tone?:Tone, appearance?:Style)
+TableRow(cells:map<str,TableCell>, tone?:Tone, emphasis?:Emphasis,
+         kind?:data|subtotal|total, group?:str, note?:str)
+Table(type=table, label?:str, columns:TableColumn+, rows:TableRow+)
 </protocol>
+
+<serialization>
+- Serialize every directive exclusively as YAML 1.2 block mappings and sequences. The parentheses,
+  equals signs, unions, and type names in <protocol> are validation notation and must never appear in output.
+- Do not emit JSON or flow-style YAML. JSON compatibility is a frontend parser fallback, not an assistant
+  output option.
+- Canonical minimal form:
+  ```directive
+  type: visual
+  body:
+    type: metric
+    label: "Revenue growth"
+    value: 14.6
+    unit: "%"
+  ```
+</serialization>
 
 <visual>
 <guidance>
@@ -420,12 +440,13 @@ Table = {type:"table", label?:str, columns:TableColumn+, rows:TableRow+}
 <relationship_nodes>
 - Use flow for directed causal, process, ownership, or dependency paths; network for non-hierarchical
   relationships; sankey for positive weighted source-to-destination flow; chord for positive weighted
-  many-to-many relationships; and lifecycle for intervals occupied on one continuous or temporal axis.
-- Every from/to value must exactly match a declared node or lifecycle item label. A figure label is not
+  many-to-many relationships; and interval-flow for intervals and optional relationships on one continuous
+  or temporal axis. Use plot range-bar instead when categories only need numeric low/high comparison.
+- Every from/to value must exactly match a declared node or interval-flow item label. A figure label is not
   a node. Declare convergence hubs explicitly. Sankey and chord values must be positive; chord requires
   at least two nodes.
-- lifecycle start/end must match dimension.kind and start must not exceed end. outcome and status are
-  Agent-authored display text, not reserved states with frontend-inferred meaning.
+- interval-flow start/end must match dimension.kind and start must not exceed end. endLabel is optional
+  Agent-authored display text, not a reserved state with frontend-inferred meaning.
 - Do not use a relationship node as a catalog, legend, component overview, or decorative list.
 </relationship_nodes>
 

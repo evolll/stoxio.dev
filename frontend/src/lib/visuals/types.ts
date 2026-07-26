@@ -64,7 +64,7 @@ export type VisualNode =
   | VisualNetworkNode
   | VisualParallelNode
   | VisualFlowNode
-  | VisualLifecycleNode
+  | VisualIntervalFlowNode
   | VisualHierarchyNode
   | VisualTableNode
 
@@ -287,27 +287,26 @@ export interface VisualFlowEdge {
   relation?: string
 }
 
-export interface VisualLifecycleDimension {
+export interface VisualIntervalFlowDimension {
   kind: 'continuous' | 'temporal'
   label?: string
 }
 
-export interface VisualLifecycleItem {
+export interface VisualIntervalFlowItem {
   label: string
   start: VisualDataValue
   end: VisualDataValue
   detail?: string
   group?: string
-  outcome?: string
-  status?: string
+  endLabel?: string
   tone: VisualTone
 }
 
-export interface VisualLifecycleNode {
-  type: 'lifecycle'
+export interface VisualIntervalFlowNode {
+  type: 'interval-flow'
   label?: string
-  dimension: VisualLifecycleDimension
-  items: VisualLifecycleItem[]
+  dimension: VisualIntervalFlowDimension
+  items: VisualIntervalFlowItem[]
   edges: VisualFlowEdge[]
 }
 

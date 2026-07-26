@@ -50,9 +50,9 @@ import type {
   VisualParallelRow,
   VisualHierarchyItem,
   VisualHierarchyNode,
-  VisualLifecycleDimension,
-  VisualLifecycleItem,
-  VisualLifecycleNode,
+  VisualIntervalFlowDimension,
+  VisualIntervalFlowItem,
+  VisualIntervalFlowNode,
   VisualTableColumn,
   VisualTableCell,
   VisualTableCells,
@@ -134,8 +134,8 @@ function parseNode(value: unknown, depth: number, context: ParseContext): Visual
       return parsePlot(value)
     case 'flow':
       return parseFlow(value)
-    case 'lifecycle':
-      return parseLifecycle(value)
+    case 'interval-flow':
+      return parseIntervalFlow(value)
     case 'sankey':
       return parseSankey(value)
     case 'sunburst':
@@ -396,20 +396,20 @@ function parseFlow(value: JsonObject): VisualFlowNode | null {
   return {type: 'flow', ...(label ? {label} : {}), nodes, edges}
 }
 
-function parseLifecycle(value: JsonObject): VisualLifecycleNode | null {
+function parseIntervalFlow(value: JsonObject): VisualIntervalFlowNode | null {
   if (!hasOnlyKeys(value, ['type', 'label', 'dimension', 'items', 'edges'])) {
     return null
   }
   const label = optionalString(value.label)
-  const dimension = parseLifecycleDimension(value.dimension)
+  const dimension = parseIntervalFlowDimension(value.dimension)
   if (label === null || !dimension || !Array.isArray(value.items) || value.items.length === 0
     || value.items.length > VISUAL_SAFETY_LIMITS.maxFlowNodes) {
     return null
   }
-  const items: VisualLifecycleItem[] = []
+  const items: VisualIntervalFlowItem[] = []
   const itemLabels = new Set<string>()
   for (const itemValue of value.items) {
-    const item = parseLifecycleItem(itemValue, dimension)
+    const item = parseIntervalFlowItem(itemValue, dimension)
     if (!item || itemLabels.has(item.label)) {
       return null
     }
@@ -419,11 +419,11 @@ function parseLifecycle(value: JsonObject): VisualLifecycleNode | null {
   if (!Array.isArray(value.edges) || value.edges.length > VISUAL_SAFETY_LIMITS.maxFlowEdges) {
     return null
   }
-  const edges = parseLifecycleEdges(value.edges, itemLabels)
-  return edges ? {type: 'lifecycle', ...(label ? {label} : {}), dimension, items, edges} : null
+  const edges = parseIntervalFlowEdges(value.edges, itemLabels)
+  return edges ? {type: 'interval-flow', ...(label ? {label} : {}), dimension, items, edges} : null
 }
 
-function parseLifecycleDimension(value: unknown): VisualLifecycleDimension | null {
+function parseIntervalFlowDimension(value: unknown): VisualIntervalFlowDimension | null {
   if (!isObject(value) || !hasOnlyKeys(value, ['kind', 'label'])) {
     return null
   }
@@ -432,18 +432,17 @@ function parseLifecycleDimension(value: unknown): VisualLifecycleDimension | nul
   return kind && label !== null ? {kind, ...(label ? {label} : {})} : null
 }
 
-function parseLifecycleItem(value: unknown, dimension: VisualLifecycleDimension): VisualLifecycleItem | null {
-  if (!isObject(value) || !hasOnlyKeys(value, ['label', 'start', 'end', 'detail', 'group', 'outcome', 'status', 'tone'])) {
+function parseIntervalFlowItem(value: unknown, dimension: VisualIntervalFlowDimension): VisualIntervalFlowItem | null {
+  if (!isObject(value) || !hasOnlyKeys(value, ['label', 'start', 'end', 'detail', 'group', 'endLabel', 'tone'])) {
     return null
   }
   const label = requiredString(value.label)
   const detail = optionalString(value.detail)
   const group = optionalString(value.group)
-  const outcome = optionalString(value.outcome)
-  const status = optionalString(value.status)
+  const endLabel = optionalString(value.endLabel)
   const start = parseDimensionValue(value.start, dimension.kind)
   const end = parseDimensionValue(value.end, dimension.kind)
-  if (!label || start === null || end === null || detail === null || group === null || outcome === null || status === null
+  if (!label || start === null || end === null || detail === null || group === null || endLabel === null
     || compareDimensionValues(start, end, dimension.kind) > 0) {
     return null
   }
@@ -453,13 +452,12 @@ function parseLifecycleItem(value: unknown, dimension: VisualLifecycleDimension)
     end,
     ...(detail ? {detail} : {}),
     ...(group ? {group} : {}),
-    ...(outcome ? {outcome} : {}),
-    ...(status ? {status} : {}),
+    ...(endLabel ? {endLabel} : {}),
     tone: parseTone(value.tone),
   }
 }
 
-function parseLifecycleEdges(values: unknown[], itemLabels: Set<string>): VisualFlowEdge[] | null {
+function parseIntervalFlowEdges(values: unknown[], itemLabels: Set<string>): VisualFlowEdge[] | null {
   const edges: VisualFlowEdge[] = []
   for (const value of values) {
     if (!isObject(value) || !hasOnlyKeys(value, ['from', 'to', 'label', 'value', 'tone', 'relation'])) {
@@ -1374,7 +1372,7 @@ function supportsDimensionKind(mark: VisualPlotMark, kind: 'continuous' | 'tempo
     || mark === 'scatter' || mark === 'bubble'
 }
 
-function parseDimensionValue(value: unknown, kind: VisualPlotDimension['kind'] | VisualLifecycleDimension['kind']): VisualDataValue | null {
+function parseDimensionValue(value: unknown, kind: VisualPlotDimension['kind'] | VisualIntervalFlowDimension['kind']): VisualDataValue | null {
   if (kind === 'continuous') {
     return finiteNumber(value)
   }
@@ -1385,7 +1383,7 @@ function parseDimensionValue(value: unknown, kind: VisualPlotDimension['kind'] |
   return parseDataValue(value)
 }
 
-function comparableDimensionValue(value: VisualDataValue, kind: VisualPlotDimension['kind'] | VisualLifecycleDimension['kind']): number | string {
+function comparableDimensionValue(value: VisualDataValue, kind: VisualPlotDimension['kind'] | VisualIntervalFlowDimension['kind']): number | string {
   if (kind === 'temporal') {
     return Date.parse(String(value))
   }
@@ -1395,7 +1393,7 @@ function comparableDimensionValue(value: VisualDataValue, kind: VisualPlotDimens
 function compareDimensionValues(
   left: VisualDataValue,
   right: VisualDataValue,
-  kind: VisualPlotDimension['kind'] | VisualLifecycleDimension['kind'],
+  kind: VisualPlotDimension['kind'] | VisualIntervalFlowDimension['kind'],
 ): number {
   const leftValue = comparableDimensionValue(left, kind)
   const rightValue = comparableDimensionValue(right, kind)

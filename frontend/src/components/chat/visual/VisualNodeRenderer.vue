@@ -48,7 +48,7 @@ function wideNode(node: VisualNode): boolean {
   return node.type === 'plot' || node.type === 'table' || node.type === 'timeline'
     || node.type === 'steps' || node.type === 'flow' || node.type === 'sankey'
     || node.type === 'sunburst' || node.type === 'chord' || node.type === 'network'
-    || node.type === 'parallel' || node.type === 'lifecycle' || node.type === 'hierarchy' || node.type === 'group'
+    || node.type === 'parallel' || node.type === 'interval-flow' || node.type === 'hierarchy' || node.type === 'group'
 }
 </script>
 
