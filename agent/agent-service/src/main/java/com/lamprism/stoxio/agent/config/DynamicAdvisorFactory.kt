@@ -22,6 +22,7 @@ class DynamicAdvisorFactory(
     private val aiModelProvider: AiModelProvider,
     private val chatMemoryProvider: ChatMemoryProvider,
     private val systemPromptProvider: SystemPromptProvider,
+    private val agentSkillCatalog: AgentSkillCatalog,
     private val advisorTools: List<AdvisorTool>,
     private val headlessAdvisorTools: List<HeadlessAdvisorTool>,
 ) {
@@ -51,5 +52,6 @@ class DynamicAdvisorFactory(
             .chatMemoryProvider(chatMemoryProvider)
             .systemMessageProvider(systemPromptProvider)
             .tools(tools)
+            .toolProvider(agentSkillCatalog.toolProvider())
             .build()
 }

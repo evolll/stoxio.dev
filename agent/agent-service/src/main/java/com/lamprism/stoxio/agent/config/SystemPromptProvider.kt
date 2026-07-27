@@ -14,8 +14,15 @@ import org.springframework.stereotype.Component
 @Component
 class SystemPromptProvider(
     private val configProvider: ConfigProvider,
+    private val agentSkillCatalog: AgentSkillCatalog,
 ) : Function<Any, String> {
 
-    override fun apply(memoryId: Any): String =
-        configProvider[AgentConfigKeys.SYSTEM_PROMPT, AdvisorSystemPrompt.TEXT]
+    override fun apply(memoryId: Any): String = buildString {
+        append(configProvider[AgentConfigKeys.SYSTEM_PROMPT, AdvisorSystemPrompt.TEXT])
+        append("\n\n")
+        append("<skills>\n")
+        append(agentSkillCatalog.formatAvailableSkills())
+        append("\nWhen the request matches a listed skill, activate it first with the `activate_skill` tool before following its instructions.\n")
+        append("</skills>")
+    }
 }

@@ -34,7 +34,7 @@ object ExternalHttpConfigKeys : ConfigSpecificationSupplier {
     val PROXY_FALLBACK_TO_DIRECT: AttributedConfigSpecification<Boolean, String> =
         ConfigSpecificationBuilder(ConfigKey.ofBoolean("http.egress.proxy-fallback-to-direct"))
             .defaultValue(DEFAULT_PROXY_FALLBACK_TO_DIRECT)
-            .description("Retry outbound HTTP requests directly when the selected proxy channel fails")
+            .description("Include direct access as the final fallback after configured proxy channels fail")
             .build()
 
     @JvmField

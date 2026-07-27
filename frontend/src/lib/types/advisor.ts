@@ -6,9 +6,9 @@ import type {VisualDirective} from '../visuals/types'
  * The model places it in its prose; the frontend renders the matching widget in that position.
  * Discriminated by `type`. `instrumentId` / `instrumentIds` carry canonical ids (TYPE.code).
  *
- * Two families: by-reference (chart/instrument/portfolio/calendar/compare carry only an id; the
- * widget fetches its own data) and by-value (timeline/steps/visual carry inline data). Diagram is a
- * legacy by-value type retained only to render historical messages.
+ * Two current families: by-reference (chart/instrument/portfolio/calendar/compare carry only an id;
+ * the widget fetches its own data) and visual by-value (visual carries inline data). Top-level
+ * timeline/steps/diagram variants remain only to render historical messages.
  */
 export type ChatDirective =
   | { type: 'chart'; instrumentId: string; period?: string }

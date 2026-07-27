@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.math.BigDecimal
 import java.time.LocalDate
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
@@ -21,6 +22,7 @@ class BaiduValuationClient(
     private val objectMapper: ObjectMapper,
 ) {
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+    private val logger = LoggerFactory.getLogger(BaiduValuationClient::class.java)
 
     fun latest(code: String, region: Region, metric: BaiduValuationMetric): BaiduValuationPoint? {
         val response = rateLimiter.throttled {
@@ -47,7 +49,26 @@ class BaiduValuationClient(
                 .body<String>()
                 .orEmpty()
         }
-        return latestPoint(objectMapper.readTree(response))
+        val payload = response.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        if (payload.isEmpty()) {
+            return null
+        }
+        val firstCharacter = payload.first()
+        if (firstCharacter != '{' && firstCharacter != '[') {
+            logger.info(
+                "Baidu valuation returned a non-JSON payload for {} (starts with '{}')",
+                code,
+                firstCharacter,
+            )
+            return null
+        }
+        val root = runCatching { objectMapper.readTree(payload) }
+            .onFailure { exception ->
+                logger.info("Baidu valuation returned invalid JSON for {}: {}", code, exception.message)
+            }
+            .getOrNull()
+            ?: return null
+        return latestPoint(root)
     }
 
     private fun latestPoint(root: JsonNode): BaiduValuationPoint? {

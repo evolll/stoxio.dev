@@ -366,7 +366,13 @@ class MarketQueryImpl(
             }
         }
         val tried = sources.joinToString(", ") { it.sourceName }
-        logger.warn("Candles unavailable for {} at {}: sources [{}] exhausted", id.canonical, period, tried)
+        logger.warn(
+            "Candles unavailable for {} at {} with adjustment basis {}: sources [{}] exhausted",
+            id.canonical,
+            period,
+            adjustmentBasis,
+            tried,
+        )
         return CandleFetchResult(emptyList(), respondingSource != null, respondingSource)
     }
 

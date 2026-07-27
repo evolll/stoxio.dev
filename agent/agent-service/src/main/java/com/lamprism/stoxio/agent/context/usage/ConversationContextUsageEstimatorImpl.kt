@@ -1,13 +1,14 @@
 package com.lamprism.stoxio.agent.context.usage
 
-import com.lamprism.stoxio.agent.config.SystemPromptProvider
-import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
 import com.lamprism.stoxio.agent.model.AiModelProvider
-import dev.langchain4j.data.message.ChatMessage
-import dev.langchain4j.data.message.SystemMessage
+import com.lamprism.stoxio.agent.runtime.AdvisorRequestContext
+import com.lamprism.stoxio.agent.runtime.AdvisorRequestContextBuilder
+import dev.langchain4j.agent.tool.ToolSpecification
 import dev.langchain4j.model.openai.OpenAiTokenCountEstimator
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Estimates the current model context size from the projected conversation window. The projection is
@@ -16,43 +17,65 @@ import org.springframework.stereotype.Component
  * @author RollW
  */
 @Component
-class ConversationContextUsageEstimatorImpl(
-    private val chatMemoryStore: DatabaseChatMemoryStore,
-    private val systemPromptProvider: SystemPromptProvider,
+class ConversationContextUsageEstimatorImpl internal constructor(
+    private val requestContextBuilder: AdvisorRequestContextBuilder,
     private val aiModelProvider: AiModelProvider,
+    private val objectMapper: ObjectMapper,
 ) : ConversationContextUsageEstimator {
 
     private val estimators = ConcurrentHashMap<String, OpenAiTokenCountEstimator>()
+    private val toolTokenCounts = ConcurrentHashMap<ToolTokenCacheKey, Int>()
 
     override fun estimate(conversationId: String, modelResourceId: String): Int? {
-        val memoryMessages = chatMemoryStore.getProjectedMessages(conversationId)
-        if (memoryMessages.isEmpty()) {
+        val context = requestContextBuilder.buildProjected(conversationId)
+        if (context.messages.size <= 1) {
             return null
         }
-        val messages = listOf(SystemMessage.from(systemPromptProvider.apply(conversationId))) + memoryMessages
-        val modelName = aiModelProvider.resolve(modelResourceId)?.connection?.modelName ?: DEFAULT_ESTIMATOR_MODEL
-        return estimate(modelName, messages) + TOOL_SPECIFICATION_TOKEN_BUFFER
+        val modelName = aiModelProvider.resolve(modelResourceId)?.connection?.modelName.orEmpty()
+        return estimate(modelName, context)
     }
 
-    private fun estimate(modelName: String, messages: List<ChatMessage>): Int {
-        val estimator = estimator(modelName) ?: estimator(DEFAULT_ESTIMATOR_MODEL)
+    private fun estimate(modelName: String, context: AdvisorRequestContext): Int {
+        val serializedTools = serializeTools(context.tools.specifications)
+        val estimator = estimator(modelName)
         if (estimator == null) {
-            return roughEstimate(messages)
+            return roughEstimate(context)
         }
-        val messageTokens = runCatching { estimator.estimateTokenCountInMessages(messages) }
+        val toolFingerprint = fingerprint(serializedTools)
+        val toolTokens = toolTokenCounts.computeIfAbsent(ToolTokenCacheKey(modelName, toolFingerprint)) {
+            estimator.estimateTokenCountInText(serializedTools)
+        }
+        val messageTokens = runCatching { estimator.estimateTokenCountInMessages(context.messages) }
             .getOrNull()
-        if (messageTokens == null) {
-            return roughEstimate(messages)
-        }
-        return messageTokens
+        return messageTokens?.plus(toolTokens) ?: roughEstimate(context)
     }
 
     private fun estimator(modelName: String): OpenAiTokenCountEstimator? =
         runCatching { estimators.computeIfAbsent(modelName) { OpenAiTokenCountEstimator(it) } }
             .getOrNull()
 
-    private fun roughEstimate(messages: List<ChatMessage>): Int =
-        messages.sumOf { roughEstimate(it.toString()) }
+    private fun roughEstimate(context: AdvisorRequestContext): Int =
+        context.messages.sumOf { roughEstimate(it.toString()) } +
+            roughEstimate(serializeTools(context.tools.specifications))
+
+    private fun serializeTools(specifications: List<ToolSpecification>): String =
+        specifications
+            .sortedBy { it.name() }
+            .joinToString("\n") { specification ->
+                val json = objectMapper.readTree(specification.toJson())
+                val selected = linkedMapOf<String, Any?>(
+                    "name" to json.path("name").asString(),
+                    "description" to json.path("description").asString(),
+                    "parameters" to json.path("parameters"),
+                )
+                objectMapper.writeValueAsString(selected)
+            }
+
+    private fun fingerprint(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        return digest.digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+    }
 
     private fun roughEstimate(text: String): Int {
         if (text.isBlank()) {
@@ -62,8 +85,11 @@ class ConversationContextUsageEstimatorImpl(
     }
 
     companion object {
-        private const val DEFAULT_ESTIMATOR_MODEL = "gpt-4o-mini"
         private const val CHARS_PER_TOKEN = 4
-        private const val TOOL_SPECIFICATION_TOKEN_BUFFER = 2_048
     }
+
+    private data class ToolTokenCacheKey(
+        val modelName: String,
+        val toolSetFingerprint: String,
+    )
 }

@@ -14,7 +14,8 @@ import org.springframework.http.client.ClientHttpRequestFactory
 import org.springframework.http.client.ClientHttpResponse
 
 /**
- * Selects an outbound channel per request and retries through the direct channel when configured.
+ * Selects an outbound channel per request and retries transport failures through the remaining
+ * eligible channels.
  *
  * @author RollW
  */
@@ -60,20 +61,50 @@ class ExternalHttpRequestFactory(
 
         override fun execute(): ClientHttpResponse {
             val bytes = body.toByteArray()
-            val channel = selectedChannel()
-            return try {
-                execute(channel, bytes)
-            } catch (e: IOException) {
-                val alreadyRetriedDirect = contextHolder.current()?.channelId == ExternalHttpChannelSpec.DIRECT_ID
-                if (!registry.fallbackToDirect() || channel.isDirect || alreadyRetriedDirect) {
-                    throw e
+            val channels = requestChannels()
+            for (index in channels.indices) {
+                val channel = channels[index]
+                try {
+                    return execute(channel, bytes, channels.size > 1)
+                } catch (e: IOException) {
+                    if (index == channels.lastIndex) {
+                        throw e
+                    }
+                    logger.warn(
+                        "Outbound HTTP channel '{}' failed for {}; retrying via channel '{}'",
+                        channel.id,
+                        uri,
+                        channels[index + 1].id,
+                        e,
+                    )
                 }
-                logger.warn("Outbound HTTP proxy channel '{}' failed for {}; retrying direct", channel.id, uri, e)
-                execute(registry.direct(), bytes)
+            }
+            throw IOException("No outbound HTTP channel is available for $uri")
+        }
+
+        private fun requestChannels(): List<ExternalHttpChannel> {
+            val configuredChannel = attributes[CHANNEL_ATTRIBUTE]
+            if (configuredChannel is String) {
+                return listOf(registry.select(configuredChannel))
+            }
+
+            val selected = if (configuredChannel is ExternalHttpChannel) {
+                configuredChannel
+            } else {
+                registry.select()
+            }
+            val candidates = registry.selectionOrder()
+            return buildList {
+                add(selected)
+                candidates.filter { candidate -> candidate.id != selected.id }.forEach(::add)
             }
         }
 
-        private fun execute(channel: ExternalHttpChannel, bytes: ByteArray): ClientHttpResponse {
+        private fun execute(
+            channel: ExternalHttpChannel,
+            bytes: ByteArray,
+            channelFallbackEnabled: Boolean,
+        ): ClientHttpResponse {
             val startedAt = System.nanoTime()
             contextHolder.current()?.let { context ->
                 context.bindChannel(channel.id)
@@ -89,15 +120,14 @@ class ExternalHttpRequestFactory(
             request.body.write(bytes)
             try {
                 val response = request.execute()
-                if (shouldRetryDirect(channel, response)) {
+                if (channelFallbackEnabled && isProxyAuthenticationFailure(channel, response)) {
                     response.close()
-                    channel.recordFailure(elapsedMillis(startedAt))
                     logger.warn(
-                        "Outbound HTTP proxy channel '{}' returned proxy authentication failure for {}; retrying direct",
+                        "Outbound HTTP channel '{}' returned proxy authentication failure for {}",
                         channel.id,
                         uri,
                     )
-                    return execute(registry.direct(), bytes)
+                    throw RetryableChannelException("Proxy authentication failed for channel '${channel.id}'")
                 }
                 channel.recordSuccess(elapsedMillis(startedAt))
                 logger.debug("Outbound HTTP {} {} via channel '{}' succeeded", method, uri, channel.id)
@@ -109,31 +139,22 @@ class ExternalHttpRequestFactory(
             }
         }
 
-        private fun selectedChannel(): ExternalHttpChannel {
-            val value = attributes[CHANNEL_ATTRIBUTE]
-            if (value is ExternalHttpChannel) {
-                return value
-            }
-            if (value is String) {
-                return registry.select(value)
-            }
-            return registry.select()
-        }
-
         private fun redirectsDisabled(): Boolean {
             return attributes[DISABLE_REDIRECTS_ATTRIBUTE] == true
         }
 
-        private fun shouldRetryDirect(channel: ExternalHttpChannel, response: ClientHttpResponse): Boolean {
-            if (!registry.fallbackToDirect() || channel.isDirect) {
-                return false
-            }
-            return response.statusCode.value() == PROXY_AUTHENTICATION_REQUIRED
+        private fun isProxyAuthenticationFailure(
+            channel: ExternalHttpChannel,
+            response: ClientHttpResponse,
+        ): Boolean {
+            return !channel.isDirect && response.statusCode.value() == PROXY_AUTHENTICATION_REQUIRED
         }
 
         private fun elapsedMillis(startedAt: Long): Long {
             return max(1L, (System.nanoTime() - startedAt) / NANOS_PER_MILLI)
         }
+
+        private class RetryableChannelException(message: String) : IOException(message)
     }
 
     companion object {

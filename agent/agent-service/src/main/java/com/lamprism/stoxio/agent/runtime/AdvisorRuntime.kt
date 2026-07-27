@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.agent.runtime
 
 import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
-import com.lamprism.stoxio.agent.config.SystemPromptProvider
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
@@ -13,9 +12,6 @@ import com.lamprism.stoxio.agent.service.GenerationCancelledException
 import dev.langchain4j.agent.tool.ReturnBehavior
 import dev.langchain4j.agent.tool.ToolExecutionRequest
 import dev.langchain4j.data.message.AiMessage
-import dev.langchain4j.data.message.ChatMessage
-import dev.langchain4j.data.message.SystemMessage
-import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.invocation.InvocationContext
 import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
@@ -34,13 +30,12 @@ import org.springframework.stereotype.Component
  * @author RollW
  */
 @Component
-class AdvisorRuntime(
+class AdvisorRuntime internal constructor(
     private val advisorFactory: DynamicAdvisorFactory,
-    private val toolRegistry: AdvisorToolRegistry,
+    private val requestContextBuilder: AdvisorRequestContextBuilder,
     pauseHandlers: List<ToolPauseHandler>,
     private val conversationWriter: ConversationWriter,
     private val chatMemoryStore: DatabaseChatMemoryStore,
-    private val systemPromptProvider: SystemPromptProvider,
 ) {
 
     private val pauseHandlers = pauseHandlers.associateBy { it.toolName }
@@ -67,9 +62,10 @@ class AdvisorRuntime(
             handleCancellation(conversationId, state, emptyList(), callbacks)
             return
         }
+        val context = requestContextBuilder.build(conversationId, state.userMessageOverride)
         val request = ChatRequest.builder()
-            .messages(messages(conversationId, state.userMessageOverride))
-            .toolSpecifications(toolRegistry.specifications())
+            .messages(context.messages)
+            .toolSpecifications(context.tools.specifications)
             .build()
         val partialText = StringBuilder()
         val partialThinkingBuffer = StringBuilder()
@@ -103,6 +99,7 @@ class AdvisorRuntime(
                         callbacks = callbacks,
                         completeResponse = completeResponse,
                         partialBlocks = partialBlocks,
+                        toolSnapshot = context.tools,
                     )
                 }.onFailure { error -> handleCompletionFailure(conversationId, state, partialBlocks, error, callbacks) }
             }
@@ -136,6 +133,7 @@ class AdvisorRuntime(
         callbacks: AdvisorRunCallbacks,
         completeResponse: ChatResponse,
         partialBlocks: List<ContentBlock>,
+        toolSnapshot: AdvisorToolSnapshot,
     ) {
         state.tokenUsage = TokenUsage.sum(state.tokenUsage, completeResponse.tokenUsage())
         if (callbacks.cancellation()) {
@@ -154,7 +152,7 @@ class AdvisorRuntime(
             return
         }
 
-        continueWithTools(conversationId, model, state, callbacks, aiMessage, metadata)
+        continueWithTools(conversationId, model, state, callbacks, aiMessage, metadata, toolSnapshot)
     }
 
     private fun handleCompletionFailure(
@@ -233,10 +231,17 @@ class AdvisorRuntime(
         callbacks: AdvisorRunCallbacks,
         aiMessage: AiMessage,
         metadata: ChatMessageMetadata,
+        toolSnapshot: AdvisorToolSnapshot,
     ) {
         persistBlocks(conversationId, state, blocksOf(aiMessage), metadata)
         state.currentResponseBlocksPersisted = true
-        val execution = executeTools(conversationId, state, aiMessage.toolExecutionRequests(), callbacks)
+        val execution = executeTools(
+            conversationId,
+            state,
+            aiMessage.toolExecutionRequests(),
+            callbacks,
+            toolSnapshot,
+        )
         chatMemoryStore.evict(conversationId)
 
         if (ToolService.shouldReturnImmediately(execution.anyToolErrored, execution.returnBehaviors)) {
@@ -290,6 +295,7 @@ class AdvisorRuntime(
         state: AdvisorRunState,
         requests: List<ToolExecutionRequest>,
         callbacks: AdvisorRunCallbacks,
+        toolSnapshot: AdvisorToolSnapshot,
     ): AdvisorToolExecutionBatch {
         val returnBehaviors = mutableListOf<ReturnBehavior>()
         var anyToolErrored = false
@@ -301,7 +307,7 @@ class AdvisorRuntime(
                 throw GenerationCancelledException()
             }
             callbacks.onToolStart(request.name(), request.arguments())
-            val result = executeTool(request, invocationContext)
+            val result = executeTool(request, invocationContext, toolSnapshot)
             val resultText = result.resultText()
             persistBlocks(
                 conversationId,
@@ -311,7 +317,7 @@ class AdvisorRuntime(
             )
             callbacks.onToolEnd(request.name(), truncatePreview(resultText))
             anyToolErrored = anyToolErrored || result.isError
-            returnBehaviors.add(toolRegistry.returnBehavior(request.name()))
+            returnBehaviors.add(toolSnapshot.returnBehavior(request.name()))
         }
         return AdvisorToolExecutionBatch(anyToolErrored, returnBehaviors)
     }
@@ -319,8 +325,9 @@ class AdvisorRuntime(
     private fun executeTool(
         request: ToolExecutionRequest,
         invocationContext: InvocationContext,
+        toolSnapshot: AdvisorToolSnapshot,
     ): ToolExecutionResult {
-        val executor = toolRegistry.executor(request.name())
+        val executor = toolSnapshot.executor(request.name())
             ?: return ToolExecutionResult.builder()
                 .isError(true)
                 .resultText("Tool '${request.name()}' is not configured.")
@@ -415,16 +422,6 @@ class AdvisorRuntime(
         }
         chatMemoryStore.evict(conversationId)
         callbacks.onError(error)
-    }
-
-    private fun messages(conversationId: String, userMessageOverride: String?): List<ChatMessage> {
-        val history = chatMemoryStore.getMessages(conversationId)
-        val messages = if (userMessageOverride.isNullOrBlank()) {
-            history
-        } else {
-            UserMessage.replaceLast(history, UserMessage.from(userMessageOverride))
-        }
-        return listOf(SystemMessage.from(systemPromptProvider.apply(conversationId))) + messages
     }
 
     private fun blocksOf(aiMessage: AiMessage): List<ContentBlock> =

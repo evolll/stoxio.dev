@@ -57,12 +57,12 @@ const sortedRows = computed(() => {
   if (!column) {
     return decoratedRows
   }
-  const dataRows = decoratedRows.filter((item) => item.row.kind === 'data').sort((left, right) => {
+  const dataRows = decoratedRows.filter((item) => item.row.type === 'data').sort((left, right) => {
     const comparison = compareValues(left.row.cells[column.key], right.row.cells[column.key], column)
     return sortDirection.value === 'asc' ? comparison : -comparison
   })
   let dataIndex = 0
-  return decoratedRows.map((item) => item.row.kind === 'data' ? dataRows[dataIndex++]! : item)
+  return decoratedRows.map((item) => item.row.type === 'data' ? dataRows[dataIndex++]! : item)
 })
 
 const columnMaximums = computed(() => new Map(props.node.columns.map((column) => {
@@ -82,7 +82,7 @@ const columnMinimums = computed(() => new Map(props.node.columns.map((column) =>
 const pinnedTotalIndex = computed(() => {
   let index = -1
   props.node.rows.forEach((row, rowIndex) => {
-    if (row.kind === 'total') {
+    if (row.type === 'total') {
       index = rowIndex
     }
   })
@@ -142,13 +142,13 @@ function rowClass(row: VisualTableRow): string {
     warning: 'bg-chart-4/5',
     danger: 'bg-destructive/5',
   }
-  const kindClass: Record<VisualTableRow['kind'], string> = {
+  const typeClass: Record<VisualTableRow['type'], string> = {
     data: '',
     subtotal: '[&>td]:bg-muted/15 font-semibold text-foreground',
     total: 'font-semibold text-foreground',
     section: '',
   }
-  return `${row.emphasis === 'strong' ? 'font-medium text-primary' : ''} ${toneClass[row.tone]} ${kindClass[row.kind]}`
+  return `${row.emphasis === 'strong' ? 'font-medium text-primary' : ''} ${toneClass[row.tone]} ${typeClass[row.type]}`
 }
 
 function headerFirstColumnClass(index: number): string {
@@ -375,7 +375,7 @@ function hasAppearanceOverlay(appearance: VisualAppearanceStyle | undefined): bo
         </thead>
         <tbody>
           <template v-for="item in sortedRows" :key="item.index">
-            <tr v-if="item.row.kind === 'section'" data-row-kind="section">
+            <tr v-if="item.row.type === 'section'" data-row-type="section">
               <td
                 :colspan="node.columns.length"
                 class="border-b border-border/75 bg-muted/55 px-3 py-2.5 text-left"
@@ -388,7 +388,7 @@ function hasAppearanceOverlay(appearance: VisualAppearanceStyle | undefined): bo
               v-else
               class="group/table-row last:[&>td]:border-b-0"
               :class="rowClass(item.row)"
-              :data-row-kind="item.row.kind"
+              :data-row-type="item.row.type"
             >
               <td
                 v-for="(column, columnIndex) in node.columns"

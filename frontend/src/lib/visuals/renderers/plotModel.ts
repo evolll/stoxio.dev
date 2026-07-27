@@ -88,7 +88,7 @@ export interface RenderablePlotNode {
   quadrantLabels?: VisualQuadrantLabels
   annotations: RenderablePlotAnnotation[]
   scale: VisualPlotScale
-  stack: VisualPlotStack
+  stack?: VisualPlotStack
   curve: VisualPlotCurve
   dimensionKind: VisualDimensionKind
   appearance?: VisualAppearance

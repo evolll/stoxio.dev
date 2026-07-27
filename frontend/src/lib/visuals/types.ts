@@ -3,7 +3,6 @@ export type VisualEmphasis = 'normal' | 'strong'
 export type VisualGroupStrategy = 'auto' | 'flow' | 'compare' | 'focus' | 'matrix'
 export type VisualPlotMark =
   | 'bar'
-  | 'stacked-bar'
   | 'line'
   | 'area'
   | 'band-line'
@@ -185,7 +184,7 @@ export interface VisualPlotLayer {
   q3?: VisualEncodingChannel
   target?: VisualEncodingChannel
   role?: VisualEncodingChannel
-  stack: VisualPlotStack
+  stack?: VisualPlotStack
   curve: VisualPlotCurve
   quadrantLabels?: VisualQuadrantLabels
 }
@@ -440,7 +439,7 @@ export interface VisualTableRow {
   cells: VisualTableCells
   tone: VisualTone
   emphasis: VisualEmphasis
-  kind: 'data' | 'subtotal' | 'total' | 'section'
+  type: 'data' | 'subtotal' | 'total' | 'section'
   label?: string
   group?: string
   note?: string

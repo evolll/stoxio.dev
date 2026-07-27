@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":job:job-api"))
 
     implementation(libs.bundles.langchain4j)
+    implementation(libs.langchain4j.skills)
     implementation(libs.caffeine)
     implementation(libs.jsoup)
     implementation("tools.jackson.module:jackson-module-kotlin")

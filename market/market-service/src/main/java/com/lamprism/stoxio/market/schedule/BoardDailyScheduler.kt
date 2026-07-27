@@ -171,7 +171,12 @@ class BoardDailyScheduler(
                 return
             }
         }
-        logger.warn("Board daily close unavailable for {} after trying all providers", board.resourceId)
+        logger.warn(
+            "Board daily close unavailable for {} (name='{}', type={}) after trying all providers",
+            board.resourceId,
+            board.displayName,
+            board.type,
+        )
     }
 
     private fun storeDailyClose(boardId: String, date: LocalDate, close: BoardDailyClose) {

@@ -76,7 +76,8 @@ export function compileLayeredPlot(node: VisualPlotNode, layers: VisualPlotLayer
 }
 
 export function canOverlayLayers(layers: VisualPlotLayer[]): boolean {
-  return layers.length === 2 && layers.every((layer) => layer.mark === 'bar' || layer.mark === 'line' || layer.mark === 'area')
+  return layers.length === 2 && layers.every((layer) => !layer.stack
+    && (layer.mark === 'bar' || layer.mark === 'line' || layer.mark === 'area'))
 }
 
 function compileAnnotations(annotations: VisualPlotAnnotation[], measureField: string): RenderablePlotAnnotation[] {

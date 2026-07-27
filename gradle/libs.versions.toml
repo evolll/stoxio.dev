@@ -3,6 +3,7 @@ ulid-creator = "5.2.3"
 bcrypt = "0.10.2"
 jjwt = "0.12.7"
 langchain4j = "1.16.2"
+langchain4j-skills = "1.16.2-beta26"
 rollw-web-common = "0.2.1"
 commons-text = "1.12.0"
 commons-compress = "1.28.0"
@@ -38,6 +39,7 @@ jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 langchain4j-core = { module = "dev.langchain4j:langchain4j", version.ref = "langchain4j" }
 langchain4j-open-ai = { module = "dev.langchain4j:langchain4j-open-ai", version.ref = "langchain4j" }
+langchain4j-skills = { module = "dev.langchain4j:langchain4j-skills", version.ref = "langchain4j-skills" }
 
 [bundles]
 jjwt = ["io-jsonwebtoken-jjwt-api", "io-jsonwebtoken-jjwt-impl", "io-jsonwebtoken-jjwt-jackson"]

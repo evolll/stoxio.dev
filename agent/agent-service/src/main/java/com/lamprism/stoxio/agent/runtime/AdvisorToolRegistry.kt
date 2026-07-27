@@ -1,9 +1,12 @@
 package com.lamprism.stoxio.agent.runtime
 
+import com.lamprism.stoxio.agent.config.AgentSkillCatalog
 import com.lamprism.stoxio.agent.tools.AdvisorTool
-import dev.langchain4j.agent.tool.ReturnBehavior
-import dev.langchain4j.agent.tool.ToolSpecification
-import dev.langchain4j.service.tool.ToolExecutor
+import dev.langchain4j.data.message.ChatMessage
+import dev.langchain4j.data.message.UserMessage
+import dev.langchain4j.invocation.InvocationContext
+import dev.langchain4j.service.tool.AiServiceTool
+import dev.langchain4j.service.tool.ToolProviderRequest
 import dev.langchain4j.service.tool.ToolService
 import org.springframework.stereotype.Component
 
@@ -15,28 +18,64 @@ import org.springframework.stereotype.Component
 @Component
 class AdvisorToolRegistry(
     tools: List<AdvisorTool>,
+    agentSkillCatalog: AgentSkillCatalog,
 ) {
 
-    private val specifications: List<ToolSpecification>
-    private val executors: Map<String, ToolExecutor>
-    private val returnBehaviors: Map<String, ReturnBehavior>
+    private val staticTools: List<AiServiceTool>
+    private val skillToolProvider = agentSkillCatalog.toolProvider()
 
     init {
         val aiServiceTools = tools.flatMap { tool -> ToolService.findTools(tool) }
+        validateUniqueNames(aiServiceTools)
+        staticTools = aiServiceTools
+        validateNoCollisions(staticTools, skillTools("startup"))
+    }
+
+    internal fun snapshot(conversationId: String, messages: List<ChatMessage>): AdvisorToolSnapshot {
+        val dynamicTools = skillTools(conversationId, messages)
+        validateNoCollisions(staticTools, dynamicTools)
+        val allTools = staticTools + dynamicTools
+        return AdvisorToolSnapshot(
+            specifications = allTools.map { it.toolSpecification() },
+            executors = allTools.associate { it.name() to it.toolExecutor() },
+            returnBehaviors = allTools.associate { it.name() to it.returnBehavior() },
+        )
+    }
+
+    private fun skillTools(
+        conversationId: String,
+        messages: List<ChatMessage> = emptyList(),
+    ): List<AiServiceTool> {
+        val userMessage = messages.filterIsInstance<UserMessage>().lastOrNull() ?: UserMessage.from("")
+        val invocationContext = InvocationContext.builder()
+            .chatMemoryId(conversationId)
+            .build<InvocationContext>()
+        val request = ToolProviderRequest.builder()
+            .invocationContext(invocationContext)
+            .userMessage(userMessage)
+            .messages(messages)
+            .build()
+        return skillToolProvider.provideTools(request)?.aiServiceTools().orEmpty()
+    }
+
+    private fun validateUniqueNames(tools: List<AiServiceTool>) {
         val names = mutableSetOf<String>()
-        for (tool in aiServiceTools) {
+        for (tool in tools) {
             if (!names.add(tool.name())) {
                 throw IllegalStateException("Duplicate advisor tool name: ${tool.name()}")
             }
         }
-        specifications = aiServiceTools.map { it.toolSpecification() }
-        executors = aiServiceTools.associate { it.name() to it.toolExecutor() }
-        returnBehaviors = aiServiceTools.associate { it.name() to it.returnBehavior() }
     }
 
-    fun specifications(): List<ToolSpecification> = specifications
-
-    fun executor(name: String): ToolExecutor? = executors[name]
-
-    fun returnBehavior(name: String): ReturnBehavior = returnBehaviors[name] ?: ReturnBehavior.TO_LLM
+    private fun validateNoCollisions(
+        staticTools: List<AiServiceTool>,
+        dynamicTools: List<AiServiceTool>,
+    ) {
+        val staticNames = staticTools.map { it.name() }.toSet()
+        val collision = dynamicTools.firstOrNull { it.name() in staticNames }
+        if (collision != null) {
+            throw IllegalStateException("Advisor skill tool conflicts with business tool: ${collision.name()}")
+        }
+        validateUniqueNames(dynamicTools)
+    }
 }

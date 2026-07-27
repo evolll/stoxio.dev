@@ -28,7 +28,6 @@ export type PlotRenderer = (context: PlotRenderContext) => void
 
 export const PLOT_RENDERERS: Readonly<Record<VisualPlotMark, PlotRenderer>> = {
   bar: renderBarPlot,
-  'stacked-bar': renderStackedBar,
   line: renderLinePlot,
   area: renderArea,
   'band-line': renderBandLine,
@@ -82,7 +81,11 @@ function renderPlotContent(context: VisualPlotRenderContext): void {
 }
 
 export function renderCompiledPlot(context: PlotRenderContext): void {
-  PLOT_RENDERERS[context.node.mark](context)
+  if (context.node.mark === 'bar' && context.node.stack) {
+    renderStackedBar(context)
+  } else {
+    PLOT_RENDERERS[context.node.mark](context)
+  }
   renderAppearanceLegend(context.container, context.node)
 }
 

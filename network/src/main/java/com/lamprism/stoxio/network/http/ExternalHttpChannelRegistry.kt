@@ -195,7 +195,11 @@ class ExternalHttpChannelRegistry(
         tlsProfile: TlsProfile,
         insecureTls: Boolean,
     ) = PoolingHttpClientConnectionManagerBuilder.create()
-        .setDnsResolver(pinnedDnsRouting)
+        .apply {
+            if (spec.isDirect) {
+                setDnsResolver(pinnedDnsRouting)
+            }
+        }
         .setTlsSocketStrategy(tlsSocketStrategy(tlsProfile, insecureTls))
         .apply {
             val proxy = spec.proxy
