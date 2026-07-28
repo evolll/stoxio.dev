@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {shallowRef, useTemplateRef, watchEffect} from 'vue'
-import {hierarchy, treemap, tree, type HierarchyPointLink, type HierarchyPointNode, type HierarchyRectangularNode} from 'd3-hierarchy'
+import {hierarchy, treemap, tree, type HierarchyNode, type HierarchyPointLink, type HierarchyPointNode, type HierarchyRectangularNode} from 'd3-hierarchy'
 import {linkHorizontal} from 'd3-shape'
 import {select} from 'd3-selection'
 import {useResizeObserver} from '@vueuse/core'
 import type {VisualHierarchyItem, VisualHierarchyNode} from '@/lib/visuals/types'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
 
 const props = defineProps<{
   node: VisualHierarchyNode
@@ -62,7 +63,8 @@ function renderHierarchy(container: HTMLElement, node: VisualHierarchyNode, char
     .join('path')
     .attr('d', (link) => linkGenerator(link as HierarchyPointLink<VisualHierarchyItem>))
     .attr('fill', 'none')
-    .attr('class', 'stroke-border stroke-[1.5] transition-opacity motion-reduce:transition-none')
+    .attr('class', (link) => `${hierarchyPalette(link.target).edge} opacity-55 stroke-[1.5] transition-opacity motion-reduce:transition-none`)
+    .attr('style', (link) => visualPaletteStyle(hierarchyPalette(link.target)))
   const nodes = svg.append('g')
     .selectAll<SVGGElement, HierarchyPointNode<VisualHierarchyItem>>('g')
     .data(root.descendants())
@@ -76,8 +78,12 @@ function renderHierarchy(container: HTMLElement, node: VisualHierarchyNode, char
     .attr('y', -18)
     .attr('width', 144)
     .attr('height', 36)
-    .attr('rx', 8)
-    .attr('class', 'fill-muted/45 stroke-border')
+    .attr('rx', 6)
+    .attr('class', (item) => {
+      const palette = hierarchyPalette(item)
+      return `${palette.surface} ${palette.stroke}`
+    })
+    .attr('style', (item) => visualPaletteStyle(hierarchyPalette(item)))
   nodes.append('text')
     .attr('x', 10)
     .attr('y', 4)
@@ -117,7 +123,6 @@ function renderTreemap(
     .attr('aria-label', node.label ?? 'Treemap')
     .attr('data-visual-svg', 'true')
     .attr('class', 'block h-auto w-full overflow-visible')
-  const palette = ['fill-chart-2/20', 'fill-chart-3/20', 'fill-chart-4/20', 'fill-chart-5/20', 'fill-chart-1/20']
   const cells = svg.append('g')
     .selectAll<SVGGElement, HierarchyRectangularNode<VisualHierarchyItem>>('g')
     .data(root.leaves())
@@ -127,8 +132,12 @@ function renderTreemap(
   cells.append('rect')
     .attr('width', (item) => Math.max(1, item.x1 - item.x0))
     .attr('height', (item) => Math.max(1, item.y1 - item.y0))
-    .attr('rx', 8)
-    .attr('class', (item) => `${palette[item.depth % palette.length]} stroke-border`)
+    .attr('rx', 6)
+    .attr('class', (item) => {
+      const palette = hierarchyPalette(item)
+      return `${palette.surface} ${palette.stroke}`
+    })
+    .attr('style', (item) => visualPaletteStyle(hierarchyPalette(item)))
   cells.filter((item) => item.x1 - item.x0 > 62 && item.y1 - item.y0 > 28).append('text')
     .attr('x', 10)
     .attr('y', 20)
@@ -149,6 +158,16 @@ function renderTreemap(
   }).on('pointerleave', () => {
     cells.classed('opacity-25', false)
   })
+}
+
+function hierarchyPalette(item: HierarchyNode<VisualHierarchyItem>) {
+  let branch = item
+  while (branch.parent && branch.parent.depth > 0) {
+    branch = branch.parent
+  }
+  const family = branch.parent?.children?.indexOf(branch) ?? 0
+  const siblingIndex = item.parent?.depth === 0 ? 0 : item.parent?.children?.indexOf(item) ?? 0
+  return visualFamilyPalette(item.data.tone, family, Math.max(0, item.depth - 1) + siblingIndex)
 }
 </script>
 

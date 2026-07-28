@@ -77,6 +77,13 @@ class ExternalHttpChannelRegistry(
         ]
     }
 
+    fun maxChannelAttempts(): Int {
+        return configProvider[
+            ExternalHttpConfigKeys.MAX_CHANNEL_ATTEMPTS,
+            ExternalHttpConfigKeys.DEFAULT_MAX_CHANNEL_ATTEMPTS,
+        ].coerceIn(1, ExternalHttpConfigKeys.MAX_CHANNEL_ATTEMPTS_LIMIT)
+    }
+
     fun isInsecureTlsHost(host: String?): Boolean {
         val normalizedHost = host?.trim()?.lowercase() ?: return false
         if (normalizedHost.isEmpty()) {
@@ -172,6 +179,7 @@ class ExternalHttpChannelRegistry(
         redirectsEnabled: Boolean,
         insecureTls: Boolean = false,
     ) = HttpClients.custom()
+        .disableAutomaticRetries()
         .setConnectionManager(buildConnectionManager(spec, tlsProfile, insecureTls))
         .setDefaultCookieStore(cookieStoreProvider.cookieStore(spec.id))
         .setDefaultCredentialsProvider(buildCredentialsProvider(spec))

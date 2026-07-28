@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component
 object ExternalHttpConfigKeys : ConfigSpecificationSupplier {
 
     const val DEFAULT_PROXY_FALLBACK_TO_DIRECT = false
+    const val DEFAULT_MAX_CHANNEL_ATTEMPTS = 3
+    const val MAX_CHANNEL_ATTEMPTS_LIMIT = 8
     const val INSECURE_TLS_ALL_HOSTS = "*"
     val DEFAULT_INSECURE_TLS_HOSTS = setOf("www.swsresearch.com")
 
@@ -38,6 +40,16 @@ object ExternalHttpConfigKeys : ConfigSpecificationSupplier {
             .build()
 
     @JvmField
+    val MAX_CHANNEL_ATTEMPTS: AttributedConfigSpecification<Int, String> =
+        ConfigSpecificationBuilder(ConfigKey.ofInt("http.egress.max-channel-attempts"))
+            .defaultValue(DEFAULT_MAX_CHANNEL_ATTEMPTS)
+            .description(
+                "Maximum outbound HTTP channels attempted per request, including the initial channel. " +
+                        "Values above $MAX_CHANNEL_ATTEMPTS_LIMIT are capped."
+            )
+            .build()
+
+    @JvmField
     val INSECURE_TLS_HOSTS: AttributedConfigSpecification<Set<String>, String> =
         ConfigSpecificationBuilder(ConfigKey.ofStringSet("http.egress.insecure-tls-hosts"))
             .defaultValue(DEFAULT_INSECURE_TLS_HOSTS)
@@ -48,5 +60,5 @@ object ExternalHttpConfigKeys : ConfigSpecificationSupplier {
             .build()
 
     override val specifications: List<AttributedConfigSpecification<*, *>>
-        get() = listOf(PROXIES, PROXY_FALLBACK_TO_DIRECT, INSECURE_TLS_HOSTS)
+        get() = listOf(PROXIES, PROXY_FALLBACK_TO_DIRECT, MAX_CHANNEL_ATTEMPTS, INSECURE_TLS_HOSTS)
 }

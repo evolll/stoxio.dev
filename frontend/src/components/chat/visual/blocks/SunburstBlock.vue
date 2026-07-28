@@ -6,7 +6,7 @@ import {select} from 'd3-selection'
 import {arc} from 'd3-shape'
 import {useI18n} from 'vue-i18n'
 import type {VisualHierarchyItem, VisualSunburstNode} from '@/lib/visuals/types'
-import {visualPalette} from '@/lib/visuals/palette'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
 
 const props = defineProps<{
   node: VisualSunburstNode
@@ -67,10 +67,11 @@ function renderSunburst(container: HTMLElement, node: VisualSunburstNode, chartW
     .data(descendants)
     .join('path')
     .attr('d', (item) => arcGenerator(item) ?? '')
-    .attr('class', (item, index) => {
-      const palette = visualPalette(item.data.tone, index)
+    .attr('class', (item) => {
+      const palette = hierarchyPalette(item)
       return `${palette.fill} ${palette.stroke} cursor-pointer transition-opacity motion-reduce:transition-none`
     })
+    .attr('style', (item) => visualPaletteStyle(hierarchyPalette(item)))
     .attr('stroke-width', 1)
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (item) => itemReadout(item, currentLocale))
@@ -132,6 +133,16 @@ function renderSunburst(container: HTMLElement, node: VisualSunburstNode, chartW
     const angle = ((item.x0 + item.x1) / 2 - Math.PI / 2) * 180 / Math.PI
     return angle > 90 || angle < -90 ? 'end' : 'start'
   }
+}
+
+function hierarchyPalette(item: HierarchyRectangularNode<VisualHierarchyItem>) {
+  let branch = item
+  while (branch.parent && branch.parent.depth > 0) {
+    branch = branch.parent
+  }
+  const family = branch.parent?.children?.indexOf(branch) ?? 0
+  const siblingIndex = item.parent?.depth === 0 ? 0 : item.parent?.children?.indexOf(item) ?? 0
+  return visualFamilyPalette(item.data.tone, family, Math.max(0, item.depth - 1) + siblingIndex)
 }
 
 function itemReadout(item: HierarchyRectangularNode<VisualHierarchyItem>, currentLocale: string): string {

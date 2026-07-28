@@ -7,7 +7,7 @@ import {arc} from 'd3-shape'
 import {ribbon} from 'd3-chord'
 import {useI18n} from 'vue-i18n'
 import type {VisualChordNode, VisualTone} from '@/lib/visuals/types'
-import {visualPalette} from '@/lib/visuals/palette'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
 
 const props = defineProps<{
   node: VisualChordNode
@@ -67,9 +67,10 @@ function renderChord(container: HTMLElement, node: VisualChordNode, chartWidth: 
     .join('path')
     .attr('d', (item) => arcGenerator(item) ?? '')
     .attr('class', (item) => {
-      const palette = visualPalette(node.nodes[item.index]!.tone, item.index)
+      const palette = visualFamilyPalette(node.nodes[item.index]!.tone, item.index)
       return `${palette.fill} ${palette.stroke} cursor-pointer transition-opacity motion-reduce:transition-none`
     })
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(node.nodes[item.index]!.tone, item.index)))
     .attr('stroke-width', 1)
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (item) => `${node.nodes[item.index]!.label}: ${formatValue(item.value, currentLocale)}`)
@@ -83,9 +84,10 @@ function renderChord(container: HTMLElement, node: VisualChordNode, chartWidth: 
     .join('path')
     .attr('d', (item) => ribbonGenerator(item) ?? '')
     .attr('class', (item) => {
-      const palette = visualPalette(linkTone(item, node, nodeIndex), item.source.index)
+      const palette = visualFamilyPalette(linkTone(item, node, nodeIndex), item.source.index, 1)
       return `${palette.fill} ${palette.stroke} opacity-55 cursor-pointer transition-opacity motion-reduce:transition-none`
     })
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(linkTone(item, node, nodeIndex), item.source.index, 1)))
     .attr('stroke-width', 0.5)
   linkSelection.append('title').text((item) => chordReadout(item, node, nodeIndex, currentLocale))
 

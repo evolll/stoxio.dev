@@ -5,7 +5,7 @@ import {scaleBand, scaleLinear, scaleTime} from 'd3-scale'
 import {useResizeObserver} from '@vueuse/core'
 import {shallowRef, useTemplateRef, watchEffect} from 'vue'
 import type {VisualDataValue, VisualIntervalFlowNode} from '@/lib/visuals/types'
-import {visualPalette} from '@/lib/visuals/palette'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
 import {truncateLabel} from '@/lib/visuals/geometry/shared'
 
 const props = defineProps<{
@@ -39,6 +39,7 @@ function renderIntervalFlow(container: HTMLElement, node: VisualIntervalFlowNode
   if (nodes.length === 0) {
     return
   }
+  const colorFamilies = intervalColorFamilies(nodes)
   const minimum = Math.min(...nodes.map((item) => dimensionNumber(item.start, node.dimension.kind)))
   const maximum = Math.max(...nodes.map((item) => dimensionNumber(item.end, node.dimension.kind)))
   const labelWidth = chartWidth < 720 ? 132 : 168
@@ -100,7 +101,8 @@ function renderIntervalFlow(container: HTMLElement, node: VisualIntervalFlowNode
       .attr('fill', 'none')
       .attr('marker-end', `url(#${markerId})`)
       .attr('stroke-width', edge.value === undefined ? 1.5 : 1.5 + Math.min(4, Math.abs(edge.value) / 20))
-      .attr('class', `${visualPalette(edge.tone, index).edge} transition-opacity motion-reduce:transition-none`)
+      .attr('class', `${visualFamilyPalette(edge.tone, colorFamilies.familyByLabel.get(edge.from) ?? index, colorFamilies.variantByLabel.get(edge.from) ?? 0).edge} transition-opacity motion-reduce:transition-none`)
+      .attr('style', visualPaletteStyle(visualFamilyPalette(edge.tone, colorFamilies.familyByLabel.get(edge.from) ?? index, colorFamilies.variantByLabel.get(edge.from) ?? 0)))
       .attr('pointer-events', 'stroke')
   })
   let currentGroup = ''
@@ -136,17 +138,20 @@ function renderIntervalFlow(container: HTMLElement, node: VisualIntervalFlowNode
       .attr('y2', rowPosition.y)
       .attr('stroke-width', 4)
       .attr('stroke-linecap', 'round')
-      .attr('class', visualPalette(item.tone, index).edge)
+      .attr('class', visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0).edge)
+      .attr('style', visualPaletteStyle(visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0)))
     group.append('circle')
       .attr('cx', positionFor(item.start))
       .attr('cy', rowPosition.y)
       .attr('r', 3)
-      .attr('class', `${visualPalette(item.tone, index).fill} stroke-background stroke-2`)
+      .attr('class', `${visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0).fill} stroke-background stroke-2`)
+      .attr('style', visualPaletteStyle(visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0)))
     group.append('circle')
       .attr('cx', positionFor(item.end))
       .attr('cy', rowPosition.y)
       .attr('r', 3.5)
-      .attr('class', `${visualPalette(item.tone, index).fill} stroke-background stroke-2`)
+      .attr('class', `${visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0).fill} stroke-background stroke-2`)
+      .attr('style', visualPaletteStyle(visualFamilyPalette(item.tone, colorFamilies.familyByLabel.get(item.label) ?? index, colorFamilies.variantByLabel.get(item.label) ?? 0)))
     if (item.endLabel) {
       group.append('text')
         .attr('x', positionFor(item.end) + 7)
@@ -163,6 +168,31 @@ function renderIntervalFlow(container: HTMLElement, node: VisualIntervalFlowNode
       root.selectAll<SVGGElement, unknown>('g').classed('opacity-25', false)
     })
   })
+}
+
+function intervalColorFamilies(items: VisualIntervalFlowNode['items']): {
+  familyByLabel: Map<string, number>
+  variantByLabel: Map<string, number>
+} {
+  const familyByGroup = new Map<string, number>()
+  const variantCountByFamily = new Map<number, number>()
+  const familyByLabel = new Map<string, number>()
+  const variantByLabel = new Map<string, number>()
+  let nextFamily = 0
+  for (const item of items) {
+    const groupKey = item.group ? `group:${item.group}` : `item:${item.label}`
+    let family = familyByGroup.get(groupKey)
+    if (family === undefined) {
+      family = nextFamily
+      familyByGroup.set(groupKey, family)
+      nextFamily += 1
+    }
+    const variant = variantCountByFamily.get(family) ?? 0
+    variantCountByFamily.set(family, variant + 1)
+    familyByLabel.set(item.label, family)
+    variantByLabel.set(item.label, variant)
+  }
+  return {familyByLabel, variantByLabel}
 }
 
 function dimensionNumber(value: VisualDataValue, kind: VisualIntervalFlowNode['dimension']['kind']): number {

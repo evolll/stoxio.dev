@@ -5,7 +5,9 @@ import {sankey, sankeyLinkHorizontal, type SankeyGraph, type SankeyLink, type Sa
 import {select} from 'd3-selection'
 import {useI18n} from 'vue-i18n'
 import type {VisualSankeyNode, VisualSankeyNodeItem, VisualTone} from '@/lib/visuals/types'
-import {visualPalette} from '@/lib/visuals/palette'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
+import {directedColorFamilies} from '@/lib/visuals/colorFamilies'
+import {truncateLabel} from '@/lib/visuals/geometry/shared'
 
 const props = defineProps<{
   node: VisualSankeyNode
@@ -13,6 +15,8 @@ const props = defineProps<{
 
 interface LayoutNode extends VisualSankeyNodeItem {
   id: string
+  family: number
+  variant: number
 }
 
 interface LayoutLink {
@@ -21,6 +25,8 @@ interface LayoutLink {
   value: number
   label?: string
   tone: VisualTone
+  family: number
+  variant: number
 }
 
 type SankeyLayoutNode = SankeyNode<LayoutNode, LayoutLink>
@@ -49,25 +55,33 @@ watchEffect((onCleanup) => {
 })
 
 function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth: number, currentLocale: string): void {
-  const chartHeight = Math.max(320, Math.min(560, 260 + node.nodes.length * 18))
+  const colorFamilies = directedColorFamilies(node.nodes, node.edges)
+  const chartHeight = sankeyChartHeight(node, colorFamilies.depthByNode)
   const labelSpace = chartWidth < 560 ? 104 : 138
   const layout = sankey<{nodes: LayoutNode[]; links: LayoutLink[]}, LayoutNode, LayoutLink>()
     .nodeId((item) => item.id)
     .nodeWidth(14)
-    .nodePadding(18)
+    .nodePadding(16)
     .nodeSort(null)
     .linkSort(null)
     .extent([[labelSpace, 24], [Math.max(labelSpace + 120, chartWidth - labelSpace), chartHeight - 24]])
   let graph: SankeyGraph<LayoutNode, LayoutLink>
   try {
     graph = layout({
-      nodes: node.nodes.map((item) => ({...item, id: item.label})),
-      links: node.edges.map((item) => ({
+      nodes: node.nodes.map((item) => ({
+        ...item,
+        id: item.label,
+        family: colorFamilies.familyByNode.get(item.label) ?? 0,
+        variant: colorFamilies.variantByNode.get(item.label) ?? 0,
+      })),
+      links: node.edges.map((item, index) => ({
         source: item.from,
         target: item.to,
         value: item.value,
         ...(item.label ? {label: item.label} : {}),
         tone: item.tone,
+        family: colorFamilies.familyByEdge[index] ?? 0,
+        variant: colorFamilies.variantByEdge[index] ?? 0,
       })),
     })
   } catch {
@@ -93,7 +107,8 @@ function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth
     .attr('d', (item) => linkGenerator(item) ?? '')
     .attr('stroke-width', (item) => Math.max(1, item.width ?? 1))
     .attr('stroke-linecap', 'butt')
-    .attr('class', (item, index) => `${visualPalette(item.tone, index).edge} opacity-40 transition-opacity motion-reduce:transition-none`)
+    .attr('class', (item) => `${visualFamilyPalette(item.tone, item.family, item.variant).edge} opacity-40 transition-opacity motion-reduce:transition-none`)
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(item.tone, item.family, item.variant)))
     .attr('pointer-events', 'stroke')
   linkSelection.append('title')
     .text((item) => linkReadout(item, currentLocale))
@@ -110,7 +125,7 @@ function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth
 
   const linkLabels = root.append('g')
     .selectAll<SVGTextElement, SankeyLayoutLink>('text')
-    .data(graph.links)
+    .data(graph.links.filter((item) => linkLabelVisible(item, graph.links.length)))
     .join('text')
     .attr('x', (item) => linkCenter(item).x)
     .attr('y', (item) => linkCenter(item).y)
@@ -134,22 +149,23 @@ function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth
     .attr('height', (item) => Math.max(1, (item.y1 ?? 0) - (item.y0 ?? 0)))
     .attr('rx', 4)
     .attr('stroke-width', 1)
-    .attr('class', (item, index) => {
-      const palette = visualPalette(item.tone, index)
+    .attr('class', (item) => {
+      const palette = visualFamilyPalette(item.tone, item.family, item.variant)
       return `${palette.surface} ${palette.stroke} transition-colors motion-reduce:transition-none`
     })
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(item.tone, item.family, item.variant)))
   nodeSelection.append('title')
     .text((item) => nodeReadout(item, currentLocale))
   nodeSelection.append('text')
     .attr('x', (item) => labelPosition(item, chartWidth).x)
-    .attr('y', (item) => labelPosition(item, chartWidth).y)
+    .attr('y', (item) => labelPosition(item, chartWidth).y - (nodeHasValueLabel(item) ? 4 : 0))
     .attr('text-anchor', (item) => labelPosition(item, chartWidth).anchor)
     .attr('font-family', 'inherit')
     .attr('font-size', 12)
     .attr('font-weight', 500)
     .attr('class', 'pointer-events-none fill-foreground')
-    .text((item) => item.label)
-  nodeSelection.append('text')
+    .text((item) => truncateLabel(item.label, chartWidth < 560 ? 14 : 20))
+  nodeSelection.filter((item) => nodeHasValueLabel(item)).append('text')
     .attr('x', (item) => labelPosition(item, chartWidth).x)
     .attr('y', (item) => labelPosition(item, chartWidth).y + 16)
     .attr('text-anchor', (item) => labelPosition(item, chartWidth).anchor)
@@ -195,6 +211,16 @@ function renderSankey(container: HTMLElement, node: VisualSankeyNode, chartWidth
   }
 }
 
+function sankeyChartHeight(node: VisualSankeyNode, depthByNode: ReadonlyMap<string, number>): number {
+  const countByDepth = new Map<number, number>()
+  for (const item of node.nodes) {
+    const depth = depthByNode.get(item.label) ?? 0
+    countByDepth.set(depth, (countByDepth.get(depth) ?? 0) + 1)
+  }
+  const maximumColumnSize = Math.max(...countByDepth.values(), 1)
+  return Math.max(320, 72 + maximumColumnSize * 44)
+}
+
 function renderSankeyFallback(container: HTMLElement, node: VisualSankeyNode, currentLocale: string): void {
   const fallback = select(container)
     .append('div')
@@ -234,6 +260,10 @@ function linkLabel(item: SankeyLayoutLink, currentLocale: string): string {
   return item.label ? `${item.label} · ${value}` : value
 }
 
+function linkLabelVisible(item: SankeyLayoutLink, linkCount: number): boolean {
+  return linkCount <= 12 && Boolean(item.label) && (item.width ?? 0) >= 11
+}
+
 function linkCenter(item: SankeyLayoutLink): {x: number; y: number} {
   const source = item.source as SankeyLayoutNode
   const target = item.target as SankeyLayoutNode
@@ -252,6 +282,10 @@ function labelPosition(item: SankeyLayoutNode, chartWidth: number): {x: number; 
     y: nodeY - 3,
     anchor: isRightSide ? 'end' : 'start',
   }
+}
+
+function nodeHasValueLabel(item: SankeyLayoutNode): boolean {
+  return (item.y1 ?? 0) - (item.y0 ?? 0) >= 32
 }
 
 function formatValue(value: number, currentLocale: string): string {

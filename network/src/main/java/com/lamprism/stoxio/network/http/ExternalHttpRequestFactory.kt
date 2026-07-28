@@ -65,17 +65,24 @@ class ExternalHttpRequestFactory(
             for (index in channels.indices) {
                 val channel = channels[index]
                 try {
-                    return execute(channel, bytes, channels.size > 1)
+                    return execute(channel, bytes)
                 } catch (e: IOException) {
                     if (index == channels.lastIndex) {
+                        logger.warn(
+                            "Outbound HTTP request failed after {} channel attempt(s) for {}; last channel='{}', reason={}",
+                            channels.size,
+                            uri,
+                            channel.id,
+                            failureDescription(e),
+                        )
                         throw e
                     }
-                    logger.warn(
-                        "Outbound HTTP channel '{}' failed for {}; retrying via channel '{}'",
+                    logger.debug(
+                        "Outbound HTTP channel '{}' failed for {}; retrying via channel '{}': {}",
                         channel.id,
                         uri,
                         channels[index + 1].id,
-                        e,
+                        failureDescription(e),
                     )
                 }
             }
@@ -97,13 +104,12 @@ class ExternalHttpRequestFactory(
             return buildList {
                 add(selected)
                 candidates.filter { candidate -> candidate.id != selected.id }.forEach(::add)
-            }
+            }.take(registry.maxChannelAttempts())
         }
 
         private fun execute(
             channel: ExternalHttpChannel,
             bytes: ByteArray,
-            channelFallbackEnabled: Boolean,
         ): ClientHttpResponse {
             val startedAt = System.nanoTime()
             contextHolder.current()?.let { context ->
@@ -120,21 +126,11 @@ class ExternalHttpRequestFactory(
             request.body.write(bytes)
             try {
                 val response = request.execute()
-                if (channelFallbackEnabled && isProxyAuthenticationFailure(channel, response)) {
-                    response.close()
-                    logger.warn(
-                        "Outbound HTTP channel '{}' returned proxy authentication failure for {}",
-                        channel.id,
-                        uri,
-                    )
-                    throw RetryableChannelException("Proxy authentication failed for channel '${channel.id}'")
-                }
                 channel.recordSuccess(elapsedMillis(startedAt))
                 logger.debug("Outbound HTTP {} {} via channel '{}' succeeded", method, uri, channel.id)
                 return response
             } catch (e: IOException) {
                 channel.recordFailure(elapsedMillis(startedAt))
-                logger.warn("Outbound HTTP {} {} via channel '{}' failed: {}", method, uri, channel.id, e.message)
                 throw e
             }
         }
@@ -143,25 +139,25 @@ class ExternalHttpRequestFactory(
             return attributes[DISABLE_REDIRECTS_ATTRIBUTE] == true
         }
 
-        private fun isProxyAuthenticationFailure(
-            channel: ExternalHttpChannel,
-            response: ClientHttpResponse,
-        ): Boolean {
-            return !channel.isDirect && response.statusCode.value() == PROXY_AUTHENTICATION_REQUIRED
+        private fun failureDescription(failure: IOException): String {
+            val message = failure.message?.trim()
+            if (!message.isNullOrEmpty()) {
+                return message.take(MAX_FAILURE_DESCRIPTION_LENGTH)
+            }
+            return failure.javaClass.simpleName
         }
 
         private fun elapsedMillis(startedAt: Long): Long {
             return max(1L, (System.nanoTime() - startedAt) / NANOS_PER_MILLI)
         }
 
-        private class RetryableChannelException(message: String) : IOException(message)
     }
 
     companion object {
         const val CHANNEL_ATTRIBUTE = ExternalHttpRequestAttributes.CHANNEL
         const val DISABLE_REDIRECTS_ATTRIBUTE = ExternalHttpRequestAttributes.DISABLE_REDIRECTS
 
-        private const val PROXY_AUTHENTICATION_REQUIRED = 407
+        private const val MAX_FAILURE_DESCRIPTION_LENGTH = 240
         private const val NANOS_PER_MILLI = 1_000_000L
         private val logger = LoggerFactory.getLogger(ExternalHttpRequestFactory::class.java)
     }

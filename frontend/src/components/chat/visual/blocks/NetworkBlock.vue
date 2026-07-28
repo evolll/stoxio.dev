@@ -1,27 +1,22 @@
 <script setup lang="ts">
 import {shallowRef, useTemplateRef, watchEffect} from 'vue'
 import {useResizeObserver} from '@vueuse/core'
-import {forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum} from 'd3-force'
 import {select} from 'd3-selection'
 import {useI18n} from 'vue-i18n'
-import type {VisualNetworkNode, VisualNetworkNodeItem, VisualTone} from '@/lib/visuals/types'
-import {visualPalette} from '@/lib/visuals/palette'
+import type {VisualNetworkEdge, VisualNetworkNode} from '@/lib/visuals/types'
+import {visualFamilyPalette, visualPaletteStyle} from '@/lib/visuals/palette'
+import {
+  createNetworkLayout,
+  networkEdgeLabelPosition,
+  networkEdgePath,
+  visibleNetworkEdgeLabels,
+  type NetworkLayoutEdge,
+  type NetworkLayoutNode,
+} from '@/lib/visuals/geometry/networkLayout'
 
 const props = defineProps<{
   node: VisualNetworkNode
 }>()
-
-interface LayoutNode extends VisualNetworkNodeItem, SimulationNodeDatum {
-  id: string
-}
-
-interface LayoutLink extends SimulationLinkDatum<LayoutNode> {
-  from: string
-  to: string
-  value?: number
-  label?: string
-  tone: VisualTone
-}
 
 const {locale} = useI18n()
 const host = useTemplateRef<HTMLElement>('host')
@@ -39,171 +34,155 @@ watchEffect((onCleanup) => {
   if (!container) {
     return
   }
-  const simulation = renderNetwork(container, props.node, width.value, locale.value)
+  renderNetwork(container, props.node, width.value, locale.value)
   onCleanup(() => {
-    simulation.stop()
     select(container).selectAll('*').remove()
   })
 })
 
-function renderNetwork(container: HTMLElement, node: VisualNetworkNode, chartWidth: number, currentLocale: string) {
-  const chartHeight = Math.max(420, Math.min(560, 280 + node.nodes.length * 26))
-  const nodes: LayoutNode[] = node.nodes.map((item) => ({...item, id: item.label}))
-  const links: LayoutLink[] = node.edges.map((edge) => ({
-    ...edge,
-    source: edge.from,
-    target: edge.to,
-  }))
-  const simulation = forceSimulation<LayoutNode>(nodes)
-    .force('link', forceLink<LayoutNode, LayoutLink>(links).id((item) => item.id).distance(chartWidth < 560 ? 100 : 132).strength(0.8))
-    .force('charge', forceManyBody<LayoutNode>().strength(-360))
-    .force('center', forceCenter(chartWidth / 2, chartHeight / 2))
-    .force('collide', forceCollide<LayoutNode>().radius((item) => collisionRadius(item)).strength(0.95))
-    .stop()
-  for (let index = 0; index < 220; index += 1) {
-    simulation.tick()
-  }
-  for (const item of nodes) {
-    item.x = Math.max(44, Math.min(chartWidth - 44, item.x ?? chartWidth / 2))
-    item.y = Math.max(44, Math.min(chartHeight - 44, item.y ?? chartHeight / 2))
-  }
-
+function renderNetwork(container: HTMLElement, node: VisualNetworkNode, chartWidth: number, currentLocale: string): void {
+  const layout = createNetworkLayout(node, chartWidth)
+  const maximumEdgeValue = Math.max(...layout.edges.map((item) => item.edge.value ?? 0), 1)
   const svg = select(container)
     .append('svg')
-    .attr('viewBox', `0 0 ${chartWidth} ${chartHeight}`)
-    .attr('width', chartWidth)
-    .attr('height', chartHeight)
+    .attr('viewBox', `0 0 ${layout.width} ${layout.height}`)
+    .attr('width', layout.width)
+    .attr('height', layout.height)
     .attr('role', 'img')
     .attr('aria-label', node.label ?? 'Network diagram')
     .attr('data-visual-svg', 'true')
     .attr('class', 'block h-auto w-full overflow-visible')
   const edgeSelection = svg.append('g')
-    .selectAll<SVGLineElement, LayoutLink>('line')
-    .data(links)
-    .join('line')
-    .attr('x1', (item) => nodePosition(item.source).x)
-    .attr('y1', (item) => nodePosition(item.source).y)
-    .attr('x2', (item) => nodePosition(item.target).x)
-    .attr('y2', (item) => nodePosition(item.target).y)
-    .attr('stroke-width', (item) => Math.max(2, 1 + Math.min(4, item.value ?? 0)))
-    .attr('class', (item, index) => `${visualPalette(item.tone, index).edge} opacity-50 transition-opacity motion-reduce:transition-none`)
+    .selectAll<SVGPathElement, NetworkLayoutEdge>('path')
+    .data(layout.edges)
+    .join('path')
+    .attr('d', (item) => networkEdgePath(item))
+    .attr('fill', 'none')
+    .attr('stroke-width', (item) => edgeStrokeWidth(item, maximumEdgeValue))
+    .attr('stroke-linecap', 'round')
+    .attr('class', (item) => `${visualFamilyPalette(item.edge.tone, item.family, item.variant).edge} opacity-55 transition-opacity motion-reduce:transition-none`)
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(item.edge.tone, item.family, item.variant)))
     .attr('pointer-events', 'stroke')
-  edgeSelection.append('title').text((item) => edgeReadout(item, currentLocale))
+  edgeSelection.append('title').text((item) => edgeReadout(item.edge, currentLocale))
   const edgeHitSelection = svg.append('g')
-    .selectAll<SVGLineElement, LayoutLink>('line')
-    .data(links)
-    .join('line')
-    .attr('x1', (item) => nodePosition(item.source).x)
-    .attr('y1', (item) => nodePosition(item.source).y)
-    .attr('x2', (item) => nodePosition(item.target).x)
-    .attr('y2', (item) => nodePosition(item.target).y)
+    .selectAll<SVGPathElement, NetworkLayoutEdge>('path')
+    .data(layout.edges)
+    .join('path')
+    .attr('d', (item) => networkEdgePath(item))
+    .attr('fill', 'none')
     .attr('stroke', 'transparent')
     .attr('stroke-width', 14)
     .attr('pointer-events', 'stroke')
     .attr('class', 'cursor-pointer')
   const edgeLabels = svg.append('g')
-    .selectAll<SVGTextElement, LayoutLink>('text')
-    .data(links.filter((item) => item.label || item.value !== undefined))
+    .selectAll<SVGTextElement, NetworkLayoutEdge>('text')
+    .data(visibleNetworkEdgeLabels(layout))
     .join('text')
-    .attr('x', (item) => (nodePosition(item.source).x + nodePosition(item.target).x) / 2)
-    .attr('y', (item) => (nodePosition(item.source).y + nodePosition(item.target).y) / 2 - 4)
+    .attr('x', (item) => networkEdgeLabelPosition(item).x)
+    .attr('y', (item) => networkEdgeLabelPosition(item).y)
     .attr('text-anchor', 'middle')
     .attr('font-family', 'inherit')
     .attr('font-size', 10)
-    .attr('class', 'pointer-events-none fill-muted-foreground tabular-nums')
+    .attr('class', 'pointer-events-none fill-muted-foreground')
     .attr('paint-order', 'stroke')
     .attr('stroke', 'var(--background)')
     .attr('stroke-width', 4)
     .attr('stroke-linejoin', 'round')
-    .text((item) => item.label ?? formatValue(item.value ?? 0, currentLocale))
-  const degree = new Map(nodes.map((item) => [item.id, 0]))
-  for (const link of links) {
-    degree.set(nodeId(link.source), (degree.get(nodeId(link.source)) ?? 0) + 1)
-    degree.set(nodeId(link.target), (degree.get(nodeId(link.target)) ?? 0) + 1)
-  }
+    .text((item) => item.edge.label ?? '')
+
   const nodeSelection = svg.append('g')
-    .selectAll<SVGGElement, LayoutNode>('g')
-    .data(nodes)
+    .selectAll<SVGGElement, NetworkLayoutNode>('g')
+    .data(layout.nodes)
     .join('g')
-    .attr('transform', (item) => `translate(${nodePosition(item).x},${nodePosition(item).y})`)
+    .attr('transform', (item) => `translate(${item.x ?? 0},${item.y ?? 0})`)
     .attr('role', 'graphics-symbol')
     .attr('aria-label', (item) => nodeReadout(item))
     .attr('class', 'cursor-pointer outline-none transition-opacity motion-reduce:transition-none')
-  const nodeCircles = nodeSelection.append('circle')
-    .attr('r', (item) => Math.min(18, 9 + (degree.get(item.id) ?? 0) * 1.4))
-    .attr('stroke-width', 1.5)
-    .attr('class', (item, index) => `${visualPalette(item.tone, index).fill} ${visualPalette(item.tone, index).stroke} transition-colors motion-reduce:transition-none`)
+  const nodeRects = nodeSelection.append('rect')
+    .attr('x', (item) => -item.width / 2)
+    .attr('y', (item) => -item.height / 2)
+    .attr('width', (item) => item.width)
+    .attr('height', (item) => item.height)
+    .attr('rx', 6)
+    .attr('stroke-width', 1.2)
+    .attr('class', (item) => {
+      const palette = visualFamilyPalette(item.tone, item.family, item.variant)
+      return `${palette.surface} ${palette.stroke} transition-colors motion-reduce:transition-none`
+    })
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(item.tone, item.family, item.variant)))
+  nodeSelection.append('circle')
+    .attr('cx', (item) => -item.width / 2 + 14)
+    .attr('cy', (item) => item.displayDetail ? -8 : 0)
+    .attr('r', (item) => Math.min(6, 4 + item.degree * 0.25))
+    .attr('class', (item) => visualFamilyPalette(item.tone, item.family, item.variant).fill)
+    .attr('style', (item) => visualPaletteStyle(visualFamilyPalette(item.tone, item.family, item.variant)))
   nodeSelection.append('title').text((item) => nodeReadout(item))
   nodeSelection.append('text')
-    .attr('x', (item) => (nodePosition(item).x >= chartWidth / 2 ? -14 : 14))
-    .attr('y', 4)
-    .attr('text-anchor', (item) => nodePosition(item).x >= chartWidth / 2 ? 'end' : 'start')
+    .attr('x', (item) => -item.width / 2 + 25)
+    .attr('y', (item) => item.displayDetail ? -5 : 4)
     .attr('font-family', 'inherit')
     .attr('font-size', 12)
     .attr('font-weight', 500)
     .attr('class', 'pointer-events-none fill-foreground')
-    .text((item) => item.label)
-  nodeSelection.on('pointerenter', (_event, item) => activate(item))
-    .on('pointerleave', clear)
-  edgeHitSelection.on('pointerenter', (_event, link) => activateLink(link)).on('pointerleave', clear)
+    .text((item) => item.displayLabel)
+  nodeSelection.filter((item) => Boolean(item.displayDetail)).append('text')
+    .attr('x', (item) => -item.width / 2 + 25)
+    .attr('y', 13)
+    .attr('font-family', 'inherit')
+    .attr('font-size', 10)
+    .attr('class', 'pointer-events-none fill-muted-foreground')
+    .text((item) => item.displayDetail ?? '')
 
-  function activate(item: LayoutNode): void {
+  nodeSelection.on('pointerenter', (_event, item) => activateNode(item))
+    .on('pointerleave', clear)
+  edgeHitSelection.on('pointerenter', (_event, item) => activateEdge(item)).on('pointerleave', clear)
+
+  function activateNode(item: NetworkLayoutNode): void {
     const related = new Set<string>([item.id])
-    for (const link of links) {
-      if (nodeId(link.source) === item.id || nodeId(link.target) === item.id) {
-        related.add(nodeId(link.source))
-        related.add(nodeId(link.target))
+    for (const edge of layout.edges) {
+      if (edge.edge.from === item.id || edge.edge.to === item.id) {
+        related.add(edge.edge.from)
+        related.add(edge.edge.to)
       }
     }
     nodeSelection.classed('opacity-20', (candidate) => !related.has(candidate.id))
-    edgeSelection.classed('opacity-15', (link) => !related.has(nodeId(link.source)) || !related.has(nodeId(link.target)))
-    edgeLabels.classed('opacity-20', (link) => !related.has(nodeId(link.source)) || !related.has(nodeId(link.target)))
-    nodeCircles.attr('stroke-width', (candidate) => candidate.id === item.id ? 2.5 : 1.5)
+    edgeSelection.classed('opacity-15', (edge) => edge.edge.from !== item.id && edge.edge.to !== item.id)
+    edgeLabels.classed('opacity-20', (edge) => edge.edge.from !== item.id && edge.edge.to !== item.id)
+    nodeRects.attr('stroke-width', (candidate) => candidate.id === item.id ? 2.3 : 1.2)
   }
 
-  function activateLink(link: LayoutLink): void {
-    const source = nodeId(link.source)
-    const target = nodeId(link.target)
-    const related = new Set([source, target])
+  function activateEdge(item: NetworkLayoutEdge): void {
+    const related = new Set([item.edge.from, item.edge.to])
     nodeSelection.classed('opacity-20', (candidate) => !related.has(candidate.id))
-    edgeSelection.classed('opacity-15', (candidate) => candidate !== link)
-    edgeLabels.classed('opacity-20', (candidate) => candidate !== link)
-    nodeCircles.attr('stroke-width', (candidate) => related.has(candidate.id) ? 2.5 : 1.5)
+    edgeSelection.classed('opacity-15', (candidate) => candidate !== item)
+    edgeLabels.classed('opacity-20', (candidate) => candidate !== item)
+    nodeRects.attr('stroke-width', (candidate) => related.has(candidate.id) ? 2.3 : 1.2)
   }
 
   function clear(): void {
     nodeSelection.classed('opacity-20', false)
     edgeSelection.classed('opacity-15', false)
     edgeLabels.classed('opacity-20', false)
-    nodeCircles.attr('stroke-width', 1.5)
+    nodeRects.attr('stroke-width', 1.2)
   }
-  return simulation
 }
 
-function collisionRadius(item: LayoutNode): number {
-  return Math.min(96, 34 + item.label.length * 2.2)
-}
-
-function nodePosition(value: string | number | LayoutNode): {x: number; y: number} {
-  if (typeof value !== 'object') {
-    return {x: 0, y: 0}
+function edgeStrokeWidth(edge: NetworkLayoutEdge, maximumValue: number): number {
+  if (edge.edge.value === undefined) {
+    return 1.5
   }
-  return {x: value.x ?? 0, y: value.y ?? 0}
+  return 1.6 + Math.sqrt(edge.edge.value / maximumValue) * 2.8
 }
 
-function nodeId(value: string | number | LayoutNode): string {
-  return typeof value === 'object' ? value.id : String(value)
-}
-
-function nodeReadout(item: LayoutNode): string {
+function nodeReadout(item: NetworkLayoutNode): string {
   const detail = item.detail ? `: ${item.detail}` : ''
   return `${item.label}${detail}`
 }
 
-function edgeReadout(item: LayoutLink, currentLocale: string): string {
+function edgeReadout(item: VisualNetworkEdge, currentLocale: string): string {
   const label = item.label ? `, ${item.label}` : ''
   const value = item.value === undefined ? '' : `: ${formatValue(item.value, currentLocale)}`
-  return `${nodeId(item.source)} -> ${nodeId(item.target)}${value}${label}`
+  return `${item.from} -> ${item.to}${value}${label}`
 }
 
 function formatValue(value: number, currentLocale: string): string {
