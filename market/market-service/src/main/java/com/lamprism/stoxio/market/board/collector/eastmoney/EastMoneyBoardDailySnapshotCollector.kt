@@ -87,6 +87,7 @@ class EastMoneyBoardDailySnapshotCollector(
                 code = selected.board.code,
                 type = definition.type,
             ),
+            canonicalBoardCode = definition.code,
         )
     }
 

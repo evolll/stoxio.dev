@@ -306,11 +306,13 @@ class MarketController(
     @GetMapping("/boards/{boardId}/members")
     fun boardMembers(
         @PathVariable boardId: String,
+        @RequestParam(defaultValue = "CN") region: Region,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "30") size: Int,
     ): HttpResponse<Page<BoardMemberView>> {
         val members = boardQuery.membersOf(
             boardId,
+            region,
             PageRequest(page.coerceAtLeast(0), size.coerceIn(1, BOARD_MEMBER_MAX_PAGE_SIZE)),
         )
         val quotes = marketQuery.quotes(members.content)
@@ -331,6 +333,7 @@ class MarketController(
      */
     @GetMapping("/boards/ranking")
     fun boardRanking(
+        @RequestParam(defaultValue = "CN") region: Region,
         @RequestParam(defaultValue = "10") limit: Int,
         @RequestParam(defaultValue = "up") direction: String,
     ): HttpResponse<List<BoardRankingView>> {
@@ -339,7 +342,7 @@ class MarketController(
         } else {
             RankingDirection.UP
         }
-        return HttpResponse.success(boardQuery.ranking(limit, resolved).map { BoardRankingView.from(it) })
+        return HttpResponse.success(boardQuery.ranking(region, limit, resolved).map { BoardRankingView.from(it) })
     }
 
     // -- Instrument discovery (browse upstream) --

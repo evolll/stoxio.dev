@@ -8,12 +8,14 @@ import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.composition.CompositionCollectionMode
 import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.composition.CompositionConstituent
+import com.lamprism.stoxio.market.composition.CompositionConstituentMetadata
 import com.lamprism.stoxio.market.composition.CompositionMetadata
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionRecorder
 import com.lamprism.stoxio.market.composition.CompositionType
 import java.time.LocalDate
+import java.time.Instant
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
@@ -35,6 +37,8 @@ class BoardCompositionSnapshotWriter(
         quality: CompositionQuality,
         observations: List<BoardCompositionObservation>,
     ) {
+        val observedAt = Instant.now()
+        val taxonomyVersion = classificationCatalog.taxonomyVersion()
         for (observation in observations) {
             val definition = classificationCatalog.boardByCode(observation.canonicalBoardCode)
                 ?: error("Canonical board ${observation.canonicalBoardCode} is not defined.")
@@ -54,11 +58,22 @@ class BoardCompositionSnapshotWriter(
                 provider = BoardMembershipProviderPolicy.CN_PROVIDER,
                 quality = quality,
                 coverage = null,
-                metadata = FULL_REPLACEMENT_METADATA,
+                metadata = CompositionMetadata(
+                    completeness = CompositionCompleteness.FULL,
+                    collectionMode = CompositionCollectionMode.REPLACEMENT,
+                    sourceProvider = sourceProvider,
+                    observedAt = observedAt,
+                    taxonomyVersion = taxonomyVersion,
+                ),
                 constituents = observation.constituents.map { instrumentId ->
                     CompositionConstituent(
                         instrumentId = instrumentId.canonical,
                         weightPercent = null,
+                        metadata = CompositionConstituentMetadata(
+                            sourceProvider = sourceProvider,
+                            observedAt = observedAt,
+                            taxonomyVersion = taxonomyVersion,
+                        ),
                     )
                 },
             )
@@ -67,9 +82,5 @@ class BoardCompositionSnapshotWriter(
 
     companion object {
         private val CURRENT_MEMBERSHIP_DATE: LocalDate = LocalDate.EPOCH
-        private val FULL_REPLACEMENT_METADATA = CompositionMetadata(
-            completeness = CompositionCompleteness.FULL,
-            collectionMode = CompositionCollectionMode.REPLACEMENT,
-        )
     }
 }

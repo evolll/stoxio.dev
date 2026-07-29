@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.board
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.market.Region
 import java.time.LocalDate
 
 /**
@@ -22,7 +23,10 @@ data class BoardRankingItem(
     val id: String,
     val type: BoardType,
     val name: String,
+    val region: Region,
     val closeValue: Money,
     val changePercent: Double,
     val date: LocalDate,
+    val quality: String,
+    val coverage: Double?,
 )

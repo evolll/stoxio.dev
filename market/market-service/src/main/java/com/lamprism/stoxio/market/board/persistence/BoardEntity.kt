@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.board.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardType
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.persistence.StringMapAttributeConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
@@ -84,6 +85,21 @@ class BoardEntity : DataEntity<Long> {
         id = resourceId,
         type = type,
         name = displayName,
+        region = region(),
+        taxonomyCode = taxonomyCode(),
         parentId = parentResourceId,
     )
+
+    fun region(): Region =
+        labels[REGION_LABEL]?.let { value -> runCatching { Region.valueOf(value) }.getOrNull() }
+            ?: Region.GLOBAL
+
+    fun taxonomyCode(): String =
+        labels[TAXONOMY_CODE_LABEL].orEmpty()
+
+    companion object {
+        const val REGION_LABEL = "region"
+        const val TAXONOMY_CODE_LABEL = "taxonomyCode"
+        const val TAXONOMY_VERSION_LABEL = "taxonomyVersion"
+    }
 }

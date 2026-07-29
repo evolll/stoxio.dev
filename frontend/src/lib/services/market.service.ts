@@ -3,6 +3,7 @@ import type {
   BoardDailyPoint,
   BoardItem,
   BoardMember,
+  BoardRegion,
   BoardRankingItem,
   CalendarBucket,
   CandlePeriod,
@@ -143,14 +144,14 @@ export const marketApi = {
   instrumentBoards: (instrumentId: string) =>
     apiGet<BoardItem[]>(`/instruments/${encodeURIComponent(instrumentId)}/boards`),
   boards: () => apiGet<BoardItem[]>('/boards'),
-  boardRanking: (limit = 10, direction: 'up' | 'down' = 'up') =>
-    apiGet<BoardRankingItem[]>('/boards/ranking', {limit, direction}),
+  boardRanking: (region: BoardRegion, limit = 10, direction: 'up' | 'down' = 'up') =>
+    apiGet<BoardRankingItem[]>('/boards/ranking', {region, limit, direction}),
   boardDaily: (boardId: string, limit = 120) =>
     apiGet<BoardDailyPoint[]>(`/boards/${encodeURIComponent(boardId)}/daily`, {limit}),
-  boardMembers: (boardId: string, page = 0, size = 30) =>
+  boardMembers: (boardId: string, region: BoardRegion, page = 0, size = 30) =>
     apiGet<Page<BoardMember>>(
       `/boards/${encodeURIComponent(boardId)}/members`,
-      {page, size},
+      {region, page, size},
     ),
 }
 

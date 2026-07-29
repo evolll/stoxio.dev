@@ -370,7 +370,11 @@ function openSymbol(instrumentId: string) {
 }
 
 function openBoard(board: BoardItem) {
-  router.push({ name: 'board', params: { boardId: board.id }, query: { name: board.name } })
+  router.push({
+    name: 'board',
+    params: {boardId: board.id},
+    query: {name: board.name, region: board.region},
+  })
 }
 
 const latestCandle = computed(() => candles.value.length ? candles.value[candles.value.length - 1] : null)

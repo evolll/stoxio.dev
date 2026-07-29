@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.mapping.BoardProviderCodeLookup
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import com.lamprism.stoxio.network.health.SourceFailureKind
@@ -31,6 +32,9 @@ class EastMoneyBoardDailyCloseCollector(
     override val provider: String get() = PROVIDER
 
     override fun fetch(board: BoardDailyCloseTarget, date: LocalDate): BoardDailyClose? {
+        if (board.region != Region.CN) {
+            return null
+        }
         val code = boardProviderCodeLookup.findCode(board.id, PROVIDER) ?: return null
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
         return try {

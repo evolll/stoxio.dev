@@ -21,6 +21,9 @@ class BoardClassificationCatalog(
     fun boards(): List<BoardDefinition> =
         catalog.boards
 
+    fun taxonomyVersion(): String =
+        catalog.version
+
     fun boardByCode(code: String): BoardDefinition? =
         catalog.byCode[normalizedCode(code)]
 
@@ -69,6 +72,7 @@ class BoardClassificationCatalog(
                 .thenBy { range -> range.size() },
         )
         return Catalog(
+            version = taxonomyVersion(root),
             boards = boards,
             byCode = byCode,
             byDisplayName = boards.associateBy(BoardDefinition::displayName),
@@ -230,6 +234,15 @@ class BoardClassificationCatalog(
     private fun normalizedCode(code: String): String =
         code.trim().lowercase()
 
+    private fun taxonomyVersion(root: JsonNode): String {
+        val code = root.path("code").asString("").trim()
+        val version = root.path("version").asString("").trim()
+        require(code.isNotEmpty() && version.isNotEmpty()) {
+            "Board taxonomy code and version must be defined."
+        }
+        return "$code:$version"
+    }
+
     data class BoardDefinition(
         val code: String,
         val parentCode: String?,
@@ -252,6 +265,7 @@ class BoardClassificationCatalog(
     )
 
     private data class Catalog(
+        val version: String,
         val boards: List<BoardDefinition>,
         val byCode: Map<String, BoardDefinition>,
         val byDisplayName: Map<String, BoardDefinition>,

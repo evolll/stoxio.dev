@@ -14,18 +14,13 @@ import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.collector.BoardDailySnapshotCollector
-import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.calendar.MarketClosePolicy
-import com.lamprism.stoxio.market.calendar.MarketRegion
-import com.lamprism.stoxio.market.calendar.TradingCalendar
-import java.time.Instant
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 
 /**
@@ -43,9 +38,7 @@ import org.springframework.stereotype.Service
 class BoardDailyScheduler(
     private val boardRepository: BoardRepository,
     private val boardDailyRepository: BoardDailyRepository,
-    private val tradingCalendar: TradingCalendar,
     private val marketClosePolicy: MarketClosePolicy,
-    private val boardIdentityResolver: BoardIdentityResolver,
     private val dailySnapshotCollectors: List<BoardDailySnapshotCollector>,
     private val dailyCloseCollectors: List<BoardDailyCloseCollector>,
 ) : JobRunner, JobScheduleContributor {
@@ -61,72 +54,88 @@ class BoardDailyScheduler(
     override fun schedules(): List<JobScheduleDefinition> {
         return listOf(
             JobScheduleDefinition(
-                definitionKey = DEFAULT_SCHEDULE_KEY,
+                definitionKey = CN_SCHEDULE_KEY,
                 jobKey = JOB_KEY,
                 trigger = JobTrigger(
                     type = JobTriggerType.CRON,
-                    cron = DEFAULT_CRON,
-                    zone = DEFAULT_ZONE,
+                    cron = CN_CRON,
+                    zone = CN_ZONE,
                 ),
                 metadata = JobScheduleMetadata(
                     title = "Board daily close collection",
-                    description = "Daily close refresh for market boards.",
+                    description = "Daily close refresh after the China market close.",
+                ),
+            ),
+            JobScheduleDefinition(
+                definitionKey = HK_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(JobTriggerType.CRON, cron = HK_CRON, zone = HK_ZONE),
+                metadata = JobScheduleMetadata(
+                    title = "Hong Kong board daily close collection",
+                    description = "Daily close refresh after the Hong Kong market close.",
+                ),
+            ),
+            JobScheduleDefinition(
+                definitionKey = US_SCHEDULE_KEY,
+                jobKey = JOB_KEY,
+                trigger = JobTrigger(JobTriggerType.CRON, cron = US_CRON, zone = US_ZONE),
+                metadata = JobScheduleMetadata(
+                    title = "US board daily close collection",
+                    description = "Daily close refresh after the US market close.",
                 ),
             ),
         )
     }
 
     override fun run(context: JobContext): JobResult {
-        collect()
+        val region = REGION_BY_SCHEDULE[context.definitionKey]
+        if (region == null) {
+            collectLatest()
+        } else {
+            collectLatest(region)
+        }
         return JobResult(summary = "Board daily close collection completed.")
     }
 
-    fun collect() {
-        val today = MarketRegion.tradeDateOf(Region.CN, Instant.now())
-        if (!tradingCalendar.isTradingDay(Region.CN, today)) {
-            return
+    fun collectLatest() {
+        for (region in MARKET_REGIONS) {
+            collectLatest(region)
         }
-        collectAll(today)
     }
 
-    fun collectLatest() {
-        val date = marketClosePolicy.latestCompletedSession(Region.CN) ?: return
-        collectAll(date)
+    private fun collectLatest(region: Region) {
+        val date = marketClosePolicy.latestCompletedSession(region) ?: return
+        collectAll(region, date)
     }
 
     fun collectLatest(boardId: String) {
-        val date = marketClosePolicy.latestCompletedSession(Region.CN) ?: return
+        val board = boardRepository.findByBoardId(boardId) ?: return
+        val date = marketClosePolicy.latestCompletedSession(board.region()) ?: return
         if (boardDailyRepository.findByBoardAndDate(boardId, date) != null) {
             return
         }
-        val board = boardRepository.findByBoardId(boardId) ?: return
         storeClose(board, date)
     }
 
-    private fun collectAll(date: LocalDate) {
-        val collectedBoardIds = collectSnapshot(date)
-        var pageNumber = 0
-        while (true) {
-            val page = boardRepository.findAllBoardsPaged(PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE))
-            IsolatedCollection.forEachIsolated(
-                logger = logger,
-                items = page.content,
-                label = { board -> "board daily for ${board.resourceId}" },
-            ) { board ->
-                if (board.resourceId !in collectedBoardIds &&
-                    boardDailyRepository.findByBoardAndDate(board.resourceId, date) == null
-                ) {
-                    storeClose(board, date)
-                }
+    private fun collectAll(region: Region, date: LocalDate) {
+        val collectedBoardIds = collectSnapshot(region, date)
+        IsolatedCollection.forEachIsolated(
+            logger = logger,
+            items = boardRepository.findByRegion(region),
+            label = { board -> "board daily for ${board.resourceId}" },
+        ) { board ->
+            if (board.resourceId !in collectedBoardIds &&
+                boardDailyRepository.findByBoardAndDate(board.resourceId, date) == null
+            ) {
+                storeClose(board, date)
             }
-            if (!page.hasNext()) {
-                return
-            }
-            pageNumber++
         }
     }
 
-    private fun collectSnapshot(date: LocalDate): Set<String> {
+    private fun collectSnapshot(region: Region, date: LocalDate): Set<String> {
+        if (region != Region.CN) {
+            return emptySet()
+        }
         for (collector in dailySnapshotCollectors) {
             val snapshots = runCatching { collector.fetch(date) }
                 .onFailure { exception ->
@@ -138,7 +147,8 @@ class BoardDailyScheduler(
             }
             val collectedBoardIds = LinkedHashSet<String>()
             for (snapshot in snapshots) {
-                val board = boardIdentityResolver.resolveExisting(collector.provider, snapshot.board) ?: continue
+                val canonicalCode = snapshot.canonicalBoardCode ?: continue
+                val board = boardRepository.findByRegionAndTaxonomyCode(region, canonicalCode) ?: continue
                 storeDailyClose(board.resourceId, date, snapshot.close)
                 collectedBoardIds.add(board.resourceId)
             }
@@ -154,6 +164,8 @@ class BoardDailyScheduler(
             id = board.resourceId,
             type = board.type,
             displayName = board.displayName,
+            region = board.region(),
+            taxonomyCode = board.taxonomyCode(),
         )
         for (collector in dailyCloseCollectors) {
             val close = runCatching { collector.fetch(target, date) }
@@ -193,9 +205,20 @@ class BoardDailyScheduler(
 
     companion object {
         private const val JOB_KEY = "market.board.daily-close.collect"
-        private const val DEFAULT_SCHEDULE_KEY = "market.board.daily-close.collect.default"
-        private const val DEFAULT_CRON = "0 30 15 * * ?"
-        private const val DEFAULT_ZONE = "Asia/Shanghai"
-        private const val COLLECTION_BATCH_SIZE = 100
+        private const val CN_SCHEDULE_KEY = "market.board.daily-close.collect.cn"
+        private const val HK_SCHEDULE_KEY = "market.board.daily-close.collect.hk"
+        private const val US_SCHEDULE_KEY = "market.board.daily-close.collect.us"
+        private const val CN_CRON = "0 30 15 * * ?"
+        private const val HK_CRON = "0 20 16 * * ?"
+        private const val US_CRON = "0 20 16 * * ?"
+        private const val CN_ZONE = "Asia/Shanghai"
+        private const val HK_ZONE = "Asia/Hong_Kong"
+        private const val US_ZONE = "America/New_York"
+        private val MARKET_REGIONS = listOf(Region.CN, Region.HK, Region.US)
+        private val REGION_BY_SCHEDULE = mapOf(
+            CN_SCHEDULE_KEY to Region.CN,
+            HK_SCHEDULE_KEY to Region.HK,
+            US_SCHEDULE_KEY to Region.US,
+        )
     }
 }

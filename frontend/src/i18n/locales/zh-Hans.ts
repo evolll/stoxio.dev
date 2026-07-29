@@ -559,6 +559,12 @@ export default {
     members: '板块成分股',
     noTrend: '暂无走势数据',
     noMembers: '暂无成分股数据',
+    region: {
+      CN: 'A股',
+      US: '美股',
+      HK: '港股',
+      GLOBAL: '全球',
+    },
     type: {
       GENERAL: '综合',
       INDUSTRY: '行业',

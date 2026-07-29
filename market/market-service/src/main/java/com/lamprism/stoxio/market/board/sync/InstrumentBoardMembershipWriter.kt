@@ -1,16 +1,20 @@
 package com.lamprism.stoxio.market.board.sync
 
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalog
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
+import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionCollectionMode
 import com.lamprism.stoxio.market.composition.CompositionConstituent
+import com.lamprism.stoxio.market.composition.CompositionConstituentMetadata
 import com.lamprism.stoxio.market.composition.CompositionMetadata
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionRecorder
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
 import com.lamprism.stoxio.market.composition.CompositionType
+import java.time.Instant
 import java.time.LocalDate
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -24,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional
 class InstrumentBoardMembershipWriter(
     private val compositionArchive: CompositionArchive,
     private val compositionRecorder: CompositionRecorder,
+    private val boardRepository: BoardRepository,
+    private val classificationCatalog: BoardClassificationCatalog,
 ) {
 
     @Synchronized
@@ -31,6 +37,7 @@ class InstrumentBoardMembershipWriter(
     fun replace(
         instrumentId: InstrumentId,
         provider: String,
+        sourceProvider: String,
         boards: Collection<BoardEntity>,
     ): Int {
         val boardById = boards.associateBy(BoardEntity::resourceId)
@@ -40,6 +47,11 @@ class InstrumentBoardMembershipWriter(
             type = CompositionType.BOARD_MEMBER,
         ).filter { snapshot -> snapshot.provider == provider }
             .mapTo(LinkedHashSet(), CompositionSnapshot::ownerId)
+        if (wouldReduceSpecificity(existingBoardIds, boardById.values)) {
+            return existingBoardIds.size
+        }
+        val observedAt = Instant.now()
+        val taxonomyVersion = classificationCatalog.taxonomyVersion()
         val affectedBoardIds = LinkedHashSet(existingBoardIds)
         affectedBoardIds.addAll(boardById.keys)
         for (boardId in affectedBoardIds) {
@@ -48,7 +60,17 @@ class InstrumentBoardMembershipWriter(
                 .filterNot { constituent -> constituent.instrumentId == instrumentId.canonical }
                 .toMutableList()
             if (boardId in boardById) {
-                constituents.add(CompositionConstituent(instrumentId.canonical, null))
+                constituents.add(
+                    CompositionConstituent(
+                        instrumentId = instrumentId.canonical,
+                        weightPercent = null,
+                        metadata = CompositionConstituentMetadata(
+                            sourceProvider = sourceProvider,
+                            observedAt = observedAt,
+                            taxonomyVersion = taxonomyVersion,
+                        ),
+                    ),
+                )
             }
             compositionRecorder.replaceConstituents(
                 ownerType = CompositionOwnerType.BOARD,
@@ -58,11 +80,29 @@ class InstrumentBoardMembershipWriter(
                 provider = provider,
                 quality = CompositionQuality.PARTIAL,
                 coverage = null,
-                metadata = INCREMENTAL_METADATA,
+                metadata = CompositionMetadata(
+                    collectionMode = CompositionCollectionMode.INCREMENTAL,
+                    sourceProvider = sourceProvider,
+                    observedAt = observedAt,
+                    taxonomyVersion = taxonomyVersion,
+                ),
                 constituents = constituents,
             )
         }
         return boardById.size
+    }
+
+    private fun wouldReduceSpecificity(
+        existingBoardIds: Set<String>,
+        candidateBoards: Collection<BoardEntity>,
+    ): Boolean {
+        if (existingBoardIds.isEmpty()) {
+            return false
+        }
+        val existingHasIndustry = boardRepository.findByBoardIds(existingBoardIds)
+            .any { board -> board.parentResourceId != null }
+        val candidateHasIndustry = candidateBoards.any { board -> board.parentResourceId != null }
+        return existingHasIndustry && !candidateHasIndustry
     }
 
     private fun providerSnapshot(boardId: String, provider: String): CompositionSnapshot? =
@@ -76,8 +116,5 @@ class InstrumentBoardMembershipWriter(
 
     companion object {
         private val CURRENT_MEMBERSHIP_DATE: LocalDate = LocalDate.EPOCH
-        private val INCREMENTAL_METADATA = CompositionMetadata(
-            collectionMode = CompositionCollectionMode.INCREMENTAL,
-        )
     }
 }

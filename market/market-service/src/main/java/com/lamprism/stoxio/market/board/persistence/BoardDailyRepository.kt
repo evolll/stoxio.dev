@@ -81,4 +81,16 @@ class BoardDailyRepository(
                 cb.equal(root.get(BoardDailyEntity_.date), date),
             )
         }.orElse(null)
+
+    fun findByBoardsAndDate(boardIds: Collection<String>, date: LocalDate): List<BoardDailyEntity> {
+        if (boardIds.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, cb ->
+            cb.and(
+                root.get<String>(BoardDailyEntity_.boardResourceId).`in`(boardIds),
+                cb.equal(root.get(BoardDailyEntity_.date), date),
+            )
+        }
+    }
 }

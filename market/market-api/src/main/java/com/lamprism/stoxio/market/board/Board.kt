@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.board
 
+import com.lamprism.stoxio.market.Region
+
 /**
  * A classification board (industry or concept) an instrument can belong to.
  *
@@ -17,5 +19,7 @@ data class Board(
     val id: String,
     val type: BoardType,
     val name: String,
+    val region: Region,
+    val taxonomyCode: String,
     val parentId: String? = null,
 )

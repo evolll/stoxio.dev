@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.board.collector.impl
 
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
@@ -52,7 +53,7 @@ class ConstituentBoardDailyCloseCollector(
         return BoardDailyClose(
             closeValue = closeValue,
             changePercent = changePercent,
-            currency = CNY,
+            currency = currencyOf(board.region),
             quality = ESTIMATED_QUALITY,
             coverage = moves.size.toDouble() / members.size.toDouble(),
         )
@@ -111,10 +112,17 @@ class ConstituentBoardDailyCloseCollector(
         return BigDecimal.valueOf(changePercent).divide(PERCENT_SCALE, PERCENT_DIVIDE_SCALE, RoundingMode.HALF_UP)
     }
 
+    private fun currencyOf(region: Region): String =
+        when (region) {
+            Region.CN -> "CNY"
+            Region.US -> "USD"
+            Region.HK -> "HKD"
+            Region.GLOBAL -> "USD"
+        }
+
     companion object {
         private const val PROVIDER = "constituent-board-estimate"
         private const val ESTIMATED_QUALITY = "ESTIMATED"
-        private const val CNY = "CNY"
         private const val LOOKBACK_DAYS = 14L
         private const val MIN_CONSTITUENT_COUNT = 3
         private const val VALUE_SCALE = 6

@@ -24,8 +24,8 @@ import com.lamprism.stoxio.market.composition.CompositionConstituent
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
-import com.lamprism.stoxio.market.schedule.BoardDailyScheduler
 import java.math.BigDecimal
+import java.math.RoundingMode
 import org.springframework.stereotype.Service
 
 /**
@@ -47,15 +47,9 @@ class BoardQueryImpl(
     private val instrumentSynchronizer: InstrumentBoardMembershipSynchronizer,
     private val compositionArchive: CompositionArchive,
     private val fundCompositionRefresher: FundCompositionRefresher,
-    private val boardDailyScheduler: BoardDailyScheduler,
 ) : BoardQuery {
 
     override fun boards(): List<Board> {
-        val stored = inScopeBoards(boardRepository.findAllBoards())
-        if (stored.isNotEmpty()) {
-            return stored.map(BoardEntity::toBoard)
-        }
-        runCatching { boardCompositionSynchronizer.synchronize() }
         return inScopeBoards(boardRepository.findAllBoards()).map(BoardEntity::toBoard)
     }
 
@@ -73,17 +67,7 @@ class BoardQueryImpl(
      * Boards a stock belongs to, served only from synchronized storage.
      */
     private fun stockBoards(id: InstrumentId): List<Board> {
-        var storedBoardIds = boardIdsContaining(id)
-        if (storedBoardIds.isEmpty()) {
-            runCatching {
-                if (id.region == Region.CN) {
-                    boardCompositionSynchronizer.synchronize()
-                } else {
-                    instrumentSynchronizer.synchronize(id)
-                }
-            }
-            storedBoardIds = boardIdsContaining(id)
-        }
+        val storedBoardIds = boardIdsContaining(id)
         return inScopeBoards(boardRepository.findByBoardIds(storedBoardIds)).map { board -> board.toBoard() }
     }
 
@@ -168,29 +152,25 @@ class BoardQueryImpl(
         return boards.filterNot { board -> board.id in parentIds }
     }
 
-    override fun membersOf(boardId: String, pageRequest: PageRequest): Page<InstrumentId> {
+    override fun membersOf(boardId: String, region: Region, pageRequest: PageRequest): Page<InstrumentId> {
         val members = LinkedHashSet<InstrumentId>()
-        var compositions = compositionArchive.compositions(
-            ownerType = CompositionOwnerType.BOARD,
-            ownerId = boardId,
-            type = CompositionType.BOARD_MEMBER,
-        )
-        if (compositions.isEmpty()) {
-            runCatching { boardCompositionSynchronizer.synchronize() }
-            compositions = compositionArchive.compositions(
+        for (membershipBoardId in membershipBoardIds(boardId, region)) {
+            val compositions = compositionArchive.compositions(
                 ownerType = CompositionOwnerType.BOARD,
-                ownerId = boardId,
+                ownerId = membershipBoardId,
                 type = CompositionType.BOARD_MEMBER,
             )
-        }
-        for (composition in compositions) {
-            if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
-                continue
-            }
-            for (constituent in composition.constituents) {
-                val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
-                    ?: continue
-                members.add(id)
+            for (composition in compositions) {
+                if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
+                    continue
+                }
+                for (constituent in composition.constituents) {
+                    val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+                        ?: continue
+                    if (region == Region.GLOBAL || id.region == region) {
+                        members.add(id)
+                    }
+                }
             }
         }
         val ordered = members.sortedBy(InstrumentId::canonical)
@@ -208,12 +188,15 @@ class BoardQueryImpl(
         if (limit <= 0) {
             return emptyList()
         }
-        var stored = boardDailyRepository.findRecentByBoard(boardId, limit)
-        if (stored.isEmpty()) {
-            runCatching { boardDailyScheduler.collectLatest(boardId) }
-            stored = boardDailyRepository.findRecentByBoard(boardId, limit)
+        val board = boardRepository.findByBoardId(boardId) ?: return emptyList()
+        if (board.region() == Region.GLOBAL) {
+            return globalDailySeries(board.taxonomyCode(), limit)
         }
-        return stored.map { row ->
+        return storedDailySeries(boardId, limit)
+    }
+
+    private fun storedDailySeries(boardId: String, limit: Int): List<BoardDailyPoint> =
+        boardDailyRepository.findRecentByBoard(boardId, limit).map { row ->
             BoardDailyPoint(
                 date = row.date,
                 closeValue = Money.of(row.closeValue, row.currency),
@@ -222,33 +205,133 @@ class BoardQueryImpl(
                 coverage = row.coverage,
             )
         }
+
+    private fun globalDailySeries(taxonomyCode: String, limit: Int): List<BoardDailyPoint> {
+        val observationsByDate = MARKET_REGIONS.flatMap { region ->
+            val board = boardRepository.findByRegionAndTaxonomyCode(region, taxonomyCode)
+                ?: return@flatMap emptyList()
+            boardDailyRepository.findRecentByBoard(board.resourceId, limit)
+        }.groupBy { row -> row.date }
+        var closeValue = GLOBAL_BASE_VALUE
+        return observationsByDate.toSortedMap().map { (date, observations) ->
+            val changePercent = observations.map { row -> row.changePercent }.average()
+            closeValue = closeValue
+                .multiply(BigDecimal.ONE.add(percentRatio(changePercent)))
+                .setScale(GLOBAL_VALUE_SCALE, RoundingMode.HALF_UP)
+            BoardDailyPoint(
+                date = date,
+                closeValue = Money.of(closeValue, GLOBAL_CURRENCY),
+                changePercent = changePercent,
+                quality = GLOBAL_QUALITY,
+                coverage = observations.size.toDouble() / MARKET_REGIONS.size.toDouble(),
+            )
+        }.takeLast(limit)
     }
 
-    override fun ranking(limit: Int, direction: RankingDirection): List<BoardRankingItem> {
+    override fun ranking(region: Region, limit: Int, direction: RankingDirection): List<BoardRankingItem> {
         if (limit <= 0) {
             return emptyList()
         }
-        var ordered = boardDailyRepository.findLatestRanked(limit, direction)
-        if (ordered.isEmpty()) {
-            runCatching { boardDailyScheduler.collectLatest() }
-            ordered = boardDailyRepository.findLatestRanked(limit, direction)
+        if (region == Region.GLOBAL) {
+            return globalRanking(limit, direction)
         }
-
-        // One batch lookup resolves the board metadata (name/type) for the ranked rows.
-        val boards = boardRepository.findByBoardIds(ordered.map { it.boardResourceId }.toSet())
-            .associateBy { it.resourceId }
-        return ordered.mapNotNull { row ->
-            val board = boards[row.boardResourceId] ?: return@mapNotNull null
+        val boards = rootBoards(region)
+        val rows = latestComparableRows(boards)
+        val boardById = boards.associateBy(BoardEntity::resourceId)
+        return sort(rows.mapNotNull { row ->
+            val board = boardById[row.boardResourceId] ?: return@mapNotNull null
             BoardRankingItem(
                 id = board.resourceId,
                 type = board.type,
                 name = board.displayName,
+                region = region,
                 closeValue = Money.of(row.closeValue, row.currency),
                 changePercent = row.changePercent,
                 date = row.date,
+                quality = row.quality,
+                coverage = row.coverage,
+            )
+        }, direction).take(limit)
+    }
+
+    private fun globalRanking(limit: Int, direction: RankingDirection): List<BoardRankingItem> {
+        val latestByTaxonomyAndRegion = MARKET_REGIONS.flatMap { region ->
+            rootBoards(region).mapNotNull { board ->
+                val row = boardDailyRepository.findRecentByBoard(board.resourceId, 1).lastOrNull()
+                    ?: return@mapNotNull null
+                Triple(board.taxonomyCode(), region, row)
+            }
+        }.groupBy { observation -> observation.first }
+        val globalBoards = rootBoards(Region.GLOBAL).associateBy(BoardEntity::taxonomyCode)
+        val items = latestByTaxonomyAndRegion.mapNotNull { (taxonomyCode, observations) ->
+            val board = globalBoards[taxonomyCode] ?: return@mapNotNull null
+            val changePercent = observations.map { observation -> observation.third.changePercent }.average()
+            val normalizedClose = percentRatio(changePercent)
+                .add(BigDecimal.ONE)
+                .multiply(GLOBAL_BASE_VALUE)
+            BoardRankingItem(
+                id = board.resourceId,
+                type = board.type,
+                name = board.displayName,
+                region = Region.GLOBAL,
+                closeValue = Money.of(normalizedClose, GLOBAL_CURRENCY),
+                changePercent = changePercent,
+                date = observations.maxOf { observation -> observation.third.date },
+                quality = GLOBAL_QUALITY,
+                coverage = observations.size.toDouble() / MARKET_REGIONS.size.toDouble(),
             )
         }
+        return sort(items, direction).take(limit)
     }
+
+    private fun latestComparableRows(boards: List<BoardEntity>) =
+        boards.mapNotNull { board ->
+            val rows = boardDailyRepository.findRecentByBoard(board.resourceId, RANKING_DATE_LOOKBACK)
+            if (rows.isEmpty()) {
+                null
+            } else {
+                board.resourceId to rows.associateBy { row -> row.date }
+            }
+        }.let { rowsByBoard ->
+            if (rowsByBoard.isEmpty()) {
+                return@let emptyList()
+            }
+            val commonDates = rowsByBoard
+                .map { (_, rows) -> rows.keys }
+                .reduce { common, dates -> common.intersect(dates) }
+            val rankingDate = commonDates.maxOrNull() ?: return@let emptyList()
+            rowsByBoard.mapNotNull { (_, rows) -> rows[rankingDate] }
+        }
+
+    private fun rootBoards(region: Region): List<BoardEntity> =
+        inScopeBoards(boardRepository.findByRegion(region)).filter { board ->
+            board.parentResourceId == null && board.taxonomyCode().isNotEmpty()
+        }
+
+    private fun membershipBoardIds(boardId: String, region: Region): List<String> {
+        val board = boardRepository.findByBoardId(boardId) ?: return emptyList()
+        val regions = if (region == Region.GLOBAL) MARKET_REGIONS else listOf(region)
+        return regions.mapNotNull { targetRegion ->
+            boardRepository.findByRegionAndTaxonomyCode(targetRegion, board.taxonomyCode())?.resourceId
+        }
+    }
+
+    private fun sort(
+        items: List<BoardRankingItem>,
+        direction: RankingDirection,
+    ): List<BoardRankingItem> =
+        when (direction) {
+            RankingDirection.UP -> items.sortedWith(
+                compareByDescending<BoardRankingItem> { item -> item.changePercent }.thenBy { item -> item.id },
+            )
+            RankingDirection.DOWN -> items.sortedWith(
+                compareBy<BoardRankingItem> { item -> item.changePercent }.thenBy { item -> item.id },
+            )
+        }
+
+    private fun percentRatio(changePercent: Double): BigDecimal =
+        BigDecimal.valueOf(changePercent)
+            .divide(PERCENT_SCALE, CALCULATION_SCALE, RoundingMode.HALF_UP)
 
     private fun inScopeBoards(boards: List<BoardEntity>): List<BoardEntity> =
         boards.filter { board -> BoardMembershipScope.accepts(board.displayName, board.type) }
@@ -270,6 +353,14 @@ class BoardQueryImpl(
 
     companion object {
         private const val FUND_BOARD_LIMIT = 8
+        private const val RANKING_DATE_LOOKBACK = 30
+        private const val CALCULATION_SCALE = 10
+        private const val GLOBAL_VALUE_SCALE = 6
+        private const val GLOBAL_CURRENCY = "USD"
+        private const val GLOBAL_QUALITY = "AGGREGATED"
         private val DEFAULT_CONSTITUENT_WEIGHT: BigDecimal = BigDecimal.ONE
+        private val GLOBAL_BASE_VALUE: BigDecimal = BigDecimal.valueOf(1000)
+        private val PERCENT_SCALE: BigDecimal = BigDecimal.valueOf(100)
+        private val MARKET_REGIONS = listOf(Region.CN, Region.US, Region.HK)
     }
 }

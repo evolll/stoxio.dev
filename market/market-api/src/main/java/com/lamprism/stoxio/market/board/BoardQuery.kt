@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.board
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.Region
 
 /**
  * Read-side API for board classification: which boards an instrument belongs to, and a board's
@@ -34,7 +35,7 @@ interface BoardQuery {
      * Returns the instrument ids of the stocks that belong to the board [boardId]. Empty when the
      * board is unknown or has no stored memberships.
      */
-    fun membersOf(boardId: String, pageRequest: PageRequest): Page<InstrumentId>
+    fun membersOf(boardId: String, region: Region, pageRequest: PageRequest): Page<InstrumentId>
 
     /**
      * Returns up to [limit] most recent stored daily points for the board [boardId], oldest first.
@@ -47,5 +48,5 @@ interface BoardQuery {
      * market-wide board list, so it covers the boards already known to the system and is empty when
      * none have a stored close yet.
      */
-    fun ranking(limit: Int, direction: RankingDirection): List<BoardRankingItem>
+    fun ranking(region: Region, limit: Int, direction: RankingDirection): List<BoardRankingItem>
 }

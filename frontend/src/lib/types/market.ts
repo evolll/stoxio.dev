@@ -136,21 +136,30 @@ export interface BoardItem {
   type: string
   name: string
   parentId: string | null
+  region: BoardRegion
+  taxonomyCode: string
 }
+
+export type BoardRegion = 'CN' | 'US' | 'HK' | 'GLOBAL'
 
 export interface BoardRankingItem {
   id: string
   type: string
   name: string
+  region: BoardRegion
   closeValue: Money
   changePercent: number
   date: string
+  quality: string
+  coverage: number | null
 }
 
 export interface BoardDailyPoint {
   date: string
   closeValue: Money
   changePercent: number
+  quality: string
+  coverage: number | null
 }
 
 export interface BoardMember {

@@ -4,10 +4,13 @@ import {directedColorFamilies} from '../colorFamilies'
 export interface FlowLayoutNode {
   item: VisualFlowNodeItem
   level: number
+  row: number
   x: number
   y: number
   width: number
   height: number
+  rowTop: number
+  rowBottom: number
   family: number
   variant: number
 }
@@ -48,6 +51,17 @@ interface NodeConnections {
   outgoing: number[]
 }
 
+interface FlowRow {
+  levels: string[][]
+  top: number
+  bottom: number
+}
+
+const HORIZONTAL_PADDING = 24
+const HORIZONTAL_GAP = 52
+const VERTICAL_GAP = 18
+const ROW_GAP = 12
+
 export function createFlowLayout(node: VisualFlowNode, chartWidth: number): FlowDiagramLayout {
   const levels = orderLevels(createLevels(node), node.edges)
   const levelByLabel = new Map(levels.flatMap((labels, level) => labels.map((label) => [label, level] as const)))
@@ -61,23 +75,29 @@ export function createFlowLayout(node: VisualFlowNode, chartWidth: number): Flow
     0,
   )
   const routeMargin = 34 + routeLaneCount * 18
-  const contentHeight = Math.max(...levels.map((labels) => levelHeight(labels, nodeHeightByLabel)), 0)
-  const chartHeight = Math.max(300, contentHeight + routeMargin * 2)
-  const layoutWidth = Math.max(
-    chartWidth,
-    levels.length * nodeWidth + Math.max(0, levels.length - 1) * 52 + 48,
-  )
-  const positions = createPositions(levels, nodeHeightByLabel, nodeWidth, layoutWidth, chartHeight, routeMargin)
+  const levelsPerRow = calculateLevelsPerRow(chartWidth, nodeWidth)
+  const rows = createRows(levels, nodeHeightByLabel, levelsPerRow, routeMargin)
+  const chartHeight = Math.max(300, rows.at(-1)?.bottom ?? 0)
+  const positions = createPositions(rows, nodeHeightByLabel, nodeWidth, chartWidth, levelsPerRow, routeMargin)
   const colorFamilies = directedColorFamilies(node.nodes, node.edges)
   const layoutNodes = node.nodes.map((item) => {
-    const position = positions.get(item.label) ?? {x: 24, y: routeMargin}
+    const position = positions.get(item.label) ?? {
+      row: 0,
+      x: HORIZONTAL_PADDING,
+      y: routeMargin,
+      rowTop: 0,
+      rowBottom: chartHeight,
+    }
     return {
       item,
       level: levelByLabel.get(item.label) ?? 0,
+      row: position.row,
       x: position.x,
       y: position.y,
       width: nodeWidth,
       height: nodeHeightByLabel.get(item.label) ?? 52,
+      rowTop: position.rowTop,
+      rowBottom: position.rowBottom,
       family: colorFamilies.familyByNode.get(item.label) ?? 0,
       variant: colorFamilies.variantByNode.get(item.label) ?? 0,
     }
@@ -105,16 +125,19 @@ export function createFlowLayout(node: VisualFlowNode, chartWidth: number): Flow
   })
 
   return {
-    width: layoutWidth,
+    width: chartWidth,
     height: chartHeight,
     nodes: layoutNodes,
     edges: layoutEdges,
   }
 }
 
-export function flowEdgePath(edge: FlowLayoutEdge, chartHeight: number): string {
-  const isRoutedForward = edge.route?.side === 'top'
-  const isForward = edge.route ? isRoutedForward : edge.target.x >= edge.source.x
+export function flowEdgePath(edge: FlowLayoutEdge): string {
+  if (edge.source.row !== edge.target.row) {
+    return crossRowEdgePath(edge)
+  }
+  const isForward = edge.target.x > edge.source.x
+    || edge.target.x === edge.source.x && edge.route?.side === 'top'
   const startX = isForward ? edge.source.x + edge.source.width + 6 : edge.source.x - 6
   const endX = isForward ? edge.target.x - 10 : edge.target.x + edge.target.width + 10
   if (!edge.route) {
@@ -122,18 +145,24 @@ export function flowEdgePath(edge: FlowLayoutEdge, chartHeight: number): string 
     const direction = isForward ? 1 : -1
     return `M${startX},${edge.sourcePortY} C${startX + direction * controlDistance},${edge.sourcePortY} ${endX - direction * controlDistance},${edge.targetPortY} ${endX},${edge.targetPortY}`
   }
-  const routeY = flowRouteY(chartHeight, edge.route)
+  const routeY = flowRouteY(edge, edge.route)
   const direction = isForward ? 1 : -1
   const startControlX = startX + direction * 26
   const endControlX = endX - direction * 26
   return `M${startX},${edge.sourcePortY} C${startControlX},${edge.sourcePortY} ${startControlX},${routeY} ${startControlX},${routeY} L${endControlX},${routeY} C${endControlX},${routeY} ${endControlX},${edge.targetPortY} ${endX},${edge.targetPortY}`
 }
 
-export function flowEdgeLabelPosition(edge: FlowLayoutEdge, chartHeight: number): {x: number; y: number} {
+export function flowEdgeLabelPosition(edge: FlowLayoutEdge): {x: number; y: number} {
+  if (edge.source.row !== edge.target.row) {
+    return {
+      x: (edge.source.x + edge.source.width / 2 + edge.target.x + edge.target.width / 2) / 2,
+      y: (crossRowStartY(edge) + crossRowEndY(edge)) / 2 - 7,
+    }
+  }
   if (edge.route) {
     return {
       x: (edge.source.x + edge.source.width + edge.target.x) / 2,
-      y: flowRouteY(chartHeight, edge.route) + (edge.route.side === 'top' ? -5 : 13),
+      y: flowRouteY(edge, edge.route) + (edge.route.side === 'top' ? -5 : 13),
     }
   }
   return {
@@ -158,7 +187,7 @@ export function visibleFlowEdgeLabels(layout: FlowDiagramLayout): FlowLayoutEdge
     if (!edge.edge.label) {
       continue
     }
-    const position = flowEdgeLabelPosition(edge, layout.height)
+    const position = flowEdgeLabelPosition(edge)
     const labelWidth = Math.min(118, Math.max(28, Array.from(edge.edge.label).length * 6.4 + 10))
     const bounds = {
       left: position.x - labelWidth / 2,
@@ -327,29 +356,61 @@ function assignRouteLanes(candidates: EdgeRouteCandidate[], routes: Map<number, 
 }
 
 function levelHeight(labels: readonly string[], heights: ReadonlyMap<string, number>): number {
-  const gap = 18
-  return labels.reduce((total, label) => total + (heights.get(label) ?? 52), 0) + Math.max(0, labels.length - 1) * gap
+  return labels.reduce((total, label) => total + (heights.get(label) ?? 52), 0)
+    + Math.max(0, labels.length - 1) * VERTICAL_GAP
+}
+
+function calculateLevelsPerRow(chartWidth: number, nodeWidth: number): number {
+  const availableWidth = chartWidth - HORIZONTAL_PADDING * 2
+  return Math.max(1, Math.floor((availableWidth + HORIZONTAL_GAP) / (nodeWidth + HORIZONTAL_GAP)))
+}
+
+function createRows(
+  levels: readonly string[][],
+  heights: ReadonlyMap<string, number>,
+  levelsPerRow: number,
+  routeMargin: number,
+): FlowRow[] {
+  const rows: FlowRow[] = []
+  let top = 0
+  for (let firstLevel = 0; firstLevel < levels.length; firstLevel += levelsPerRow) {
+    const rowLevels = levels.slice(firstLevel, firstLevel + levelsPerRow)
+    const contentHeight = Math.max(...rowLevels.map((labels) => levelHeight(labels, heights)), 0)
+    const bottom = top + contentHeight + routeMargin * 2
+    rows.push({levels: rowLevels, top, bottom})
+    top = bottom + ROW_GAP
+  }
+  if (rows.length === 1) {
+    rows[0]!.bottom = Math.max(300, rows[0]!.bottom)
+  }
+  return rows
 }
 
 function createPositions(
-  levels: readonly string[][],
+  rows: readonly FlowRow[],
   heights: ReadonlyMap<string, number>,
   nodeWidth: number,
   layoutWidth: number,
-  chartHeight: number,
+  levelsPerRow: number,
   routeMargin: number,
-): Map<string, {x: number; y: number}> {
-  const positions = new Map<string, {x: number; y: number}>()
-  const columnCount = Math.max(1, levels.length - 1)
-  const columnWidth = (layoutWidth - nodeWidth - 48) / columnCount
-  const availableHeight = chartHeight - routeMargin * 2
+): Map<string, {row: number; x: number; y: number; rowTop: number; rowBottom: number}> {
+  const positions = new Map<string, {row: number; x: number; y: number; rowTop: number; rowBottom: number}>()
+  const columnCount = Math.max(1, levelsPerRow - 1)
+  const columnWidth = (layoutWidth - nodeWidth - HORIZONTAL_PADDING * 2) / columnCount
 
-  for (const [level, labels] of levels.entries()) {
-    const contentHeight = levelHeight(labels, heights)
-    let y = routeMargin + Math.max(0, (availableHeight - contentHeight) / 2)
-    for (const label of labels) {
-      positions.set(label, {x: 24 + level * columnWidth, y})
-      y += (heights.get(label) ?? 52) + 18
+  for (const [rowIndex, row] of rows.entries()) {
+    for (const [columnIndex, labels] of row.levels.entries()) {
+      const physicalColumn = rowIndex % 2 === 0 ? columnIndex : levelsPerRow - columnIndex - 1
+      const contentHeight = levelHeight(labels, heights)
+      const x = levelsPerRow === 1
+        ? (layoutWidth - nodeWidth) / 2
+        : HORIZONTAL_PADDING + physicalColumn * columnWidth
+      const availableHeight = row.bottom - row.top - routeMargin * 2
+      let y = row.top + routeMargin + Math.max(0, (availableHeight - contentHeight) / 2)
+      for (const label of labels) {
+        positions.set(label, {row: rowIndex, x, y, rowTop: row.top, rowBottom: row.bottom})
+        y += (heights.get(label) ?? 52) + VERTICAL_GAP
+      }
     }
   }
   return positions
@@ -402,11 +463,29 @@ function compareEdgeSource(
   return (leftSource?.y ?? 0) - (rightSource?.y ?? 0)
 }
 
-function flowRouteY(chartHeight: number, route: FlowRoute): number {
+function crossRowEdgePath(edge: FlowLayoutEdge): string {
+  const startX = edge.source.x + edge.source.width / 2
+  const endX = edge.target.x + edge.target.width / 2
+  const startY = crossRowStartY(edge)
+  const endY = crossRowEndY(edge)
+  const direction = endY >= startY ? 1 : -1
+  const controlDistance = Math.max(28, Math.abs(endY - startY) * 0.45)
+  return `M${startX},${startY} C${startX},${startY + direction * controlDistance} ${endX},${endY - direction * controlDistance} ${endX},${endY}`
+}
+
+function crossRowStartY(edge: FlowLayoutEdge): number {
+  return edge.target.row > edge.source.row ? edge.source.y + edge.source.height + 6 : edge.source.y - 6
+}
+
+function crossRowEndY(edge: FlowLayoutEdge): number {
+  return edge.target.row > edge.source.row ? edge.target.y - 10 : edge.target.y + edge.target.height + 10
+}
+
+function flowRouteY(edge: FlowLayoutEdge, route: FlowRoute): number {
   const laneGap = 18
   return route.side === 'top'
-    ? 36 + route.lane * laneGap
-    : chartHeight - 36 - route.lane * laneGap
+    ? edge.source.rowTop + 36 + route.lane * laneGap
+    : edge.source.rowBottom - 36 - route.lane * laneGap
 }
 
 function rectanglesOverlap(

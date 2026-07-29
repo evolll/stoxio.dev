@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.board.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.market.Region
 import jakarta.persistence.criteria.Predicate
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -79,6 +80,12 @@ class BoardRepository(
             { root, _, _ -> root.get(BoardEntity_.resourceId).`in`(ids) },
         )
     }
+
+    fun findByRegion(region: Region): List<BoardEntity> =
+        findAllBoards().filter { board -> board.region() == region }
+
+    fun findByRegionAndTaxonomyCode(region: Region, taxonomyCode: String): BoardEntity? =
+        findByRegion(region).firstOrNull { board -> board.taxonomyCode() == taxonomyCode }
 
     companion object {
         private const val MIN_BATCH_SIZE = 1

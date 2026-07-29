@@ -8,4 +8,5 @@ package com.lamprism.stoxio.market.board.collector
 data class BoardDailySnapshot(
     val board: RawBoardMembership,
     val close: BoardDailyClose,
+    val canonicalBoardCode: String? = null,
 )

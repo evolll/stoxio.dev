@@ -5,7 +5,7 @@ import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 import {marketApi} from '@/lib/services'
-import type {BoardDailyPoint, BoardMember, Candle, Page} from '@/lib/types'
+import type {BoardDailyPoint, BoardMember, BoardRegion, Candle, Page} from '@/lib/types'
 import {formatPercent, trendClass} from '@/lib/format'
 import PriceChart from '@/components/PriceChart.vue'
 import BoardMemberList from '@/components/board/BoardMemberList.vue'
@@ -25,6 +25,10 @@ let memberRequest = 0
 // so the chips that link here pass the name via query, falling back to the slug.
 const boardName = computed(() => (router.currentRoute.value.query.name as string) || boardSlug.value)
 const boardSlug = computed(() => props.boardId.split('.').slice(1).join('.') || props.boardId)
+const boardRegion = computed<BoardRegion>(() => {
+  const region = router.currentRoute.value.query.region
+  return region === 'US' || region === 'HK' || region === 'GLOBAL' ? region : 'CN'
+})
 
 const latest = computed(() => (daily.value.length ? daily.value[daily.value.length - 1] : null))
 
@@ -64,7 +68,7 @@ async function loadMembers(page: number) {
   const token = loadToken
   const request = ++memberRequest
   loadingMembers.value = true
-  const result = await marketApi.boardMembers(props.boardId, page).catch(() => null)
+  const result = await marketApi.boardMembers(props.boardId, boardRegion.value, page).catch(() => null)
   if (token === loadToken && request === memberRequest) {
     membersPage.value = result
     loadingMembers.value = false
@@ -75,7 +79,7 @@ function openSymbol(instrumentId: string) {
   router.push({ name: 'instrument', params: { instrumentId } })
 }
 
-watch(() => props.boardId, load)
+watch([() => props.boardId, boardRegion], load)
 onMounted(load)
 </script>
 
@@ -92,7 +96,7 @@ onMounted(load)
         <div class="mb-8 text-center">
           <h1 class="font-display text-3xl font-bold tracking-tight text-foreground">{{ boardName }}</h1>
           <p class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {{ t('board.section') }}
+            {{ t('board.section') }} · {{ t(`board.region.${boardRegion}`) }}
           </p>
           <div v-if="latest" class="mt-4 flex items-baseline justify-center gap-3">
             <span class="text-hero text-5xl text-foreground tabular-nums">{{ latest.closeValue.amount.toFixed(2) }}</span>

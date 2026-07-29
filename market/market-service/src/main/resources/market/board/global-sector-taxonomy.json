@@ -1,4 +1,6 @@
 {
+  "code": "stoxio-industry",
+  "version": "1",
   "boards": [
     {
       "code": "energy",

@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper
 class SinaBoardCompositionSource(
     private val client: SinaBoardClient,
     private val assembler: BoardCompositionAssembler,
+    private val classificationCatalog: BoardClassificationCatalog,
     objectMapper: ObjectMapper,
 ) : BoardCompositionSource {
 
@@ -33,20 +34,57 @@ class SinaBoardCompositionSource(
     override val quality: CompositionQuality get() = CompositionQuality.FALLBACK
 
     override fun fetch(): List<BoardCompositionObservation> {
+        val nodes = parser.parseNodes(client.getNodes())
+            .filter { node -> node.code.startsWith(SWS_LEVEL_ONE_PREFIX) }
         val classifications = Sws2021IndustryCatalog.industries().map { industry ->
-            val body = client.getNodeData(industry.sinaNodeCode, FIRST_PAGE, PAGE_SIZE)
-            val stockCodes = parser.parseStockCodes(body)
-            check(stockCodes.isNotEmpty()) {
-                "Sina returned no constituents for industry ${industry.code}."
-            }
-            SwsIndustryConstituents(industry.code, stockCodes)
+            val node = findNode(industry, nodes)
+            SwsIndustryConstituents(industry.code, fetchStockCodes(node))
         }
         return assembler.assemble(classifications)
+    }
+
+    private fun findNode(
+        industry: Sws2021IndustryCatalog.Industry,
+        nodes: List<SinaBoardNode>,
+    ): SinaBoardNode {
+        val canonicalBoard = classificationCatalog.boardByAlias(SWS_LEVEL_ONE_PROVIDER, industry.code)
+            ?: error("SWS industry ${industry.code} has no canonical board mapping.")
+        val candidates = nodes.filter { node -> canonicalBoardOf(node)?.code == canonicalBoard.code }
+        return candidates.singleOrNull()
+            ?: error("Sina must expose exactly one reviewed level-one node for ${industry.code}.")
+    }
+
+    private fun canonicalBoardOf(node: SinaBoardNode): BoardClassificationCatalog.BoardDefinition? =
+        classificationCatalog.boardByDisplayName(node.name)
+            ?: classificationCatalog.boardByAlias(
+                BoardClassificationCatalog.CN_INDUSTRY_NAME_PROVIDER,
+                node.name,
+            )
+
+    private fun fetchStockCodes(node: SinaBoardNode): Set<String> {
+        val stockCodes = LinkedHashSet<String>()
+        for (page in FIRST_PAGE..MAX_PAGES) {
+            val pageCodes = parser.parseStockCodes(client.getNodeData(node.code, page, PAGE_SIZE))
+            check(pageCodes.isNotEmpty() || page > FIRST_PAGE) {
+                "Sina returned no constituents for node ${node.code}."
+            }
+            val added = stockCodes.addAll(pageCodes)
+            check(added || pageCodes.size < PAGE_SIZE) {
+                "Sina repeated a full constituent page for node ${node.code}."
+            }
+            if (pageCodes.size < PAGE_SIZE) {
+                return stockCodes
+            }
+        }
+        error("Sina constituent pagination exceeded $MAX_PAGES pages for node ${node.code}.")
     }
 
     companion object {
         private const val SOURCE_NAME = "sina-board-composition"
         private const val FIRST_PAGE = 1
-        private const val PAGE_SIZE = 5_000
+        private const val PAGE_SIZE = 100
+        private const val MAX_PAGES = 100
+        private const val SWS_LEVEL_ONE_PREFIX = "sw1_"
+        private const val SWS_LEVEL_ONE_PROVIDER = "sws-2021-level1"
     }
 }

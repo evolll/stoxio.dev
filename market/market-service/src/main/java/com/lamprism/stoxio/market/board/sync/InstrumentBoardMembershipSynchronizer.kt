@@ -71,7 +71,12 @@ class InstrumentBoardMembershipSynchronizer(
             if (boards.isEmpty()) {
                 continue
             }
-            return membershipWriter.replace(id, compositionProvider, boards)
+            return membershipWriter.replace(
+                instrumentId = id,
+                provider = compositionProvider,
+                sourceProvider = collector.provider,
+                boards = boards,
+            )
         }
         return 0
     }

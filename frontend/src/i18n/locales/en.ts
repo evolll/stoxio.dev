@@ -559,6 +559,12 @@ export default {
     members: 'Member stocks',
     noTrend: 'No trend data yet',
     noMembers: 'No member stocks yet',
+    region: {
+      CN: 'China',
+      US: 'United States',
+      HK: 'Hong Kong',
+      GLOBAL: 'Global',
+    },
     type: {
       GENERAL: 'General',
       INDUSTRY: 'Industry',

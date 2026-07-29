@@ -7,6 +7,7 @@ import {ArrowUpRight} from 'lucide-vue-next'
 import {macroApi, marketApi, newsApi, portfolioApi} from '@/lib/services'
 import type {
     BoardRankingItem,
+    BoardRegion,
     Candle,
     MacroDataPoint,
     NewsItem,
@@ -32,6 +33,7 @@ import TradeHistoryPanel from '@/components/trade-history/TradeHistoryPanel.vue'
 import PortfolioPerformancePanel from '@/components/portfolio/PortfolioPerformancePanel.vue'
 import PortfolioInvestmentPlansSection from '@/components/portfolio/PortfolioInvestmentPlansSection.vue'
 import {usePortfolioPerformance} from '@/composables/usePortfolioPerformance'
+import {Tabs, TabsList, TabsTrigger} from '@/components/ui/tabs'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -62,11 +64,14 @@ const calendarEntries = ref<PortfolioCalendarEntry[]>([])
 const calendarPeriod = ref<'day' | 'week' | 'month' | 'year'>('day')
 const loading = shallowRef(true)
 const secondaryLoading = shallowRef(false)
+const boardRankingLoading = shallowRef(false)
 const error = shallowRef('')
 const boardRanking = ref<BoardRankingItem[]>([])
+const boardRegion = shallowRef<BoardRegion>('CN')
 const indexQuotes = ref<IndexQuote[]>([])
 let loadToken = 0
 let marketDetailsRequest = 0
+let boardRankingRequest = 0
 let primaryPending = 0
 
 const hasPortfolioContent = computed(() =>
@@ -141,10 +146,9 @@ async function loadWatchlist(token: number) {
 async function loadSupplemental(token: number) {
   secondaryLoading.value = true
   try {
-    const [n, macro, ranking, ixQuotes] = await Promise.all([
+    const [n, macro, ixQuotes] = await Promise.all([
       newsApi.byCategory('general', 0, 8).then((page) => page.content).catch(() => []),
       macroApi.latest('CN').catch(() => []),
-      marketApi.boardRanking(10, 'up').catch(() => []),
       loadIndexQuotes(),
     ])
     if (token !== loadToken) {
@@ -152,12 +156,21 @@ async function loadSupplemental(token: number) {
     }
     news.value = n ?? []
     macroPoints.value = macro ?? []
-    boardRanking.value = ranking ?? []
     indexQuotes.value = ixQuotes
   } finally {
     if (token === loadToken) {
       secondaryLoading.value = false
     }
+  }
+}
+
+async function loadBoardRanking() {
+  const request = ++boardRankingRequest
+  boardRankingLoading.value = true
+  const ranking = await marketApi.boardRanking(boardRegion.value, 10, 'up').catch(() => [])
+  if (request === boardRankingRequest) {
+    boardRanking.value = ranking ?? []
+    boardRankingLoading.value = false
   }
 }
 
@@ -234,12 +247,20 @@ function openSymbol(instrumentId: string) {
 }
 
 function openBoard(board: BoardRankingItem) {
-  router.push({ name: 'board', params: { boardId: board.id }, query: { name: board.name } })
+  router.push({
+    name: 'board',
+    params: {boardId: board.id},
+    query: {name: board.name, region: board.region},
+  })
 }
 
 // Re-fetch when the display currency changes so prices/values reflect the new currency immediately.
 watch(() => prefs.displayCurrency, load)
-onMounted(load)
+watch(boardRegion, loadBoardRanking)
+onMounted(() => {
+  load()
+  void loadBoardRanking()
+})
 </script>
 
 <template>
@@ -364,12 +385,22 @@ onMounted(load)
 
         <!-- Board movers: top boards by latest stored day change; click through to the board page. -->
         <div class="mb-8">
-          <div class="mb-2">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {{ t('dashboard.boardRanking') }}
             </span>
+            <Tabs v-model="boardRegion">
+              <TabsList class="h-8">
+                <TabsTrigger v-for="region in (['CN', 'US', 'HK', 'GLOBAL'] as BoardRegion[])" :key="region" :value="region" class="text-xs">
+                  {{ t(`board.region.${region}`) }}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
-          <div v-if="boardRanking.length" class="grid gap-2 sm:grid-cols-2">
+          <div v-if="boardRankingLoading" class="grid gap-2 sm:grid-cols-2">
+            <div v-for="index in 4" :key="index" class="skeleton h-[62px] rounded-lg" />
+          </div>
+          <div v-else-if="boardRanking.length" class="grid gap-2 sm:grid-cols-2">
             <button
               v-for="b in boardRanking"
               :key="b.id"
@@ -378,14 +409,14 @@ onMounted(load)
             >
               <div class="min-w-0">
                 <div class="truncate text-base font-medium text-foreground">{{ b.name }}</div>
-                <div class="text-xs text-muted-foreground">{{ t(`board.type.${b.type}`) }}</div>
+                <div class="text-xs text-muted-foreground">{{ t(`board.region.${b.region}`) }} · {{ b.date }}</div>
               </div>
               <span class="text-sm font-semibold tabular-nums" :class="trendClass(b.changePercent)">
                 {{ formatPercent(b.changePercent) }}
               </span>
             </button>
           </div>
-          <p v-else-if="!secondaryLoading" class="rounded-lg border border-dashed border-border/60 py-6 text-center text-sm text-muted-foreground">
+          <p v-else class="rounded-lg border border-dashed border-border/60 py-6 text-center text-sm text-muted-foreground">
             {{ t('dashboard.noBoardRanking') }}
           </p>
         </div>
