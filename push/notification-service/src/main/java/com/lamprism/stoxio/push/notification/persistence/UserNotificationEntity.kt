@@ -79,6 +79,7 @@ class UserNotificationEntity : DataEntity<Long>, UserNotification {
     @Column(name = "link", length = 128)
     override var link: String? = null
 
+    // TODO: Consider a JSON column for arbitrary metadata, e.g. for a price alert notification, the stock symbol and target price.
     @Column(name = "conversation_id", length = 64)
     override var conversationId: String? = null
 

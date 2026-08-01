@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio.plan.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanStatus
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
@@ -44,9 +45,18 @@ class InvestmentPlanRepository(
         return entityManager.find(InvestmentPlanEntity::class.java, id, LockModeType.PESSIMISTIC_WRITE)
     }
 
-    fun findForUser(userId: Long, limit: Int): List<InvestmentPlanEntity> {
+    fun findForUser(userId: Long, instrumentId: InstrumentId?, limit: Int): List<InvestmentPlanEntity> {
         return findAll(
-            { root, _, cb -> cb.equal(root.get(InvestmentPlanEntity_.userId), userId) },
+            { root, _, cb ->
+                val predicates = mutableListOf<Predicate>()
+                predicates.add(cb.equal(root.get(InvestmentPlanEntity_.userId), userId))
+                if (instrumentId != null) {
+                    predicates.add(
+                        cb.equal(root.get(InvestmentPlanEntity_.instrumentId), instrumentId.canonical),
+                    )
+                }
+                cb.and(*predicates.toTypedArray())
+            },
             PageRequest.of(0, limit.coerceIn(MIN_LIMIT, MAX_LIMIT), USER_SORT),
         ).content
     }

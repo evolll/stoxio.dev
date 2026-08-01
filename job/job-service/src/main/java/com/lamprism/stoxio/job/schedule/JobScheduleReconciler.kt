@@ -3,6 +3,7 @@ package com.lamprism.stoxio.job.schedule
 import com.lamprism.stoxio.job.JobExecutor
 import com.lamprism.stoxio.job.JobTriggerSource
 import com.lamprism.stoxio.job.persistence.JobScheduleRepository
+import com.lamprism.stoxio.job.persistence.JobExecutionRepository
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ScheduledFuture
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service
 @Service
 class JobScheduleReconciler(
     private val scheduleRepository: JobScheduleRepository,
+    private val executionRepository: JobExecutionRepository,
     private val jobExecutor: JobExecutor,
     private val jobScheduleArmer: JobScheduleArmer,
     private val taskScheduler: TaskScheduler,
@@ -32,20 +34,42 @@ class JobScheduleReconciler(
 
     @EventListener(ApplicationReadyEvent::class)
     fun onReady() {
+        runCatching { reconcile() }
+            .onFailure { logger.warn("Initial job reconcile failed", it) }
         scheduleNextRun()
     }
 
     fun reconcile() {
-        val overdue = scheduleRepository.findOverdueBatch(Instant.now(), RECONCILE_BATCH_SIZE)
-        if (overdue.isEmpty()) {
-            return
+        val now = Instant.now()
+        recoverStaleExecutions(now)
+        executePendingWork()
+        val overdue = scheduleRepository.findOverdueBatch(now, RECONCILE_BATCH_SIZE)
+        if (overdue.isNotEmpty()) {
+            logger.info("Reconcile firing {} overdue job schedule(s)", overdue.size)
         }
-        logger.info("Reconcile firing {} overdue job schedule(s)", overdue.size)
         overdue.forEach { schedule ->
             runCatching { jobExecutor.fire(schedule.resourceId, JobTriggerSource.RECONCILE) }
                 .onFailure { logger.warn("Reconcile fire of job schedule {} failed", schedule.resourceId, it) }
         }
         jobScheduleArmer.rearm()
+    }
+
+    private fun recoverStaleExecutions(now: Instant) {
+        val cutoff = now.minus(STALE_EXECUTION_TIMEOUT)
+        val stale = executionRepository.findStaleRunningBatch(cutoff, RECONCILE_BATCH_SIZE)
+        stale.forEach { execution ->
+            if (executionRepository.requeueIfStale(execution.resourceId, cutoff)) {
+                logger.warn("Recovered stale job execution {}", execution.resourceId)
+            }
+        }
+    }
+
+    private fun executePendingWork() {
+        val runnable = executionRepository.findRunnableBatch(RECONCILE_BATCH_SIZE)
+        runnable.forEach { execution ->
+            runCatching { jobExecutor.execute(execution.resourceId) }
+                .onFailure { logger.warn("Reconcile execution {} failed", execution.resourceId, it) }
+        }
     }
 
     private fun scheduleNextRun() {
@@ -64,5 +88,6 @@ class JobScheduleReconciler(
     companion object {
         private const val RECONCILE_BATCH_SIZE = 100
         private val RECONCILE_INTERVAL: Duration = Duration.ofMinutes(5)
+        private val STALE_EXECUTION_TIMEOUT: Duration = Duration.ofMinutes(5)
     }
 }

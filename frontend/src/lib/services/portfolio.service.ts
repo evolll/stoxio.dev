@@ -44,10 +44,18 @@ export const portfolioApi = {
       signal ? {signal} : undefined,
     ),
   positions: () => apiGet<Position[]>('/user/portfolio/positions'),
-  position: (instrumentId: string) =>
-    apiGet<Position>(`/user/portfolio/positions/${encodeURIComponent(instrumentId)}`),
-  positionLots: (instrumentId: string) =>
-    apiGet<HoldingLot[]>(`/user/portfolio/positions/${encodeURIComponent(instrumentId)}/lots`),
+  position: (instrumentId: string, signal?: AbortSignal) =>
+    apiGet<Position>(
+      `/user/portfolio/positions/${encodeURIComponent(instrumentId)}`,
+      undefined,
+      signal ? {signal} : undefined,
+    ),
+  positionLots: (instrumentId: string, signal?: AbortSignal) =>
+    apiGet<HoldingLot[]>(
+      `/user/portfolio/positions/${encodeURIComponent(instrumentId)}/lots`,
+      undefined,
+      signal ? {signal} : undefined,
+    ),
   watchlist: () => apiGet<WatchlistItem[]>('/user/portfolio/watchlist'),
   addWatch: (instrumentId: string) =>
     apiPut<unknown>(`/user/portfolio/watchlist/${encodeURIComponent(instrumentId)}`),
@@ -82,7 +90,7 @@ export const portfolioApi = {
     ),
   calendar: (period = 'day', start?: string, end?: string) =>
     apiGet<PortfolioCalendarEntry[]>('/user/portfolio/calendar', {period, start, end}),
-  plans: () => apiGet<InvestmentPlan[]>('/user/portfolio/plans'),
+  plans: (instrumentId?: string) => apiGet<InvestmentPlan[]>('/user/portfolio/plans', {instrumentId}),
   plan: (planId: string) => apiGet<InvestmentPlan>(`/user/portfolio/plans/${encodeURIComponent(planId)}`),
   createPlan: (body: InvestmentPlanRequest) =>
     apiPost<InvestmentPlan>('/user/portfolio/plans', body),

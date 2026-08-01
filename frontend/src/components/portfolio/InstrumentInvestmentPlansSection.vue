@@ -23,14 +23,14 @@ const editorOpen = shallowRef(false)
 const editingPlan = shallowRef<InvestmentPlan | null>(null)
 
 const currentPlans = computed(() => plans.value.filter((plan) =>
-  plan.instrumentId === props.instrumentId && (plan.status === 'ACTIVE' || plan.status === 'PAUSED'),
+  plan.status === 'ACTIVE' || plan.status === 'PAUSED',
 ))
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    plans.value = (await portfolioApi.plans()) ?? []
+    plans.value = (await portfolioApi.plans(props.instrumentId)) ?? []
   } catch (cause) {
     plans.value = []
     error.value = cause instanceof Error ? cause.message : t('portfolioPlans.loadFailed')

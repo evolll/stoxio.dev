@@ -68,6 +68,12 @@ class JobSupervisorImpl(
         return executionRepository.findByResourceId(executionId)?.toJobExecution()
     }
 
+    override fun retryExecution(executionId: String): JobExecution? {
+        val execution = jobExecutor.retry(executionId) ?: return null
+        eventPublisher.publishEvent(JobExecutionAcceptedEvent(execution.id))
+        return execution
+    }
+
     override fun pruneBefore(cutoff: Instant): JobRetentionReport {
         return JobRetentionReport(
             cutoff = cutoff,

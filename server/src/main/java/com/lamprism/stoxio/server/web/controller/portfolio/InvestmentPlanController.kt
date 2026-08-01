@@ -39,9 +39,12 @@ class InvestmentPlanController(
 ) {
 
     @GetMapping("/user/portfolio/plans")
-    fun list(@AuthenticationPrincipal user: PrivilegedUser): HttpResponse<List<InvestmentPlanView>> {
+    fun list(
+        @AuthenticationPrincipal user: PrivilegedUser,
+        @RequestParam(required = false) instrumentId: String?,
+    ): HttpResponse<List<InvestmentPlanView>> {
         return HttpResponse.success(
-            investmentPlanProvider.list(user.userId).map(::toView),
+            investmentPlanProvider.list(user.userId, instrumentId?.let(InstrumentId::parse)).map(::toView),
         )
     }
 

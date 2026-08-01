@@ -26,7 +26,7 @@ interface InvestmentPlanProvider {
 
     fun get(userId: Long, planId: String): InvestmentPlan
 
-    fun list(userId: Long): List<InvestmentPlan>
+    fun list(userId: Long, instrumentId: InstrumentId? = null): List<InvestmentPlan>
 
     fun update(
         userId: Long,

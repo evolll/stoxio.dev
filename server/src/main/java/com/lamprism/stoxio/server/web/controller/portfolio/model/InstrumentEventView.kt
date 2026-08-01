@@ -12,8 +12,6 @@ import java.time.LocalDate
  */
 data class InstrumentEventView(
     val id: String,
-    val source: String,
-    val sourceEventKey: String,
     val instrumentId: String,
     val type: String,
     val eventDate: LocalDate,
@@ -27,8 +25,6 @@ data class InstrumentEventView(
         fun from(event: InstrumentEvent): InstrumentEventView {
             return InstrumentEventView(
                 id = event.id,
-                source = event.source,
-                sourceEventKey = event.sourceEventKey,
                 instrumentId = event.instrumentId.canonical,
                 type = event.type.name,
                 eventDate = event.eventDate,

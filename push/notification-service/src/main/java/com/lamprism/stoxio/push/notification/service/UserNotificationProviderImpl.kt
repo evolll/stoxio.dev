@@ -37,8 +37,14 @@ class UserNotificationProviderImpl(
 
     @Transactional
     override fun create(params: UserNotificationParams): UserNotification {
+        params.resourceId?.let { resourceId ->
+            repository.findByResourceId(resourceId)?.let { existing ->
+                require(existing.userId == params.userId) { "Notification resource id belongs to another user." }
+                return existing
+            }
+        }
         val entity = UserNotificationEntity().apply {
-            resourceId = identifierGenerator.nextId()
+            resourceId = params.resourceId ?: identifierGenerator.nextId()
             userId = params.userId
             type = params.type
             title = params.title

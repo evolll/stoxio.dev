@@ -115,7 +115,10 @@ class MarketAdvisorTool(
     @Tool(
         name = "market_get_technical_analysis",
         value = [
-            "Get versioned daily technical indicators for one stock, ETF, or off-exchange fund: MA and EMA (5, 10, 20, 60), MACD (12, 26, 9), Wilder RSI (6, 14, 24), KDJ (9, 3, 3) when OHLC ranges are meaningful, and Bollinger Bands (20, 2). Returns as-of date, adjustment basis, availability status, and an explicit warning when data is unavailable or insufficient.",
+            "Get daily technical indicators for one stock, ETF, or off-exchange fund: MA and EMA (5, 10, 20, 60), MACD (12, 26, 9), " +
+                    "Wilder RSI (6, 14, 24), KDJ (9, 3, 3) when OHLC ranges are meaningful, and Bollinger Bands (20, 2). " +
+                    "Returns as-of date, adjustment basis, availability status, and an explicit warning when data is unavailable or " +
+                    "insufficient.",
         ],
     )
     fun getTechnicalAnalysis(
@@ -133,7 +136,10 @@ class MarketAdvisorTool(
     @Tool(
         name = "market_get_instrument_facts",
         value = [
-            "Get available valuation, financial report, and fund subscription facts for one instrument. Returns typed facts with source, event time, availability status, original-currency money values, and an explicit warning when no facts are available. reportCount selects the latest distinct financial report periods from 1 to 8.",
+            "Get available valuation, financial report, and fund subscription facts for one instrument. " +
+                    "Returns typed facts with event time, availability status, original-currency money values, " +
+                    "and an explicit warning when no facts are available. reportCount selects the latest distinct " +
+                    "financial report periods from 1 to 8.",
         ],
     )
     fun getInstrumentFacts(
@@ -156,7 +162,9 @@ class MarketAdvisorTool(
     @Tool(
         name = "market_get_price_range",
         value = [
-            "Get a compact daily price-range summary for one instrument over an explicit date interval. Returns first and last close, highest and lowest close with dates, trading-day count, and total return. Use market_get_close_on_date when a specific close is required.",
+            "Get a compact daily price-range summary for one instrument over an explicit date interval. " +
+                    "Returns first and last close, highest and lowest close with dates, trading-day count, " +
+                    "and total return. Use market_get_close_on_date when a specific close is required.",
         ],
     )
     fun getPriceRange(

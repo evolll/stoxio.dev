@@ -264,9 +264,6 @@ function qualityReason(reason: string | null): string {
                   required: dimension.requiredObservations,
                 }) }}
               </div>
-              <div v-if="dimension.source" class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/70">
-                {{ dimension.source }}
-              </div>
             </div>
             <span class="shrink-0 font-mono text-xs">{{ t(`recommendation.qualityStatus.${dimension.status}`) }}</span>
           </div>

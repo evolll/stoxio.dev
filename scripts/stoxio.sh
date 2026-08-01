@@ -96,7 +96,7 @@ if [ ! -f "$STOXIO_JAR" ]; then
 Please verify that this is a standard release package."
 fi
 
-DEFAULT_JVM_OPTS='"-Xmx512m" "-Xms64m"'
+DEFAULT_JVM_OPTS='"-Xmx1g" "-Xms256m"'
 
 if ! command -v xargs >/dev/null 2>&1; then
   die "xargs is not available"

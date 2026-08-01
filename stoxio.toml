@@ -5,7 +5,7 @@
 port = 6900
 
 [logging]
-level = ['com.lamprism:debug', "org.apache.http:debug", "org.apache.http.wire:debug", "com.lamprism.stoxio.agent.service:debug", "com.lamprism.stoxio.market.news.readability:info"]
+level = ['com.lamprism.stoxio:info', 'org.apache.http:warn', 'org.apache.http.wire:off']
 
 # -- Database --
 [database]
@@ -17,7 +17,7 @@ name = "stoxio"
 charset = "utf8"
 
 [database.pool]
-max-size = 10
+max-size = 6
 min-idle = 2
 connection-timeout = 30000
 max-lifetime = 1800000

@@ -168,6 +168,21 @@ class JobScheduleRepository(
     }
 
     @Transactional
+    fun reopenForExecution(resourceId: String): Boolean {
+        val scheduleId = findByResourceId(resourceId)?.id ?: return false
+        val schedule = entityManager.find(
+            JobScheduleEntity::class.java,
+            scheduleId,
+            LockModeType.PESSIMISTIC_WRITE,
+        ) ?: return false
+        if (schedule.status == JobScheduleStatus.RUNNING) {
+            return false
+        }
+        schedule.status = JobScheduleStatus.RUNNING
+        return true
+    }
+
+    @Transactional
     fun settle(resourceId: String, mutator: (JobScheduleEntity) -> Unit): JobScheduleEntity? {
         val schedule = findByResourceId(resourceId) ?: return null
         mutator(schedule)

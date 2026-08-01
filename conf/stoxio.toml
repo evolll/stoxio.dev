@@ -11,7 +11,7 @@
 # =============================================================================
 
 [logging]
-level = ['com.lamprism.stoxio:debug']
+level = ['com.lamprism.stoxio:info', 'org.apache.http:warn', 'org.apache.http.wire:off']
 
 [logging.file]
 # Set path to '[console]' to disable file logging.
@@ -30,6 +30,10 @@ target = '127.0.0.1:5432'
 name = 'stoxio'
 username = 'postgres'
 password = 'stoxio'
+
+[database.pool]
+max-size = 6
+min-idle = 2
 
 [agent]
 

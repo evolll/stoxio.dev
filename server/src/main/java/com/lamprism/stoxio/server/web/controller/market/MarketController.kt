@@ -244,10 +244,15 @@ class MarketController(
     fun fundConstituents(@PathVariable instrumentId: String): HttpResponse<List<FundConstituentView>> {
         val id = marketQuery.resolveInstrument(instrumentId)
         val composition = fundQuery.composition(id) ?: return HttpResponse.success(emptyList())
+        val constituentIds = composition.constituents
+            .mapNotNull { constituent -> runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull() }
+            .distinctBy(InstrumentId::canonical)
+        val instruments = instrumentRegistry.findAll(constituentIds)
+        val quotes = marketQuery.quotes(constituentIds)
         val views = composition.constituents.mapNotNull { constituent ->
             val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
-            val name = constituentId?.let { instrumentRegistry.register(it)?.name }
-            val quote = constituentId?.let { runCatching { marketQuery.quote(it) }.getOrNull() }
+            val name = constituentId?.let { instruments[it.canonical]?.name }
+            val quote = constituentId?.let { quotes[it.canonical] }
             FundConstituentView.from(
                 snapshot = composition,
                 constituent = constituent,

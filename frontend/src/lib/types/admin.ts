@@ -124,7 +124,7 @@ export interface AdminAiModelRequest {
 }
 
 export type AdminJobScheduleStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED'
-export type AdminJobExecutionStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED'
+export type AdminJobExecutionStatus = 'PENDING' | 'RUNNING' | 'RETRYING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED'
 export type AdminJobTriggerType = 'ONCE' | 'CRON' | 'INTERVAL' | 'EVENT'
 
 export interface AdminJobTrigger {

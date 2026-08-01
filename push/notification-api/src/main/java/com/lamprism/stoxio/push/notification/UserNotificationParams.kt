@@ -22,6 +22,7 @@ package com.lamprism.stoxio.push.notification
  * @author RollW
  */
 data class UserNotificationParams(
+    val resourceId: String? = null,
     val userId: Long,
     val type: UserNotificationType,
     val title: String,

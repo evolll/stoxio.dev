@@ -117,7 +117,6 @@ export interface PortfolioEventView {
   instrumentId: string
   type: PortfolioEventType
   eventDate: string
-  sourceInstrumentEventId?: string
   payload: PortfolioEventPayload
   createdAt: string
   updatedAt: string
@@ -164,8 +163,6 @@ export type InstrumentEventPayload = CashDividendPayload | SplitPayload | Instru
 
 export interface InstrumentEventView {
   id: string
-  source: string
-  sourceEventKey: string
   instrumentId: string
   type: InstrumentEventType
   eventDate: string

@@ -23,7 +23,7 @@ class AgentRunTaskActionRunner(
 ) : ScheduledTaskActionRunner {
     override val type: TaskActionType = TaskActionType.AGENT_RUN
 
-    override fun run(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
+    override fun run(task: ScheduledAgentTaskEntity, executionId: String): ScheduledTaskActionResult {
         val action = task.action
         val instruction = action.instruction.orEmpty()
         if (instruction.isBlank()) {
@@ -35,6 +35,7 @@ class AgentRunTaskActionRunner(
         val result = agentRunner.run(task.userId, conversationId, instruction, modelResourceId)
         val notification = notifier.notify(
             TaskNotification(
+                deliveryId = executionId,
                 userId = task.userId,
                 title = task.title,
                 body = result.summary,

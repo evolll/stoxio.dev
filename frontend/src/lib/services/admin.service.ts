@@ -50,6 +50,8 @@ export const adminApi = {
     apiPut<AdminJobScheduleVo>(`/admin/jobs/schedules/${encodeURIComponent(scheduleId)}/enabled`, {enabled}),
   runJobScheduleInBackground: (scheduleId: string) =>
     apiPost<void>(`/admin/jobs/schedules/${encodeURIComponent(scheduleId)}/executions/background`),
+  retryJobExecution: (executionId: string) =>
+    apiPost<AdminJobExecutionVo>(`/admin/jobs/executions/${encodeURIComponent(executionId)}/retry`),
   models: () => apiGet<AdminAiModelVo[]>('/admin/models'),
   createModel: (body: AdminAiModelRequest) => apiPost<AdminAiModelVo>('/admin/models', body),
   getModel: (modelResourceId: string) => apiGet<AdminAiModelVo>(`/admin/models/${modelResourceId}`),

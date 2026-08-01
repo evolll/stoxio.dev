@@ -47,6 +47,9 @@ class PortfolioEventLogImpl(
     override fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> =
         portfolioEventRepository.findInstrumentIdsAfter(afterInstrumentId, limit)
 
+    override fun userIdsAfter(afterUserId: Long?, limit: Int): List<Long> =
+        portfolioEventRepository.findUserIdsAfter(afterUserId, limit)
+
     override fun userIdsBySourceImpactAfter(
         sourceInstrumentEventId: String,
         afterUserId: Long?,

@@ -117,6 +117,15 @@ class AdminJobController(
         return ResponseEntity.ok(HttpResponse.success(AdminJobExecutionView.from(execution)))
     }
 
+    @PostMapping("/jobs/executions/{executionId}/retry")
+    fun retryExecution(
+        @PathVariable executionId: String,
+    ): ResponseEntity<HttpResponse<AdminJobExecutionView>> {
+        val execution = jobSupervisor.retryExecution(executionId)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.accepted().body(HttpResponse.success(AdminJobExecutionView.from(execution)))
+    }
+
     @DeleteMapping("/jobs/executions")
     fun pruneExecutions(
         @RequestParam before: Instant,

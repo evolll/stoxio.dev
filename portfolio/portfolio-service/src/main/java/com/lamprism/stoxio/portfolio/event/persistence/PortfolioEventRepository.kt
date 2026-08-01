@@ -6,9 +6,6 @@ import com.lamprism.stoxio.portfolio.event.PortfolioEvent
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
-import java.time.Instant
-import java.time.LocalDate
-import java.util.LinkedHashSet
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
@@ -67,7 +64,7 @@ class PortfolioEventRepository(
         return collectDistinctValues(
             limit = limit,
             sort = INSTRUMENT_SORT,
-            specification = Specification { root, _, cb ->
+            specification = { root, _, cb ->
                 val predicates = mutableListOf(cb.equal(root.get(PortfolioEventEntity_.userId), userId))
                 afterInstrumentId?.let {
                     predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.instrumentId), it))
@@ -82,7 +79,7 @@ class PortfolioEventRepository(
         return collectDistinctValues(
             limit = limit,
             sort = INSTRUMENT_SORT,
-            specification = Specification { root, _, cb ->
+            specification = { root, _, cb ->
                 val predicates = ArrayList<Predicate>()
                 afterInstrumentId?.let {
                     predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.instrumentId), it))
@@ -101,7 +98,7 @@ class PortfolioEventRepository(
         return collectDistinctValues(
             limit = limit,
             sort = USER_SORT,
-            specification = Specification { root, _, cb ->
+            specification = { root, _, cb ->
                 val predicates = mutableListOf(
                     cb.equal(
                         root.get(PortfolioEventEntity_.sourceInstrumentEventId),
@@ -112,6 +109,18 @@ class PortfolioEventRepository(
                     predicates.add(cb.greaterThan(root.get(PortfolioEventEntity_.userId), it))
                 }
                 cb.and(*predicates.toTypedArray())
+            },
+            valueOf = PortfolioEventEntity::userId,
+        )
+    }
+
+    fun findUserIdsAfter(afterUserId: Long?, limit: Int): List<Long> {
+        return collectDistinctValues(
+            limit = limit,
+            sort = USER_SORT,
+            specification = { root, _, cb ->
+                afterUserId?.let { cb.greaterThan(root.get(PortfolioEventEntity_.userId), it) }
+                    ?: cb.conjunction()
             },
             valueOf = PortfolioEventEntity::userId,
         )
@@ -153,9 +162,9 @@ class PortfolioEventRepository(
         cb: CriteriaBuilder,
         cursor: PortfolioEvent,
     ): Predicate {
-        val eventDate = root.get<LocalDate>(PortfolioEventEntity_.eventDate)
-        val createdAt = root.get<Instant>(PortfolioEventEntity_.createdAt)
-        val resourceId = root.get<String>(PortfolioEventEntity_.resourceId)
+        val eventDate = root.get(PortfolioEventEntity_.eventDate)
+        val createdAt = root.get(PortfolioEventEntity_.createdAt)
+        val resourceId = root.get(PortfolioEventEntity_.resourceId)
         return cb.or(
             cb.greaterThan(eventDate, cursor.eventDate),
             cb.and(

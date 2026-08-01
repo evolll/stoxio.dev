@@ -75,7 +75,6 @@ export interface TechnicalAnalysis {
   status: TechnicalAnalysisStatus
   availableCandles: number
   warning: string | null
-  policyVersion: string
   movingAverages: Record<string, Money>
   exponentialMovingAverages: Record<string, Money>
   macd: TechnicalMacd | null

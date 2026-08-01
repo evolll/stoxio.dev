@@ -44,14 +44,29 @@ class ScheduledAgentTaskJobRunner(
     override fun run(context: JobContext): JobResult {
         val taskId = taskId(context)
             ?: return error("AGENT_TASK_ID_MISSING", "Job parameters did not contain an agent task id.")
-        if (!repository.claim(taskId)) {
+        runRepository.findByJobExecutionId(context.executionId)?.let { run ->
+            return JobResult(
+                summary = run.summary ?: "Agent scheduled task fired.",
+                output = output(
+                    run,
+                    ScheduledTaskActionResult(
+                        summary = run.summary,
+                        conversationId = run.conversationId,
+                        notification = run.notification,
+                    ),
+                    null,
+                ),
+            )
+        }
+        if (!repository.claim(taskId, allowFailed = context.attempt > context.maxAttempts)) {
             return error("AGENT_TASK_NOT_CLAIMED", "Agent task was not pending or no longer exists.")
         }
         val task = repository.findByIdOrNull(taskId)
             ?: return error("AGENT_TASK_NOT_FOUND", "Agent task disappeared after claim.")
-        val ran = runCatching { runAction(task) }
-        val nextFireAt = settle(taskId, ran.isSuccess)
-        if (nextFireAt == null) {
+        val ran = runCatching { runAction(task, context.executionId) }
+        val terminal = ran.isSuccess || context.attempt >= context.maxAttempts
+        val nextFireAt = if (terminal) settle(taskId, ran.isSuccess) else null
+        if (terminal && nextFireAt == null) {
             jobScheduleRegistry.setEnabled(context.definitionKey, false)
         }
         val failure = ran.exceptionOrNull()
@@ -82,10 +97,10 @@ class ScheduledAgentTaskJobRunner(
         return context.parameters.values[ScheduledAgentTaskJobKeys.TASK_ID_PARAMETER] as? String
     }
 
-    private fun runAction(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
+    private fun runAction(task: ScheduledAgentTaskEntity, executionId: String): ScheduledTaskActionResult {
         val runner = actionRunnerByType[task.action.type]
             ?: throw IllegalStateException("No scheduled task action runner registered for ${task.action.type}.")
-        return runner.run(task)
+        return runner.run(task, executionId)
     }
 
     private fun recordRun(

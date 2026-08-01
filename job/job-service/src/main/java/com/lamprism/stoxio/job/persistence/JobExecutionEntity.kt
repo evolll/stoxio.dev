@@ -61,7 +61,7 @@ class JobExecutionEntity : DataEntity<Long> {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
-    var status: JobExecutionStatus = JobExecutionStatus.RUNNING
+    var status: JobExecutionStatus = JobExecutionStatus.PENDING
 
     @Column(name = "planned_fire_at")
     var plannedFireAt: Instant? = null

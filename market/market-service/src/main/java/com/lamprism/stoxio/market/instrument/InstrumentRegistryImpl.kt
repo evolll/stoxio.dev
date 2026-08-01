@@ -21,6 +21,11 @@ class InstrumentRegistryImpl(
         return instrumentRepository.findByCode(id)?.toInstrument()
     }
 
+    override fun findAll(ids: Collection<InstrumentId>): Map<String, Instrument> {
+        return instrumentRepository.findByCodes(ids)
+            .associate { entity -> entity.code.canonical to entity.toInstrument() }
+    }
+
     override fun register(id: InstrumentId): Instrument? {
         find(id)?.let { return it }
         val discovered = discover(id) ?: return null

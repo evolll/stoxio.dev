@@ -180,6 +180,19 @@ class TradeRepository(
         )
     }
 
+    fun findSettledUserIdsAfter(afterUserId: Long?, limit: Int): List<Long> {
+        return collectDistinctValues(
+            limit = limit,
+            sort = USER_SORT,
+            specification = Specification { root, _, cb ->
+                val predicates = mutableListOf(cb.equal(root.get(TradeEntity_.status), TradeStatus.SETTLED))
+                afterUserId?.let { predicates.add(cb.greaterThan(root.get(TradeEntity_.userId), it)) }
+                cb.and(*predicates.toTypedArray())
+            },
+            valueOf = TradeEntity::userId,
+        )
+    }
+
     fun findSettledInstrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> {
         return collectDistinctValues(
             limit = limit,

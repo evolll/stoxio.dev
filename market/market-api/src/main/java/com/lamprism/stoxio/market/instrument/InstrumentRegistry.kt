@@ -16,6 +16,11 @@ interface InstrumentRegistry {
     fun find(id: InstrumentId): Instrument?
 
     /**
+     * Returns stored metadata for [ids] in one bounded read, keyed by canonical instrument id.
+     */
+    fun findAll(ids: Collection<InstrumentId>): Map<String, Instrument>
+
+    /**
      * Registers [id] in the instrument catalog when it is missing, discovering its name from the
      * upstream catalog. Existing records are returned without modification.
      */

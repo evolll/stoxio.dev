@@ -33,6 +33,12 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.slf4j.logger
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
@@ -79,12 +85,14 @@ class MarketQueryImpl(
         .maximumSize(CACHE_MAX_SIZE)
         .build()
 
-    // Period/range candle queries keyed by "canonical#klt#start#end#basis". Storage is still the durable
-    // layer; this absorbs repeated chart renders of the same window.
-    private val rangeCandleCache: Cache<String, List<Candle>> = Caffeine.newBuilder()
+    private val rangeCandleCache: Cache<CandleRangeKey, List<Candle>> = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(RANGE_CANDLE_CACHE_TTL_MINUTES))
-        .maximumSize(CACHE_MAX_SIZE)
+        .maximumWeight(RANGE_CANDLE_CACHE_MAX_CANDLES)
+        .weigher { _: CandleRangeKey, candles: List<Candle> -> candles.size.coerceAtLeast(1) }
         .build()
+
+    private val dailyCandleFetches = ConcurrentHashMap<CandleSeriesKey, CompletableFuture<Unit>>()
+    private val dailyCandleFetchPermits = Semaphore(MAX_CONCURRENT_DAILY_CANDLE_FETCHES, true)
 
     override fun resolveInstrument(query: String): InstrumentId {
         return resolveId(query)
@@ -146,15 +154,16 @@ class MarketQueryImpl(
         if (startDate.isAfter(endDate)) {
             throw StoxioException(MarketErrorCode.ERROR_INVALID_DATE_RANGE)
         }
+        val rangeKey = CandleRangeKey(id.canonical, period, startDate, endDate, adjustmentBasis)
+        rangeCandleCache.getIfPresent(rangeKey)?.let { return it }
         if (period == CandlePeriod.DAILY) {
-            return completeDailyCandles(id, startDate, endDate, adjustmentBasis)
+            return completeDailyCandles(id, rangeKey)
         }
         val stored = storedCandles(id, period, startDate, endDate, adjustmentBasis)
         if (stored.isNotEmpty()) {
+            rangeCandleCache.put(rangeKey, stored)
             return stored
         }
-        val rangeKey = "${id.canonical}#${period.klt}#$startDate#$endDate#$adjustmentBasis"
-        rangeCandleCache.getIfPresent(rangeKey)?.let { return it }
         val fetched = fetchAndStoreCandles(id, period, startDate, endDate, adjustmentBasis)
         if (fetched.isEmpty()) {
             return emptyList()
@@ -180,41 +189,101 @@ class MarketQueryImpl(
 
     private fun completeDailyCandles(
         id: InstrumentId,
-        startDate: LocalDate,
-        endDate: LocalDate,
-        adjustmentBasis: CandleAdjustmentBasis,
+        rangeKey: CandleRangeKey,
     ): List<Candle> {
-        var stored = storedCandles(id, CandlePeriod.DAILY, startDate, endDate, adjustmentBasis)
-        var coverage = analyzeDailyCoverage(id, startDate, endDate, adjustmentBasis, stored)
-        if (coverage.status == CandleCoverageStatus.COMPLETE) {
-            return stored
+        val seriesKey = CandleSeriesKey(id.canonical, CandlePeriod.DAILY, rangeKey.adjustmentBasis)
+        var attemptedFetch = false
+        while (true) {
+            val stored = storedCandles(
+                id,
+                CandlePeriod.DAILY,
+                rangeKey.startDate,
+                rangeKey.endDate,
+                rangeKey.adjustmentBasis,
+            )
+            val coverage = analyzeDailyCoverage(
+                id,
+                rangeKey.startDate,
+                rangeKey.endDate,
+                rangeKey.adjustmentBasis,
+                stored,
+            )
+            if (coverage.status == CandleCoverageStatus.COMPLETE) {
+                rangeCandleCache.put(rangeKey, stored)
+                return stored
+            }
+            if (attemptedFetch) {
+                return stored
+            }
+
+            val leader = CompletableFuture<Unit>()
+            val activeFetch = dailyCandleFetches.putIfAbsent(seriesKey, leader)
+            if (activeFetch != null) {
+                awaitDailyCandleFetch(activeFetch)
+                continue
+            }
+            try {
+                acquireDailyCandleFetchPermit()
+                try {
+                    fetchDailyCandleGaps(id, rangeKey, coverage)
+                    attemptedFetch = true
+                } finally {
+                    dailyCandleFetchPermits.release()
+                }
+                leader.complete(Unit)
+            } catch (cause: Throwable) {
+                leader.completeExceptionally(cause)
+                throw cause
+            } finally {
+                dailyCandleFetches.remove(seriesKey, leader)
+            }
         }
+    }
+
+    private fun acquireDailyCandleFetchPermit() {
+        if (!dailyCandleFetchPermits.tryAcquire()) {
+            throw StoxioException(MarketErrorCode.ERROR_MARKET_DATA_NOT_FOUND)
+        }
+    }
+
+    private fun awaitDailyCandleFetch(fetch: CompletableFuture<Unit>) {
+        try {
+            fetch.get(DAILY_CANDLE_FETCH_WAIT_SECONDS, TimeUnit.SECONDS)
+        } catch (cause: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Interrupted while waiting for a daily candle fetch.", cause)
+        } catch (_: TimeoutException) {
+            throw StoxioException(MarketErrorCode.ERROR_MARKET_DATA_NOT_FOUND)
+        } catch (cause: ExecutionException) {
+            throw cause.cause ?: cause
+        }
+    }
+
+    private fun fetchDailyCandleGaps(
+        id: InstrumentId,
+        rangeKey: CandleRangeKey,
+        coverage: CandleCoverage,
+    ) {
         for (gap in coverage.gaps) {
             val fetched = fetchAndStoreCandlesResult(
                 id,
                 CandlePeriod.DAILY,
                 gap.startDate,
                 gap.endDate,
-                adjustmentBasis,
+                rangeKey.adjustmentBasis,
             )
-            if (fetched.responded) {
-                instrumentRepository.recordObservationRange(
-                    id = id,
-                    adjustmentBasis = adjustmentBasis,
-                    verifiedFromDate = gap.startDate,
-                    verifiedThroughDate = gap.endDate,
-                    observedDates = fetched.candles.map { candle -> candle.date },
-                    source = fetched.sourceName.orEmpty(),
-                )
+            if (!fetched.responded) {
+                continue
             }
+            instrumentRepository.recordObservationRange(
+                id = id,
+                adjustmentBasis = rangeKey.adjustmentBasis,
+                verifiedFromDate = gap.startDate,
+                verifiedThroughDate = gap.endDate,
+                observedDates = fetched.candles.map { candle -> candle.date },
+                source = fetched.sourceName.orEmpty(),
+            )
         }
-        stored = storedCandles(id, CandlePeriod.DAILY, startDate, endDate, adjustmentBasis)
-        coverage = analyzeDailyCoverage(id, startDate, endDate, adjustmentBasis, stored)
-        if (coverage.status == CandleCoverageStatus.COMPLETE) {
-            val rangeKey = "${id.canonical}#${CandlePeriod.DAILY.klt}#$startDate#$endDate#$adjustmentBasis"
-            rangeCandleCache.put(rangeKey, stored)
-        }
-        return stored
     }
 
     private fun analyzeDailyCoverage(
@@ -360,7 +429,7 @@ class MarketQueryImpl(
                 candleRepository.saveCandles(
                     normalized.map { candle -> candle.toEntity(id, adjustmentBasis) },
                 )
-                invalidateCandleCaches()
+                invalidateCandleCaches(id, period, startDate, endDate, adjustmentBasis)
                 instrumentRegistry.recordObserved(id, null)
                 return CandleFetchResult(normalized, true, collector.sourceName)
             }
@@ -513,8 +582,20 @@ class MarketQueryImpl(
     /**
      * Drops cached range views after fresh bars are stored, so later reads reflect the database.
      */
-    private fun invalidateCandleCaches() {
-        rangeCandleCache.invalidateAll()
+    private fun invalidateCandleCaches(
+        id: InstrumentId,
+        period: CandlePeriod,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        adjustmentBasis: CandleAdjustmentBasis,
+    ) {
+        rangeCandleCache.asMap().keys.removeIf { key ->
+            key.instrumentId == id.canonical &&
+                key.period == period &&
+                key.adjustmentBasis == adjustmentBasis &&
+                !key.endDate.isBefore(startDate) &&
+                !key.startDate.isAfter(endDate)
+        }
     }
 
     /**
@@ -585,12 +666,29 @@ class MarketQueryImpl(
     private fun isQuoteFresh(timestamp: Instant): Boolean =
         timestamp.isAfter(clock.instant().minusSeconds(QUOTE_STALE_SECONDS))
 
+    private data class CandleRangeKey(
+        val instrumentId: String,
+        val period: CandlePeriod,
+        val startDate: LocalDate,
+        val endDate: LocalDate,
+        val adjustmentBasis: CandleAdjustmentBasis,
+    )
+
+    private data class CandleSeriesKey(
+        val instrumentId: String,
+        val period: CandlePeriod,
+        val adjustmentBasis: CandleAdjustmentBasis,
+    )
+
     companion object {
         private val logger = logger<MarketQueryImpl>()
         private const val DISCOVERY_LIMIT = 10
         private const val QUOTE_CACHE_TTL_SECONDS = 45L
         private const val RANGE_CANDLE_CACHE_TTL_MINUTES = 5L
         private const val CACHE_MAX_SIZE = 5_000L
+        private const val RANGE_CANDLE_CACHE_MAX_CANDLES = 100_000L
+        private const val MAX_CONCURRENT_DAILY_CANDLE_FETCHES = 2
+        private const val DAILY_CANDLE_FETCH_WAIT_SECONDS = 30L
 
         // A stored quote older than this is refetched; balances freshness against upstream load.
         private const val QUOTE_STALE_SECONDS = 300L

@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.job.execution
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
-import com.lamprism.stoxio.job.eligibility.JobEligibilityEvaluator
 import com.lamprism.stoxio.job.JobContext
 import com.lamprism.stoxio.job.JobEligibilityContext
 import com.lamprism.stoxio.job.JobEligibilityResult
@@ -13,21 +12,28 @@ import com.lamprism.stoxio.job.JobExecutionStatus
 import com.lamprism.stoxio.job.JobExecutor
 import com.lamprism.stoxio.job.JobManualRunPolicy
 import com.lamprism.stoxio.job.JobResult
+import com.lamprism.stoxio.job.JobRunner
 import com.lamprism.stoxio.job.JobScheduleStatus
 import com.lamprism.stoxio.job.JobTriggerSource
 import com.lamprism.stoxio.job.JobTriggerType
+import com.lamprism.stoxio.job.eligibility.JobEligibilityEvaluator
 import com.lamprism.stoxio.job.persistence.JobExecutionEntity
 import com.lamprism.stoxio.job.persistence.JobExecutionRepository
 import com.lamprism.stoxio.job.persistence.JobScheduleEntity
 import com.lamprism.stoxio.job.persistence.JobScheduleRepository
 import com.lamprism.stoxio.job.persistence.JobScheduleRepository.ManualRunClaim
 import com.lamprism.stoxio.job.trigger.JobTriggerRuleRegistry
+import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ScheduledFuture
 import org.slf4j.LoggerFactory
+import org.springframework.scheduling.TaskScheduler
 import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Default job executor with short claim and settle transactions around runner execution.
+ * Persists execution intent before running jobs and recovers work through stable execution rows.
  *
  * @author RollW
  */
@@ -39,64 +45,157 @@ class JobExecutorImpl(
     private val eligibilityEvaluator: JobEligibilityEvaluator,
     private val triggerRuleRegistry: JobTriggerRuleRegistry,
     private val identifierGenerator: IdentifierGenerator,
+    private val taskScheduler: TaskScheduler,
+    transactionManager: PlatformTransactionManager,
 ) : JobExecutor {
     private val logger = LoggerFactory.getLogger(JobExecutorImpl::class.java)
+    private val transactionTemplate = TransactionTemplate(transactionManager)
 
-    override fun fire(scheduleId: String, triggerSource: JobTriggerSource): JobExecution? {
+    override fun accept(scheduleId: String, triggerSource: JobTriggerSource): JobExecution? {
         val schedule = scheduleRepository.findByResourceId(scheduleId) ?: return null
         val runner = runnerRegistry.find(schedule.jobKey)
-        if (runner == null) {
-            return failMissingRunner(schedule, triggerSource)
+        if (runner != null) {
+            val eligibility = eligibilityFor(schedule, runner.definition.executionPolicy, triggerSource)
+            if (!eligibility.eligible) {
+                return skipIneligible(schedule, triggerSource, eligibility)
+            }
         }
-        val eligibility = eligibilityFor(schedule, runner.definition.executionPolicy, triggerSource)
-        if (!eligibility.eligible) {
-            return skipIneligible(schedule, triggerSource, eligibility)
+        return createPendingExecution(scheduleId, triggerSource)?.toJobExecution()
+    }
+
+    override fun execute(executionId: String): JobExecution? {
+        val execution = executionRepository.claim(executionId)
+            ?: return executionRepository.findByResourceId(executionId)?.toJobExecution()
+        val schedule = scheduleRepository.findByResourceId(execution.scheduleId)
+            ?: return completeMissingSchedule(execution).toJobExecution()
+        val runner = runnerRegistry.find(execution.jobKey)
+            ?: return completeMissingRunner(execution, schedule).toJobExecution()
+        val heartbeat = startHeartbeat(execution.resourceId)
+        return try {
+            runExecution(execution, schedule, runner)
+        } finally {
+            heartbeat?.cancel(false)
         }
-        val claimedSchedule = claim(scheduleId, triggerSource, schedule)
-        if (!claimedSchedule.claimed) {
-            return skipConcurrent(schedule, triggerSource)
+    }
+
+    override fun retry(executionId: String): JobExecution? {
+        val existing = executionRepository.findByResourceId(executionId) ?: return null
+        return transactionTemplate.execute {
+            if (!scheduleRepository.reopenForExecution(existing.scheduleId)) {
+                return@execute null
+            }
+            val requeued = checkNotNull(executionRepository.requeueFailed(executionId)) {
+                "Only failed job executions can be retried."
+            }
+            requeued.toJobExecution()
         }
-        val runningSchedule = scheduleRepository.findByResourceId(scheduleId) ?: return null
-        val execution = startExecution(runningSchedule, triggerSource)
+    }
+
+    override fun fire(scheduleId: String, triggerSource: JobTriggerSource): JobExecution? {
+        val accepted = accept(scheduleId, triggerSource) ?: return null
+        if (accepted.status != JobExecutionStatus.PENDING) {
+            return accepted
+        }
+        return execute(accepted.id)
+    }
+
+    private fun createPendingExecution(
+        scheduleId: String,
+        triggerSource: JobTriggerSource,
+    ): JobExecutionEntity? {
+        return transactionTemplate.execute {
+            val claimed = claimSchedule(scheduleId, triggerSource)
+            if (!claimed.claimed) {
+                return@execute null
+            }
+            val schedule = checkNotNull(scheduleRepository.findByResourceId(scheduleId)) {
+                "Claimed job schedule disappeared before execution intent was stored."
+            }
+            executionRepository.save(JobExecutionEntity().apply {
+                resourceId = identifierGenerator.nextId()
+                this.scheduleId = schedule.resourceId
+                jobKey = schedule.jobKey
+                this.triggerSource = triggerSource
+                status = JobExecutionStatus.PENDING
+                plannedFireAt = schedule.nextFireAt
+                startedAt = null
+                attempt = 0
+                parametersSnapshot = schedule.parameters
+                metadata = metadataFor(claimed.manualRunClaim)
+            })
+        }
+    }
+
+    private fun claimSchedule(scheduleId: String, triggerSource: JobTriggerSource): ClaimedSchedule {
+        if (triggerSource == JobTriggerSource.MANUAL) {
+            val claim = scheduleRepository.claimForManualRun(scheduleId)
+            return ClaimedSchedule(claim != null, claim)
+        }
+        return ClaimedSchedule(scheduleRepository.claim(scheduleId), null)
+    }
+
+    private fun metadataFor(manualRunClaim: ManualRunClaim?): JobExecutionMetadata {
+        if (manualRunClaim == null) {
+            return JobExecutionMetadata()
+        }
+        return JobExecutionMetadata(
+            attributes = mapOf(
+                MANUAL_PREVIOUS_STATUS to manualRunClaim.previousStatus.name,
+                MANUAL_PREVIOUS_NEXT_FIRE_AT to manualRunClaim.previousNextFireAt?.toString(),
+            ),
+        )
+    }
+
+    private fun runExecution(
+        execution: JobExecutionEntity,
+        schedule: JobScheduleEntity,
+        runner: JobRunner,
+    ): JobExecution {
         val startedAt = execution.startedAt ?: Instant.now()
         val context = JobContext(
             executionId = execution.resourceId,
-            scheduleId = runningSchedule.resourceId,
-            definitionKey = runningSchedule.definitionKey,
-            jobKey = runningSchedule.jobKey,
-            triggerSource = triggerSource,
-            parameters = runningSchedule.parameters,
-            plannedFireAt = runningSchedule.nextFireAt,
+            scheduleId = execution.scheduleId,
+            definitionKey = schedule.definitionKey,
+            jobKey = execution.jobKey,
+            triggerSource = execution.triggerSource,
+            parameters = execution.parametersSnapshot,
+            plannedFireAt = execution.plannedFireAt,
             firedAt = startedAt,
+            attempt = execution.attempt,
+            maxAttempts = MAX_ATTEMPTS,
         )
         val result = runCatching { runner.run(context) }
             .getOrElse { error -> resultFromThrowable(error) }
+        if (result.error != null && execution.attempt < MAX_ATTEMPTS) {
+            val retrying = executionRepository.scheduleRetry(execution.resourceId, result) ?: execution
+            logger.warn(
+                "Job execution {} failed on attempt {} and will retry",
+                execution.resourceId,
+                execution.attempt,
+            )
+            return retrying.toJobExecution()
+        }
+
         val status = if (result.error == null) {
             JobExecutionStatus.SUCCEEDED
         } else {
             JobExecutionStatus.FAILED
         }
-        val endedAt = Instant.now()
-        val completed = executionRepository.complete(execution.resourceId, status, result, endedAt) ?: execution.apply {
-            this.status = status
-            this.result = result
-            this.endedAt = endedAt
-        }
-        settleAfterExecution(runningSchedule.resourceId, status, triggerSource, claimedSchedule.manualRunClaim)
+        val completed = executionRepository.complete(execution.resourceId, status, result, Instant.now()) ?: execution
+        settleAfterExecution(schedule.resourceId, completed)
         logFailure(completed)
         return completed.toJobExecution()
     }
 
-    private fun claim(
-        scheduleId: String,
-        triggerSource: JobTriggerSource,
-        schedule: JobScheduleEntity,
-    ): ClaimedSchedule {
-        if (triggerSource == JobTriggerSource.MANUAL) {
-            val claim = scheduleRepository.claimForManualRun(scheduleId)
-            return ClaimedSchedule(claimed = claim != null, manualRunClaim = claim)
-        }
-        return ClaimedSchedule(claimed = scheduleRepository.claim(schedule.resourceId), manualRunClaim = null)
+    private fun startHeartbeat(executionId: String): ScheduledFuture<*>? {
+        return runCatching {
+            taskScheduler.scheduleAtFixedRate(
+                { runCatching { executionRepository.heartbeat(executionId) } },
+                HEARTBEAT_INTERVAL,
+            )
+        }.onFailure { cause ->
+            logger.warn("Failed to start heartbeat for job execution {}", executionId, cause)
+        }.getOrNull()
     }
 
     private fun eligibilityFor(
@@ -107,47 +206,18 @@ class JobExecutorImpl(
         if (triggerSource == JobTriggerSource.MANUAL && policy.manualRunPolicy == JobManualRunPolicy.BYPASS_ELIGIBILITY) {
             return JobEligibilityResult.allow()
         }
-        val context = JobEligibilityContext(
-            scheduleId = schedule.resourceId,
-            definitionKey = schedule.definitionKey,
-            jobKey = schedule.jobKey,
-            triggerSource = triggerSource,
-            plannedFireAt = schedule.nextFireAt,
-            parameters = schedule.parameters,
-            now = Instant.now(),
+        return eligibilityEvaluator.evaluate(
+            policy,
+            JobEligibilityContext(
+                scheduleId = schedule.resourceId,
+                definitionKey = schedule.definitionKey,
+                jobKey = schedule.jobKey,
+                triggerSource = triggerSource,
+                plannedFireAt = schedule.nextFireAt,
+                parameters = schedule.parameters,
+                now = Instant.now(),
+            ),
         )
-        return eligibilityEvaluator.evaluate(policy, context)
-    }
-
-    private fun startExecution(schedule: JobScheduleEntity, triggerSource: JobTriggerSource): JobExecutionEntity {
-        return executionRepository.save(JobExecutionEntity().apply {
-            resourceId = identifierGenerator.nextId()
-            scheduleId = schedule.resourceId
-            jobKey = schedule.jobKey
-            this.triggerSource = triggerSource
-            status = JobExecutionStatus.RUNNING
-            plannedFireAt = schedule.nextFireAt
-            startedAt = Instant.now()
-            attempt = schedule.runCount + 1
-            parametersSnapshot = schedule.parameters
-            metadata = JobExecutionMetadata()
-        })
-    }
-
-    private fun failMissingRunner(schedule: JobScheduleEntity, triggerSource: JobTriggerSource): JobExecution {
-        val error = JobError(
-            code = "JOB_RUNNER_NOT_FOUND",
-            message = "Job runner was not registered.",
-            details = mapOf("jobKey" to schedule.jobKey),
-        )
-        val execution = recordTerminal(schedule, triggerSource, JobExecutionStatus.FAILED, error)
-        if (triggerSource != JobTriggerSource.MANUAL) {
-            scheduleRepository.settle(schedule.resourceId) {
-                it.status = JobScheduleStatus.FAILED
-                it.nextFireAt = null
-            }
-        }
-        return execution.toJobExecution()
     }
 
     private fun skipIneligible(
@@ -166,14 +236,6 @@ class JobExecutorImpl(
         return execution.toJobExecution()
     }
 
-    private fun skipConcurrent(schedule: JobScheduleEntity, triggerSource: JobTriggerSource): JobExecution {
-        val error = JobError(
-            code = "JOB_CONCURRENTLY_RUNNING",
-            message = "Job schedule is already running.",
-        )
-        return recordTerminal(schedule, triggerSource, JobExecutionStatus.SKIPPED, error).toJobExecution()
-    }
-
     private fun recordTerminal(
         schedule: JobScheduleEntity,
         triggerSource: JobTriggerSource,
@@ -190,28 +252,71 @@ class JobExecutorImpl(
             plannedFireAt = schedule.nextFireAt
             startedAt = now
             endedAt = now
-            attempt = schedule.runCount + 1
+            attempt = 0
             parametersSnapshot = schedule.parameters
             result = JobResult(error = error)
             metadata = JobExecutionMetadata()
         })
     }
 
-    private fun settleAfterExecution(
-        scheduleId: String,
-        status: JobExecutionStatus,
-        triggerSource: JobTriggerSource,
-        manualRunClaim: ManualRunClaim?,
-    ) {
-        if (triggerSource == JobTriggerSource.MANUAL && manualRunClaim != null) {
-            settleAfterManualExecution(scheduleId, manualRunClaim)
+    private fun completeMissingSchedule(execution: JobExecutionEntity): JobExecutionEntity {
+        return completeInfrastructureFailure(
+            execution,
+            "JOB_SCHEDULE_NOT_FOUND",
+            "Job schedule was not found.",
+        )
+    }
+
+    private fun completeMissingRunner(
+        execution: JobExecutionEntity,
+        schedule: JobScheduleEntity,
+    ): JobExecutionEntity {
+        val completed = completeInfrastructureFailure(
+            execution,
+            "JOB_RUNNER_NOT_FOUND",
+            "Job runner was not registered.",
+        )
+        if (execution.triggerSource != JobTriggerSource.MANUAL) {
+            scheduleRepository.settle(schedule.resourceId) {
+                it.status = JobScheduleStatus.FAILED
+                it.nextFireAt = null
+            }
+        } else {
+            settleAfterManualExecution(schedule.resourceId, execution.metadata)
+        }
+        return completed
+    }
+
+    private fun completeInfrastructureFailure(
+        execution: JobExecutionEntity,
+        code: String,
+        message: String,
+    ): JobExecutionEntity {
+        val result = JobResult(
+            error = JobError(
+                code = code,
+                message = message,
+                details = mapOf("jobKey" to execution.jobKey),
+            ),
+        )
+        return executionRepository.complete(
+            execution.resourceId,
+            JobExecutionStatus.FAILED,
+            result,
+            Instant.now(),
+        ) ?: execution
+    }
+
+    private fun settleAfterExecution(scheduleId: String, execution: JobExecutionEntity) {
+        if (execution.triggerSource == JobTriggerSource.MANUAL) {
+            settleAfterManualExecution(scheduleId, execution.metadata)
             return
         }
         scheduleRepository.settle(scheduleId) { schedule ->
             val now = Instant.now()
             schedule.lastFiredAt = now
             schedule.runCount += 1
-            if (status == JobExecutionStatus.FAILED) {
+            if (execution.status == JobExecutionStatus.FAILED) {
                 schedule.status = JobScheduleStatus.FAILED
                 schedule.nextFireAt = null
                 return@settle
@@ -220,12 +325,17 @@ class JobExecutorImpl(
         }
     }
 
-    private fun settleAfterManualExecution(scheduleId: String, claim: ManualRunClaim) {
+    private fun settleAfterManualExecution(scheduleId: String, metadata: JobExecutionMetadata) {
+        val previousStatus = (metadata.attributes[MANUAL_PREVIOUS_STATUS] as? String)
+            ?.let { value -> runCatching { JobScheduleStatus.valueOf(value) }.getOrNull() }
+            ?: JobScheduleStatus.PENDING
+        val previousNextFireAt = (metadata.attributes[MANUAL_PREVIOUS_NEXT_FIRE_AT] as? String)
+            ?.let { value -> runCatching { Instant.parse(value) }.getOrNull() }
         scheduleRepository.settle(scheduleId) { schedule ->
             schedule.lastFiredAt = Instant.now()
             schedule.runCount += 1
-            schedule.status = claim.previousStatus
-            schedule.nextFireAt = claim.previousNextFireAt
+            schedule.status = previousStatus
+            schedule.nextFireAt = previousNextFireAt
         }
     }
 
@@ -272,4 +382,11 @@ class JobExecutorImpl(
         val claimed: Boolean,
         val manualRunClaim: ManualRunClaim?,
     )
+
+    companion object {
+        private const val MAX_ATTEMPTS = 3
+        private const val MANUAL_PREVIOUS_STATUS = "manualPreviousStatus"
+        private const val MANUAL_PREVIOUS_NEXT_FIRE_AT = "manualPreviousNextFireAt"
+        private val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(30)
+    }
 }

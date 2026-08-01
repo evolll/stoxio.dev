@@ -32,5 +32,7 @@ interface JobSupervisor {
 
     fun getExecution(executionId: String): JobExecution?
 
+    fun retryExecution(executionId: String): JobExecution?
+
     fun pruneBefore(cutoff: Instant): JobRetentionReport
 }

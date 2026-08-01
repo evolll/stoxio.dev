@@ -7,7 +7,6 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanEntity
-import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanExecutionEntity
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanExecutionRepository
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanExecutionSummary
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanRepository
@@ -76,8 +75,8 @@ class InvestmentPlanProviderImpl(
         return toPlan(entity, executionRepository.summarizeByPlanResourceId(planId))
     }
 
-    override fun list(userId: Long): List<InvestmentPlan> {
-        val entities = planRepository.findForUser(userId, PLAN_LIMIT)
+    override fun list(userId: Long, instrumentId: InstrumentId?): List<InvestmentPlan> {
+        val entities = planRepository.findForUser(userId, instrumentId, PLAN_LIMIT)
         val summaries = executionRepository.summarizeByPlanResourceIds(entities.map { it.resourceId })
         return entities.map { entity ->
             toPlan(entity, summaries[entity.resourceId] ?: InvestmentPlanExecutionSummary.EMPTY)

@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import {useI18n} from 'vue-i18n'
+import {Loader2, RotateCcw} from 'lucide-vue-next'
 import type {AdminJobExecutionVo} from '@/lib/types'
+import {Button} from '@/components/ui/button'
 
-const {executions} = defineProps<{
+const {executions, retryingIds} = defineProps<{
   executions: readonly AdminJobExecutionVo[]
+  retryingIds: readonly string[]
+}>()
+
+const emit = defineEmits<{
+  retry: [executionId: string]
 }>()
 
 const {t} = useI18n()
@@ -49,9 +56,23 @@ function statusClass(status: AdminJobExecutionVo['status']): string {
           {{ execution.result?.error?.message || execution.result?.summary || t('admin.jobs.noSummary') }}
         </p>
       </div>
-      <div class="text-xs tabular-nums text-muted-foreground sm:text-right">
-        <div>{{ formatTime(execution.startedAt || execution.createdAt) }}</div>
-        <div>{{ execution.triggerSource }}</div>
+      <div class="flex items-center justify-end gap-2 text-xs tabular-nums text-muted-foreground">
+        <div class="sm:text-right">
+          <div>{{ formatTime(execution.startedAt || execution.createdAt) }}</div>
+          <div>{{ execution.triggerSource }}</div>
+        </div>
+        <Button
+          v-if="execution.status === 'FAILED'"
+          size="icon-sm"
+          variant="ghost"
+          :disabled="retryingIds.includes(execution.id)"
+          :aria-label="t('admin.jobs.retry')"
+          :title="t('admin.jobs.retry')"
+          @click="emit('retry', execution.id)"
+        >
+          <Loader2 v-if="retryingIds.includes(execution.id)" class="size-3.5 animate-spin" />
+          <RotateCcw v-else class="size-3.5" />
+        </Button>
       </div>
     </div>
   </div>

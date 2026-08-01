@@ -13,6 +13,7 @@ const {
   executions,
   launchingIds,
   updatingIds,
+  retryingIds,
   loading,
   error,
   schedulePage,
@@ -24,6 +25,7 @@ const {
   load,
   run,
   setEnabled,
+  retry,
   previousSchedulePage,
   nextSchedulePage,
   previousExecutionPage,
@@ -46,6 +48,15 @@ async function updateEnabled(scheduleId: string, enabled: boolean) {
     await setEnabled(scheduleId, enabled)
   } catch (cause) {
     toast.error(cause instanceof Error ? cause.message : t('admin.jobs.updateFailed'))
+  }
+}
+
+async function retryExecution(executionId: string) {
+  try {
+    await retry(executionId)
+    toast.success(t('admin.jobs.queued'))
+  } catch (cause) {
+    toast.error(cause instanceof Error ? cause.message : t('admin.jobs.retryFailed'))
   }
 }
 </script>
@@ -106,7 +117,11 @@ async function updateEnabled(scheduleId: string, enabled: boolean) {
 
       <section>
         <h2 class="mb-3 text-base font-semibold">{{ t('admin.jobs.executions') }}</h2>
-        <JobExecutionList :executions="executions" />
+        <JobExecutionList
+          :executions="executions"
+          :retrying-ids="retryingIds"
+          @retry="retryExecution"
+        />
         <div v-if="executionTotalPages > 1" class="mt-3 flex items-center justify-between">
           <span class="text-xs tabular-nums text-muted-foreground">
             {{ executionPage * PAGE_SIZE + 1 }}-{{ Math.min((executionPage + 1) * PAGE_SIZE, executionTotal) }} / {{ executionTotal }}

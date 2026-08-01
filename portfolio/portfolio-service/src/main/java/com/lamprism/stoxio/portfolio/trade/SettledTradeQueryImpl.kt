@@ -45,6 +45,9 @@ class SettledTradeQueryImpl(
         limit: Int,
     ): List<Long> = tradeRepository.findSettledUserIdsByInstrumentAfter(instrumentId, afterUserId, limit)
 
+    override fun userIdsAfter(afterUserId: Long?, limit: Int): List<Long> =
+        tradeRepository.findSettledUserIdsAfter(afterUserId, limit)
+
     override fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId> =
         tradeRepository.findSettledInstrumentIdsAfter(afterInstrumentId, limit)
 }

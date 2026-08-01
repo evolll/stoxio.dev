@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.portfolio.projection
 
 /**
- * Streams users with active portfolio positions in stable id order.
+ * Streams users referenced by durable portfolio facts in stable id order.
  *
  * @author RollW
  */

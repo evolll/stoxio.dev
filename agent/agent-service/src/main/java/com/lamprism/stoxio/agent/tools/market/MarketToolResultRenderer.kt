@@ -113,8 +113,6 @@ object MarketToolResultRenderer {
         append(adjustmentBasisText(snapshot.adjustmentBasis))
         append("\nAvailable candles: ")
         append(snapshot.availableCandles)
-        append("\nPolicy version: ")
-        append(snapshot.policyVersion)
         if (!snapshot.warning.isNullOrBlank()) {
             append("\nWarning: ")
             append(ToolResultText.inline(snapshot.warning))
@@ -221,8 +219,6 @@ object MarketToolResultRenderer {
         append(factStatusText(fact.status))
         append(" | as of: ")
         append(fact.asOf)
-        append(" | source: ")
-        append(ToolResultText.inline(fact.source))
         when (fact) {
             is ValuationFact -> {
                 appendOptional("PE TTM", fact.peTtm)

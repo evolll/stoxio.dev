@@ -48,9 +48,10 @@ class ScheduledAgentTaskRepository(
 
     /**
      * Atomically claims a task for firing: takes a row lock, and if the task is still
-     * [ScheduledTaskStatus.PENDING], flips it to [ScheduledTaskStatus.RUNNING] and returns true. A
-     * concurrent caller sees RUNNING and gets false, so the occurrence fires once. Returns false if the
-     * task no longer exists.
+     * [ScheduledTaskStatus.PENDING], flips it to [ScheduledTaskStatus.RUNNING] and returns true.
+     * [allowFailed] additionally permits an operator retry of the same durable job execution. A task
+     * already running for that execution remains claimable so stale execution recovery can resume it.
+     * Returns false if the task no longer exists or is not eligible.
      *
      * Kept as a **deliberately tiny transaction**: it holds the pessimistic row lock and its JDBC
      * connection only for the lock-check-flip, never for the actual work. The fire's real cost
@@ -59,13 +60,20 @@ class ScheduledAgentTaskRepository(
      * no-long-transaction discipline used by the generic job executor.
      */
     @Transactional
-    fun claim(id: String): Boolean {
+    fun claim(id: String, allowFailed: Boolean = false): Boolean {
         val taskId = findByResourceId(id)?.id ?: return false
         val task = entityManager.find(
             ScheduledAgentTaskEntity::class.java,
             taskId,
             LockModeType.PESSIMISTIC_WRITE,
         ) ?: return false
+        if (task.status == ScheduledTaskStatus.RUNNING) {
+            return true
+        }
+        if (allowFailed && task.status == ScheduledTaskStatus.FAILED) {
+            task.status = ScheduledTaskStatus.RUNNING
+            return true
+        }
         if (task.status != ScheduledTaskStatus.PENDING) {
             return false
         }

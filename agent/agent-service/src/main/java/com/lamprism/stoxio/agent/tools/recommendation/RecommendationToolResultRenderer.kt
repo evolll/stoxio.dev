@@ -10,8 +10,8 @@ import com.lamprism.stoxio.market.performance.RiskFreeRateStatus
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
 import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
 import com.lamprism.stoxio.recommendation.PersonalizedRecommendationResultSet
-import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationCandidateResultStatus
+import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationEligibility
 import com.lamprism.stoxio.recommendation.RecommendationQualityDimensionName
 import com.lamprism.stoxio.recommendation.RecommendationQualityStatus
@@ -27,7 +27,6 @@ import com.lamprism.stoxio.user.InvestmentPreference
  * Instrument type: Stock [STOCK]
  * Horizon: Medium term [MEDIUM]
  * Data date: 2026-07-16
- * Model version: stock-medium-v1
  * State generation: 42
  * Candidate count: 1
  *
@@ -107,13 +106,6 @@ object RecommendationToolResultRenderer {
             for (reason in candidate.recallReasons) {
                 append("\n- ")
                 append(recallTypeText(reason.type))
-                append(" from ")
-                append(ToolResultText.inline(reason.source))
-                if (!reason.sourceReference.isNullOrBlank()) {
-                    append(" (")
-                    append(ToolResultText.inline(reason.sourceReference))
-                    append(")")
-                }
             }
         }
         appendPerformance(candidate.performance)
@@ -138,10 +130,6 @@ object RecommendationToolResultRenderer {
             append(qualityDimensionText(dimension.name))
             append(": ")
             append(qualityStatusText(dimension.status))
-            if (!dimension.source.isNullOrBlank()) {
-                append(" | source: ")
-                append(ToolResultText.inline(dimension.source))
-            }
             if (dimension.dataAsOf != null) {
                 append(" | as of: ")
                 append(dimension.dataAsOf)
@@ -345,7 +333,11 @@ object RecommendationToolResultRenderer {
 
     private fun eligibilityText(eligibility: RecommendationEligibility): String = when (eligibility) {
         RecommendationEligibility.COMPLETE -> ToolResultText.semanticCode("Complete evidence", eligibility.name)
-        RecommendationEligibility.DEGRADED -> ToolResultText.semanticCode("Usable with degraded evidence", eligibility.name)
+        RecommendationEligibility.DEGRADED -> ToolResultText.semanticCode(
+            "Usable with degraded evidence",
+            eligibility.name
+        )
+
         RecommendationEligibility.INELIGIBLE -> ToolResultText.semanticCode("Not eligible", eligibility.name)
     }
 
@@ -358,9 +350,13 @@ object RecommendationToolResultRenderer {
         RecommendationQualityDimensionName.VALUATION -> ToolResultText.semanticCode("Valuation", dimension.name)
         RecommendationQualityDimensionName.FUND_PROFILE -> ToolResultText.semanticCode("Fund profile", dimension.name)
         RecommendationQualityDimensionName.BENCHMARK -> ToolResultText.semanticCode("Benchmark", dimension.name)
-        RecommendationQualityDimensionName.RISK_FREE_RATE -> ToolResultText.semanticCode("Risk-free rate", dimension.name)
+        RecommendationQualityDimensionName.RISK_FREE_RATE -> ToolResultText.semanticCode(
+            "Risk-free rate",
+            dimension.name
+        )
+
         RecommendationQualityDimensionName.SOURCE_CONSISTENCY ->
-            ToolResultText.semanticCode("Source consistency", dimension.name)
+            ToolResultText.semanticCode("Evidence consistency", dimension.name)
     }
 
     private fun qualityStatusText(status: RecommendationQualityStatus): String = when (status) {
@@ -368,7 +364,7 @@ object RecommendationToolResultRenderer {
         RecommendationQualityStatus.PARTIAL -> ToolResultText.semanticCode("Partially available", status.name)
         RecommendationQualityStatus.STALE -> ToolResultText.semanticCode("Stale", status.name)
         RecommendationQualityStatus.UNAVAILABLE -> ToolResultText.semanticCode("Unavailable", status.name)
-        RecommendationQualityStatus.CONFLICTING -> ToolResultText.semanticCode("Conflicting sources", status.name)
+        RecommendationQualityStatus.CONFLICTING -> ToolResultText.semanticCode("Conflicting evidence", status.name)
         RecommendationQualityStatus.NOT_APPLICABLE -> ToolResultText.semanticCode("Not applicable", status.name)
     }
 

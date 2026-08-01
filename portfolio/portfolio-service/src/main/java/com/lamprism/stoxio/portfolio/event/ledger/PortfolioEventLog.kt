@@ -26,5 +26,7 @@ interface PortfolioEventLog {
 
     fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId>
 
+    fun userIdsAfter(afterUserId: Long?, limit: Int): List<Long>
+
     fun userIdsBySourceImpactAfter(sourceInstrumentEventId: String, afterUserId: Long?, limit: Int): List<Long>
 }

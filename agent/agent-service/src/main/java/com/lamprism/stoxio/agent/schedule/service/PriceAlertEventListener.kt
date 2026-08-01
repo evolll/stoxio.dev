@@ -24,7 +24,6 @@ class PriceAlertEventListener(
     private val jobEventGateway: JobEventGateway,
     private val clock: Clock,
 ) {
-    @Async
     @EventListener
     fun onQuoteUpdated(event: QuoteUpdatedEvent) {
         jobEventGateway.publish(

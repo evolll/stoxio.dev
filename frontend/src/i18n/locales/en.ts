@@ -1193,6 +1193,8 @@ export default {
       run: 'Run',
       queued: 'Job started in the background',
       runFailed: 'Failed to start job',
+      retry: 'Retry execution',
+      retryFailed: 'Failed to retry execution',
       updateFailed: 'Failed to update job status',
       noSchedules: 'No job schedules.',
       noExecutions: 'No execution history.',
@@ -1206,7 +1208,9 @@ export default {
         FAILED: 'Failed',
       },
       executionStatus: {
+        PENDING: 'Pending',
         RUNNING: 'Running',
+        RETRYING: 'Retrying',
         SUCCEEDED: 'Succeeded',
         FAILED: 'Failed',
         SKIPPED: 'Skipped',

@@ -6,6 +6,7 @@ package com.lamprism.stoxio.agent.schedule
  * agent-api so the scheduler need not depend on the push module — the binding lives at the boundary
  * (the server module), mirroring how registration mail is sent from security-service.
  *
+ * @param deliveryId   stable job execution id used to deduplicate persisted notifications.
  * @param userId       recipient.
  * @param title        short heading (notification bell title, email subject).
  * @param body         the message text. For a STATIC_NOTIFY task this is the pre-stored body; for an
@@ -18,6 +19,7 @@ package com.lamprism.stoxio.agent.schedule
  * @author RollW
  */
 data class TaskNotification(
+    val deliveryId: String,
     val userId: Long,
     val title: String,
     val body: String,

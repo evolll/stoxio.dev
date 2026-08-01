@@ -17,10 +17,11 @@ class StaticNotifyTaskActionRunner(
 ) : ScheduledTaskActionRunner {
     override val type: TaskActionType = TaskActionType.STATIC_NOTIFY
 
-    override fun run(task: ScheduledAgentTaskEntity): ScheduledTaskActionResult {
+    override fun run(task: ScheduledAgentTaskEntity, executionId: String): ScheduledTaskActionResult {
         val action = task.action
         val notification = notifier.notify(
             TaskNotification(
+                deliveryId = executionId,
                 userId = task.userId,
                 title = action.title.orEmpty().ifEmpty { task.title },
                 body = action.body.orEmpty(),

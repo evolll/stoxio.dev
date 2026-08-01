@@ -6,9 +6,11 @@ import com.lamprism.stoxio.job.JobExecutor
 import com.lamprism.stoxio.job.JobTriggerSource
 import com.lamprism.stoxio.job.persistence.JobScheduleEntity
 import com.lamprism.stoxio.job.persistence.JobScheduleRepository
+import com.lamprism.stoxio.job.execution.JobExecutionAcceptedEvent
 import com.lamprism.stoxio.job.schedule.JobScheduleMaterializer
 import com.lamprism.stoxio.job.trigger.JobTriggerRuleRegistry
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 
 /**
@@ -22,6 +24,7 @@ class JobEventDispatcher(
     private val scheduleRepository: JobScheduleRepository,
     private val triggerRuleRegistry: JobTriggerRuleRegistry,
     private val jobExecutor: JobExecutor,
+    private val eventPublisher: ApplicationEventPublisher,
 ) : JobEventGateway {
     private val logger = LoggerFactory.getLogger(JobEventDispatcher::class.java)
 
@@ -41,8 +44,11 @@ class JobEventDispatcher(
             schedules
                 .filter { triggerRuleRegistry.matchesEvent(it.trigger, event) }
                 .forEach { schedule ->
-                    runCatching { jobExecutor.fire(schedule.resourceId, JobTriggerSource.EVENT) }
-                        .onFailure { logger.warn("Firing event job schedule {} failed", schedule.resourceId, it) }
+                    runCatching { jobExecutor.accept(schedule.resourceId, JobTriggerSource.EVENT) }
+                        .onSuccess { execution ->
+                            execution?.let { eventPublisher.publishEvent(JobExecutionAcceptedEvent(it.id)) }
+                        }
+                        .onFailure { logger.warn("Accepting event job schedule {} failed", schedule.resourceId, it) }
                 }
             cursor = schedules.last()
             if (schedules.size < EVENT_BATCH_SIZE) {

@@ -6,7 +6,9 @@ package com.lamprism.stoxio.job
  * @author RollW
  */
 enum class JobExecutionStatus {
+    PENDING,
     RUNNING,
+    RETRYING,
     SUCCEEDED,
     FAILED,
     SKIPPED,

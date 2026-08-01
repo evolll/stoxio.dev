@@ -3,10 +3,8 @@ package com.lamprism.stoxio.server.web.controller.recommendation.model
 import com.lamprism.stoxio.market.performance.PerformanceSnapshot
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
-import com.lamprism.stoxio.recommendation.RecommendationDataQuality
 import com.lamprism.stoxio.recommendation.RecommendationFactorSnapshot
 import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
-import com.lamprism.stoxio.recommendation.RecommendationRecallReason
 
 /**
  * Web projection of one ranked recommendation candidate.
@@ -20,10 +18,10 @@ data class RecommendationCandidateView(
     val horizon: AnalysisHorizon,
     val rank: Int,
     val score: Double,
-    val recallReasons: List<RecommendationRecallReason>,
+    val recallReasons: List<RecommendationRecallReasonView>,
     val performance: PerformanceSnapshot,
     val factors: List<RecommendationFactorSnapshot>,
-    val quality: RecommendationDataQuality,
+    val quality: RecommendationDataQualityView,
     val personalization: RecommendationPersonalizationView? = null,
 ) {
     companion object {
@@ -35,10 +33,10 @@ data class RecommendationCandidateView(
             horizon = candidate.horizon,
             rank = candidate.rank,
             score = candidate.score,
-            recallReasons = candidate.recallReasons,
+            recallReasons = candidate.recallReasons.map(RecommendationRecallReasonView::from),
             performance = candidate.performance,
             factors = candidate.factors,
-            quality = candidate.quality,
+            quality = RecommendationDataQualityView.from(candidate.quality),
         )
 
         @JvmStatic
@@ -51,10 +49,10 @@ data class RecommendationCandidateView(
                 horizon = base.horizon,
                 rank = candidate.rank,
                 score = candidate.score,
-                recallReasons = base.recallReasons,
+                recallReasons = base.recallReasons.map(RecommendationRecallReasonView::from),
                 performance = base.performance,
                 factors = base.factors,
-                quality = base.quality,
+                quality = RecommendationDataQualityView.from(base.quality),
                 personalization = RecommendationPersonalizationView.from(candidate.personalization),
             )
         }

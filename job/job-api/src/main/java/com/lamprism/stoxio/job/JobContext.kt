@@ -16,4 +16,6 @@ data class JobContext(
     val parameters: JobParameters,
     val plannedFireAt: Instant?,
     val firedAt: Instant,
+    val attempt: Int,
+    val maxAttempts: Int,
 )

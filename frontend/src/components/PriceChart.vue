@@ -45,9 +45,10 @@ const props = withDefaults(
     /** When set, the chart self-loads candles from market.service. */
     instrumentId?: string
     /** Controlled candle data (used when `instrumentId` is not provided). */
-    candles?: Candle[]
+    candles?: readonly Candle[]
     height?: number
     showPeriod?: boolean
+    showRange?: boolean
     compact?: boolean
     /**
      * Drop the surrounding Card surface and render just the controls + chart. Used when an outer
@@ -56,11 +57,20 @@ const props = withDefaults(
      */
     bare?: boolean
   }>(),
-  { instrumentId: undefined, candles: () => [], height: 220, showPeriod: false, compact: false, bare: false },
+  {
+    instrumentId: undefined,
+    candles: () => [],
+    height: 220,
+    showPeriod: false,
+    showRange: false,
+    compact: false,
+    bare: false,
+  },
 )
 
 const emit = defineEmits<{
-  periodChange: [period: string]
+  periodChange: [period: CandlePeriod]
+  rangeChange: [range: string]
 }>()
 
 const { t } = useI18n()
@@ -100,7 +110,7 @@ const loadedCandles = ref<Candle[]>([])
 const loading = ref(false)
 
 // In self-loading mode use the fetched series, otherwise the controlled prop.
-const candles = computed<Candle[]>(() =>
+const candles = computed<readonly Candle[]>(() =>
   props.instrumentId ? loadedCandles.value : props.candles ?? [],
 )
 
@@ -157,6 +167,7 @@ function selectRange(r: string) {
       return
   }
   activeRange.value = r
+  emit('rangeChange', r)
   reload()
 }
 
@@ -173,7 +184,7 @@ watch(() => props.instrumentId, reload)
 // Show controls when self-loading, or when a legacy caller opts in.
 const showControls = computed(() => (!!props.instrumentId || props.showPeriod) && !props.compact)
 // Range + chart-type controls only make sense in the richer self-loading mode.
-const showRich = computed(() => !!props.instrumentId && !props.compact)
+const showRich = computed(() => (!!props.instrumentId || props.showRange) && !props.compact)
 
 // ── lightweight-charts wiring ──
 const chartEl = ref<HTMLDivElement | null>(null)
@@ -297,7 +308,7 @@ function styleSeries(p: Palette) {
 
 /** Map a Candle[] into the series-specific data shapes. lightweight-charts
  *  accepts ISO 'YYYY-MM-DD' strings directly as the daily time axis. */
-function dedup(data: Candle[]): Candle[] {
+function dedup(data: readonly Candle[]): Candle[] {
   const sorted = [...data].sort((a, b) => a.date.localeCompare(b.date))
   const seen = new Set<string>()
   return sorted.filter((c) => {
@@ -309,10 +320,10 @@ function dedup(data: Candle[]): Candle[] {
   })
 }
 
-function toAreaData(data: Candle[]): AreaData<Time>[] {
+function toAreaData(data: readonly Candle[]): AreaData<Time>[] {
   return dedup(data).map((c) => ({ time: c.date as Time, value: c.close }))
 }
-function toCandleData(data: Candle[]): CandlestickData<Time>[] {
+function toCandleData(data: readonly Candle[]): CandlestickData<Time>[] {
   return dedup(data).map((c) => ({
     time: c.date as Time,
     open: c.open,
@@ -321,7 +332,7 @@ function toCandleData(data: Candle[]): CandlestickData<Time>[] {
     close: c.close,
   }))
 }
-function toVolumeData(data: Candle[], p: Palette): HistogramData<Time>[] {
+function toVolumeData(data: readonly Candle[], p: Palette): HistogramData<Time>[] {
   let prevClose: number | null = null
   return dedup(data).map((c) => {
     const rising = prevClose == null ? c.close >= c.open : c.close >= prevClose

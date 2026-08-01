@@ -36,7 +36,7 @@ class InstrumentRepository(
     /**
      * Returns all stored instruments.
      */
-    fun findAllPaged(pageRequest: PageRequest): org.springframework.data.domain.Page<InstrumentEntity> =
+    fun findAllPaged(pageRequest: PageRequest): Page<InstrumentEntity> =
         findAll(
             PageRequest.of(
                 pageRequest.pageNumber,
@@ -193,7 +193,7 @@ class InstrumentRepository(
             { root, _, cb ->
                 cb.and(
                     cb.isTrue(root.get(InstrumentEntity_.watched)),
-                    root.get<InstrumentType>(InstrumentEntity_.type).`in`(types),
+                    root.get(InstrumentEntity_.type).`in`(types),
                 )
             },
             PageRequest.of(
@@ -211,9 +211,23 @@ class InstrumentRepository(
         if (!MarketDataStoragePolicy.shouldPersist(code)) {
             return null
         }
-        return findAll(
-            { root, _, cb -> cb.equal(root.get(InstrumentEntity_.code), code) },
-        ).firstOrNull()
+        return findAll { root, _, cb ->
+            cb.equal(root.get(InstrumentEntity_.code), code)
+        }.firstOrNull()
+    }
+
+    fun findByCodes(codes: Collection<InstrumentId>): List<InstrumentEntity> {
+        val persistentCodes = codes
+            .asSequence()
+            .filter(MarketDataStoragePolicy::shouldPersist)
+            .distinctBy(InstrumentId::canonical)
+            .toList()
+        if (persistentCodes.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, _ ->
+            root.get(InstrumentEntity_.code).`in`(persistentCodes)
+        }
     }
 
     /**
@@ -227,7 +241,7 @@ class InstrumentRepository(
             Region.entries.map { region -> InstrumentId.of(type, region, code) }
         }.filter(MarketDataStoragePolicy::shouldPersist)
         return findAll(
-            { root, _, _ -> root.get<InstrumentId>(InstrumentEntity_.code).`in`(candidates) },
+            { root, _, _ -> root.get(InstrumentEntity_.code).`in`(candidates) },
             PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, InstrumentEntity_.CODE)),
         ).content.firstOrNull()
     }

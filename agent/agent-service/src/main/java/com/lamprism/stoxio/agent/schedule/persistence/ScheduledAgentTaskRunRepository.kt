@@ -28,6 +28,11 @@ class ScheduledAgentTaskRunRepository(
             PageRequest.of(0, 1, LIST_SORT),
         ).content.firstOrNull()
 
+    fun findByJobExecutionId(jobExecutionId: String): ScheduledAgentTaskRunEntity? =
+        findOne { root, _, cb ->
+            cb.equal(root.get(ScheduledAgentTaskRunEntity_.jobExecutionId), jobExecutionId)
+        }.orElse(null)
+
     fun findLatestByTaskIds(taskIds: Collection<String>): List<ScheduledAgentTaskRunEntity> {
         if (taskIds.isEmpty()) {
             return emptyList()

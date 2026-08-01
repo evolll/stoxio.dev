@@ -26,8 +26,6 @@ export interface RecommendationFactor {
 
 export interface RecommendationRecallReason {
   type: string
-  source: string
-  sourceReference: string | null
 }
 
 export type RecommendationEligibility = 'COMPLETE' | 'DEGRADED' | 'INELIGIBLE'
@@ -42,7 +40,6 @@ export type RecommendationQualityStatus =
 export interface RecommendationQualityDimension {
   name: string
   status: RecommendationQualityStatus
-  source: string | null
   dataAsOf: string | null
   actualObservations: number | null
   requiredObservations: number | null

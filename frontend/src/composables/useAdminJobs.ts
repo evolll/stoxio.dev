@@ -11,6 +11,7 @@ export function useAdminJobs() {
   const executions = ref<AdminJobExecutionVo[]>([])
   const launchingIds = ref<string[]>([])
   const updatingIds = ref<string[]>([])
+  const retryingIds = ref<string[]>([])
   const loading = shallowRef(true)
   const error = shallowRef('')
   const schedulePage = shallowRef(0)
@@ -73,6 +74,16 @@ export function useAdminJobs() {
     }
   }
 
+  async function retry(executionId: string) {
+    retryingIds.value = [...retryingIds.value, executionId]
+    try {
+      await adminApi.retryJobExecution(executionId)
+      await load(true)
+    } finally {
+      retryingIds.value = retryingIds.value.filter((id) => id !== executionId)
+    }
+  }
+
   function previousSchedulePage() {
     if (schedulePage.value <= 0) {
       return
@@ -121,6 +132,7 @@ export function useAdminJobs() {
     executions: readonly(executions),
     launchingIds: readonly(launchingIds),
     updatingIds: readonly(updatingIds),
+    retryingIds: readonly(retryingIds),
     loading: readonly(loading),
     error: readonly(error),
     schedulePage: readonly(schedulePage),
@@ -132,6 +144,7 @@ export function useAdminJobs() {
     load,
     run,
     setEnabled,
+    retry,
     previousSchedulePage,
     nextSchedulePage,
     previousExecutionPage,

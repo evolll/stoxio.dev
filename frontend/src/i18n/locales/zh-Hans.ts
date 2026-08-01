@@ -1193,6 +1193,8 @@ export default {
       run: '运行',
       queued: '任务已在后台启动',
       runFailed: '任务启动失败',
+      retry: '重试执行',
+      retryFailed: '任务重试失败',
       updateFailed: '任务状态更新失败',
       noSchedules: '暂无任务调度。',
       noExecutions: '暂无执行记录。',
@@ -1206,7 +1208,9 @@ export default {
         FAILED: '失败',
       },
       executionStatus: {
+        PENDING: '待执行',
         RUNNING: '运行中',
+        RETRYING: '等待重试',
         SUCCEEDED: '成功',
         FAILED: '失败',
         SKIPPED: '已跳过',

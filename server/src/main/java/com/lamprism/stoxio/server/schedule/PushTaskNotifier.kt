@@ -79,6 +79,10 @@ class PushTaskNotifier(
                     )
                 }
         }
+        val failedChannels = deliveries.filterNot { it.delivered }
+        check(failedChannels.isEmpty()) {
+            "Task notification delivery failed over ${failedChannels.joinToString { it.channel }}."
+        }
         return TaskNotificationDelivery(deliveries)
     }
 
@@ -100,6 +104,7 @@ class PushTaskNotifier(
     private fun deliverInApp(notification: TaskNotification): TaskNotificationChannelDelivery {
         val created = userNotificationProvider.create(
             UserNotificationParams(
+                resourceId = notification.deliveryId,
                 userId = notification.userId,
                 type = typeOf(notification),
                 title = notification.title,

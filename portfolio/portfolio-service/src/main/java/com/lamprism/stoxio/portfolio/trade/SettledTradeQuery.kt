@@ -23,5 +23,7 @@ interface SettledTradeQuery {
 
     fun userIdsByInstrumentAfter(instrumentId: InstrumentId, afterUserId: Long?, limit: Int): List<Long>
 
+    fun userIdsAfter(afterUserId: Long?, limit: Int): List<Long>
+
     fun instrumentIdsAfter(afterInstrumentId: String?, limit: Int): List<InstrumentId>
 }

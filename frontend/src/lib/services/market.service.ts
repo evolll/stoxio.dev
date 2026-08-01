@@ -70,10 +70,11 @@ export const marketApi = {
       currency,
     })
   },
-  quote: (instrumentId: string, currency?: string, date?: string) =>
+  quote: (instrumentId: string, currency?: string, date?: string, signal?: AbortSignal) =>
     apiGet<Quote>(
       `/instruments/${encodeURIComponent(instrumentId)}/quote`,
       queryOf({currency, date}),
+      signal ? {signal} : undefined,
     ),
     candlesForInstruments: (instrumentIds: string[], query: CandlesQuery) => {
     if (instrumentIds.length === 0) {
@@ -84,9 +85,11 @@ export const marketApi = {
         ...query,
     })
   },
-    candles: (instrumentId: string, query: CandlesQuery) =>
-        marketApi.candlesForInstruments([instrumentId], query)
-            .then((results) => results[0]?.candles ?? []),
+    candles: (instrumentId: string, query: CandlesQuery, signal?: AbortSignal) =>
+      apiGet<InstrumentCandles[]>('/instruments/candles', {
+        instrumentIds: instrumentId,
+        ...query,
+      }, signal ? {signal} : undefined).then((results) => results[0]?.candles ?? []),
     calendar: (instrumentId: string, period: string, query: { start: string; end: string }) =>
     apiGet<CalendarBucket[]>(`/instruments/${encodeURIComponent(instrumentId)}/calendar`, {
       period,
@@ -110,10 +113,14 @@ export const marketApi = {
     const params: Record<string, unknown> = {keyword, ...query}
     return apiGet<Instrument[]>('/instruments/search', params).then(rememberInstruments)
   },
-  instrument: (instrumentId: string) =>
+  instrument: (instrumentId: string, signal?: AbortSignal) =>
     instrumentInfoCache.get(instrumentId)
       ? Promise.resolve(instrumentInfoCache.get(instrumentId) as Instrument)
-      : apiGet<Instrument>(`/instruments/${encodeURIComponent(instrumentId)}`).then(rememberInstrument),
+      : apiGet<Instrument>(
+        `/instruments/${encodeURIComponent(instrumentId)}`,
+        undefined,
+        signal ? {signal} : undefined,
+      ).then(rememberInstrument),
   instruments: async (instrumentIds: string[]) => {
     const missing = missingInstrumentIds(instrumentIds)
     if (missing.length > 0) {
@@ -135,8 +142,12 @@ export const marketApi = {
       `/instruments/${encodeURIComponent(instrumentId)}/profiles`,
       date ? {date} : undefined,
     ),
-  tradingDay: (region: string, date?: string) =>
-    apiGet<TradingDay>('/trading-day', date ? {region, date} : {region}),
+  tradingDay: (region: string, date?: string, signal?: AbortSignal) =>
+    apiGet<TradingDay>(
+      '/trading-day',
+      date ? {region, date} : {region},
+      signal ? {signal} : undefined,
+    ),
   fundConstituents: (instrumentId: string) =>
     apiGet<FundConstituent[]>(`/instruments/${encodeURIComponent(instrumentId)}/constituents`),
   fundValuation: (instrumentId: string) =>

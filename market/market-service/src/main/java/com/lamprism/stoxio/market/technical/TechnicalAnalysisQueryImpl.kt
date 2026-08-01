@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.technical
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketQuery
@@ -8,7 +10,9 @@ import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
+import java.util.concurrent.Semaphore
 import org.springframework.stereotype.Service
 
 /**
@@ -22,6 +26,11 @@ class TechnicalAnalysisQueryImpl(
     private val technicalIndicatorCalculator: TechnicalIndicatorCalculator,
     private val clock: Clock,
 ) : TechnicalAnalysisQuery {
+    private val cache: Cache<TechnicalAnalysisCacheKey, TechnicalAnalysisSnapshot> = Caffeine.newBuilder()
+        .maximumSize(MAX_CACHE_SIZE)
+        .expireAfterWrite(CACHE_TTL)
+        .build()
+    private val calculationPermits = Semaphore(MAX_CONCURRENT_CALCULATIONS, true)
 
     override fun latest(id: InstrumentId): TechnicalAnalysisSnapshot = onDate(id, LocalDate.now(clock))
 
@@ -82,12 +91,41 @@ class TechnicalAnalysisQueryImpl(
                 "At least ${TechnicalIndicatorPolicy.minimumCandles} adjusted daily candles are required; ${candles.size} are available.",
             )
         }
-        return technicalIndicatorCalculator.calculate(
+        val cacheKey = TechnicalAnalysisCacheKey(
             instrumentId = id.canonical,
-            candles = candles,
             adjustmentBasis = adjustmentBasis,
-            includeRangeIndicators = id.type != InstrumentType.FUND,
+            dataDate = candles.last().date,
         )
+        return cache.get(cacheKey) {
+            calculate(id, adjustmentBasis, candles)
+        }
+    }
+
+    private fun calculate(
+        id: InstrumentId,
+        adjustmentBasis: CandleAdjustmentBasis,
+        candles: List<Candle>,
+    ): TechnicalAnalysisSnapshot {
+        acquireCalculationPermit()
+        return try {
+            technicalIndicatorCalculator.calculate(
+                instrumentId = id.canonical,
+                candles = candles,
+                adjustmentBasis = adjustmentBasis,
+                includeRangeIndicators = id.type != InstrumentType.FUND,
+            )
+        } finally {
+            calculationPermits.release()
+        }
+    }
+
+    private fun acquireCalculationPermit() {
+        try {
+            calculationPermits.acquire()
+        } catch (cause: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Interrupted while waiting to calculate technical indicators.", cause)
+        }
     }
 
     private fun isSupported(id: InstrumentId): Boolean {
@@ -121,9 +159,18 @@ class TechnicalAnalysisQueryImpl(
         }
     }
 
+    private data class TechnicalAnalysisCacheKey(
+        val instrumentId: String,
+        val adjustmentBasis: CandleAdjustmentBasis,
+        val dataDate: LocalDate,
+    )
+
     private companion object {
         private const val LOOKBACK_CALENDAR_DAYS = 400L
         private const val TECHNICAL_ANALYSIS_CANDLE_LIMIT = 260
+        private const val MAX_CACHE_SIZE = 5_000L
+        private const val MAX_CONCURRENT_CALCULATIONS = 2
+        private val CACHE_TTL: Duration = Duration.ofHours(24)
         private val EXCHANGE_TRADED_TYPES = setOf(InstrumentType.STOCK, InstrumentType.ETF)
         private val SUPPORTED_REGIONS = setOf(Region.CN, Region.HK, Region.US)
     }
