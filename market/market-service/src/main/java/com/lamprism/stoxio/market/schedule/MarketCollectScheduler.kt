@@ -126,8 +126,9 @@ class MarketCollectScheduler(
      */
     private fun collectQuotesBatched(instruments: List<InstrumentId>) {
         val pending = LinkedHashMap<String, InstrumentId>()
+        val storedQuotes = quoteRepository.latestByCodes(instruments)
         instruments.forEach { id ->
-            val stored = quoteRepository.latestByCode(id)
+            val stored = storedQuotes[id.canonical]
             if (stored == null || stored.last.signum() == 0 ||
                 !marketClosePolicy.canReuseSnapshot(id, stored.tradeDate)
             ) {

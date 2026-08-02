@@ -5,6 +5,7 @@ import com.lamprism.stoxio.common.MultiCurrencyMoney
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.instrument.InstrumentRegistry
+import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.portfolio.analysis.fx.FxConversionStatus
 import com.lamprism.stoxio.portfolio.analysis.fx.FxProjection
 import com.lamprism.stoxio.portfolio.analysis.fx.PortfolioFxValuator
@@ -40,10 +41,15 @@ class PortfolioAnalyzerImpl(
 
     override fun positions(userId: Long, displayCurrency: String): List<PortfolioPosition> {
         val target = displayCurrency.uppercase()
-        return holdingLotBook.activeLots(userId)
-            .groupBy { it.instrumentId }
+        val lotsByInstrument = holdingLotBook.activeLots(userId).groupBy { it.instrumentId }
+        val quotes = runCatching {
+            marketQuery.quotes(lotsByInstrument.keys.toList())
+        }.onFailure { cause ->
+            logger.warn("Failed to batch price portfolio positions for user {}", userId, cause)
+        }.getOrDefault(emptyMap())
+        return lotsByInstrument
             .mapNotNull { (instrumentId, lots) ->
-                runCatching { positionOf(instrumentId.canonical, lots, target) }
+                runCatching { positionOf(instrumentId.canonical, lots, target, quotes[instrumentId.canonical]) }
                     .onFailure { cause ->
                         logger.warn("Failed to price portfolio position {}", instrumentId.canonical, cause)
                     }
@@ -56,8 +62,9 @@ class PortfolioAnalyzerImpl(
         if (lots.isEmpty()) {
             return null
         }
+        val quote = runCatching { marketQuery.quote(instrumentId) }.getOrNull()
         return runCatching {
-            positionOf(instrumentId.canonical, lots, displayCurrency.uppercase())
+            positionOf(instrumentId.canonical, lots, displayCurrency.uppercase(), quote)
         }.onFailure { cause ->
             logger.warn("Failed to price portfolio position {}", instrumentId.canonical, cause)
         }.getOrElse {
@@ -65,13 +72,17 @@ class PortfolioAnalyzerImpl(
         }
     }
 
-    private fun positionOf(canonical: String, lots: List<HoldingLot>, target: String): PortfolioPosition? {
+    private fun positionOf(
+        canonical: String,
+        lots: List<HoldingLot>,
+        target: String,
+        quote: Quote?,
+    ): PortfolioPosition? {
         val id = runCatching { InstrumentId.parse(canonical) }.getOrNull() ?: return null
         val quantity = lots.sumOf { it.quantity }
         if (quantity.signum() == 0) {
             return null
         }
-        val quote = runCatching { marketQuery.quote(id) }.getOrNull()
         val nativeCurrency = quote?.last?.currency?.uppercase() ?: lots.first().currency.uppercase()
         val cost = weightedCost(lots, quantity)
         if (quote == null) {

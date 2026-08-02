@@ -17,10 +17,12 @@ import com.lamprism.stoxio.market.composition.CompositionType
 import java.time.LocalDate
 import java.time.Instant
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
 
 /**
- * Atomically replaces one provider's complete canonical board membership snapshot.
+ * Replaces one provider's canonical board membership snapshot one board at a time.
+ *
+ * Each board delegates to the composition store's own transaction so a full synchronization does not
+ * retain every constituent entity in one Hibernate persistence context.
  *
  * @author RollW
  */
@@ -31,7 +33,6 @@ class BoardCompositionSnapshotWriter(
     private val compositionRecorder: CompositionRecorder,
 ) {
 
-    @Transactional
     fun replace(
         sourceProvider: String,
         quality: CompositionQuality,

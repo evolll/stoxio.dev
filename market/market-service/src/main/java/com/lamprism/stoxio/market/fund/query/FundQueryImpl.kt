@@ -143,11 +143,23 @@ class FundQueryImpl(
         if (constituents.isEmpty()) {
             return null
         }
+        val pricedConstituents = constituents.mapNotNull { constituent ->
+            val constituentId = runCatching {
+                InstrumentId.parse(constituent.instrumentId)
+            }.getOrNull() ?: return@mapNotNull null
+            PricedConstituent(constituent, constituentId)
+        }
+        if (pricedConstituents.isEmpty()) {
+            return null
+        }
+        val quotes = runCatching {
+            marketQuery.quotes(pricedConstituents.map { priced -> priced.id })
+        }.getOrDefault(emptyMap())
         var weightedPercent = BigDecimal.ZERO
         var coverage = BigDecimal.ZERO
-        for (constituent in constituents) {
-            val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull() ?: continue
-            val quote = constituentQuote(constituentId) ?: continue
+        for (priced in pricedConstituents) {
+            val quote = quotes[priced.id.canonical] ?: continue
+            val constituent = priced.constituent
             val weight = constituent.weightPercent ?: continue
             weightedPercent = weightedPercent.add(weight.multiply(BigDecimal.valueOf(quote.changePercent)))
             coverage = coverage.add(weight)
@@ -189,15 +201,13 @@ class FundQueryImpl(
         return byConstituent.values.toList()
     }
 
-    /**
-     * Resolves a constituent's live quote by its [id]; a failure to quote one constituent is
-     * swallowed so the estimate still uses the rest.
-     */
-    private fun constituentQuote(id: InstrumentId) =
-        runCatching { marketQuery.quote(id) }.getOrNull()
-
     private fun completenessOf(snapshot: CompositionSnapshot): CompositionCompleteness? =
         snapshot.metadata.completeness
+
+    private data class PricedConstituent(
+        val constituent: CompositionConstituent,
+        val id: InstrumentId,
+    )
 
     private data class SelfEstimate(
         val nav: Money,

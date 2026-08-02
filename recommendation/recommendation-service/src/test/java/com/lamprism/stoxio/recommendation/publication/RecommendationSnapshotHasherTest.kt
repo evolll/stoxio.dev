@@ -35,8 +35,8 @@ class RecommendationSnapshotHasherTest {
 
     private fun payload(reverseOrder: Boolean): RecommendationEditionSnapshotPayload {
         val factors = listOf(
-            RecommendationModelFactor("momentum", 0.6),
-            RecommendationModelFactor("quality", 0.4),
+            RecommendationModelFactor(name = "momentum", weight = 0.6),
+            RecommendationModelFactor(name = "quality", weight = 0.4),
         )
         val candidates = listOf(
             candidate("STOCK.CN.600519", 1),

@@ -17,10 +17,12 @@ import com.lamprism.stoxio.market.composition.CompositionType
 import java.time.Instant
 import java.time.LocalDate
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Transactional
 
 /**
- * Atomically replaces one instrument's memberships within a canonical regional provider.
+ * Replaces one instrument's memberships within a canonical regional provider.
+ *
+ * Each affected board is persisted through its own composition transaction so a large board snapshot
+ * does not remain attached for the whole instrument synchronization.
  *
  * @author RollW
  */
@@ -33,7 +35,6 @@ class InstrumentBoardMembershipWriter(
 ) {
 
     @Synchronized
-    @Transactional
     fun replace(
         instrumentId: InstrumentId,
         provider: String,

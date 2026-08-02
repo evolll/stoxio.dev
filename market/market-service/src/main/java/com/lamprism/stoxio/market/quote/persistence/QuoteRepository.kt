@@ -38,6 +38,38 @@ class QuoteRepository(
     }
 
     /**
+     * Returns the latest stored snapshot for each persistent code in [codes].
+     *
+     * The correlated max-date subquery keeps the database work bounded to one row per requested
+     * instrument instead of loading every historical quote into the application.
+     */
+    fun latestByCodes(codes: Collection<InstrumentId>): Map<String, QuoteEntity> {
+        val persistentCodes = codes
+            .asSequence()
+            .filter(MarketDataStoragePolicy::shouldPersist)
+            .distinctBy(InstrumentId::canonical)
+            .toList()
+        if (persistentCodes.isEmpty()) {
+            return emptyMap()
+        }
+        return findAll { root, query, cb ->
+            val latestDate = query.subquery(LocalDate::class.java)
+            val latestQuote = latestDate.from(QuoteEntity::class.java)
+            latestDate.select(cb.greatest(latestQuote.get(QuoteEntity_.tradeDate)))
+            latestDate.where(
+                cb.equal(
+                    latestQuote.get(QuoteEntity_.code),
+                    root.get(QuoteEntity_.code),
+                ),
+            )
+            cb.and(
+                root.get(QuoteEntity_.code).`in`(persistentCodes),
+                cb.equal(root.get(QuoteEntity_.tradeDate), latestDate),
+            )
+        }.associateBy { entity -> entity.code.canonical }
+    }
+
+    /**
      * Returns the stored quote for [code] on the session [tradeDate], or null if none exists.
      */
     fun findByCodeAndTradeDate(code: InstrumentId, tradeDate: LocalDate): QuoteEntity? {
@@ -50,6 +82,40 @@ class QuoteRepository(
                 cb.equal(root.get(QuoteEntity_.tradeDate), tradeDate),
             )
         }.orElse(null)
+    }
+
+    /**
+     * Upserts a bounded batch of quote snapshots in one isolated transaction.
+     *
+     * Existing rows are loaded by code and trade date before the batch is flushed. A unique-key race
+     * can still occur between that read and the insert, so callers retain the existing per-row retry
+     * path for that exceptional case.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun saveQuotes(entities: Collection<QuoteEntity>) {
+        val persistentEntities = entities
+            .filter(::shouldPersist)
+            .distinctBy { entity -> QuoteRowKey(entity.code.canonical, entity.tradeDate) }
+        if (persistentEntities.isEmpty()) {
+            return
+        }
+        val codes = persistentEntities.map { entity -> entity.code }
+        val tradeDates = persistentEntities.map { entity -> entity.tradeDate }
+        val existing = findAll { root, _, cb ->
+            cb.and(
+                root.get(QuoteEntity_.code).`in`(codes),
+                root.get(QuoteEntity_.tradeDate).`in`(tradeDates),
+            )
+        }.associateBy { entity -> QuoteRowKey(entity.code.canonical, entity.tradeDate) }
+        val rows = persistentEntities.map { entity ->
+            val stored = existing[QuoteRowKey(entity.code.canonical, entity.tradeDate)]
+            if (stored == null) {
+                entity
+            } else {
+                copyInto(stored, entity)
+            }
+        }
+        saveAllAndFlush(rows)
     }
 
     /**
@@ -103,6 +169,11 @@ class QuoteRepository(
         target.ts = source.ts
         return target
     }
+
+    private data class QuoteRowKey(
+        val code: String,
+        val tradeDate: LocalDate,
+    )
 
     /**
      * Returns the total number of stored quote rows.

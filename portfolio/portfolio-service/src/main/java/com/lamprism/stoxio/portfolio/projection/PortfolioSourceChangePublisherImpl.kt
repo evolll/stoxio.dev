@@ -27,17 +27,17 @@ class PortfolioSourceChangePublisherImpl(
         if (reprocessInstrumentEvents) {
             instrumentEventImpactRequestPublisher.requestForInstrument(instrumentId)
         }
-        refreshDailyPnlAfterCommit(userId)
+        refreshDailyPnlAfterCommit(userId, instrumentId)
     }
 
-    private fun refreshDailyPnlAfterCommit(userId: Long) {
+    private fun refreshDailyPnlAfterCommit(userId: Long, instrumentId: InstrumentId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            dailyPnlRefresher.refresh(userId)
+            dailyPnlRefresher.refresh(userId, instrumentId)
             return
         }
         TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
             override fun afterCommit() {
-                dailyPnlRefresher.refresh(userId)
+                dailyPnlRefresher.refresh(userId, instrumentId)
             }
         })
     }

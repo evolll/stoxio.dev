@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.Instrument
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.instrument.persistence.InstrumentRepository
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 
 /**
@@ -41,6 +42,25 @@ class InstrumentRegistryImpl(
                     id.canonical,
                     cause.message
                 )
+            }
+    }
+
+    override fun recordObservedAll(ids: Collection<InstrumentId>) {
+        val uniqueIds = ids.distinctBy { id -> id.canonical }
+        if (uniqueIds.isEmpty()) {
+            return
+        }
+        runCatching { instrumentRepository.upsertNames(uniqueIds) }
+            .onFailure { cause ->
+                if (cause is DataIntegrityViolationException) {
+                    uniqueIds.forEach { id -> recordObserved(id, null) }
+                } else {
+                    log.debug(
+                        "Batch instrument auto-ingest skipped for {} ids: {}",
+                        uniqueIds.size,
+                        cause.message,
+                    )
+                }
             }
     }
 

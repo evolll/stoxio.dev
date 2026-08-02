@@ -4,7 +4,7 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketQuery
 import com.lamprism.stoxio.market.candle.Candle
-import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.CandleCoverageStatus
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.portfolio.event.PortfolioEvent
@@ -43,6 +43,7 @@ class DailyPnlRefresherImpl(
     private val exchangeRateProvider: ExchangeRateProvider,
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
+    private val dailyPnlCandleBasisPolicy: DailyPnlCandleBasisPolicy,
 ) : DailyPnlRefresher {
 
     private val log = LoggerFactory.getLogger(DailyPnlRefresherImpl::class.java)
@@ -50,32 +51,47 @@ class DailyPnlRefresherImpl(
 
     @Async
     override fun refresh(userId: Long): CompletableFuture<Boolean> {
-        val slot = requestSlot(userId, force = true)
+        val slot = requestSlot(userId, force = true, instrumentId = null)
+        runIfOwner(userId, slot)
+        return slot.result
+    }
+
+    @Async
+    override fun refresh(userId: Long, instrumentId: InstrumentId): CompletableFuture<Boolean> {
+        val slot = requestSlot(userId, force = true, instrumentId = instrumentId)
         runIfOwner(userId, slot)
         return slot.result
     }
 
     override fun rebuild(userId: Long): Boolean {
-        val slot = requestSlot(userId, force = true)
+        val slot = requestSlot(userId, force = true, instrumentId = null)
         runIfOwner(userId, slot)
         return slot.result.join()
     }
 
     override fun ensureCurrent(userId: Long): Boolean {
-        val slot = requestSlot(userId, force = false)
+        val slot = requestSlot(userId, force = false, instrumentId = null)
         runIfOwner(userId, slot)
         return slot.result.join()
     }
 
-    private fun requestSlot(userId: Long, force: Boolean): RefreshSlot {
-        return refreshSlots.compute(userId) { _, current ->
+    private fun requestSlot(userId: Long, force: Boolean, instrumentId: InstrumentId?): RefreshSlot {
+        val slot = refreshSlots.compute(userId) { _, current ->
             (current ?: RefreshSlot()).also { slot ->
+                synchronized(slot) {
+                    if (instrumentId == null) {
+                        slot.refreshAllRequested = true
+                    } else {
+                        slot.requestedInstruments.add(instrumentId)
+                    }
+                }
                 slot.requestedVersion.incrementAndGet()
                 if (force) {
                     slot.forceRequested.set(true)
                 }
             }
         }!!
+        return slot
     }
 
     private fun runIfOwner(userId: Long, slot: RefreshSlot) {
@@ -89,8 +105,8 @@ class DailyPnlRefresherImpl(
         try {
             while (true) {
                 val requestedVersion = slot.requestedVersion.get()
-                val force = slot.forceRequested.getAndSet(false)
-                refreshedAny = refreshUser(userId, force) || refreshedAny
+                val work = takeWork(slot)
+                refreshedAny = refreshWork(userId, work) || refreshedAny
                 if (removeIfUnchanged(userId, slot, requestedVersion)) {
                     if (refreshedAny) {
                         eventPublisher.publishEvent(DailyPnlRefreshCompletedEvent(userId))
@@ -104,6 +120,35 @@ class DailyPnlRefresherImpl(
             slot.result.completeExceptionally(cause)
             log.warn("Failed to refresh daily P/L for user {}", userId, cause)
         }
+    }
+
+    private fun takeWork(slot: RefreshSlot): RefreshWork {
+        return synchronized(slot) {
+            val refreshAll = slot.refreshAllRequested
+            val instruments = if (refreshAll) {
+                emptyList()
+            } else {
+                slot.requestedInstruments.toList()
+            }
+            slot.refreshAllRequested = false
+            slot.requestedInstruments.clear()
+            RefreshWork(
+                refreshAll = refreshAll,
+                instruments = instruments,
+                force = slot.forceRequested.getAndSet(false),
+            )
+        }
+    }
+
+    private fun refreshWork(userId: Long, work: RefreshWork): Boolean {
+        if (work.refreshAll) {
+            return refreshUser(userId, work.force)
+        }
+        var refreshedAny = false
+        for (instrumentId in work.instruments) {
+            refreshedAny = refreshInstrument(userId, instrumentId, work.force) || refreshedAny
+        }
+        return refreshedAny
     }
 
     private fun removeIfUnchanged(userId: Long, slot: RefreshSlot, requestedVersion: Long): Boolean {
@@ -142,11 +187,19 @@ class DailyPnlRefresherImpl(
             return false
         }
 
+        val latestPnlDate = if (force) {
+            null
+        } else {
+            dailyPnlSeriesStore.latestDate(userId, instrumentId)
+        }
+        if (!force && latestPnlDate != null && hasNoNewCandles(instrumentId, latestPnlDate, today)) {
+            return false
+        }
+
         val candles = candlesSince(instrumentId, firstDate, today)
         val latestCandleDate = candles.maxOfOrNull { it.date } ?: return false
-        if (!force) {
-            val latestStoredDate = dailyPnlSeriesStore.latestDate(userId, instrumentId)
-            if (latestStoredDate != null && !latestStoredDate.isBefore(latestCandleDate)) {
+        if (!force && latestPnlDate != null) {
+            if (!latestPnlDate.isBefore(latestCandleDate)) {
                 return false
             }
         }
@@ -156,6 +209,24 @@ class DailyPnlRefresherImpl(
         dailyPnlSeriesStore.replaceFrom(userId, instrumentId, firstDate, rows)
         log.info("Refreshed daily P/L for user {} instrument {} from {} to {}", userId, instrumentId, firstDate, today)
         return true
+    }
+
+    private fun hasNoNewCandles(
+        instrumentId: InstrumentId,
+        latestPnlDate: LocalDate,
+        today: LocalDate,
+    ): Boolean {
+        if (!latestPnlDate.isBefore(today)) {
+            return true
+        }
+        val primaryBasis = dailyPnlCandleBasisPolicy.candidatesFor(instrumentId).first()
+        val coverage = marketQuery.dailyCandleCoverage(
+            instrumentId,
+            latestPnlDate.plusDays(1),
+            today,
+            primaryBasis,
+        )
+        return coverage.status == CandleCoverageStatus.COMPLETE
     }
 
     private fun firstDateOf(
@@ -253,23 +324,19 @@ class DailyPnlRefresherImpl(
     }
 
     private fun candlesSince(instrumentId: InstrumentId, firstDate: LocalDate, today: LocalDate): List<Candle> {
-        val rawCandles = marketQuery.candles(
-            instrumentId,
-            CandlePeriod.DAILY,
-            firstDate,
-            today,
-            CandleAdjustmentBasis.RAW,
-        )
-        if (rawCandles.isNotEmpty()) {
-            return rawCandles
+        for (basis in dailyPnlCandleBasisPolicy.candidatesFor(instrumentId)) {
+            val candles = marketQuery.candles(
+                instrumentId,
+                CandlePeriod.DAILY,
+                firstDate,
+                today,
+                basis,
+            )
+            if (candles.isNotEmpty()) {
+                return candles
+            }
         }
-        return marketQuery.candles(
-            instrumentId,
-            CandlePeriod.DAILY,
-            firstDate,
-            today,
-            CandleAdjustmentBasis.FORWARD_ADJUSTED,
-        )
+        return emptyList()
     }
 
     private fun nextQuantity(
@@ -412,7 +479,15 @@ class DailyPnlRefresherImpl(
         val running = AtomicBoolean()
         val forceRequested = AtomicBoolean()
         val result = CompletableFuture<Boolean>()
+        val requestedInstruments = LinkedHashSet<InstrumentId>()
+        var refreshAllRequested = false
     }
+
+    private data class RefreshWork(
+        val refreshAll: Boolean,
+        val instruments: List<InstrumentId>,
+        val force: Boolean,
+    )
 
     companion object {
         private const val SOURCE_BATCH_SIZE = 100

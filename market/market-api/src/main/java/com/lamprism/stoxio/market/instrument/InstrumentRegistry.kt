@@ -31,4 +31,11 @@ interface InstrumentRegistry {
      * placeholder name may be upgraded, but a real existing name is not overwritten.
      */
     fun recordObserved(id: InstrumentId, name: String?)
+
+    /**
+     * Records ids observed by a batch market-data fetch without rewriting existing metadata.
+     */
+    fun recordObservedAll(ids: Collection<InstrumentId>) {
+        ids.forEach { id -> recordObserved(id, null) }
+    }
 }

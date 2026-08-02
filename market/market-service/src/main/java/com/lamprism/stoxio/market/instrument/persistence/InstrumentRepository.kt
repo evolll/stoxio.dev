@@ -231,6 +231,41 @@ class InstrumentRepository(
     }
 
     /**
+     * Creates placeholder rows for observed ids that are not in the catalog yet.
+     *
+     * Existing rows are intentionally untouched because this operation has no metadata to upgrade.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun upsertNames(ids: Collection<InstrumentId>) {
+        val persistentIds = ids
+            .asSequence()
+            .filter(MarketDataStoragePolicy::shouldPersist)
+            .distinctBy(InstrumentId::canonical)
+            .toList()
+        if (persistentIds.isEmpty()) {
+            return
+        }
+        val existingCodes = findByCodes(persistentIds)
+            .asSequence()
+            .map { entity -> entity.code.canonical }
+            .toSet()
+        val missing = persistentIds.filterNot { id -> id.canonical in existingCodes }
+        if (missing.isEmpty()) {
+            return
+        }
+        saveAllAndFlush(
+            missing.map { id ->
+                Instrument(
+                    code = id.code,
+                    name = id.code,
+                    type = id.type,
+                    region = id.region,
+                ).toEntity()
+            },
+        )
+    }
+
+    /**
      * Finds a stored persistent instrument by its bare market code without scanning all instruments.
      */
     fun findStoredByBareCode(code: String): InstrumentEntity? {

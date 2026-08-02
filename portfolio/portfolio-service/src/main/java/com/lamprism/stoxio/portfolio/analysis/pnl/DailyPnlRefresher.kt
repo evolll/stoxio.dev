@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.portfolio.analysis.pnl
 
+import com.lamprism.stoxio.market.InstrumentId
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -10,6 +11,11 @@ import java.util.concurrent.CompletableFuture
 interface DailyPnlRefresher {
 
     fun refresh(userId: Long): CompletableFuture<Boolean>
+
+    /**
+     * Refreshes only the changed instrument while coalescing concurrent requests for the same user.
+     */
+    fun refresh(userId: Long, instrumentId: InstrumentId): CompletableFuture<Boolean>
 
     fun rebuild(userId: Long): Boolean
 
