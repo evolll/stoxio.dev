@@ -44,8 +44,15 @@ class EastMoneyResponseParser(
      *
      * With fltt=2, EastMoney returns price and change percent as plain floats (no scaling).
      */
+    fun parseQuote(symbol: String, body: ByteArray, currency: String = DEFAULT_CURRENCY): Quote {
+        return parseQuote(symbol, readData(body), currency)
+    }
+
     fun parseQuote(symbol: String, body: String, currency: String = DEFAULT_CURRENCY): Quote {
-        val data = readData(body)
+        return parseQuote(symbol, readData(body), currency)
+    }
+
+    private fun parseQuote(symbol: String, data: JsonNode?, currency: String): Quote {
         val last = data?.path("f43")?.asDouble(0.0) ?: 0.0
         val changePercent = data?.path("f170")?.asDouble(0.0) ?: 0.0
         return Quote(
@@ -67,8 +74,16 @@ class EastMoneyResponseParser(
      * supplies the currency per secid, since one batch can mix markets (HK/US/CN). A row with a zero or
      * missing price is skipped so callers never cache a non-quote.
      */
+    fun parseBatchQuotes(body: ByteArray, currencyOf: (secid: String) -> String): Map<String, Quote> {
+        return parseBatchQuotes(readData(body), currencyOf)
+    }
+
     fun parseBatchQuotes(body: String, currencyOf: (secid: String) -> String): Map<String, Quote> {
-        val diff = readData(body)?.path("diff") ?: return emptyMap()
+        return parseBatchQuotes(readData(body), currencyOf)
+    }
+
+    private fun parseBatchQuotes(data: JsonNode?, currencyOf: (secid: String) -> String): Map<String, Quote> {
+        val diff = data?.path("diff") ?: return emptyMap()
         if (!diff.isArray) {
             return emptyMap()
         }
@@ -102,34 +117,52 @@ class EastMoneyResponseParser(
      * Parses a push2his candle payload into bars, oldest first.
      */
     fun parseCandles(
+        body: ByteArray,
+        currency: String = DEFAULT_CURRENCY,
+        period: CandlePeriod = CandlePeriod.DAILY,
+        zoneId: ZoneId = MarketRegion.CN.zoneId,
+    ): List<Candle> {
+        return parseCandleLines(readData(body), "klines", currency, period, zoneId)
+    }
+
+    fun parseCandles(
         body: String,
         currency: String = DEFAULT_CURRENCY,
         period: CandlePeriod = CandlePeriod.DAILY,
         zoneId: ZoneId = MarketRegion.CN.zoneId,
     ): List<Candle> {
-        return parseCandleLines(body, "klines", currency, period, zoneId)
+        return parseCandleLines(readData(body), "klines", currency, period, zoneId)
     }
 
     /**
      * Parses the recent one-minute trend payload returned by EastMoney's `trends2` endpoint.
      */
     fun parseIntradayCandles(
+        body: ByteArray,
+        currency: String = DEFAULT_CURRENCY,
+        period: CandlePeriod = CandlePeriod.MIN_1,
+        zoneId: ZoneId = MarketRegion.CN.zoneId,
+    ): List<Candle> {
+        return parseCandleLines(readData(body), "trends", currency, period, zoneId)
+    }
+
+    fun parseIntradayCandles(
         body: String,
         currency: String = DEFAULT_CURRENCY,
         period: CandlePeriod = CandlePeriod.MIN_1,
         zoneId: ZoneId = MarketRegion.CN.zoneId,
     ): List<Candle> {
-        return parseCandleLines(body, "trends", currency, period, zoneId)
+        return parseCandleLines(readData(body), "trends", currency, period, zoneId)
     }
 
     private fun parseCandleLines(
-        body: String,
+        data: JsonNode?,
         fieldName: String,
         currency: String,
         period: CandlePeriod,
         zoneId: ZoneId,
     ): List<Candle> {
-        val lines = readData(body)?.path(fieldName) ?: return emptyList()
+        val lines = data?.path(fieldName) ?: return emptyList()
         if (!lines.isArray) {
             return emptyList()
         }
@@ -187,6 +220,10 @@ class EastMoneyResponseParser(
     }
 
     private fun readData(body: String): JsonNode? =
+        // A malformed body is treated as empty so callers fall back to defaults instead of failing.
+        runCatching { objectMapper.readTree(body) }.getOrNull()?.path("data")?.takeUnless { it.isMissingNode }
+
+    private fun readData(body: ByteArray): JsonNode? =
         // A malformed body is treated as empty so callers fall back to defaults instead of failing.
         runCatching { objectMapper.readTree(body) }.getOrNull()?.path("data")?.takeUnless { it.isMissingNode }
 

@@ -3,8 +3,10 @@ package com.lamprism.stoxio.market.query
 import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketErrorCode
+import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.market.query.MarketQueryCache.CandleRangeKey
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
@@ -13,7 +15,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Coalesces concurrent market-data fetches and bounds daily candle backfills.
+ * Coalesces concurrent market-data fetches, including exact candle ranges for every period, and
+ * bounds daily candle backfills.
  *
  * The coordinator owns all in-flight state so the query facade only describes the work to perform.
  * Successful and failed fetches are removed before this object returns, keeping the state bounded by
@@ -22,6 +25,7 @@ import java.util.concurrent.TimeoutException
 internal class MarketQueryFetchCoordinator {
 
     private val quoteFetches = ConcurrentHashMap<String, CompletableFuture<Quote?>>()
+    private val candleFetches = ConcurrentHashMap<CandleRangeKey, CompletableFuture<List<Candle>>>()
     private val dailyCandleFetches = ConcurrentHashMap<DailyCandleFetchKey, CompletableFuture<Unit>>()
     private val dailyCandleFetchPermits = Semaphore(MAX_CONCURRENT_DAILY_CANDLE_FETCHES, true)
 
@@ -76,6 +80,24 @@ internal class MarketQueryFetchCoordinator {
             }
         }
         return result
+    }
+
+    fun fetchCandles(key: CandleRangeKey, fetcher: () -> List<Candle>): List<Candle> {
+        val leader = CompletableFuture<List<Candle>>()
+        val activeFetch = candleFetches.putIfAbsent(key, leader)
+        if (activeFetch != null) {
+            return awaitCandleFetch(activeFetch)
+        }
+        try {
+            val fetched = fetcher()
+            leader.complete(fetched)
+            return fetched
+        } catch (cause: Throwable) {
+            leader.completeExceptionally(cause)
+            throw cause
+        } finally {
+            candleFetches.remove(key, leader)
+        }
     }
 
     fun fetchDailyCandles(
@@ -141,6 +163,19 @@ internal class MarketQueryFetchCoordinator {
         }
     }
 
+    private fun awaitCandleFetch(fetch: CompletableFuture<List<Candle>>): List<Candle> {
+        try {
+            return fetch.get(CANDLE_FETCH_WAIT_SECONDS, TimeUnit.SECONDS)
+        } catch (cause: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Interrupted while waiting for a candle fetch.", cause)
+        } catch (_: TimeoutException) {
+            throw StoxioException(MarketErrorCode.ERROR_MARKET_DATA_NOT_FOUND)
+        } catch (cause: ExecutionException) {
+            throw cause.cause ?: cause
+        }
+    }
+
     private fun awaitDailyCandleFetch(fetch: CompletableFuture<Unit>) {
         try {
             fetch.get(DAILY_CANDLE_FETCH_WAIT_SECONDS, TimeUnit.SECONDS)
@@ -167,6 +202,7 @@ internal class MarketQueryFetchCoordinator {
     companion object {
         private const val MAX_CONCURRENT_DAILY_CANDLE_FETCHES = 2
         private const val DAILY_CANDLE_FETCH_WAIT_SECONDS = 30L
+        private const val CANDLE_FETCH_WAIT_SECONDS = 30L
         private const val QUOTE_FETCH_WAIT_SECONDS = 30L
     }
 }

@@ -4,6 +4,7 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.fund.nav.FundNavSnapshot
 import com.lamprism.stoxio.market.quote.Quote
+import java.io.ByteArrayInputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -41,8 +42,18 @@ class EastMoneyFundParser(
      * The latest NAV (dwjz) is the quote's last price so a fund returns a non-zero value where the
      * equities quote path returned zero. A blank or malformed body yields a zero quote.
      */
+    fun parseQuote(code: String, body: ByteArray): Quote {
+        return parseQuote(code, readJsonpObject(body))
+    }
+
     fun parseQuote(code: String, body: String): Quote {
-        val node = readJsonpObject(body) ?: return zeroQuote(code)
+        return parseQuote(code, readJsonpObject(body))
+    }
+
+    private fun parseQuote(code: String, node: JsonNode?): Quote {
+        if (node == null) {
+            return zeroQuote(code)
+        }
         val last = node.path("dwjz").asString("").toDoubleOrNull() ?: 0.0
         val changePercent = node.path("gszzl").asString("").toDoubleOrNull() ?: 0.0
         return Quote(
@@ -58,8 +69,18 @@ class EastMoneyFundParser(
      * NAV, the intraday estimate and their date separate rather than collapsing them into one price.
      * Returns null when the body carries no usable published NAV.
      */
+    fun parseNav(code: String, body: ByteArray): FundNavSnapshot? {
+        return parseNav(code, readJsonpObject(body))
+    }
+
     fun parseNav(code: String, body: String): FundNavSnapshot? {
-        val node = readJsonpObject(body) ?: return null
+        return parseNav(code, readJsonpObject(body))
+    }
+
+    private fun parseNav(code: String, node: JsonNode?): FundNavSnapshot? {
+        if (node == null) {
+            return null
+        }
         val dwjz = node.path("dwjz").asString("").toDoubleOrNull() ?: return null
         val gsz = node.path("gsz").asString("").toDoubleOrNull()
         val gszzl = node.path("gszzl").asString("").toDoubleOrNull()
@@ -77,16 +98,33 @@ class EastMoneyFundParser(
     /**
      * Parses the pingzhongdata body into NAV-history candles, oldest first.
      */
+    fun parseNavHistory(body: ByteArray): List<Candle> {
+        return parseNavHistory(readNetWorthTrend(body))
+    }
+
     fun parseNavHistory(body: String): List<Candle> {
-        val array = readNetWorthTrend(body) ?: return emptyList()
+        return parseNavHistory(readNetWorthTrend(body))
+    }
+
+    private fun parseNavHistory(array: JsonNode?): List<Candle> {
+        if (array == null) {
+            return emptyList()
+        }
         if (!array.isArray) {
             return emptyList()
         }
         return array.mapNotNull { point -> parseNavPoint(point) }
     }
 
+    fun parseLatestNav(code: String, body: ByteArray): FundNavSnapshot? {
+        return parseLatestNav(code, parseNavHistory(body))
+    }
+
     fun parseLatestNav(code: String, body: String): FundNavSnapshot? {
-        val candles = parseNavHistory(body)
+        return parseLatestNav(code, parseNavHistory(body))
+    }
+
+    private fun parseLatestNav(code: String, candles: List<Candle>): FundNavSnapshot? {
         val latest = candles.lastOrNull() ?: return null
         val previous = candles.getOrNull(candles.lastIndex - 1)
         val changePercent = if (previous != null && previous.close.amount.signum() != 0) {
@@ -104,8 +142,16 @@ class EastMoneyFundParser(
         )
     }
 
+    fun parseLatestQuote(code: String, body: ByteArray): Quote? {
+        return parseLatestQuote(code, parseNavHistory(body))
+    }
+
     fun parseLatestQuote(code: String, body: String): Quote? {
-        val nav = parseLatestNav(code, body) ?: return null
+        return parseLatestQuote(code, parseNavHistory(body))
+    }
+
+    private fun parseLatestQuote(code: String, candles: List<Candle>): Quote? {
+        val nav = parseLatestNav(code, candles) ?: return null
         val timestamp = nav.navDate?.atStartOfDay(SHANGHAI)?.toInstant() ?: Instant.now()
         return Quote(
             instrumentId = code,
@@ -163,6 +209,19 @@ class EastMoneyFundParser(
         return runCatching { objectMapper.readTree(json) }.getOrNull()
     }
 
+    private fun readJsonpObject(body: ByteArray): JsonNode? {
+        val start = indexOf(body, OPEN_OBJECT)
+        val end = lastIndexOf(body, CLOSE_OBJECT)
+        if (start < 0 || end <= start) {
+            return null
+        }
+        return runCatching {
+            ByteArrayInputStream(body, start, end - start + 1).use { stream ->
+                objectMapper.readTree(stream)
+            }
+        }.getOrNull()
+    }
+
     private fun extractContent(body: String): String? {
         val marker = body.indexOf(CONTENT_MARKER)
         if (marker < 0) {
@@ -197,6 +256,64 @@ class EastMoneyFundParser(
         return runCatching { objectMapper.readTree(json) }.getOrNull()
     }
 
+    private fun readNetWorthTrend(body: ByteArray): JsonNode? {
+        val marker = indexOf(body, NET_WORTH_MARKER.toByteArray(Charsets.UTF_8))
+        if (marker < 0) {
+            return null
+        }
+        val arrayStart = indexOf(body, OPEN_ARRAY, marker)
+        if (arrayStart < 0) {
+            return null
+        }
+        val arrayEnd = indexOf(body, SEMICOLON, arrayStart)
+        if (arrayEnd < 0) {
+            return null
+        }
+        return runCatching {
+            ByteArrayInputStream(body, arrayStart, arrayEnd - arrayStart).use { stream ->
+                objectMapper.readTree(stream)
+            }
+        }.getOrNull()
+    }
+
+    private fun indexOf(body: ByteArray, value: Byte, start: Int = 0): Int {
+        for (index in start until body.size) {
+            if (body[index] == value) {
+                return index
+            }
+        }
+        return -1
+    }
+
+    private fun indexOf(body: ByteArray, value: ByteArray, start: Int = 0): Int {
+        if (value.isEmpty()) {
+            return start.coerceAtMost(body.size)
+        }
+        val lastStart = body.size - value.size
+        for (index in start..lastStart) {
+            var matches = true
+            for (offset in value.indices) {
+                if (body[index + offset] != value[offset]) {
+                    matches = false
+                    break
+                }
+            }
+            if (matches) {
+                return index
+            }
+        }
+        return -1
+    }
+
+    private fun lastIndexOf(body: ByteArray, value: Byte): Int {
+        for (index in body.lastIndex downTo 0) {
+            if (body[index] == value) {
+                return index
+            }
+        }
+        return -1
+    }
+
     private fun zeroQuote(code: String): Quote {
         return Quote(
             instrumentId = code,
@@ -210,6 +327,10 @@ class EastMoneyFundParser(
         private const val CNY = "CNY"
         private const val NET_WORTH_MARKER = "Data_netWorthTrend"
         private const val CONTENT_MARKER = "content:\""
+        private val OPEN_OBJECT: Byte = '{'.code.toByte()
+        private val CLOSE_OBJECT: Byte = '}'.code.toByte()
+        private val OPEN_ARRAY: Byte = '['.code.toByte()
+        private val SEMICOLON: Byte = ';'.code.toByte()
         private const val DAILY_NAV_MIN_COLUMNS = 4
         private const val PERCENT_SCALE = 100.0
         private val SHANGHAI: ZoneId = ZoneId.of("Asia/Shanghai")

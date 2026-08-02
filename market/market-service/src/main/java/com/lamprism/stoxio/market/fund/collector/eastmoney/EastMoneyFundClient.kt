@@ -16,7 +16,7 @@ import org.springframework.web.client.body
  * - The pingzhongdata endpoint (fund.eastmoney.com) returns a larger JavaScript file whose
  *   Data_netWorthTrend array is the full NAV history, used for the NAV chart.
  *
- * Both return JavaScript text rather than JSON, so the bodies are fetched as plain strings and the
+ * Both return JavaScript text rather than JSON, so the bodies are fetched as bytes and the
  * payload is extracted by [EastMoneyFundParser]. (The estimate host sometimes sends a malformed
  * `Content-Type` like `application/javascript; charset=UTF-8,gbk`; that is neutralized centrally by
  * the response interceptor in MarketHttpConfiguration, so reads here stay simple.)
@@ -36,28 +36,28 @@ class EastMoneyFundClient(
      * Fetches the JSONP estimate line for [code], for example "jsonpgz({...});".
      *
      * @param code the six-digit fund code, for example "161725"
-     * @return the raw response body, or an empty string when the body is absent
+     * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getEstimate(code: String): String =
+    fun getEstimate(code: String): ByteArray =
         rateLimiter.throttled {
             restClient.get()
                 .uri("$ESTIMATE_URL$code.js")
                 .retrieve()
-                .body<String>() ?: ""
+                .body<ByteArray>() ?: ByteArray(0)
         }
 
     /**
      * Fetches the pingzhongdata JavaScript file for [code], which carries the NAV history array.
      *
      * @param code the six-digit fund code, for example "161725"
-     * @return the raw response body, or an empty string when the body is absent
+     * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getNavHistory(code: String): String =
+    fun getNavHistory(code: String): ByteArray =
         rateLimiter.throttled {
             restClient.get()
                 .uri("$HISTORY_URL$code.js")
                 .retrieve()
-                .body(String::class.java) ?: ""
+                .body<ByteArray>() ?: ByteArray(0)
         }
 
     /**

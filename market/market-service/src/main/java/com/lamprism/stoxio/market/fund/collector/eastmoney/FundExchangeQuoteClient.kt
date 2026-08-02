@@ -16,7 +16,7 @@ class FundExchangeQuoteClient(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun getQuote(code: String): String? {
+    fun getQuote(code: String): ByteArray? {
         for (prefix in marketPrefixes(code)) {
             val body = runCatching {
                 client.getQuote("$prefix.$code", EastMoneyConstants.QUOTE_FIELDS).body
@@ -28,8 +28,8 @@ class FundExchangeQuoteClient(
         return null
     }
 
-    private fun hasData(body: String?): Boolean {
-        if (body.isNullOrBlank()) {
+    private fun hasData(body: ByteArray?): Boolean {
+        if (body == null || body.isEmpty()) {
             return false
         }
         val data = runCatching { objectMapper.readTree(body).path("data") }.getOrNull()

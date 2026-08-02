@@ -117,7 +117,7 @@ class MarketQueryImpl(
 
     // Non-transactional: a window with no stored bars falls back to blocking upstream fetches, so an
     // outer transaction would pin a connection across the network call. Per-bar persists are isolated
-    // by the repository and the post-fetch read is a fresh auto-commit query.
+    // by the repository, and a successful fetch already contains the canonical normalized bars.
     override fun candles(
         id: InstrumentId,
         period: CandlePeriod,
@@ -138,14 +138,18 @@ class MarketQueryImpl(
             queryCache.putCandles(rangeKey, stored)
             return stored
         }
-        val fetched = fetchAndStoreCandles(id, period, startDate, endDate, adjustmentBasis)
+        val fetched = fetchCoordinator.fetchCandles(
+            rangeKey,
+        ) {
+            fetchAndStoreCandles(id, period, startDate, endDate, adjustmentBasis).also { candles ->
+                queryCache.putCandles(rangeKey, candles)
+            }
+        }
         if (fetched.isEmpty()) {
             return emptyList()
         }
-        val persisted = storedCandles(id, period, startDate, endDate, adjustmentBasis)
-        val result = persisted.ifEmpty { fetched }
-        queryCache.putCandles(rangeKey, result)
-        return result
+        queryCache.putCandles(rangeKey, fetched)
+        return fetched
     }
 
     override fun dailyCandleCoverage(
@@ -502,22 +506,29 @@ class MarketQueryImpl(
             if (fetched.isEmpty()) {
                 continue
             }
-            val collectedQuotes = mutableListOf<CollectedQuote>()
-            for (id in supported) {
-                val quote = fetched[id.canonical]?.let { value -> canonicalQuote(id, value) } ?: continue
-                if (quote.last.amount.signum() == 0) {
-                    continue
+            supported.asSequence()
+                .chunked(QUOTE_PERSIST_BATCH_SIZE)
+                .forEach { batch ->
+                    val collectedQuotes = batch.mapNotNull { id ->
+                        val quote = fetched[id.canonical]?.let { value -> canonicalQuote(id, value) }
+                        if (quote == null || quote.last.amount.signum() == 0) {
+                            null
+                        } else {
+                            CollectedQuote(id, quote)
+                        }
+                    }
+                    if (collectedQuotes.isEmpty()) {
+                        return@forEach
+                    }
+                    persistQuoteBatch(collectedQuotes)
+                    instrumentRegistry.recordObservedAll(collectedQuotes.map { collected -> collected.id })
+                    collectedQuotes.forEach { collected ->
+                        val id = collected.id
+                        val quote = collected.quote
+                        queryCache.putQuote(id, quote)
+                        result[id.canonical] = quote
+                    }
                 }
-                collectedQuotes.add(CollectedQuote(id, quote))
-            }
-            persistQuotes(collectedQuotes)
-            instrumentRegistry.recordObservedAll(collectedQuotes.map { collected -> collected.id })
-            for (collected in collectedQuotes) {
-                val id = collected.id
-                val quote = collected.quote
-                queryCache.putQuote(id, quote)
-                result[id.canonical] = quote
-            }
             remaining.removeIf { result[it.canonical] != null }
             if (remaining.isEmpty()) {
                 break
@@ -528,15 +539,6 @@ class MarketQueryImpl(
             logger.warn("Quotes unavailable for instruments: {}", missing)
         }
         return result
-    }
-
-    private fun persistQuotes(quotes: List<CollectedQuote>) {
-        if (quotes.isEmpty()) {
-            return
-        }
-        quotes.chunked(QUOTE_PERSIST_BATCH_SIZE).forEach { batch ->
-            persistQuoteBatch(batch)
-        }
     }
 
     private fun persistQuoteBatch(quotes: List<CollectedQuote>) {

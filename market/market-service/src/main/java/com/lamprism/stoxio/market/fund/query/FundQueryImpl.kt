@@ -152,18 +152,23 @@ class FundQueryImpl(
         if (pricedConstituents.isEmpty()) {
             return null
         }
-        val quotes = runCatching {
-            marketQuery.quotes(pricedConstituents.map { priced -> priced.id })
-        }.getOrDefault(emptyMap())
         var weightedPercent = BigDecimal.ZERO
         var coverage = BigDecimal.ZERO
-        for (priced in pricedConstituents) {
-            val quote = quotes[priced.id.canonical] ?: continue
-            val constituent = priced.constituent
-            val weight = constituent.weightPercent ?: continue
-            weightedPercent = weightedPercent.add(weight.multiply(BigDecimal.valueOf(quote.changePercent)))
-            coverage = coverage.add(weight)
-        }
+        pricedConstituents.asSequence()
+            .chunked(VALUATION_BATCH_SIZE)
+            .forEach { batch ->
+                val quotes = runCatching {
+                    marketQuery.quotes(batch.map { priced -> priced.id })
+                }.getOrDefault(emptyMap())
+                batch.forEach { priced ->
+                    val quote = quotes[priced.id.canonical] ?: return@forEach
+                    val weight = priced.constituent.weightPercent ?: return@forEach
+                    weightedPercent = weightedPercent.add(
+                        weight.multiply(BigDecimal.valueOf(quote.changePercent)),
+                    )
+                    coverage = coverage.add(weight)
+                }
+            }
         if (coverage.signum() == 0) {
             return null
         }
@@ -219,6 +224,7 @@ class FundQueryImpl(
         private const val CNY = "CNY"
         private const val NAV_CACHE_TTL_MINUTES = 2L
         private const val CACHE_MAX_SIZE = 5_000L
+        private const val VALUATION_BATCH_SIZE = 100
         private val HUNDRED: BigDecimal = BigDecimal.valueOf(100)
         private const val CALC_SCALE = 10
         private const val NAV_SCALE = 4

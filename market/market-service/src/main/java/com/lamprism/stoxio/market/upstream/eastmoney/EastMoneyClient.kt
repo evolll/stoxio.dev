@@ -40,7 +40,7 @@ class EastMoneyClient(
                     .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
-                            response.bodyTo(String::class.java) ?: "",
+                            response.body.readAllBytes(),
                             responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
@@ -73,7 +73,7 @@ class EastMoneyClient(
                     .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
-                            response.bodyTo(String::class.java) ?: "",
+                            response.body.readAllBytes(),
                             responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
@@ -108,7 +108,7 @@ class EastMoneyClient(
                     .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
-                            response.bodyTo(String::class.java) ?: "",
+                            response.body.readAllBytes(),
                             responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
@@ -141,7 +141,7 @@ class EastMoneyClient(
                     .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
                     .exchange { request, response ->
                         EastMoneyHttpResponse(
-                            response.bodyTo(String::class.java) ?: "",
+                            response.body.readAllBytes(),
                             responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
                         )
                     }
