@@ -118,24 +118,34 @@ class BoardDailyScheduler(
     }
 
     private fun collectAll(region: Region, date: LocalDate) {
-        val collectedBoardIds = collectSnapshot(region, date)
+        val boards = boardRepository.findByRegion(region)
+        val collectedCloses = LinkedHashMap<String, BoardDailyClose>()
+        collectedCloses.putAll(collectSnapshot(region, date, boards))
+        val existingById = boardDailyRepository.findByBoardsAndDate(
+            boards.map { board -> board.resourceId },
+            date,
+        ).associateBy { row -> row.boardResourceId }
         IsolatedCollection.forEachIsolated(
             logger = logger,
-            items = boardRepository.findByRegion(region),
+            items = boards,
             label = { board -> "board daily for ${board.resourceId}" },
         ) { board ->
-            if (board.resourceId !in collectedBoardIds &&
-                boardDailyRepository.findByBoardAndDate(board.resourceId, date) == null
-            ) {
-                storeClose(board, date)
+            if (board.resourceId !in collectedCloses && board.resourceId !in existingById) {
+                fetchClose(board, date)?.let { close -> collectedCloses[board.resourceId] = close }
             }
         }
+        persistDailyCloses(collectedCloses, existingById, date)
     }
 
-    private fun collectSnapshot(region: Region, date: LocalDate): Set<String> {
+    private fun collectSnapshot(
+        region: Region,
+        date: LocalDate,
+        boards: List<BoardEntity>,
+    ): Map<String, BoardDailyClose> {
         if (region != Region.CN) {
-            return emptySet()
+            return emptyMap()
         }
+        val boardsByTaxonomyCode = boards.associateBy { board -> board.taxonomyCode() }
         for (collector in dailySnapshotCollectors) {
             val snapshots = runCatching { collector.fetch(date) }
                 .onFailure { exception ->
@@ -145,21 +155,24 @@ class BoardDailyScheduler(
             if (snapshots.isEmpty()) {
                 continue
             }
-            val collectedBoardIds = LinkedHashSet<String>()
+            val collectedCloses = LinkedHashMap<String, BoardDailyClose>()
             for (snapshot in snapshots) {
                 val canonicalCode = snapshot.canonicalBoardCode ?: continue
-                val board = boardRepository.findByRegionAndTaxonomyCode(region, canonicalCode) ?: continue
-                storeDailyClose(board.resourceId, date, snapshot.close)
-                collectedBoardIds.add(board.resourceId)
+                val board = boardsByTaxonomyCode[canonicalCode] ?: continue
+                collectedCloses[board.resourceId] = snapshot.close
             }
-            if (collectedBoardIds.isNotEmpty()) {
-                return collectedBoardIds
+            if (collectedCloses.isNotEmpty()) {
+                return collectedCloses
             }
         }
-        return emptySet()
+        return emptyMap()
     }
 
     private fun storeClose(board: BoardEntity, date: LocalDate) {
+        fetchClose(board, date)?.let { close -> storeDailyClose(board.resourceId, date, close) }
+    }
+
+    private fun fetchClose(board: BoardEntity, date: LocalDate): BoardDailyClose? {
         val target = BoardDailyCloseTarget(
             id = board.resourceId,
             type = board.type,
@@ -170,7 +183,7 @@ class BoardDailyScheduler(
         for (collector in dailyCloseCollectors) {
             val close = runCatching { collector.fetch(target, date) }
                 .onFailure { exception ->
-                    logger.info(
+                    logger.debug(
                         "Board daily collector {} skipped for {}: {}",
                         collector.provider,
                         board.resourceId,
@@ -179,8 +192,7 @@ class BoardDailyScheduler(
                 }
                 .getOrNull()
             if (close != null) {
-                storeDailyClose(board.resourceId, date, close)
-                return
+                return close
             }
         }
         logger.warn(
@@ -189,6 +201,29 @@ class BoardDailyScheduler(
             board.displayName,
             board.type,
         )
+        return null
+    }
+
+    private fun persistDailyCloses(
+        closesByBoardId: Map<String, BoardDailyClose>,
+        existingById: Map<String, BoardDailyEntity>,
+        date: LocalDate,
+    ) {
+        if (closesByBoardId.isEmpty()) {
+            return
+        }
+        val entities = closesByBoardId.map { (boardId, close) ->
+            val entity = existingById[boardId] ?: BoardDailyEntity()
+            entity.boardResourceId = boardId
+            entity.date = date
+            entity.closeValue = close.closeValue
+            entity.changePercent = close.changePercent
+            entity.currency = close.currency
+            entity.quality = close.quality
+            entity.coverage = close.coverage
+            entity
+        }
+        boardDailyRepository.saveAll(entities)
     }
 
     private fun storeDailyClose(boardId: String, date: LocalDate, close: BoardDailyClose) {

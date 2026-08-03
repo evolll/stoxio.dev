@@ -2,6 +2,7 @@ package com.lamprism.stoxio.network.http
 
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 
 /**
@@ -15,6 +16,7 @@ class ExternalHttpChannel internal constructor(
     internal val noRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
     internal val insecureRequestFactory: HttpComponentsClientHttpRequestFactory,
     internal val insecureNoRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
+    private val connectionManagers: List<HttpClientConnectionManager>,
 ) {
 
     private val inFlight = AtomicInteger()
@@ -41,6 +43,14 @@ class ExternalHttpChannel internal constructor(
         } else {
             noRedirectRequestFactory
         }
+    }
+
+    fun close() {
+        requestFactory.destroy()
+        noRedirectRequestFactory.destroy()
+        insecureRequestFactory.destroy()
+        insecureNoRedirectRequestFactory.destroy()
+        connectionManagers.forEach(HttpClientConnectionManager::close)
     }
 
     fun beginRequest() {

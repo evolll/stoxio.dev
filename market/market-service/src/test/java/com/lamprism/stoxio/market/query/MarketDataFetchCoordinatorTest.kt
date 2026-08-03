@@ -11,11 +11,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class MarketQueryFetchCoordinatorTest {
+class MarketDataFetchCoordinatorTest {
 
     @Test
     fun `duplicate quote ids share one batch fetch`() {
-        val coordinator = MarketQueryFetchCoordinator()
+        val coordinator = MarketDataFetchCoordinator()
         val id = InstrumentId.of(InstrumentType.STOCK, Region.CN, "600519")
         val fetchCount = AtomicInteger()
         val quote = Quote(

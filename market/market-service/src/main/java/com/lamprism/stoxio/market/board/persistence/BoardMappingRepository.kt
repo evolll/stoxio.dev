@@ -24,6 +24,20 @@ class BoardMappingRepository(
             },
         ).firstOrNull()
 
+    fun findByProvidersAndCodes(providers: Collection<String>, codes: Collection<String>): List<BoardMappingEntity> {
+        val providerValues = providers.distinct()
+        val codeValues = codes.distinct()
+        if (providerValues.isEmpty() || codeValues.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, cb ->
+            cb.and(
+                root.get<String>(BoardMappingEntity_.provider).`in`(providerValues),
+                root.get<String>(BoardMappingEntity_.code).`in`(codeValues),
+            )
+        }
+    }
+
     fun codesOf(boardResourceId: String, provider: String): List<String> =
         findAll(
             { root, _, cb ->

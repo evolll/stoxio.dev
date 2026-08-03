@@ -23,6 +23,16 @@ class MarketNewsSymbolRepository(
             cb.equal(root.get(MarketNewsSymbolEntity_.instrumentId), instrumentId)
         }.map { it.newsResourceId }
 
+    fun newsResourceIdsForInstruments(instrumentIds: Collection<String>): List<String> {
+        val ids = instrumentIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, _ ->
+            root.get<String>(MarketNewsSymbolEntity_.instrumentId).`in`(ids)
+        }.map { link -> link.newsResourceId }.distinct()
+    }
+
     fun deleteByNewsResourceIds(newsResourceIds: Collection<String>) {
         if (newsResourceIds.isEmpty()) {
             return

@@ -29,7 +29,7 @@ class FundCompositionRefresherImpl(
     private val logger = LoggerFactory.getLogger(FundCompositionRefresherImpl::class.java)
 
     override fun refresh(id: InstrumentId) {
-        val constituentsByReport = LinkedHashMap<ReportConstituentKey, DisclosedFundConstituent>()
+        val constituentsByReport = LinkedHashMap<LocalDate, LinkedHashMap<String, DisclosedFundConstituent>>()
         for (source in compositionSources) {
             val permit = sourceHealth.tryAcquire(healthKeyOf(source)) ?: continue
             val loaded = runCatching { source.collect(id) }
@@ -45,36 +45,40 @@ class FundCompositionRefresherImpl(
             }
             for (row in rows) {
                 val key = reportConstituentKey(row) ?: continue
-                constituentsByReport.putIfAbsent(key, row.copy(instrumentId = key.instrumentId))
+                constituentsByReport
+                    .getOrPut(key.reportDate) { LinkedHashMap() }
+                    .putIfAbsent(key.instrumentId, row.copy(instrumentId = key.instrumentId))
             }
         }
         if (constituentsByReport.isNotEmpty()) {
-            storeReportDates(id, constituentsByReport.values.toList())
+            storeReportDates(id, constituentsByReport)
         }
     }
 
-    private fun storeReportDates(id: InstrumentId, constituents: List<DisclosedFundConstituent>) {
-        constituents.groupBy { it.reportDate }
-            .forEach { (reportDate, rows) ->
-                if (rows.isEmpty()) {
-                    return@forEach
-                }
-                val completeness = rows.first().completeness
-                compositionRecorder.replaceConstituents(
-                    ownerType = CompositionOwnerType.INSTRUMENT,
-                    ownerId = id.canonical,
-                    type = CompositionType.PORTFOLIO_CONSTITUENT,
-                    asOfDate = reportDate,
-                    provider = MERGED_COMPOSITION_PROVIDER,
-                    quality = CompositionQuality.OFFICIAL,
-                    coverage = null,
-                    metadata = CompositionMetadata(
-                        completeness = completeness,
-                        collectionMode = CompositionCollectionMode.REPLACEMENT,
-                    ),
-                    constituents = rows.map { row -> row.toCompositionConstituent() },
-                )
+    private fun storeReportDates(
+        id: InstrumentId,
+        constituentsByReport: Map<LocalDate, Map<String, DisclosedFundConstituent>>,
+    ) {
+        for ((reportDate, rowsByInstrument) in constituentsByReport) {
+            if (rowsByInstrument.isEmpty()) {
+                continue
             }
+            val rows = rowsByInstrument.values
+            compositionRecorder.replaceConstituents(
+                ownerType = CompositionOwnerType.INSTRUMENT,
+                ownerId = id.canonical,
+                type = CompositionType.PORTFOLIO_CONSTITUENT,
+                asOfDate = reportDate,
+                provider = MERGED_COMPOSITION_PROVIDER,
+                quality = CompositionQuality.OFFICIAL,
+                coverage = null,
+                metadata = CompositionMetadata(
+                    completeness = rows.first().completeness,
+                    collectionMode = CompositionCollectionMode.REPLACEMENT,
+                ),
+                constituents = rows.map { row -> row.toCompositionConstituent() },
+            )
+        }
     }
 
     private fun reportConstituentKey(row: DisclosedFundConstituent): ReportConstituentKey? {

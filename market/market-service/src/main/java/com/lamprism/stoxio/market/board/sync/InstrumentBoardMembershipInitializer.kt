@@ -42,11 +42,9 @@ class InstrumentBoardMembershipInitializer(
     }
 
     private fun hasRegionalMemberships(): Boolean =
-        boardRepository.findByRegion(Region.US).any { board ->
-            compositionArchive.compositions(
-                CompositionOwnerType.BOARD,
-                board.resourceId,
-                CompositionType.BOARD_MEMBER,
-            ).isNotEmpty()
-        }
+        compositionArchive.hasCompositionsForOwners(
+            ownerType = CompositionOwnerType.BOARD,
+            ownerIds = boardRepository.findByRegion(Region.US).map { board -> board.resourceId },
+            type = CompositionType.BOARD_MEMBER,
+        )
 }

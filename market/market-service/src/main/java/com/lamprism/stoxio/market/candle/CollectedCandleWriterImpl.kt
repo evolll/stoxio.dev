@@ -28,4 +28,11 @@ class CollectedCandleWriterImpl(
                 logger.debug("Candle insert race for {} on {}: already stored", id.canonical, candle.date)
             }
     }
+
+    override fun saveAll(id: InstrumentId, candles: Collection<Candle>) {
+        if (candles.isEmpty()) {
+            return
+        }
+        candleRepository.saveCandles(candles.map { candle -> candle.toEntity(id) })
+    }
 }

@@ -33,34 +33,40 @@ class BoardClassificationSeeder(
     @Order(Ordered.HIGHEST_PRECEDENCE)
     @Transactional
     fun seed() {
+        val definitions = catalog.boards()
+        val state = loadState(definitions)
         val seededBoards = LinkedHashMap<RegionalBoardKey, BoardEntity>()
         for (region in Region.entries) {
-            for (definition in catalog.boards()) {
-                val board = ensureBoard(definition, region)
+            for (definition in definitions) {
+                val board = ensureBoard(definition, region, state)
                 seededBoards[RegionalBoardKey(region, definition.code)] = board
-                ensureRegionalMappings(board, definition, region)
+                ensureRegionalMappings(board, definition, region, state)
             }
         }
         for (region in Region.entries) {
-            for (definition in catalog.boards()) {
+            for (definition in definitions) {
                 val board = seededBoards[RegionalBoardKey(region, definition.code)] ?: continue
                 val parentResourceId = definition.parentCode?.let { code ->
                     seededBoards[RegionalBoardKey(region, code)]?.resourceId
                 }
                 if (board.parentResourceId != parentResourceId) {
                     board.parentResourceId = parentResourceId
-                    boardRepository.save(board)
                 }
             }
         }
+        val boards = seededBoards.values.distinctBy(BoardEntity::resourceId)
+        boardRepository.saveAll(boards)
+        boards.forEach(boardNameLookup::index)
+        boardMappingRepository.saveAll(state.changedMappings.values)
     }
 
     private fun ensureBoard(
         definition: BoardClassificationCatalog.BoardDefinition,
         region: Region,
+        state: SeedState,
     ): BoardEntity {
-        val mapped = canonicalMapping(definition.code, region)
-        val entity = mapped?.let { mapping -> boardRepository.findByBoardId(mapping.boardResourceId) }
+        val mapped = canonicalMapping(definition.code, region, state.mappings)
+        val entity = mapped?.let { mapping -> state.boardsById[mapping.boardResourceId] }
             ?: BoardEntity().apply {
                 resourceId = identifierGenerator.nextId()
             }
@@ -71,43 +77,47 @@ class BoardClassificationSeeder(
             BoardEntity.TAXONOMY_CODE_LABEL to definition.code,
             BoardEntity.TAXONOMY_VERSION_LABEL to catalog.taxonomyVersion(),
         )
-        return boardRepository.save(entity).also { board -> boardNameLookup.index(board) }
+        state.boardsById[entity.resourceId] = entity
+        return entity
     }
 
-    private fun canonicalMapping(code: String, region: Region): BoardMappingEntity? {
-        val regional = boardMappingRepository.findByProviderAndCode(
+    private fun canonicalMapping(
+        code: String,
+        region: Region,
+        mappings: Map<ProviderCodeKey, BoardMappingEntity>,
+    ): BoardMappingEntity? {
+        val regional = mappings[ProviderCodeKey(
             BoardClassificationCatalog.CANONICAL_PROVIDER,
             regionalCode(region, code),
-        )
+        )]
         if (regional != null || region != Region.GLOBAL) {
             return regional
         }
-        return boardMappingRepository.findByProviderAndCode(
-            BoardClassificationCatalog.CANONICAL_PROVIDER,
-            code,
-        )
+        return mappings[ProviderCodeKey(BoardClassificationCatalog.CANONICAL_PROVIDER, code)]
     }
 
     private fun ensureRegionalMappings(
         board: BoardEntity,
         definition: BoardClassificationCatalog.BoardDefinition,
         region: Region,
+        state: SeedState,
     ) {
         ensureMapping(
             board.resourceId,
             BoardClassificationCatalog.CANONICAL_PROVIDER,
             regionalCode(region, definition.code),
+            state,
         )
         if (region == Region.GLOBAL) {
-            ensureMapping(board.resourceId, BoardClassificationCatalog.CANONICAL_PROVIDER, definition.code)
+            ensureMapping(board.resourceId, BoardClassificationCatalog.CANONICAL_PROVIDER, definition.code, state)
         }
         val regionalProviders = providersFor(region)
         for (provider in regionalProviders) {
-            ensureMapping(board.resourceId, provider, definition.code)
+            ensureMapping(board.resourceId, provider, definition.code, state)
         }
         for (alias in definition.aliases) {
             if (alias.provider in regionalProviders) {
-                ensureMapping(board.resourceId, alias.provider, alias.code)
+                ensureMapping(board.resourceId, alias.provider, alias.code, state)
             }
         }
     }
@@ -132,13 +142,49 @@ class BoardClassificationSeeder(
     private fun regionalCode(region: Region, code: String): String =
         "${region.name}:$code"
 
-    private fun ensureMapping(boardResourceId: String, provider: String, code: String) {
-        val mapping = boardMappingRepository.findByProviderAndCode(provider, code) ?: BoardMappingEntity()
+    private fun ensureMapping(
+        boardResourceId: String,
+        provider: String,
+        code: String,
+        state: SeedState,
+    ) {
+        val key = ProviderCodeKey(provider, code)
+        val mapping = state.mappings.getOrPut(key) { BoardMappingEntity() }
         mapping.boardResourceId = boardResourceId
         mapping.provider = provider
         mapping.code = code
         mapping.payload = SEED_PAYLOAD
-        boardMappingRepository.save(mapping)
+        state.changedMappings[key] = mapping
+    }
+
+    private fun loadState(
+        definitions: List<BoardClassificationCatalog.BoardDefinition>,
+    ): SeedState {
+        val providers = LinkedHashSet<String>()
+        val codes = LinkedHashSet<String>()
+        providers.add(BoardClassificationCatalog.CANONICAL_PROVIDER)
+        for (region in Region.entries) {
+            val regionalProviders = providersFor(region)
+            providers.addAll(regionalProviders)
+            for (definition in definitions) {
+                codes.add(regionalCode(region, definition.code))
+                if (region == Region.GLOBAL) {
+                    codes.add(definition.code)
+                }
+                for (alias in definition.aliases) {
+                    if (alias.provider in regionalProviders) {
+                        codes.add(alias.code)
+                    }
+                }
+            }
+        }
+        val mappings = boardMappingRepository.findByProvidersAndCodes(providers, codes)
+            .associateBy { mapping -> ProviderCodeKey(mapping.provider, mapping.code) }
+            .toMutableMap()
+        val boards = boardRepository.findByBoardIds(mappings.values.map { mapping -> mapping.boardResourceId })
+            .associateBy(BoardEntity::resourceId)
+            .toMutableMap()
+        return SeedState(mappings, boards, LinkedHashMap())
     }
 
     companion object {
@@ -150,5 +196,16 @@ class BoardClassificationSeeder(
     private data class RegionalBoardKey(
         val region: Region,
         val taxonomyCode: String,
+    )
+
+    private data class ProviderCodeKey(
+        val provider: String,
+        val code: String,
+    )
+
+    private data class SeedState(
+        val mappings: MutableMap<ProviderCodeKey, BoardMappingEntity>,
+        val boardsById: MutableMap<String, BoardEntity>,
+        val changedMappings: MutableMap<ProviderCodeKey, BoardMappingEntity>,
     )
 }

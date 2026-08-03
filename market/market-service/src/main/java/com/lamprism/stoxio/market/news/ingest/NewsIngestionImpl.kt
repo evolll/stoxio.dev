@@ -30,9 +30,11 @@ class NewsIngestionImpl(
 
     @Transactional
     override fun ingest(items: List<MarketNews>): Int {
+        val existingByUrl = HashMap<String, MarketNewsEntity>()
+        val linkedInstrumentsByNews = HashMap<String, MutableSet<String>>()
         var stored = 0
         for (item in items) {
-            if (persist(item)) {
+            if (persist(item, existingByUrl, linkedInstrumentsByNews)) {
                 stored++
             }
         }
@@ -42,19 +44,28 @@ class NewsIngestionImpl(
     /**
      * Persists one item, returning true when it was newly inserted. An item without a URL is skipped.
      */
-    private fun persist(news: MarketNews): Boolean {
+    private fun persist(
+        news: MarketNews,
+        existingByUrl: MutableMap<String, MarketNewsEntity>,
+        linkedInstrumentsByNews: MutableMap<String, MutableSet<String>>,
+    ): Boolean {
         val url = news.url ?: return false
-        val existing = marketNewsRepository.findByUrl(url)
+        val existing = existingByUrl[url] ?: marketNewsRepository.findByUrl(url)
         val newlyStored: Boolean
         val articleId = if (existing == null) {
             newlyStored = true
-            marketNewsRepository.save(news.toEntity()).resourceId
+            val saved = marketNewsRepository.save(news.toEntity())
+            existingByUrl[url] = saved
+            saved.resourceId
         } else {
             newlyStored = false
+            existingByUrl[url] = existing
             updateExisting(existing, news)
             existing.resourceId
         }
-        news.instrumentId?.let { instrumentId -> linkInstrument(articleId, instrumentId) }
+        news.instrumentId?.let { instrumentId ->
+            linkInstrument(articleId, instrumentId, linkedInstrumentsByNews)
+        }
         return newlyStored
     }
 
@@ -69,9 +80,15 @@ class NewsIngestionImpl(
         }
     }
 
-    private fun linkInstrument(newsResourceId: String, instrumentId: String) {
-        val existingLinks = marketNewsSymbolRepository.instrumentIdsFor(newsResourceId)
-        if (instrumentId in existingLinks) {
+    private fun linkInstrument(
+        newsResourceId: String,
+        instrumentId: String,
+        linkedInstrumentsByNews: MutableMap<String, MutableSet<String>>,
+    ) {
+        val existingLinks = linkedInstrumentsByNews.getOrPut(newsResourceId) {
+            marketNewsSymbolRepository.instrumentIdsFor(newsResourceId).toMutableSet()
+        }
+        if (!existingLinks.add(instrumentId)) {
             return
         }
         val link = MarketNewsSymbolEntity().also {
@@ -80,6 +97,7 @@ class NewsIngestionImpl(
         }
         runCatching { marketNewsSymbolRepository.save(link) }
             .onFailure { e ->
+                existingLinks.remove(instrumentId)
                 logger.debug("News instrument link {}::{} already present: {}", newsResourceId, instrumentId, e.message)
             }
     }

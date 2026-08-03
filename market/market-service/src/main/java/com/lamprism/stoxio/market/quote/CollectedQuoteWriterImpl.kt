@@ -21,15 +21,31 @@ class CollectedQuoteWriterImpl(
     private val logger = LoggerFactory.getLogger(CollectedQuoteWriterImpl::class.java)
 
     override fun save(id: InstrumentId, quote: Quote) {
-        val tradeDate = MarketRegion.tradeDateOf(id.region, quote.timestamp)
-        val entity = quote.toEntity(id, tradeDate)
+        val entity = entityOf(id, quote)
         runCatching { quoteRepository.saveQuote(entity) }
             .onFailure { cause ->
                 if (cause !is DataIntegrityViolationException) {
                     throw cause
                 }
-                logger.debug("Quote insert race for {} on {}: retrying as update", id.canonical, tradeDate)
-                quoteRepository.updateExisting(quote.toEntity(id, tradeDate))
+                logger.debug("Quote insert race for {} on {}: retrying as update", id.canonical, entity.tradeDate)
+                quoteRepository.updateExisting(entity)
             }
     }
+
+    override fun saveAll(quotes: Collection<CollectedQuote>) {
+        if (quotes.isEmpty()) {
+            return
+        }
+        val entities = quotes.map { collected -> entityOf(collected.id, collected.quote) }
+        runCatching { quoteRepository.saveQuotes(entities) }
+            .onFailure { cause ->
+                if (cause !is DataIntegrityViolationException) {
+                    throw cause
+                }
+                quotes.forEach { collected -> save(collected.id, collected.quote) }
+            }
+    }
+
+    private fun entityOf(id: InstrumentId, quote: Quote) =
+        quote.toEntity(id, MarketRegion.tradeDateOf(id.region, quote.timestamp))
 }

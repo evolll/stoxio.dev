@@ -13,6 +13,7 @@ import com.lamprism.stoxio.market.board.BoardRankingItem
 import com.lamprism.stoxio.market.board.RankingDirection
 import com.lamprism.stoxio.market.board.collector.BoardMembershipProviderPolicy
 import com.lamprism.stoxio.market.board.collector.BoardMembershipScope
+import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
@@ -88,19 +89,52 @@ class BoardQueryImpl(
         if (constituents.isEmpty()) {
             return emptyList()
         }
-        val exposureByBoard = HashMap<String, BigDecimal>()
-        for (holding in constituents) {
+        val stockHoldings = constituents.mapNotNull { holding ->
             val holdingId = runCatching { InstrumentId.parse(holding.instrumentId) }.getOrNull()
-                ?: continue
+                ?: return@mapNotNull null
             if (holdingId.type != InstrumentType.STOCK) {
-                continue
+                return@mapNotNull null
             }
-            val weight = holding.weightPercent ?: DEFAULT_CONSTITUENT_WEIGHT
+            StockHolding(holding, holdingId)
+        }
+        if (stockHoldings.isEmpty()) {
+            return emptyList()
+        }
+
+        val stockIdsByCanonical = stockHoldings
+            .associate { holding -> holding.id.canonical to holding.id }
+        val membershipsByConstituent = compositionArchive.membershipsContaining(
+            constituentIds = stockIdsByCanonical.values,
+            ownerType = CompositionOwnerType.BOARD,
+            type = CompositionType.BOARD_MEMBER,
+        )
+            .asSequence()
+            .filter { membership ->
+                val stockId = stockIdsByCanonical[membership.constituentId] ?: return@filter false
+                BoardMembershipProviderPolicy.providersFor(stockId).contains(membership.provider)
+            }
+            .groupBy { membership -> membership.constituentId }
+            .mapValues { (_, memberships) -> memberships.distinctBy { membership -> membership.ownerId } }
+        val boardIds = LinkedHashSet<String>()
+        membershipsByConstituent.values.forEach { memberships ->
+            memberships.forEach { membership -> boardIds.add(membership.ownerId) }
+        }
+        if (boardIds.isEmpty()) {
+            return emptyList()
+        }
+        val boardsById = inScopeBoards(boardRepository.findByBoardIds(boardIds))
+            .associateBy(BoardEntity::resourceId)
+        val leafBoardIdsByConstituent = membershipsByConstituent.mapValues { (_, memberships) ->
+            leafBoardIds(memberships.mapNotNull { membership -> boardsById[membership.ownerId] })
+        }
+        val exposureByBoard = HashMap<String, BigDecimal>()
+        for (stockHolding in stockHoldings) {
+            val weight = stockHolding.constituent.weightPercent ?: DEFAULT_CONSTITUENT_WEIGHT
             if (weight.signum() <= 0) {
                 continue
             }
-            for (board in leafBoards(stockBoards(holdingId))) {
-                exposureByBoard[board.id] = exposureByBoard.getOrDefault(board.id, BigDecimal.ZERO).add(weight)
+            for (boardId in leafBoardIdsByConstituent[stockHolding.id.canonical].orEmpty()) {
+                exposureByBoard[boardId] = exposureByBoard.getOrDefault(boardId, BigDecimal.ZERO).add(weight)
             }
         }
         if (exposureByBoard.isEmpty()) {
@@ -111,19 +145,18 @@ class BoardQueryImpl(
                 .thenBy { entry -> entry.key })
             .take(FUND_BOARD_LIMIT)
             .map { entry -> entry.key }
-        val boardsById = boardRepository.findByBoardIds(topBoardIds).associateBy(BoardEntity::resourceId)
         return topBoardIds.mapNotNull { boardId -> boardsById[boardId]?.toBoard() }
     }
 
     private fun fundClassificationConstituents(id: InstrumentId): List<CompositionConstituent> {
-        var snapshots = compositionArchive.compositions(
+        var snapshots = compositionArchive.latestCompositionsByCompleteness(
             ownerType = CompositionOwnerType.INSTRUMENT,
             ownerId = id.canonical,
             type = CompositionType.PORTFOLIO_CONSTITUENT,
         )
         if (snapshots.isEmpty()) {
             runCatching { fundCompositionRefresher.refresh(id) }
-            snapshots = compositionArchive.compositions(
+            snapshots = compositionArchive.latestCompositionsByCompleteness(
                 ownerType = CompositionOwnerType.INSTRUMENT,
                 ownerId = id.canonical,
                 type = CompositionType.PORTFOLIO_CONSTITUENT,
@@ -152,24 +185,27 @@ class BoardQueryImpl(
         return boards.filterNot { board -> board.id in parentIds }
     }
 
+    private fun leafBoardIds(boards: List<BoardEntity>): List<String> {
+        val parentIds = boards.mapNotNull { board -> board.parentResourceId }.toSet()
+        return boards.filterNot { board -> board.resourceId in parentIds }.map(BoardEntity::resourceId)
+    }
+
     override fun membersOf(boardId: String, region: Region, pageRequest: PageRequest): Page<InstrumentId> {
         val members = LinkedHashSet<InstrumentId>()
-        for (membershipBoardId in membershipBoardIds(boardId, region)) {
-            val compositions = compositionArchive.compositions(
-                ownerType = CompositionOwnerType.BOARD,
-                ownerId = membershipBoardId,
-                type = CompositionType.BOARD_MEMBER,
-            )
-            for (composition in compositions) {
-                if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
-                    continue
-                }
-                for (constituent in composition.constituents) {
-                    val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
-                        ?: continue
-                    if (region == Region.GLOBAL || id.region == region) {
-                        members.add(id)
-                    }
+        val compositions = compositionArchive.compositionsForOwners(
+            ownerType = CompositionOwnerType.BOARD,
+            ownerIds = membershipBoardIds(boardId, region),
+            type = CompositionType.BOARD_MEMBER,
+        )
+        for (composition in compositions) {
+            if (composition.provider !in BoardMembershipProviderPolicy.canonicalProviders()) {
+                continue
+            }
+            for (constituent in composition.constituents) {
+                val id = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+                    ?: continue
+                if (region == Region.GLOBAL || id.region == region) {
+                    members.add(id)
                 }
             }
         }
@@ -256,9 +292,12 @@ class BoardQueryImpl(
 
     private fun globalRanking(limit: Int, direction: RankingDirection): List<BoardRankingItem> {
         val latestByTaxonomyAndRegion = MARKET_REGIONS.flatMap { region ->
-            rootBoards(region).mapNotNull { board ->
-                val row = boardDailyRepository.findRecentByBoard(board.resourceId, 1).lastOrNull()
-                    ?: return@mapNotNull null
+            val boards = rootBoards(region)
+            val latestByBoard = boardDailyRepository
+                .findLatestByBoards(boards.map(BoardEntity::resourceId))
+                .associateBy(BoardDailyEntity::boardResourceId)
+            boards.mapNotNull { board ->
+                val row = latestByBoard[board.resourceId] ?: return@mapNotNull null
                 Triple(board.taxonomyCode(), region, row)
             }
         }.groupBy { observation -> observation.first }
@@ -285,14 +324,10 @@ class BoardQueryImpl(
     }
 
     private fun latestComparableRows(boards: List<BoardEntity>) =
-        boards.mapNotNull { board ->
-            val rows = boardDailyRepository.findRecentByBoard(board.resourceId, RANKING_DATE_LOOKBACK)
-            if (rows.isEmpty()) {
-                null
-            } else {
-                board.resourceId to rows.associateBy { row -> row.date }
-            }
-        }.let { rowsByBoard ->
+        boardDailyRepository.findRecentByBoards(
+            boards.map(BoardEntity::resourceId),
+            RANKING_DATE_LOOKBACK,
+        ).mapValues { (_, rows) -> rows.associateBy { row -> row.date } }.let { rowsByBoard ->
             if (rowsByBoard.isEmpty()) {
                 return@let emptyList()
             }
@@ -363,4 +398,9 @@ class BoardQueryImpl(
         private val PERCENT_SCALE: BigDecimal = BigDecimal.valueOf(100)
         private val MARKET_REGIONS = listOf(Region.CN, Region.US, Region.HK)
     }
+
+    private data class StockHolding(
+        val constituent: CompositionConstituent,
+        val id: InstrumentId,
+    )
 }

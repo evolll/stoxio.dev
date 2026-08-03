@@ -10,4 +10,11 @@ import com.lamprism.stoxio.market.InstrumentId
 interface CollectedCandleWriter {
 
     fun save(id: InstrumentId, candle: Candle)
+
+    /**
+     * Persists a collection of candles in one repository batch when the implementation supports it.
+     */
+    fun saveAll(id: InstrumentId, candles: Collection<Candle>) {
+        candles.forEach { candle -> save(id, candle) }
+    }
 }

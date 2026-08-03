@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.news.query
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import org.springframework.stereotype.Component
 
 /**
@@ -13,7 +14,10 @@ import org.springframework.stereotype.Component
 @Component
 class NewsRefreshPolicyImpl : NewsRefreshPolicy {
 
-    private val attempts = ConcurrentHashMap<String, RefreshAttempt>()
+    private val attempts: Cache<String, RefreshAttempt> = Caffeine.newBuilder()
+        .maximumSize(MAX_ATTEMPT_CACHE_SIZE)
+        .expireAfterWrite(ATTEMPT_CACHE_TTL)
+        .build()
 
     override fun shouldRefresh(target: NewsRefreshTarget, latestStoredAt: Instant?): Boolean {
         val now = Instant.now()
@@ -23,12 +27,12 @@ class NewsRefreshPolicyImpl : NewsRefreshPolicy {
         if (latestStoredAt.isAfter(now.minus(MAX_STORED_NEWS_AGE))) {
             return false
         }
-        val attempt = attempts[keyOf(target)] ?: return true
+        val attempt = attempts.getIfPresent(keyOf(target)) ?: return true
         return attempt.nextAllowedAt().isBefore(now)
     }
 
     override fun recordRefresh(target: NewsRefreshTarget, collectedItemCount: Int) {
-        attempts[keyOf(target)] = RefreshAttempt(Instant.now(), collectedItemCount)
+        attempts.put(keyOf(target), RefreshAttempt(Instant.now(), collectedItemCount))
     }
 
     private fun keyOf(target: NewsRefreshTarget): String {
@@ -59,5 +63,7 @@ class NewsRefreshPolicyImpl : NewsRefreshPolicy {
         private val MAX_STORED_NEWS_AGE: Duration = Duration.ofMinutes(20)
         private val USEFUL_REFRESH_INTERVAL: Duration = Duration.ofMinutes(15)
         private val EMPTY_REFRESH_RETRY_INTERVAL: Duration = Duration.ofMinutes(3)
+        private const val MAX_ATTEMPT_CACHE_SIZE = 10_000L
+        private val ATTEMPT_CACHE_TTL: Duration = Duration.ofHours(1)
     }
 }

@@ -55,12 +55,7 @@ class ExchangeRateProviderImpl(
             return BigDecimal.ONE
         }
         val key = "$from:$to"
-        latestRateCache.getIfPresent(key)?.let { return it }
-        val rate = computeLatestRate(from, to)
-        if (rate != null) {
-            latestRateCache.put(key, rate)
-        }
-        return rate
+        return latestRateCache.get(key) { computeLatestRate(from, to) }
     }
 
     override fun rateOnDate(from: String, to: String, date: LocalDate): BigDecimal {

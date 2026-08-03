@@ -17,15 +17,44 @@ class CompositionConstituentRepository(
 ) : CommonRepository<CompositionConstituentEntity, Long>(constituentDao) {
 
     fun constituentsOf(snapshotResourceId: String): List<CompositionConstituent> =
-        findAll(
-            { root, _, cb -> cb.equal(root.get(CompositionConstituentEntity_.snapshotResourceId), snapshotResourceId) },
-            Sort.by(Sort.Direction.DESC, CompositionConstituentEntity_.WEIGHT_PERCENT),
-        ).map { constituent -> constituent.toConstituent() }
+        constituentsOf(listOf(snapshotResourceId))[snapshotResourceId].orEmpty()
+
+    /**
+     * Loads constituents for several snapshots with one query, preserving weight order per snapshot.
+     */
+    fun constituentsOf(snapshotResourceIds: Collection<String>): Map<String, List<CompositionConstituent>> {
+        val ids = snapshotResourceIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+        return findAll(
+            { root, _, _ -> root.get(CompositionConstituentEntity_.snapshotResourceId).`in`(ids) },
+            Sort.by(
+                Sort.Order.asc(CompositionConstituentEntity_.SNAPSHOT_RESOURCE_ID),
+                Sort.Order.desc(CompositionConstituentEntity_.WEIGHT_PERCENT),
+            ),
+        ).groupBy(
+            keySelector = { entity -> entity.snapshotResourceId },
+            valueTransform = { entity -> entity.toConstituent() },
+        )
+    }
 
     fun snapshotIdsContaining(instrumentId: InstrumentId): Set<String> =
         findAll(
             { root, _, cb -> cb.equal(root.get(CompositionConstituentEntity_.constituentInstrumentId), instrumentId) },
         ).map { constituent -> constituent.snapshotResourceId }.toSet()
+
+    fun findByConstituentInstrumentIds(
+        instrumentIds: Collection<InstrumentId>,
+    ): List<CompositionConstituentEntity> {
+        val ids = instrumentIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, cb ->
+            root.get<InstrumentId>(CompositionConstituentEntity_.constituentInstrumentId).`in`(ids)
+        }
+    }
 
     fun findBySnapshotAndConstituent(
         snapshotResourceId: String,

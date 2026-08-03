@@ -94,6 +94,7 @@ export interface ApiGetOptions {
 // cache so a mutation is never masked by a stale read, and callers that must
 // bypass (e.g. a forced refresh after a preference change) pass `noCache`.
 const DEFAULT_CACHE_TTL = 8000
+const MAX_RESPONSE_CACHE_ENTRIES = 256
 
 interface CacheEntry {
   data: unknown
@@ -120,7 +121,7 @@ export async function apiGet<T>(
   params?: Record<string, unknown>,
   options?: ApiGetOptions,
 ): Promise<T> {
-  if (options?.noCache || options?.signal) {
+  if (options?.noCache) {
     const res = await api.get<T>(url, { params, signal: options.signal })
     return res.data
   }
@@ -130,19 +131,23 @@ export async function apiGet<T>(
 
   const cached = responseCache.get(key)
   if (cached && cached.expiry > now) {
-    return cached.data as T
+    touchResponseCache(key, cached)
+    return await abortable(Promise.resolve(cached.data as T), options?.signal)
+  }
+  if (cached) {
+    responseCache.delete(key)
   }
 
   const pending = inFlight.get(key)
   if (pending) {
-    return pending as Promise<T>
+    return await abortable(pending as Promise<T>, options?.signal)
   }
 
   const ttl = options?.ttl ?? DEFAULT_CACHE_TTL
   const request = api
     .get<T>(url, { params })
     .then((res) => {
-      responseCache.set(key, { data: res.data, expiry: Date.now() + ttl })
+      rememberResponseCache(key, { data: res.data, expiry: Date.now() + ttl })
       return res.data
     })
     .finally(() => {
@@ -150,7 +155,71 @@ export async function apiGet<T>(
     })
 
   inFlight.set(key, request)
-  return request
+  return await abortable(request, options?.signal)
+}
+
+function rememberResponseCache(key: string, entry: CacheEntry) {
+  responseCache.delete(key)
+  responseCache.set(key, entry)
+  while (responseCache.size > MAX_RESPONSE_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value
+    if (oldestKey === undefined) {
+      return
+    }
+    responseCache.delete(oldestKey)
+  }
+}
+
+function touchResponseCache(key: string, entry: CacheEntry) {
+  responseCache.delete(key)
+  responseCache.set(key, entry)
+}
+
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return promise
+  }
+  if (signal.aborted) {
+    return Promise.reject(abortError())
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false
+    const cleanup = () => signal.removeEventListener('abort', onAbort)
+    const onAbort = () => {
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      reject(abortError())
+    }
+    signal.addEventListener('abort', onAbort, {once: true})
+    promise.then(
+      (value) => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
+        resolve(value)
+      },
+      (error) => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
+        reject(error)
+      },
+    )
+    if (signal.aborted) {
+      onAbort()
+    }
+  })
+}
+
+function abortError(): DOMException {
+  return new DOMException('The request was aborted.', 'AbortError')
 }
 
 export async function apiPost<T>(url: string, data?: unknown): Promise<T> {

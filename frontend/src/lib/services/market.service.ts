@@ -44,10 +44,19 @@ export interface SearchQuery {
   limit?: number
 }
 
+const MAX_INSTRUMENT_CACHE_ENTRIES = 512
 const instrumentInfoCache = new Map<string, Instrument>()
 
 function rememberInstrument(instrument: Instrument): Instrument {
+  instrumentInfoCache.delete(instrument.id)
   instrumentInfoCache.set(instrument.id, instrument)
+  while (instrumentInfoCache.size > MAX_INSTRUMENT_CACHE_ENTRIES) {
+    const oldestId = instrumentInfoCache.keys().next().value
+    if (oldestId === undefined) {
+      break
+    }
+    instrumentInfoCache.delete(oldestId)
+  }
   return instrument
 }
 
@@ -113,14 +122,16 @@ export const marketApi = {
     const params: Record<string, unknown> = {keyword, ...query}
     return apiGet<Instrument[]>('/instruments/search', params).then(rememberInstruments)
   },
-  instrument: (instrumentId: string, signal?: AbortSignal) =>
-    instrumentInfoCache.get(instrumentId)
-      ? Promise.resolve(instrumentInfoCache.get(instrumentId) as Instrument)
+  instrument: (instrumentId: string, signal?: AbortSignal) => {
+    const cached = instrumentInfoCache.get(instrumentId)
+    return cached
+      ? Promise.resolve(cached)
       : apiGet<Instrument>(
         `/instruments/${encodeURIComponent(instrumentId)}`,
         undefined,
         signal ? {signal} : undefined,
-      ).then(rememberInstrument),
+      ).then(rememberInstrument)
+  },
   instruments: async (instrumentIds: string[]) => {
     const missing = missingInstrumentIds(instrumentIds)
     if (missing.length > 0) {

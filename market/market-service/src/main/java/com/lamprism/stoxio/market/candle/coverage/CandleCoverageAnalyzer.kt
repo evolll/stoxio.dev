@@ -23,40 +23,32 @@ class CandleCoverageAnalyzer {
         storedDates: Set<LocalDate>,
         exclusions: List<CandleCoverageExclusion>,
     ): CandleCoverage {
-        val missingIndexes = expectedDates.indices.filter { index -> expectedDates[index] !in storedDates }
-        val gaps = buildGaps(expectedDates, missingIndexes)
+        val gaps = ArrayList<CandleGap>()
+        var storedObservationCount = 0
+        var missingStartIndex = -1
+        for (index in expectedDates.indices) {
+            if (expectedDates[index] in storedDates) {
+                storedObservationCount++
+                if (missingStartIndex >= 0) {
+                    gaps.add(toGap(expectedDates, missingStartIndex, index - 1))
+                    missingStartIndex = -1
+                }
+            } else if (missingStartIndex < 0) {
+                missingStartIndex = index
+            }
+        }
+        if (missingStartIndex >= 0) {
+            gaps.add(toGap(expectedDates, missingStartIndex, expectedDates.lastIndex))
+        }
         return CandleCoverage(
             status = if (gaps.isEmpty()) CandleCoverageStatus.COMPLETE else CandleCoverageStatus.INCOMPLETE,
             startDate = startDate,
             endDate = endDate,
             expectedObservationCount = expectedDates.size,
-            storedObservationCount = expectedDates.count { date -> date in storedDates },
+            storedObservationCount = storedObservationCount,
             gaps = gaps,
             exclusions = exclusions,
         )
-    }
-
-    private fun buildGaps(
-        expectedDates: List<LocalDate>,
-        missingIndexes: List<Int>,
-    ): List<CandleGap> {
-        if (missingIndexes.isEmpty()) {
-            return emptyList()
-        }
-        val gaps = mutableListOf<CandleGap>()
-        var segmentStart = missingIndexes.first()
-        var segmentEnd = segmentStart
-        for (index in missingIndexes.drop(1)) {
-            if (index == segmentEnd + 1) {
-                segmentEnd = index
-                continue
-            }
-            gaps.add(toGap(expectedDates, segmentStart, segmentEnd))
-            segmentStart = index
-            segmentEnd = index
-        }
-        gaps.add(toGap(expectedDates, segmentStart, segmentEnd))
-        return gaps
     }
 
     private fun toGap(

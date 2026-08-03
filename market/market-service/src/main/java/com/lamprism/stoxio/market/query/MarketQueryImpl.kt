@@ -66,7 +66,7 @@ class MarketQueryImpl(
 ) : MarketQuery {
 
     private val queryCache = MarketQueryCache()
-    private val fetchCoordinator = MarketQueryFetchCoordinator()
+    private val fetchCoordinator = MarketDataFetchCoordinator()
 
     override fun resolveInstrument(query: String): InstrumentId {
         return resolveId(query)
@@ -103,8 +103,7 @@ class MarketQueryImpl(
     }
 
     override fun quotes(ids: List<InstrumentId>): Map<String, Quote> {
-        val uniqueIds = ids.distinctBy { it.canonical }
-        return quotesOrPartial(uniqueIds)
+        return quotesOrPartial(ids)
     }
 
     override fun quotes(ids: List<InstrumentId>, date: LocalDate): Map<String, Quote> {
@@ -193,12 +192,12 @@ class MarketQueryImpl(
                 return stored
             }
 
-            val didFetch = fetchCoordinator.fetchDailyCandles(id, rangeKey.adjustmentBasis) {
+            fetchCoordinator.fetchDailyCandles(id, rangeKey.adjustmentBasis) {
                 fetchDailyCandleGaps(id, rangeKey, coverage)
             }
-            if (didFetch) {
-                attemptedFetch = true
-            }
+            // A follower has already waited for the leader's attempt. Retrying here would turn an
+            // empty shared response into one upstream request per concurrent caller.
+            attemptedFetch = true
         }
     }
 
@@ -293,6 +292,9 @@ class MarketQueryImpl(
             }
             storedCandidates.add(id)
         }
+        if (storedCandidates.isEmpty()) {
+            return result
+        }
         val storedQuotes = quoteRepository.latestByCodes(storedCandidates)
         for (id in storedCandidates) {
             val stored = storedQuotes[id.canonical]
@@ -314,6 +316,9 @@ class MarketQueryImpl(
         }
         result.putAll(fetched)
         val remaining = unresolved.filter { fetched[it.canonical] == null }
+        if (remaining.isEmpty()) {
+            return result
+        }
         val fallbackQuotes = quoteRepository.latestByCodes(remaining)
         for (id in remaining) {
             val stored = fallbackQuotes[id.canonical]
@@ -363,22 +368,36 @@ class MarketQueryImpl(
         adjustmentBasis: CandleAdjustmentBasis,
     ): CandleFetchResult {
         val sources = priceDataCollectorRegistry.candleCollectors(id, period, adjustmentBasis)
+        if (sources.isEmpty()) {
+            logger.debug(
+                "No candle source supports {} at {} with adjustment basis {}",
+                id.canonical,
+                period,
+                adjustmentBasis,
+            )
+            return CandleFetchResult(emptyList(), false, null)
+        }
         var respondingSource: String? = null
         for (collector in sources) {
             val response = runCatching {
                 collector.fetchCandles(id, period, startDate, endDate, adjustmentBasis)
             }.onFailure { cause ->
-                logger.info(
+                logger.debug(
                     "Candles source {} skipped for {} at {}: {}",
                     collector.sourceName, id.canonical, period, cause.message
                 )
             }.getOrNull() ?: continue
             respondingSource = collector.sourceName
-            val normalized = response
-                .map { candle -> withPeriod(candle, period) }
-                .filter { candle -> !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate) }
+            val normalized = response.mapNotNull { candle ->
+                val normalizedCandle = withPeriod(candle, period)
+                if (normalizedCandle.date.isBefore(startDate) || normalizedCandle.date.isAfter(endDate)) {
+                    null
+                } else {
+                    normalizedCandle
+                }
+            }
             if (normalized.isNotEmpty()) {
-                logger.info(
+                logger.debug(
                     "Candles fetched for {} at {} via {}: {} bars",
                     id.canonical, period, collector.sourceName, normalized.size
                 )
@@ -453,14 +472,14 @@ class MarketQueryImpl(
             val result = runCatching {
                 collector.fetchQuote(id)
             }.onFailure { cause ->
-                logger.info(
+                logger.debug(
                     "Quote source {} skipped for {}: {}",
                     collector.sourceName, id.canonical, cause.message
                 )
             }.getOrNull()
             val quote = result?.let { value -> canonicalQuote(id, value) }
             if (quote != null && quote.last.amount.signum() != 0) {
-                logger.info(
+                logger.debug(
                     "Quote fetched for {} via {}: last={}",
                     id.canonical, collector.sourceName, quote.last
                 )
@@ -470,7 +489,7 @@ class MarketQueryImpl(
                 return quote
             }
             if (result != null) {
-                logger.info(
+                logger.debug(
                     "Quote source {} returned zero-price for {}",
                     collector.sourceName, id.canonical
                 )
@@ -486,7 +505,7 @@ class MarketQueryImpl(
             return emptyMap()
         }
         val result = linkedMapOf<String, Quote>()
-        val remaining = ids.distinctBy { it.canonical }.toMutableList()
+        val remaining = ids.toMutableList()
         val collectors = remaining
             .flatMap { priceDataCollectorRegistry.quoteCollectors(it) }
             .distinctBy { it.sourceName }

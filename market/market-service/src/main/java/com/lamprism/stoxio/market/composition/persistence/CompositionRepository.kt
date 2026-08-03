@@ -2,6 +2,8 @@ package com.lamprism.stoxio.market.composition.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.composition.CompositionCompleteness
+import com.lamprism.stoxio.market.composition.CompositionMembership
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
 import com.lamprism.stoxio.market.composition.CompositionType
@@ -31,6 +33,24 @@ class CompositionRepository(
             cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
         )
     } > 0
+
+    fun hasCompositionsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): Boolean {
+        val ids = ownerIds.distinct()
+        if (ids.isEmpty()) {
+            return false
+        }
+        return count { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                root.get<String>(CompositionSnapshotEntity_.ownerResourceId).`in`(ids),
+                cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+            )
+        } > 0
+    }
 
     fun findLatestCompositionDate(
         ownerType: CompositionOwnerType,
@@ -64,6 +84,25 @@ class CompositionRepository(
             PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, CompositionSnapshotEntity_.UPDATED_AT)),
         ).content.firstOrNull()?.updatedAt
 
+    fun findLatestCompositionUpdatedAtForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): Map<String, Instant> {
+        val ids = ownerIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+        return findAll { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                root.get<String>(CompositionSnapshotEntity_.ownerResourceId).`in`(ids),
+                cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+            )
+        }.groupBy { snapshot -> snapshot.ownerResourceId }
+            .mapValues { (_, snapshots) -> snapshots.maxOf(CompositionSnapshotEntity::updatedAt) }
+    }
+
     fun findCompositions(
         ownerType: CompositionOwnerType,
         ownerId: String,
@@ -79,15 +118,79 @@ class CompositionRepository(
             },
             Sort.by(Sort.Direction.DESC, CompositionSnapshotEntity_.AS_OF_DATE),
         )
-        return snapshots.map { snapshot -> snapshot.toSnapshot(constituentRepository.constituentsOf(snapshot.resourceId)) }
+        return toSnapshots(snapshots)
+    }
+
+    fun findCompositionsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): List<CompositionSnapshot> {
+        val ids = ownerIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        val snapshots = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                    root.get<String>(CompositionSnapshotEntity_.ownerResourceId).`in`(ids),
+                    cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                )
+            },
+            Sort.by(
+                Sort.Order.asc(CompositionSnapshotEntity_.OWNER_RESOURCE_ID),
+                Sort.Order.desc(CompositionSnapshotEntity_.AS_OF_DATE),
+            ),
+        )
+        return toSnapshots(snapshots)
+    }
+
+    fun findLatestCompositionsByCompleteness(
+        ownerType: CompositionOwnerType,
+        ownerId: String,
+        type: CompositionType,
+    ): List<CompositionSnapshot> {
+        val snapshots = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerResourceId), ownerId),
+                    cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                )
+            },
+            Sort.by(Sort.Order.desc(CompositionSnapshotEntity_.AS_OF_DATE)),
+        )
+        val latestByCompleteness = snapshots
+            .filter { snapshot ->
+                when (snapshot.metadata.completeness) {
+                    CompositionCompleteness.PARTIAL,
+                    CompositionCompleteness.FULL -> true
+                    null -> false
+                }
+            }
+            .distinctBy { snapshot -> snapshot.metadata.completeness }
+        return toSnapshots(latestByCompleteness)
     }
 
     fun findLatestComposition(
         ownerType: CompositionOwnerType,
         ownerId: String,
         type: CompositionType,
-    ): CompositionSnapshot? =
-        findCompositions(ownerType, ownerId, type).firstOrNull()
+    ): CompositionSnapshot? {
+        val snapshot = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerResourceId), ownerId),
+                    cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                )
+            },
+            PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, CompositionSnapshotEntity_.AS_OF_DATE)),
+        ).content.firstOrNull() ?: return null
+        val constituents = constituentRepository.constituentsOf(snapshot.resourceId)
+        return snapshot.toSnapshot(constituents)
+    }
 
     fun findCompositionsContaining(
         constituentId: InstrumentId,
@@ -107,7 +210,42 @@ class CompositionRepository(
                 )
             },
         )
-        return snapshots.map { snapshot -> snapshot.toSnapshot(constituentRepository.constituentsOf(snapshot.resourceId)) }
+        return toSnapshots(snapshots)
+    }
+
+    fun findMembershipsContaining(
+        constituentIds: Collection<InstrumentId>,
+        ownerType: CompositionOwnerType,
+        type: CompositionType,
+    ): List<CompositionMembership> {
+        val ids = constituentIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        val constituents = constituentRepository.findByConstituentInstrumentIds(ids)
+        if (constituents.isEmpty()) {
+            return emptyList()
+        }
+        val snapshotIds = constituents.mapTo(LinkedHashSet()) { constituent -> constituent.snapshotResourceId }
+        val snapshots = findAll { root, _, cb ->
+            cb.and(
+                root.get<String>(CompositionSnapshotEntity_.resourceId).`in`(snapshotIds),
+                cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+            )
+        }
+        if (snapshots.isEmpty()) {
+            return emptyList()
+        }
+        val snapshotsById = snapshots.associateBy { snapshot -> snapshot.resourceId }
+        return constituents.mapNotNull { constituent ->
+            val snapshot = snapshotsById[constituent.snapshotResourceId] ?: return@mapNotNull null
+            CompositionMembership(
+                constituentId = constituent.constituentInstrumentId.canonical,
+                ownerId = snapshot.ownerResourceId,
+                provider = snapshot.provider,
+            )
+        }.distinct()
     }
 
     fun findExact(
@@ -128,4 +266,13 @@ class CompositionRepository(
                 )
             },
         ).firstOrNull()
+
+    private fun toSnapshots(snapshots: List<CompositionSnapshotEntity>): List<CompositionSnapshot> {
+        val constituentsBySnapshot = constituentRepository.constituentsOf(
+            snapshots.map { snapshot -> snapshot.resourceId },
+        )
+        return snapshots.map { snapshot ->
+            snapshot.toSnapshot(constituentsBySnapshot[snapshot.resourceId].orEmpty())
+        }
+    }
 }

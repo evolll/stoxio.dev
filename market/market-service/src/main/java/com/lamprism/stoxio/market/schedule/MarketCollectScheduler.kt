@@ -21,6 +21,7 @@ import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.event.DailyInstrumentMetricPublisher
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
+import com.lamprism.stoxio.market.quote.CollectedQuote
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry
 import com.lamprism.stoxio.market.quote.Quote
@@ -149,13 +150,20 @@ class MarketCollectScheduler(
             }.onFailure { cause ->
                 logger.warn("Failed to collect quotes for {} instruments via {}", supported.size, collector.sourceName, cause)
             }.getOrDefault(emptyMap())
-            for ((canonical, quote) in results) {
-                val id = pending[canonical] ?: continue
+            val collected = results.mapNotNull { (canonical, quote) ->
+                val id = pending[canonical] ?: return@mapNotNull null
                 if (quote.last.amount.signum() == 0) {
-                    continue
+                    return@mapNotNull null
                 }
-                store(id, quote)
-                pending.remove(canonical)
+                CollectedQuote(id, quote)
+            }
+            collectedQuoteWriter.saveAll(collected)
+            collected.forEach { value ->
+                runCatching { eventPublisher.publishEvent(QuoteUpdatedEvent(value.id.canonical, value.quote)) }
+                    .onFailure {
+                        logger.warn("Failed to publish quote update event for {}", value.id.canonical, it)
+                    }
+                pending.remove(value.id.canonical)
             }
             if (pending.isEmpty()) {
                 return
@@ -187,14 +195,14 @@ class MarketCollectScheduler(
             label = { id -> "candles for ${id.canonical}" },
         ) { id ->
             val endDate = dailyCandlePublicationCalendar.latestExpectedDate(id, clock)
-            if (candleRepository.existsByCodeAndDate(id, endDate, CandleAdjustmentBasis.FORWARD_ADJUSTED)) {
-                return@forEachIsolated
-            }
             val latestDate = candleRepository.recentByCode(
                 id,
                 1,
                 CandleAdjustmentBasis.FORWARD_ADJUSTED,
             ).firstOrNull()?.barAt?.toLocalDate()
+            if (latestDate != null && !latestDate.isBefore(endDate)) {
+                return@forEachIsolated
+            }
             val missingStart = latestDate?.plusDays(1) ?: endDate.minusDays(INITIAL_CANDLE_LOOKBACK_DAYS)
             val revisionStart = endDate.minusDays(CANDLE_REVISION_LOOKBACK_DAYS)
             val startDate = minOf(missingStart, revisionStart)
@@ -213,7 +221,7 @@ class MarketCollectScheduler(
                         CandleAdjustmentBasis.FORWARD_ADJUSTED,
                     )
                 }.onFailure { cause ->
-                    logger.info(
+                    logger.debug(
                         "Daily candle source {} skipped for {}: {}",
                         collector.sourceName,
                         id.canonical,
@@ -221,7 +229,7 @@ class MarketCollectScheduler(
                     )
                 }.getOrDefault(emptyList())
                 if (candles.isNotEmpty()) {
-                    candles.forEach { candle -> storeCandle(id, candle) }
+                    collectedCandleWriter.saveAll(id, candles)
                     candles.maxByOrNull(Candle::date)?.let { latest ->
                         runCatching { dailyInstrumentMetricPublisher.publish(id, latest.date) }
                             .onFailure { cause ->
@@ -233,16 +241,6 @@ class MarketCollectScheduler(
             }
             logger.warn("Daily candles unavailable for {} after trying fallback sources", id.canonical)
         }
-    }
-
-    private fun store(id: InstrumentId, quote: Quote) {
-        collectedQuoteWriter.save(id, quote)
-        runCatching { eventPublisher.publishEvent(QuoteUpdatedEvent(id.canonical, quote)) }
-            .onFailure { logger.warn("Failed to publish quote update event for {}", id.canonical, it) }
-    }
-
-    private fun storeCandle(id: InstrumentId, candle: Candle) {
-        collectedCandleWriter.save(id, candle)
     }
 
     companion object {

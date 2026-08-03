@@ -42,11 +42,9 @@ class BoardCompositionInitializer(
     }
 
     private fun hasRegionalCompositions(): Boolean =
-        boardRepository.findByRegion(Region.CN).any { board ->
-            compositionArchive.compositions(
-                CompositionOwnerType.BOARD,
-                board.resourceId,
-                CompositionType.BOARD_MEMBER,
-            ).isNotEmpty()
-        }
+        compositionArchive.hasCompositionsForOwners(
+            ownerType = CompositionOwnerType.BOARD,
+            ownerIds = boardRepository.findByRegion(Region.CN).map { board -> board.resourceId },
+            type = CompositionType.BOARD_MEMBER,
+        )
 }

@@ -58,9 +58,9 @@ class FundQueryImpl(
         .build()
 
     override fun composition(id: InstrumentId): CompositionSnapshot? {
-        displayedComposition(id)?.let { return it }
+        displayedComposition(compositionSnapshots(id))?.let { return it }
         runCatching { fundCompositionRefresher.refresh(id) }
-        return displayedComposition(id)
+        return displayedComposition(compositionSnapshots(id))
     }
 
     /**
@@ -68,23 +68,30 @@ class FundQueryImpl(
      * disclosure when available, else the latest interim/annual full disclosure. Served from storage,
      * so the read path never mutates stored compositions.
      */
-    private fun displayedComposition(id: InstrumentId): CompositionSnapshot? {
-        storedAt(id, CompositionCompleteness.PARTIAL)?.let { return it }
-        return storedAt(id, CompositionCompleteness.FULL)
+    private fun displayedComposition(snapshots: List<CompositionSnapshot>): CompositionSnapshot? {
+        storedAt(snapshots, CompositionCompleteness.PARTIAL)?.let { return it }
+        return storedAt(snapshots, CompositionCompleteness.FULL)
     }
 
     /**
-     * Returns the stored composition for the fund's latest reporting date at [completeness], or null
-     * when none is stored at that completeness.
+     * Loads only the newest full and partial disclosures needed by the fund detail calculations.
      */
-    private fun storedAt(id: InstrumentId, completeness: CompositionCompleteness): CompositionSnapshot? {
-        return compositionArchive.compositions(
+    private fun compositionSnapshots(id: InstrumentId): List<CompositionSnapshot> {
+        return compositionArchive.latestCompositionsByCompleteness(
             ownerType = CompositionOwnerType.INSTRUMENT,
             ownerId = id.canonical,
             type = CompositionType.PORTFOLIO_CONSTITUENT,
-        ).firstOrNull { composition ->
-            completenessOf(composition) == completeness
-        }
+        )
+    }
+
+    /**
+     * Returns the first stored composition matching [completeness].
+     */
+    private fun storedAt(
+        snapshots: List<CompositionSnapshot>,
+        completeness: CompositionCompleteness,
+    ): CompositionSnapshot? {
+        return snapshots.firstOrNull { composition -> completenessOf(composition) == completeness }
     }
 
     override fun valuation(id: InstrumentId): FundValuation? {
@@ -93,7 +100,7 @@ class FundQueryImpl(
         val publishedNav = Money.of(BigDecimal.valueOf(nav.nav), CNY)
         val upstreamEstimate = nav.estimatedNav?.let { Money.of(BigDecimal.valueOf(it), CNY) }
 
-        val self = selfEstimate(id, nav.nav)
+        val self = selfEstimate(id, nav.nav, compositionSnapshots(id))
 
         return FundValuation(
             navDate = nav.navDate,
@@ -107,16 +114,11 @@ class FundQueryImpl(
     }
 
     private fun latestNav(id: InstrumentId): FundNavSnapshot? {
-        navCache.getIfPresent(id.canonical)?.let { return it }
-        storedNavWhenClosed(id)?.let { snapshot ->
-            navCache.put(id.canonical, snapshot)
-            return snapshot
+        // Caffeine computes a missing key atomically, so concurrent valuation requests share one NAV
+        // lookup. A null result is deliberately not retained; missing data must remain retryable.
+        return navCache.get(id.canonical) {
+            storedNavWhenClosed(id) ?: fundNavReader.latest(id)
         }
-        val snapshot = fundNavReader.latest(id)
-        if (snapshot != null) {
-            navCache.put(id.canonical, snapshot)
-        }
-        return snapshot
     }
 
     private fun storedNavWhenClosed(id: InstrumentId): FundNavSnapshot? {
@@ -138,8 +140,12 @@ class FundQueryImpl(
      * quotes. Returns null when no constituent quote is available, so the caller omits the self
      * estimate rather than reporting a zero move.
      */
-    private fun selfEstimate(id: InstrumentId, publishedNav: Double): SelfEstimate? {
-        val constituents = synthesizedConstituents(id)
+    private fun selfEstimate(
+        id: InstrumentId,
+        publishedNav: Double,
+        snapshots: List<CompositionSnapshot>,
+    ): SelfEstimate? {
+        val constituents = synthesizedConstituents(snapshots)
         if (constituents.isEmpty()) {
             return null
         }
@@ -191,9 +197,11 @@ class FundQueryImpl(
      * weight). When only one disclosure exists, that one is used as-is. Keyed by constituent
      * instrument id, so a constituent in both disclosures takes the quarterly (newer) weight once.
      */
-    private fun synthesizedConstituents(id: InstrumentId): List<CompositionConstituent> {
-        val full = storedAt(id, CompositionCompleteness.FULL)
-        val partial = storedAt(id, CompositionCompleteness.PARTIAL)
+    private fun synthesizedConstituents(
+        snapshots: List<CompositionSnapshot>,
+    ): List<CompositionConstituent> {
+        val full = storedAt(snapshots, CompositionCompleteness.FULL)
+        val partial = storedAt(snapshots, CompositionCompleteness.PARTIAL)
         if (full == null) {
             return partial?.constituents ?: emptyList()
         }

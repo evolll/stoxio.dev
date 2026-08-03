@@ -9,6 +9,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.jsoup.Jsoup
+import tools.jackson.core.JsonParser
+import tools.jackson.core.JsonToken
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -99,43 +101,43 @@ class EastMoneyFundParser(
      * Parses the pingzhongdata body into NAV-history candles, oldest first.
      */
     fun parseNavHistory(body: ByteArray): List<Candle> {
-        return parseNavHistory(readNetWorthTrend(body))
+        return parseNavHistoryStreaming(body)
     }
 
     fun parseNavHistory(body: String): List<Candle> {
-        return parseNavHistory(readNetWorthTrend(body))
+        return parseNavHistory(body.toByteArray(Charsets.UTF_8))
     }
 
-    private fun parseNavHistory(array: JsonNode?): List<Candle> {
-        if (array == null) {
-            return emptyList()
-        }
-        if (!array.isArray) {
-            return emptyList()
-        }
-        return array.mapNotNull { point -> parseNavPoint(point) }
+    /**
+     * Parses only the requested NAV date range so callers do not materialize the full candle history.
+     */
+    fun parseNavHistory(body: ByteArray, startDate: LocalDate, endDate: LocalDate): List<Candle> {
+        return parseNavHistoryStreaming(body, startDate, endDate)
+    }
+
+    fun parseNavHistory(body: String, startDate: LocalDate, endDate: LocalDate): List<Candle> {
+        return parseNavHistory(body.toByteArray(Charsets.UTF_8), startDate, endDate)
     }
 
     fun parseLatestNav(code: String, body: ByteArray): FundNavSnapshot? {
-        return parseLatestNav(code, parseNavHistory(body))
+        return parseLatestNav(code, latestNavPoints(body))
     }
 
     fun parseLatestNav(code: String, body: String): FundNavSnapshot? {
-        return parseLatestNav(code, parseNavHistory(body))
+        return parseLatestNav(code, latestNavPoints(body.toByteArray(Charsets.UTF_8)))
     }
 
-    private fun parseLatestNav(code: String, candles: List<Candle>): FundNavSnapshot? {
-        val latest = candles.lastOrNull() ?: return null
-        val previous = candles.getOrNull(candles.lastIndex - 1)
-        val changePercent = if (previous != null && previous.close.amount.signum() != 0) {
-            (latest.close.amount.toDouble() - previous.close.amount.toDouble()) /
-                    previous.close.amount.toDouble() * PERCENT_SCALE
+    private fun parseLatestNav(code: String, points: LatestNavPoints): FundNavSnapshot? {
+        val latest = points.latest ?: return null
+        val previous = points.previous
+        val changePercent = if (previous != null && previous.nav != 0.0) {
+            (latest.nav - previous.nav) / previous.nav * PERCENT_SCALE
         } else {
             0.0
         }
         return FundNavSnapshot(
             name = code,
-            nav = latest.close.amount.toDouble(),
+            nav = latest.nav,
             estimatedNav = null,
             estimatedChangePercent = changePercent,
             navDate = latest.date,
@@ -143,15 +145,15 @@ class EastMoneyFundParser(
     }
 
     fun parseLatestQuote(code: String, body: ByteArray): Quote? {
-        return parseLatestQuote(code, parseNavHistory(body))
+        return parseLatestQuote(code, latestNavPoints(body))
     }
 
     fun parseLatestQuote(code: String, body: String): Quote? {
-        return parseLatestQuote(code, parseNavHistory(body))
+        return parseLatestQuote(code, latestNavPoints(body.toByteArray(Charsets.UTF_8)))
     }
 
-    private fun parseLatestQuote(code: String, candles: List<Candle>): Quote? {
-        val nav = parseLatestNav(code, candles) ?: return null
+    private fun parseLatestQuote(code: String, points: LatestNavPoints): Quote? {
+        val nav = parseLatestNav(code, points) ?: return null
         val timestamp = nav.navDate?.atStartOfDay(SHANGHAI)?.toInstant() ?: Instant.now()
         return Quote(
             instrumentId = code,
@@ -174,7 +176,7 @@ class EastMoneyFundParser(
         return FundDailyNavSnapshot(nav, changePercent, navDate)
     }
 
-    private fun parseNavPoint(point: JsonNode): Candle? {
+    private fun parseNavPoint(point: JsonNode): NavPoint? {
         val epochMillis = point.path("x").asLong(0L)
         if (epochMillis <= 0L) {
             return null
@@ -184,16 +186,132 @@ class EastMoneyFundParser(
             return null
         }
         val date = Instant.ofEpochMilli(epochMillis).atZone(SHANGHAI).toLocalDate()
+        return NavPoint(date, nav)
+    }
+
+    private fun toCandle(point: NavPoint): Candle {
         // A fund has no intraday OHLC, so the NAV stands in for every price field.
         return Candle(
-            date = date,
-            open = Money.of(nav, CNY),
-            high = Money.of(nav, CNY),
-            low = Money.of(nav, CNY),
-            close = Money.of(nav, CNY),
+            date = point.date,
+            open = Money.of(point.nav, CNY),
+            high = Money.of(point.nav, CNY),
+            low = Money.of(point.nav, CNY),
+            close = Money.of(point.nav, CNY),
             volume = 0L,
         )
     }
+
+    private fun latestNavPoints(body: ByteArray): LatestNavPoints {
+        var previous: NavPoint? = null
+        var latest: NavPoint? = null
+        forEachNavPoint(body) { parsed ->
+            previous = latest
+            latest = parsed
+        }
+        return LatestNavPoints(previous, latest)
+    }
+
+    /**
+     * Streams one point at a time so a long fund history never exists as one in-memory JSON tree.
+     */
+    private fun parseNavHistoryStreaming(
+        body: ByteArray,
+        startDate: LocalDate? = null,
+        endDate: LocalDate? = null,
+    ): List<Candle> {
+        val candles = ArrayList<Candle>()
+        forEachNavPoint(body) { navPoint ->
+            if ((startDate == null || !navPoint.date.isBefore(startDate)) &&
+                (endDate == null || !navPoint.date.isAfter(endDate))
+            ) {
+                candles.add(toCandle(navPoint))
+            }
+        }
+        return candles
+    }
+
+    private fun forEachNavPoint(body: ByteArray, consumer: (NavPoint) -> Unit): Boolean {
+        val marker = indexOf(body, NET_WORTH_MARKER.toByteArray(Charsets.UTF_8))
+        if (marker < 0) {
+            return false
+        }
+        val arrayStart = indexOf(body, OPEN_ARRAY, marker)
+        val arrayEnd = if (arrayStart < 0) -1 else indexOf(body, SEMICOLON, arrayStart)
+        if (arrayStart < 0 || arrayEnd <= arrayStart) {
+            return false
+        }
+        return runCatching {
+            ByteArrayInputStream(body, arrayStart, arrayEnd - arrayStart).use { stream ->
+                objectMapper.createParser(stream).use { parser ->
+                    if (parser.nextToken() != JsonToken.START_ARRAY) {
+                        return@use false
+                    }
+                    while (true) {
+                        val token = parser.nextToken() ?: return@use false
+                        if (token == JsonToken.END_ARRAY) {
+                            break
+                        }
+                        if (token == JsonToken.START_OBJECT) {
+                            readNavPoint(parser)?.let(consumer)
+                        } else {
+                            parser.skipChildren()
+                        }
+                    }
+                    true
+                }
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun readNavPoint(parser: JsonParser): NavPoint? {
+        var epochMillis = 0L
+        var nav = 0.0
+        while (true) {
+            val token = parser.nextToken() ?: return null
+            if (token == JsonToken.END_OBJECT) {
+                break
+            }
+            if (token != JsonToken.PROPERTY_NAME) {
+                parser.skipChildren()
+                continue
+            }
+            val fieldName = parser.currentName()
+            val valueToken = parser.nextToken() ?: return null
+            when (fieldName) {
+                "x" -> epochMillis = longValue(parser, valueToken)
+                "y" -> nav = doubleValue(parser, valueToken)
+                else -> parser.skipChildren()
+            }
+        }
+        if (epochMillis <= 0L || nav == 0.0) {
+            return null
+        }
+        val date = Instant.ofEpochMilli(epochMillis).atZone(SHANGHAI).toLocalDate()
+        return NavPoint(date, nav)
+    }
+
+    private fun longValue(parser: JsonParser, token: JsonToken): Long = when (token) {
+        JsonToken.VALUE_NUMBER_INT -> parser.longValue
+        JsonToken.VALUE_NUMBER_FLOAT -> parser.doubleValue.toLong()
+        JsonToken.VALUE_STRING -> parser.getValueAsString("").toLongOrNull() ?: 0L
+        else -> 0L.also { parser.skipChildren() }
+    }
+
+    private fun doubleValue(parser: JsonParser, token: JsonToken): Double = when (token) {
+        JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NUMBER_FLOAT -> parser.doubleValue
+        JsonToken.VALUE_STRING -> parser.getValueAsString("").toDoubleOrNull() ?: 0.0
+        else -> 0.0.also { parser.skipChildren() }
+    }
+
+    private data class NavPoint(
+        val date: LocalDate,
+        val nav: Double,
+    )
+
+    private data class LatestNavPoints(
+        val previous: NavPoint?,
+        val latest: NavPoint?,
+    )
 
     /**
      * Extracts the JSON object passed to jsonpgz(...) and parses it. Returns null when the wrapper is
@@ -212,7 +330,7 @@ class EastMoneyFundParser(
     private fun readJsonpObject(body: ByteArray): JsonNode? {
         val start = indexOf(body, OPEN_OBJECT)
         val end = lastIndexOf(body, CLOSE_OBJECT)
-        if (start < 0 || end <= start) {
+        if (start !in 0..<end) {
             return null
         }
         return runCatching {
@@ -233,47 +351,6 @@ class EastMoneyFundParser(
             return null
         }
         return body.substring(valueStart, valueEnd)
-    }
-
-    /**
-     * Extracts the Data_netWorthTrend array literal from the JavaScript body and parses it. The array
-     * ends at the first semicolon after the assignment, so the substring up to it is valid JSON.
-     */
-    private fun readNetWorthTrend(body: String): JsonNode? {
-        val marker = body.indexOf(NET_WORTH_MARKER)
-        if (marker < 0) {
-            return null
-        }
-        val arrayStart = body.indexOf('[', marker)
-        if (arrayStart < 0) {
-            return null
-        }
-        val arrayEnd = body.indexOf(';', arrayStart)
-        if (arrayEnd < 0) {
-            return null
-        }
-        val json = body.substring(arrayStart, arrayEnd)
-        return runCatching { objectMapper.readTree(json) }.getOrNull()
-    }
-
-    private fun readNetWorthTrend(body: ByteArray): JsonNode? {
-        val marker = indexOf(body, NET_WORTH_MARKER.toByteArray(Charsets.UTF_8))
-        if (marker < 0) {
-            return null
-        }
-        val arrayStart = indexOf(body, OPEN_ARRAY, marker)
-        if (arrayStart < 0) {
-            return null
-        }
-        val arrayEnd = indexOf(body, SEMICOLON, arrayStart)
-        if (arrayEnd < 0) {
-            return null
-        }
-        return runCatching {
-            ByteArrayInputStream(body, arrayStart, arrayEnd - arrayStart).use { stream ->
-                objectMapper.readTree(stream)
-            }
-        }.getOrNull()
     }
 
     private fun indexOf(body: ByteArray, value: Byte, start: Int = 0): Int {
@@ -327,10 +404,10 @@ class EastMoneyFundParser(
         private const val CNY = "CNY"
         private const val NET_WORTH_MARKER = "Data_netWorthTrend"
         private const val CONTENT_MARKER = "content:\""
-        private val OPEN_OBJECT: Byte = '{'.code.toByte()
-        private val CLOSE_OBJECT: Byte = '}'.code.toByte()
-        private val OPEN_ARRAY: Byte = '['.code.toByte()
-        private val SEMICOLON: Byte = ';'.code.toByte()
+        private const val OPEN_OBJECT: Byte = '{'.code.toByte()
+        private const val CLOSE_OBJECT: Byte = '}'.code.toByte()
+        private const val OPEN_ARRAY: Byte = '['.code.toByte()
+        private const val SEMICOLON: Byte = ';'.code.toByte()
         private const val DAILY_NAV_MIN_COLUMNS = 4
         private const val PERCENT_SCALE = 100.0
         private val SHANGHAI: ZoneId = ZoneId.of("Asia/Shanghai")

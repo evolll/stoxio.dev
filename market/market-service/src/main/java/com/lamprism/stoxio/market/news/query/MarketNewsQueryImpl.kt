@@ -9,7 +9,6 @@ import com.lamprism.stoxio.market.news.NewsCollection
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsSearchFilter
 import com.lamprism.stoxio.market.news.NewsSearchProvider
-import com.lamprism.stoxio.market.news.persistence.MarketNewsEntity
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository
 import com.lamprism.stoxio.market.news.persistence.MarketNewsSymbolRepository
 import org.springframework.stereotype.Service
@@ -36,16 +35,22 @@ class MarketNewsQueryImpl(
 
     override fun recentForInstrument(instrumentId: String, pageRequest: PageRequest): Page<MarketNews> {
         val lookupInstrumentIds = instrumentLookupIds(instrumentId)
-        var stored = storedForInstrument(lookupInstrumentIds, pageRequest)
+        val linkedNewsIds = marketNewsSymbolRepository.newsResourceIdsForInstruments(lookupInstrumentIds)
+        var stored = marketNewsRepository.recentForResourceIds(linkedNewsIds, pageRequest)
         if (pageRequest.page > 0) {
             return stored.map { it.toMarketNews(instrumentId) }
         }
-        val live = refreshInstrumentNews(instrumentId, lookupInstrumentIds, pageRequest)
-        stored = storedForInstrument(lookupInstrumentIds, pageRequest)
+        val refresh = refreshInstrumentNews(instrumentId, linkedNewsIds, pageRequest)
+        val currentLinkedNewsIds = if (refresh.attempted) {
+            marketNewsSymbolRepository.newsResourceIdsForInstruments(lookupInstrumentIds)
+        } else {
+            linkedNewsIds
+        }
+        stored = marketNewsRepository.recentForResourceIds(currentLinkedNewsIds, pageRequest)
         if (stored.total > 0) {
             return stored.map { it.toMarketNews(instrumentId) }
         }
-        return pageOf(live, pageRequest)
+        return pageOf(refresh.items, pageRequest)
     }
 
     override fun recentByCategory(category: NewsCategory, pageRequest: PageRequest): Page<MarketNews> {
@@ -65,33 +70,27 @@ class MarketNewsQueryImpl(
         return newsSearchProvider.search(keyword, NewsSearchFilter(), pageRequest)
     }
 
-    private fun storedForInstrument(instrumentIds: Collection<String>, pageRequest: PageRequest): Page<MarketNewsEntity> {
-        val ids = instrumentIds
-            .flatMap { instrumentId -> marketNewsSymbolRepository.newsResourceIdsForInstrument(instrumentId) }
-            .distinct()
-        return marketNewsRepository.recentForResourceIds(ids, pageRequest)
-    }
-
     private fun refreshInstrumentNews(
         instrumentId: String,
-        lookupInstrumentIds: Collection<String>,
+        linkedNewsIds: Collection<String>,
         pageRequest: PageRequest,
-    ): List<MarketNews> {
+    ): InstrumentRefreshResult {
         val target = NewsRefreshTarget.Instrument(instrumentId)
-        val linkedNewsIds = lookupInstrumentIds
-            .flatMap { lookupInstrumentId ->
-                marketNewsSymbolRepository.newsResourceIdsForInstrument(lookupInstrumentId)
-            }
-            .distinct()
         val latestStoredAt = marketNewsRepository.latestCreatedAtForResourceIds(linkedNewsIds)
         if (!newsRefreshPolicy.shouldRefresh(target, latestStoredAt)) {
-            return emptyList()
+            return InstrumentRefreshResult(emptyList(), attempted = false)
         }
-        return runCatching { newsCollection.collectInstrument(instrumentId, onDemandLimit(pageRequest)) }
+        val items = runCatching { newsCollection.collectInstrument(instrumentId, onDemandLimit(pageRequest)) }
             .onSuccess { items -> newsRefreshPolicy.recordRefresh(target, items.size) }
             .onFailure { newsRefreshPolicy.recordRefresh(target, 0) }
             .getOrDefault(emptyList())
+        return InstrumentRefreshResult(items, attempted = true)
     }
+
+    private data class InstrumentRefreshResult(
+        val items: List<MarketNews>,
+        val attempted: Boolean,
+    )
 
     private fun refreshCategoryNews(
         category: NewsCategory,

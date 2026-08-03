@@ -7,6 +7,7 @@ import org.apache.hc.client5.http.auth.AuthScope
 import org.apache.hc.client5.http.config.RequestConfig
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider
 import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier
@@ -95,10 +96,7 @@ class ExternalHttpChannelRegistry(
 
     override fun destroy() {
         for (channel in channels.values) {
-            runCatching { channel.requestFactory.destroy() }
-            runCatching { channel.noRedirectRequestFactory.destroy() }
-            runCatching { channel.insecureRequestFactory.destroy() }
-            runCatching { channel.insecureNoRedirectRequestFactory.destroy() }
+            runCatching { channel.close() }
         }
         channels.clear()
     }
@@ -152,17 +150,21 @@ class ExternalHttpChannelRegistry(
             initializer.initialize(spec.id)
         }
         val tlsProfile = tlsProfileFactory.create()
+        val connectionManagers = listOf(
+            buildConnectionManager(spec, tlsProfile, insecureTls = false),
+            buildConnectionManager(spec, tlsProfile, insecureTls = true),
+        )
         val requestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, tlsProfile, redirectsEnabled = true),
+            buildHttpClient(spec, connectionManagers[0], redirectsEnabled = true),
         )
         val noRedirectRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, tlsProfile, redirectsEnabled = false),
+            buildHttpClient(spec, connectionManagers[0], redirectsEnabled = false),
         )
         val insecureRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, tlsProfile, redirectsEnabled = true, insecureTls = true),
+            buildHttpClient(spec, connectionManagers[1], redirectsEnabled = true),
         )
         val insecureNoRedirectRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, tlsProfile, redirectsEnabled = false, insecureTls = true),
+            buildHttpClient(spec, connectionManagers[1], redirectsEnabled = false),
         )
         return ExternalHttpChannel(
             spec,
@@ -170,17 +172,18 @@ class ExternalHttpChannelRegistry(
             noRedirectRequestFactory,
             insecureRequestFactory,
             insecureNoRedirectRequestFactory,
+            connectionManagers,
         )
     }
 
     private fun buildHttpClient(
         spec: ExternalHttpChannelSpec,
-        tlsProfile: TlsProfile,
+        connectionManager: HttpClientConnectionManager,
         redirectsEnabled: Boolean,
-        insecureTls: Boolean = false,
     ) = HttpClients.custom()
         .disableAutomaticRetries()
-        .setConnectionManager(buildConnectionManager(spec, tlsProfile, insecureTls))
+        .setConnectionManager(connectionManager)
+        .setConnectionManagerShared(true)
         .setDefaultCookieStore(cookieStoreProvider.cookieStore(spec.id))
         .setDefaultCredentialsProvider(buildCredentialsProvider(spec))
         .apply {

@@ -96,14 +96,12 @@ class EastMoneyFundCollector(
             fail(permit, cause)
         }
         val candles = runCatching {
-            parser.parseNavHistory(body)
+            parser.parseNavHistory(body, startDate, endDate)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
         healthMonitor.recordSuccess(permit)
-        return candles.filter { candle ->
-            !candle.date.isBefore(startDate) && !candle.date.isAfter(endDate)
-        }
+        return candles
     }
 
     private fun fail(permit: SourceRequestPermit): Nothing {

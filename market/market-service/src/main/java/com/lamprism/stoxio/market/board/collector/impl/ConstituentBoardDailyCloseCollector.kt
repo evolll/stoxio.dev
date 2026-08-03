@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.collector.BoardMembershipProviderPolicy
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
+import com.lamprism.stoxio.market.candle.persistence.CandleEntity
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
 import com.lamprism.stoxio.market.composition.CompositionArchive
@@ -39,7 +40,21 @@ class ConstituentBoardDailyCloseCollector(
         if (members.size < MIN_CONSTITUENT_COUNT) {
             return null
         }
-        val moves = members.mapNotNull { id -> changePercentOf(id, date) }
+        val currentByCode = candleRepository.findByCodesAndDateRange(
+            codes = members,
+            start = date,
+            end = date,
+            adjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+        ).associateBy { candle -> candle.code }
+        val previousByCode = latestByCode(
+            candleRepository.findByCodesAndDateRange(
+                codes = members,
+                start = date.minusDays(LOOKBACK_DAYS),
+                end = date.minusDays(1),
+                adjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
+            ),
+        )
+        val moves = members.mapNotNull { id -> changePercentOf(id, currentByCode, previousByCode) }
         if (moves.size < MIN_CONSTITUENT_COUNT) {
             return null
         }
@@ -81,10 +96,13 @@ class ConstituentBoardDailyCloseCollector(
         return members.toList()
     }
 
-    private fun changePercentOf(id: InstrumentId, date: LocalDate): Double? {
-        val current = candleRepository.findByCodeAndDate(id, date, CandleAdjustmentBasis.FORWARD_ADJUSTED)
-            ?: return null
-        val previous = previousTradingCandle(id, date) ?: return null
+    private fun changePercentOf(
+        id: InstrumentId,
+        currentByCode: Map<InstrumentId, CandleEntity>,
+        previousByCode: Map<InstrumentId, CandleEntity>,
+    ): Double? {
+        val current = currentByCode[id] ?: return null
+        val previous = previousByCode[id] ?: return null
         if (previous.close.signum() == 0) {
             return null
         }
@@ -94,13 +112,13 @@ class ConstituentBoardDailyCloseCollector(
             .toDouble()
     }
 
-    private fun previousTradingCandle(id: InstrumentId, date: LocalDate) =
-        candleRepository.findByCodeAndDateRange(
-            code = id,
-            start = date.minusDays(LOOKBACK_DAYS),
-            end = date.minusDays(1),
-            adjustmentBasis = CandleAdjustmentBasis.FORWARD_ADJUSTED,
-        ).lastOrNull()
+    private fun latestByCode(candles: List<CandleEntity>): Map<InstrumentId, CandleEntity> {
+        val latestByCode = LinkedHashMap<InstrumentId, CandleEntity>()
+        for (candle in candles) {
+            latestByCode[candle.code] = candle
+        }
+        return latestByCode
+    }
 
     private fun previousBoardClose(boardId: String, date: LocalDate): BigDecimal {
         return boardDailyRepository.findLatestBefore(boardId, date)

@@ -244,13 +244,17 @@ class MarketController(
     fun fundConstituents(@PathVariable instrumentId: String): HttpResponse<List<FundConstituentView>> {
         val id = marketQuery.resolveInstrument(instrumentId)
         val composition = fundQuery.composition(id) ?: return HttpResponse.success(emptyList())
-        val constituentIds = composition.constituents
-            .mapNotNull { constituent -> runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull() }
-            .distinctBy(InstrumentId::canonical)
+        val parsedConstituentIds = LinkedHashMap<String, InstrumentId>()
+        composition.constituents.forEach { constituent ->
+            val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+                ?: return@forEach
+            parsedConstituentIds.putIfAbsent(constituent.instrumentId, constituentId)
+        }
+        val constituentIds = parsedConstituentIds.values.toList()
         val instruments = instrumentRegistry.findAll(constituentIds)
         val quotes = marketQuery.quotes(constituentIds)
         val views = composition.constituents.mapNotNull { constituent ->
-            val constituentId = runCatching { InstrumentId.parse(constituent.instrumentId) }.getOrNull()
+            val constituentId = parsedConstituentIds[constituent.instrumentId]
             val name = constituentId?.let { instruments[it.canonical]?.name }
             val quote = constituentId?.let { quotes[it.canonical] }
             FundConstituentView.from(
@@ -321,12 +325,13 @@ class MarketController(
             PageRequest(page.coerceAtLeast(0), size.coerceIn(1, BOARD_MEMBER_MAX_PAGE_SIZE)),
         )
         val quotes = marketQuery.quotes(members.content)
+        val instruments = instrumentRegistry.findAll(members.content)
         return HttpResponse.success(
             members.map { id ->
                 BoardMemberView.of(
                     id.canonical,
                     quotes[id.canonical],
-                    instrumentRegistry.find(id)?.name ?: id.code,
+                    instruments[id.canonical]?.name ?: id.code,
                 )
             },
         )

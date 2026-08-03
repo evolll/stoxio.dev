@@ -16,6 +16,7 @@ import com.lamprism.stoxio.market.composition.CompositionType
 import com.lamprism.stoxio.market.fund.collector.FundCompositionRefresher
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
 import com.lamprism.stoxio.market.schedule.IsolatedCollection
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -87,12 +88,17 @@ class FundCompositionRefreshScheduler(
                 FUND_TYPES,
                 PageRequest.of(pageNumber, COLLECTION_BATCH_SIZE),
             )
+            val latestUpdatedAtByFund = compositionArchive.latestCompositionUpdatedAtForOwners(
+                ownerType = CompositionOwnerType.INSTRUMENT,
+                ownerIds = page.content.map { fund -> fund.canonical },
+                type = CompositionType.PORTFOLIO_CONSTITUENT,
+            )
             IsolatedCollection.forEachIsolated(
                 logger = logger,
                 items = page.content,
                 label = { fund -> "fund composition for ${fund.canonical}" },
             ) { fund ->
-                if (shouldRefresh(fund.canonical, missingOnly)) {
+                if (shouldRefresh(fund.canonical, missingOnly, latestUpdatedAtByFund)) {
                     fundCompositionRefresher.refresh(fund)
                 }
             }
@@ -103,23 +109,15 @@ class FundCompositionRefreshScheduler(
         }
     }
 
-    private fun hasStoredComposition(instrumentId: String): Boolean =
-        compositionArchive.latestCompositionDate(
-            CompositionOwnerType.INSTRUMENT,
-            instrumentId,
-            CompositionType.PORTFOLIO_CONSTITUENT,
-        ) != null
-
-    private fun shouldRefresh(instrumentId: String, missingOnly: Boolean): Boolean {
+    private fun shouldRefresh(
+        instrumentId: String,
+        missingOnly: Boolean,
+        latestUpdatedAtByFund: Map<String, Instant>,
+    ): Boolean {
         if (missingOnly) {
-            return !hasStoredComposition(instrumentId)
+            return instrumentId !in latestUpdatedAtByFund
         }
-        val lastSuccessfulAt = compositionArchive.latestCompositionUpdatedAt(
-            CompositionOwnerType.INSTRUMENT,
-            instrumentId,
-            CompositionType.PORTFOLIO_CONSTITUENT,
-        )
-        return refreshPolicy.shouldRefresh(lastSuccessfulAt)
+        return refreshPolicy.shouldRefresh(latestUpdatedAtByFund[instrumentId])
     }
 
     companion object {

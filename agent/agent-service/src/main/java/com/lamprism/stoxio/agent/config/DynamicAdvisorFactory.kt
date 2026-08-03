@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.agent.config
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.tools.AdvisorTool
@@ -7,7 +9,7 @@ import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import dev.langchain4j.memory.chat.ChatMemoryProvider
 import dev.langchain4j.model.chat.StreamingChatModel
 import dev.langchain4j.service.AiServices
-import java.util.concurrent.ConcurrentHashMap
+import java.time.Duration
 import org.springframework.stereotype.Component
 
 /**
@@ -27,24 +29,29 @@ class DynamicAdvisorFactory(
     private val headlessAdvisorTools: List<HeadlessAdvisorTool>,
 ) {
 
-    private val streamingModels = ConcurrentHashMap<String, StreamingChatModel>()
-    private val chatModels = ConcurrentHashMap<String, DynamicChatModel>()
-    private val advisors = ConcurrentHashMap<String, InvestmentAdvisor>()
-    private val headlessAdvisors = ConcurrentHashMap<String, InvestmentAdvisor>()
+    private val streamingModels: Cache<String, StreamingChatModel> = modelCache()
+    private val chatModels: Cache<String, DynamicChatModel> = modelCache()
+    private val advisors: Cache<String, InvestmentAdvisor> = modelCache()
+    private val headlessAdvisors: Cache<String, InvestmentAdvisor> = modelCache()
 
     fun streamingModel(modelResourceId: String): StreamingChatModel =
-        streamingModels.computeIfAbsent(modelResourceId) {
+        streamingModels.get(modelResourceId) {
             DynamicStreamingChatModel(aiModelProvider, it)
         }
 
     fun advisor(modelResourceId: String): InvestmentAdvisor =
-        advisors.computeIfAbsent(modelResourceId) { createAdvisor(it, advisorTools) }
+        advisors.get(modelResourceId) { createAdvisor(it, advisorTools) }
 
     fun headlessAdvisor(modelResourceId: String): InvestmentAdvisor =
-        headlessAdvisors.computeIfAbsent(modelResourceId) { createAdvisor(it, headlessAdvisorTools) }
+        headlessAdvisors.get(modelResourceId) { createAdvisor(it, headlessAdvisorTools) }
 
     fun chatModel(modelResourceId: String): DynamicChatModel =
-        chatModels.computeIfAbsent(modelResourceId) { DynamicChatModel(aiModelProvider, it) }
+        chatModels.get(modelResourceId) { DynamicChatModel(aiModelProvider, it) }
+
+    private fun <T : Any> modelCache(): Cache<String, T> = Caffeine.newBuilder()
+        .maximumSize(MAX_CACHED_MODEL_IDS)
+        .expireAfterAccess(MODEL_CACHE_TTL)
+        .build()
 
     private fun createAdvisor(modelResourceId: String, tools: List<Any>): InvestmentAdvisor =
         AiServices.builder(InvestmentAdvisor::class.java)
@@ -54,4 +61,9 @@ class DynamicAdvisorFactory(
             .tools(tools)
             .toolProvider(agentSkillCatalog.toolProvider())
             .build()
+
+    private companion object {
+        private const val MAX_CACHED_MODEL_IDS = 128L
+        private val MODEL_CACHE_TTL = Duration.ofHours(1)
+    }
 }

@@ -56,12 +56,25 @@ class InstrumentWatchlistImpl(
 
     @Transactional
     override fun landDiscovered(instruments: List<Instrument>) {
-        for (instrument in instruments) {
-            val id = InstrumentId.of(instrument.type, instrument.region, instrument.code)
-            if (instrumentRepository.findByCode(id) != null) {
-                continue
+        val candidates = instruments
+            .map { instrument ->
+                InstrumentId.of(instrument.type, instrument.region, instrument.code) to instrument
             }
-            instrumentRepository.save(instrument.toEntity())
+            .distinctBy { (id, _) -> id.canonical }
+        if (candidates.isEmpty()) {
+            return
+        }
+        val existingCodes = instrumentRepository.findByCodes(candidates.map { (id, _) -> id })
+            .asSequence()
+            .map { entity -> entity.code.canonical }
+            .toSet()
+        val missing = candidates
+            .asSequence()
+            .filterNot { (id, _) -> id.canonical in existingCodes }
+            .map { (_, instrument) -> instrument.toEntity() }
+            .toList()
+        if (missing.isNotEmpty()) {
+            instrumentRepository.saveAllAndFlush(missing)
         }
     }
 

@@ -68,7 +68,6 @@ class TechnicalAnalysisQueryImpl(
         val candles = loadedCandles.getOrThrow()
             .asSequence()
             .filter { candle -> !candle.date.isAfter(date) }
-            .sortedBy(Candle::date)
             .toList()
             .takeLast(TECHNICAL_ANALYSIS_CANDLE_LIMIT)
         if (candles.isEmpty()) {

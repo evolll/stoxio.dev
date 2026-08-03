@@ -22,7 +22,7 @@ import java.util.concurrent.TimeoutException
  * Successful and failed fetches are removed before this object returns, keeping the state bounded by
  * currently active requests.
  */
-internal class MarketQueryFetchCoordinator {
+internal class MarketDataFetchCoordinator {
 
     private val quoteFetches = ConcurrentHashMap<String, CompletableFuture<Quote?>>()
     private val candleFetches = ConcurrentHashMap<CandleRangeKey, CompletableFuture<List<Candle>>>()
@@ -104,13 +104,13 @@ internal class MarketQueryFetchCoordinator {
         id: InstrumentId,
         adjustmentBasis: CandleAdjustmentBasis,
         fetcher: () -> Unit,
-    ): Boolean {
+    ) {
         val key = DailyCandleFetchKey(id.canonical, adjustmentBasis)
         val leader = CompletableFuture<Unit>()
         val activeFetch = dailyCandleFetches.putIfAbsent(key, leader)
         if (activeFetch != null) {
             awaitDailyCandleFetch(activeFetch)
-            return false
+            return
         }
         try {
             if (!dailyCandleFetchPermits.tryAcquire()) {
@@ -122,7 +122,6 @@ internal class MarketQueryFetchCoordinator {
                 dailyCandleFetchPermits.release()
             }
             leader.complete(Unit)
-            return true
         } catch (cause: Throwable) {
             leader.completeExceptionally(cause)
             throw cause

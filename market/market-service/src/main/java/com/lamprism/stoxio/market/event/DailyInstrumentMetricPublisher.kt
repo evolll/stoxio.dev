@@ -31,8 +31,7 @@ class DailyInstrumentMetricPublisher(
             asOfDate.minusDays(LOOKBACK_CALENDAR_DAYS),
             asOfDate,
             CandleAdjustmentBasis.FORWARD_ADJUSTED,
-        ).filter { candle -> !candle.date.isAfter(asOfDate) }
-            .sortedBy(Candle::date)
+        )
         if (candles.lastOrNull()?.date != asOfDate) {
             return
         }

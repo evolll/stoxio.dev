@@ -16,6 +16,12 @@ interface CompositionArchive {
         type: CompositionType,
     ): Boolean
 
+    fun hasCompositionsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): Boolean
+
     fun latestCompositionDate(
         ownerType: CompositionOwnerType,
         ownerId: String,
@@ -28,7 +34,32 @@ interface CompositionArchive {
         type: CompositionType,
     ): Instant?
 
+    fun latestCompositionUpdatedAtForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): Map<String, Instant>
+
     fun compositions(
+        ownerType: CompositionOwnerType,
+        ownerId: String,
+        type: CompositionType,
+    ): List<CompositionSnapshot>
+
+    /**
+     * Loads composition history for several owners with one snapshot query and one constituent query.
+     */
+    fun compositionsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): List<CompositionSnapshot>
+
+    /**
+     * Loads the newest snapshot for each declared completeness value without materializing older
+     * constituent lists.
+     */
+    fun latestCompositionsByCompleteness(
         ownerType: CompositionOwnerType,
         ownerId: String,
         type: CompositionType,
@@ -45,4 +76,13 @@ interface CompositionArchive {
         ownerType: CompositionOwnerType,
         type: CompositionType,
     ): List<CompositionSnapshot>
+
+    /**
+     * Returns constituent-to-owner links for several instruments in one read path.
+     */
+    fun membershipsContaining(
+        constituentIds: Collection<InstrumentId>,
+        ownerType: CompositionOwnerType,
+        type: CompositionType,
+    ): List<CompositionMembership>
 }

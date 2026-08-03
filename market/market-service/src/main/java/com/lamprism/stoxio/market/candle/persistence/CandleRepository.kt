@@ -5,6 +5,7 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.storage.MarketDataStoragePolicy
+import jakarta.persistence.EntityManager
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -25,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate
 class CandleRepository(
     candleDao: CandleDao,
     private val transactionTemplate: TransactionTemplate,
+    private val entityManager: EntityManager,
 ) : CommonRepository<CandleEntity, Long>(candleDao) {
 
     /**
@@ -270,6 +272,9 @@ class CandleRepository(
                 saveAllAndFlush(chunk)
             }
         }
+        // Flushing does not detach managed entities; clear after each bounded batch so a long
+        // historical backfill does not retain every row in one persistence context.
+        entityManager.clear()
     }
 
     private fun findExistingBySeriesKey(entities: Collection<CandleEntity>): Map<CandleSeriesKey, CandleEntity> {

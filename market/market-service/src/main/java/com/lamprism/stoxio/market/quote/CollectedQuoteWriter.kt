@@ -10,4 +10,6 @@ import com.lamprism.stoxio.market.InstrumentId
 interface CollectedQuoteWriter {
 
     fun save(id: InstrumentId, quote: Quote)
+
+    fun saveAll(quotes: Collection<CollectedQuote>)
 }

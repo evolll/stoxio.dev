@@ -42,12 +42,13 @@ class InstrumentBoardMembershipWriter(
         boards: Collection<BoardEntity>,
     ): Int {
         val boardById = boards.associateBy(BoardEntity::resourceId)
-        val existingBoardIds = compositionArchive.compositionsContaining(
-            constituentId = instrumentId,
+        val existingBoardIds = compositionArchive.membershipsContaining(
+            constituentIds = listOf(instrumentId),
             ownerType = CompositionOwnerType.BOARD,
             type = CompositionType.BOARD_MEMBER,
-        ).filter { snapshot -> snapshot.provider == provider }
-            .mapTo(LinkedHashSet(), CompositionSnapshot::ownerId)
+        ).asSequence()
+            .filter { membership -> membership.provider == provider }
+            .mapTo(LinkedHashSet()) { membership -> membership.ownerId }
         if (wouldReduceSpecificity(existingBoardIds, boardById.values)) {
             return existingBoardIds.size
         }
@@ -55,8 +56,17 @@ class InstrumentBoardMembershipWriter(
         val taxonomyVersion = classificationCatalog.taxonomyVersion()
         val affectedBoardIds = LinkedHashSet(existingBoardIds)
         affectedBoardIds.addAll(boardById.keys)
+        val existingSnapshotsByBoard = compositionArchive.compositionsForOwners(
+            ownerType = CompositionOwnerType.BOARD,
+            ownerIds = affectedBoardIds,
+            type = CompositionType.BOARD_MEMBER,
+        ).asSequence()
+            .filter { snapshot ->
+                snapshot.provider == provider && snapshot.asOfDate == CURRENT_MEMBERSHIP_DATE
+            }
+            .associateBy(CompositionSnapshot::ownerId)
         for (boardId in affectedBoardIds) {
-            val snapshot = providerSnapshot(boardId, provider)
+            val snapshot = existingSnapshotsByBoard[boardId]
             val constituents = snapshot?.constituents.orEmpty()
                 .filterNot { constituent -> constituent.instrumentId == instrumentId.canonical }
                 .toMutableList()
@@ -105,15 +115,6 @@ class InstrumentBoardMembershipWriter(
         val candidateHasIndustry = candidateBoards.any { board -> board.parentResourceId != null }
         return existingHasIndustry && !candidateHasIndustry
     }
-
-    private fun providerSnapshot(boardId: String, provider: String): CompositionSnapshot? =
-        compositionArchive.compositions(
-            ownerType = CompositionOwnerType.BOARD,
-            ownerId = boardId,
-            type = CompositionType.BOARD_MEMBER,
-        ).firstOrNull { snapshot ->
-            snapshot.provider == provider && snapshot.asOfDate == CURRENT_MEMBERSHIP_DATE
-        }
 
     companion object {
         private val CURRENT_MEMBERSHIP_DATE: LocalDate = LocalDate.EPOCH

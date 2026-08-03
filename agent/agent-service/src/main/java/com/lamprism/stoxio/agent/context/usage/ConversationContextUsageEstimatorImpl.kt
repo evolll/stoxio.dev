@@ -1,12 +1,14 @@
 package com.lamprism.stoxio.agent.context.usage
 
+import com.github.benmanes.caffeine.cache.Cache
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.runtime.AdvisorRequestContext
 import com.lamprism.stoxio.agent.runtime.AdvisorRequestContextBuilder
 import dev.langchain4j.agent.tool.ToolSpecification
 import dev.langchain4j.model.openai.OpenAiTokenCountEstimator
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
+import java.time.Duration
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
@@ -23,8 +25,14 @@ class ConversationContextUsageEstimatorImpl internal constructor(
     private val objectMapper: ObjectMapper,
 ) : ConversationContextUsageEstimator {
 
-    private val estimators = ConcurrentHashMap<String, OpenAiTokenCountEstimator>()
-    private val toolTokenCounts = ConcurrentHashMap<ToolTokenCacheKey, Int>()
+    private val estimators: Cache<String, OpenAiTokenCountEstimator> = Caffeine.newBuilder()
+        .maximumSize(MAX_ESTIMATOR_CACHE_SIZE)
+        .expireAfterAccess(ESTIMATOR_CACHE_TTL)
+        .build()
+    private val toolTokenCounts: Cache<ToolTokenCacheKey, Int> = Caffeine.newBuilder()
+        .maximumSize(MAX_TOOL_TOKEN_CACHE_SIZE)
+        .expireAfterAccess(TOOL_TOKEN_CACHE_TTL)
+        .build()
 
     override fun estimate(conversationId: String, modelResourceId: String): Int? {
         val context = requestContextBuilder.buildProjected(conversationId)
@@ -42,7 +50,7 @@ class ConversationContextUsageEstimatorImpl internal constructor(
             return roughEstimate(context)
         }
         val toolFingerprint = fingerprint(serializedTools)
-        val toolTokens = toolTokenCounts.computeIfAbsent(ToolTokenCacheKey(modelName, toolFingerprint)) {
+        val toolTokens = toolTokenCounts.get(ToolTokenCacheKey(modelName, toolFingerprint)) {
             estimator.estimateTokenCountInText(serializedTools)
         }
         val messageTokens = runCatching { estimator.estimateTokenCountInMessages(context.messages) }
@@ -51,7 +59,7 @@ class ConversationContextUsageEstimatorImpl internal constructor(
     }
 
     private fun estimator(modelName: String): OpenAiTokenCountEstimator? =
-        runCatching { estimators.computeIfAbsent(modelName) { OpenAiTokenCountEstimator(it) } }
+        runCatching { estimators.get(modelName) { OpenAiTokenCountEstimator(modelName) } }
             .getOrNull()
 
     private fun roughEstimate(context: AdvisorRequestContext): Int =
@@ -86,6 +94,10 @@ class ConversationContextUsageEstimatorImpl internal constructor(
 
     companion object {
         private const val CHARS_PER_TOKEN = 4
+        private const val MAX_ESTIMATOR_CACHE_SIZE = 64L
+        private const val MAX_TOOL_TOKEN_CACHE_SIZE = 4_096L
+        private val ESTIMATOR_CACHE_TTL: Duration = Duration.ofHours(1)
+        private val TOOL_TOKEN_CACHE_TTL: Duration = Duration.ofMinutes(30)
     }
 
     private data class ToolTokenCacheKey(
