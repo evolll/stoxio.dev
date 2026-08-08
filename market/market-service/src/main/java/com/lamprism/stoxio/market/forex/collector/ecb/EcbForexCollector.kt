@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.forex.collector.ecb
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -17,6 +16,7 @@ import com.lamprism.stoxio.market.forex.collector.ForexPair
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Clock
@@ -71,7 +71,7 @@ class EcbForexCollector(
         val key = keyOf(pair) ?: unavailable()
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getCsv(FLOW_EXR, key, QUOTE_OBSERVATIONS)
+            client.getCsv(FLOW_EXR, key, QUOTE_OBSERVATIONS, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)
@@ -104,7 +104,7 @@ class EcbForexCollector(
         val observations = historyObservations(startDate)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getCsv(FLOW_EXR, key, observations)
+            client.getCsv(FLOW_EXR, key, observations, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)

@@ -64,7 +64,7 @@ class ConversationContextUsageEstimatorImpl internal constructor(
 
     private fun roughEstimate(context: AdvisorRequestContext): Int =
         context.messages.sumOf { roughEstimate(it.toString()) } +
-            roughEstimate(serializeTools(context.tools.specifications))
+                roughEstimate(serializeTools(context.tools.specifications))
 
     private fun serializeTools(specifications: List<ToolSpecification>): String =
         specifications

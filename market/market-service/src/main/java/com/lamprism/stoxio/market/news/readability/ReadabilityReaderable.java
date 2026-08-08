@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.news.readability;
 
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
 
 public final class ReadabilityReaderable {
 

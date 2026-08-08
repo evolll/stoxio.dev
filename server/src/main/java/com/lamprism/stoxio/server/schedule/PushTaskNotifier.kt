@@ -27,7 +27,6 @@ import com.lamprism.stoxio.push.PushType
 import com.lamprism.stoxio.push.SimplePushMessageBody
 import com.lamprism.stoxio.push.mail.MailConfigKeys
 import com.lamprism.stoxio.push.mail.MailPushUser
-import com.lamprism.stoxio.push.notification.UserNotificationParams
 import com.lamprism.stoxio.push.notification.UserNotificationProvider
 import com.lamprism.stoxio.push.notification.UserNotificationType
 import com.lamprism.stoxio.user.UserProvider
@@ -103,15 +102,13 @@ class PushTaskNotifier(
 
     private fun deliverInApp(notification: TaskNotification): TaskNotificationChannelDelivery {
         val created = userNotificationProvider.create(
-            UserNotificationParams(
-                resourceId = notification.deliveryId,
-                userId = notification.userId,
-                type = typeOf(notification),
-                title = notification.title,
-                content = notification.body,
-                link = notification.link,
-                conversationId = notification.conversationId,
-            ),
+            resourceId = notification.deliveryId,
+            userId = notification.userId,
+            type = typeOf(notification),
+            title = notification.title,
+            content = notification.body,
+            link = notification.link,
+            conversationId = notification.conversationId,
         )
         return TaskNotificationChannelDelivery(
             channel = DeliverySpec.CHANNEL_SYSTEM_MESSAGE,

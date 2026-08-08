@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.recommendation.publication
 
-import com.lamprism.stoxio.recommendation.RecommendationEditionSnapshotPayload
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
+import com.lamprism.stoxio.recommendation.RecommendationEditionSnapshotPayload
 import java.security.MessageDigest
 import java.util.HexFormat
 import org.springframework.stereotype.Component
@@ -37,7 +37,7 @@ class RecommendationSnapshotHasher(
             candidates = payload.candidates
                 .map(::canonicalizeCandidate)
                 .sortedWith(
-                    compareBy<RecommendationCandidateSnapshot>(
+                    compareBy(
                         { candidate -> candidate.horizon.ordinal },
                         { candidate -> candidate.rank },
                         { candidate -> candidate.instrumentId },

@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
@@ -46,11 +47,15 @@ class Jin10MacroCollector(
         return indicators(region).contains(indicator)
     }
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         val series = SERIES[region to indicator] ?: return emptyList()
         val today = LocalDate.now(clock)
         val earliestDate = MacroRecentWindow.earliestDate(indicator, today)
-        val observations = fetchObservations(series, earliestDate)
+        val observations = fetchObservations(series, earliestDate, context)
         return MacroRecentWindow.filter(
             observations
                 .distinctBy(Jin10MacroParser.Observation::date)
@@ -66,13 +71,17 @@ class Jin10MacroCollector(
         )
     }
 
-    private fun fetchObservations(series: Series, earliestDate: LocalDate): List<Jin10MacroParser.Observation> {
+    private fun fetchObservations(
+        series: Series,
+        earliestDate: LocalDate,
+        context: SourceRequestContext?,
+    ): List<Jin10MacroParser.Observation> {
         val observations = mutableListOf<Jin10MacroParser.Observation>()
         var maxDate: LocalDate? = null
 
         repeat(MAX_PAGE_REQUESTS) {
             val page = parser.parse(
-                client.getPage(series.attributeId, maxDate),
+                client.getPage(series.attributeId, maxDate, context),
                 series.sourceUnit,
                 series.targetUnit,
             )

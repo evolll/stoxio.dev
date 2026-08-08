@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Tencent Finance K-line API (proxy.finance.qq.com).
@@ -23,7 +24,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class TencentKlineClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -38,8 +39,9 @@ class TencentKlineClient(
         symbol: String,
         adjustmentBasis: CandleAdjustmentBasis,
         limit: Int = 30,
+        context: SourceRequestContext? = null,
     ): String =
-        restClient.get()
+        httpClient.get(context)
             .uri(KLINE_URL) { builder ->
                 builder
                     .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")

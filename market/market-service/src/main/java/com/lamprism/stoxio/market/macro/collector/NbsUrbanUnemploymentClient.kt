@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.YearMonth
 import java.util.Locale
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -16,12 +17,16 @@ import org.springframework.web.client.body
  */
 @Service
 class NbsUrbanUnemploymentClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
-    fun getObservations(start: YearMonth, end: YearMonth): String {
+    fun getObservations(
+        start: YearMonth,
+        end: YearMonth,
+        context: SourceRequestContext? = null,
+    ): String {
         val request = RequestPayload(
             cid = CATALOG_ID,
             indicatorIds = listOf(INDICATOR_ID),
@@ -32,7 +37,7 @@ class NbsUrbanUnemploymentClient(
             rootId = ROOT_ID,
         )
         return rateLimiter.throttled {
-            restClient.post()
+            httpClient.post(context)
                 .uri(BASE_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)

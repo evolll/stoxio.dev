@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.news.collector.sec
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -32,8 +33,8 @@ class SecTickerCikResolver(
      * Returns the [Company] (CIK + title) for [ticker], or null when the ticker is unknown or the
      * table cannot be loaded. [userAgent] is required for the SEC fetch.
      */
-    fun resolve(ticker: String, userAgent: String): Company? {
-        val table = tableCache.get(TABLE_KEY) { loadTable(userAgent) }
+    fun resolve(ticker: String, userAgent: String, context: SourceRequestContext? = null): Company? {
+        val table = tableCache.get(TABLE_KEY) { loadTable(userAgent, context) }
         if (table.isEmpty()) {
             tableCache.invalidate(TABLE_KEY)
             error("SEC ticker table is unavailable.")
@@ -41,8 +42,8 @@ class SecTickerCikResolver(
         return table[ticker.trim().uppercase()]
     }
 
-    private fun loadTable(userAgent: String): Map<String, Company> {
-        val body = client.fetchTickerTable(userAgent)
+    private fun loadTable(userAgent: String, context: SourceRequestContext?): Map<String, Company> {
+        val body = client.fetchTickerTable(userAgent, context)
         if (body == null) {
             logger.warn("SEC ticker table fetch failed")
             return emptyMap()

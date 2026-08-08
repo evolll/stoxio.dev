@@ -49,7 +49,7 @@ class PortfolioRiskAnalyzerImpl(
             return null
         }
         return "${snapshot.skippedFxValuationCount} valuation dates and " +
-            "${snapshot.skippedFxCashFlowCount} cash flows were excluded because historical FX rates were unavailable."
+                "${snapshot.skippedFxCashFlowCount} cash flows were excluded because historical FX rates were unavailable."
     }
 
     companion object {

@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -44,8 +45,9 @@ class HowbuyFundProfileCollectorImpl(
         instrumentId: InstrumentId,
         profileType: InstrumentProfileType,
         collectedDate: LocalDate,
+        context: SourceRequestContext?,
     ): CollectedInstrumentProfile? {
-        val body = client.getRateShow(instrumentId.code)
+        val body = client.getRateShow(instrumentId.code, context)
         val payload = parser.parseTradeConstraints(body) ?: return null
         return CollectedInstrumentProfile(
             type = profileType,

@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardType
-import com.lamprism.stoxio.market.Region
 
 /**
  * A canonical board and its optional parent. Provider source codes stay server-side.

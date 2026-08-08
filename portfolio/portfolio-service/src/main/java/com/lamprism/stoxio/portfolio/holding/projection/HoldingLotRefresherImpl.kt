@@ -10,7 +10,6 @@ import com.lamprism.stoxio.portfolio.trade.SettledTradeQuery
 import com.lamprism.stoxio.portfolio.trade.Trade
 import com.lamprism.stoxio.user.UserDataRevision
 import java.time.Instant
-import java.util.LinkedHashMap
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional

@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.news.collector.xinhua
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.net.URI
 import org.jsoup.Jsoup
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * HTTP client for news.cn (Xinhua News Agency).
@@ -15,12 +16,12 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class XinhuaNewsClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
-    fun fetchChannelPage(channelUrl: String): String? =
+    fun fetchChannelPage(channelUrl: String, context: SourceRequestContext? = null): String? =
         runCatching {
-            restClient.get()
+            httpClient.get(context)
                 .uri(URI(channelUrl))
                 .retrieve()
                 .body(String::class.java)

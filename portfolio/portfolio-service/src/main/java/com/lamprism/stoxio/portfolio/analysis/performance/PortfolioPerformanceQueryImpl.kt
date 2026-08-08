@@ -8,8 +8,8 @@ import com.lamprism.stoxio.market.performance.RiskFreeRateProvider
 import com.lamprism.stoxio.market.performance.RiskFreeRateTenor
 import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioReturnSeriesAssembly.CapitalCashFlow
 import com.lamprism.stoxio.portfolio.analysis.performance.PortfolioReturnSeriesAssembly.ValuationPoint
-import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskCalculator
 import com.lamprism.stoxio.portfolio.analysis.pnl.DailyPnlRefresher
+import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskCalculator
 import java.time.Clock
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
@@ -42,7 +42,13 @@ class PortfolioPerformanceQueryImpl(
         val endDate = LocalDate.now(clock)
         val requestedStartDate = endDate.minusDays(window.lookbackCalendarDays)
         runCatching { dailyPnlRefresher.ensureCurrent(userId) }
-            .onFailure { cause -> logger.warn("Failed to refresh daily P/L before performance query for user {}", userId, cause) }
+            .onFailure { cause ->
+                logger.warn(
+                    "Failed to refresh daily P/L before performance query for user {}",
+                    userId,
+                    cause
+                )
+            }
         val assembly = returnSeriesAssembler.assemble(userId, targetCurrency, requestedStartDate, endDate)
         if (assembly.valuations.isEmpty()) {
             return unavailable(targetCurrency, window, PortfolioPerformanceStatus.NO_VALUATION, assembly)

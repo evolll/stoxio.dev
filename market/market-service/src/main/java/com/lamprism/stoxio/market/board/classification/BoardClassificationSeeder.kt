@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.board.classification
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.identity.BoardNameLookup
 import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingEntity
 import com.lamprism.stoxio.market.board.persistence.BoardMappingPayload
 import com.lamprism.stoxio.market.board.persistence.BoardMappingRepository
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
-import com.lamprism.stoxio.market.Region
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.Ordered
@@ -131,11 +131,13 @@ class BoardClassificationSeeder(
                 SWS_LEVEL_ONE_PROVIDER,
                 SINA_BOARD_CODE_PROVIDER,
             )
+
             Region.US -> setOf(
                 BoardClassificationCatalog.SEC_PROVIDER,
                 BoardClassificationCatalog.FINNHUB_PROVIDER,
                 BoardClassificationCatalog.FINNHUB_INDUSTRY_PROVIDER,
             )
+
             Region.HK, Region.GLOBAL -> emptySet()
         }
 

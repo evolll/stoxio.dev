@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.recommendation.publication
 
 import com.lamprism.stoxio.common.data.ResourceIdGenerator
-import com.lamprism.stoxio.recommendation.capacity.RecommendationCapacityGuard
-import com.lamprism.stoxio.recommendation.capacity.RecommendationCapacityStatus
 import com.lamprism.stoxio.recommendation.RecommendationEditionSnapshotPayload
 import com.lamprism.stoxio.recommendation.RecommendationEvaluationPayload
+import com.lamprism.stoxio.recommendation.capacity.RecommendationCapacityGuard
+import com.lamprism.stoxio.recommendation.capacity.RecommendationCapacityStatus
 import com.lamprism.stoxio.recommendation.persistence.RecommendationEditionEntity
 import com.lamprism.stoxio.recommendation.persistence.RecommendationEditionRepository
 import com.lamprism.stoxio.recommendation.persistence.RecommendationEditionResourceKind

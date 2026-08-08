@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.forex.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's forex quote and minute K-line endpoints.
@@ -11,11 +12,11 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaForexClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
-    fun getQuote(symbol: String): String {
-        val bytes = restClient.get()
+    fun getQuote(symbol: String, context: SourceRequestContext? = null): String {
+        val bytes = httpClient.get(context)
             .uri("$QUOTE_URL$symbol")
             .header("Referer", SINA_REFERER)
             .retrieve()
@@ -23,8 +24,13 @@ class SinaForexClient(
         return String(bytes, GBK)
     }
 
-    fun getMinuteKline(symbol: String, scale: Int, datalen: Int): String =
-        restClient.get()
+    fun getMinuteKline(
+        symbol: String,
+        scale: Int,
+        datalen: Int,
+        context: SourceRequestContext? = null,
+    ): String =
+        httpClient.get(context)
             .uri(KLINE_URL) { builder ->
                 builder
                     .queryParam("symbol", symbol)

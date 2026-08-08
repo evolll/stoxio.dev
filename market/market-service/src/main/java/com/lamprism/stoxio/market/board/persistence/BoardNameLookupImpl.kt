@@ -38,7 +38,8 @@ class BoardNameLookupImpl(
                 idsByNormalizedName[previousName]?.remove(board.resourceId)
             }
             boardById[board.resourceId] = board
-            idsByNormalizedName.computeIfAbsent(normalizedName) { ConcurrentHashMap.newKeySet<String>() }.add(board.resourceId)
+            idsByNormalizedName.computeIfAbsent(normalizedName) { ConcurrentHashMap.newKeySet<String>() }
+                .add(board.resourceId)
         }
     }
 

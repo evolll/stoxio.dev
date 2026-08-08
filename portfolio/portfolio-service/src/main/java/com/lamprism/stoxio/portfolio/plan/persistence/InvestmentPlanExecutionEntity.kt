@@ -3,8 +3,8 @@ package com.lamprism.stoxio.portfolio.plan.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanExecution
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanExecutionStatus
-import com.lamprism.stoxio.portfolio.plan.InvestmentPlanFailureReason
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanFailureDetails
+import com.lamprism.stoxio.portfolio.plan.InvestmentPlanFailureReason
 import com.lamprism.stoxio.portfolio.plan.InvestmentPlanRuleSnapshot
 import jakarta.persistence.Column
 import jakarta.persistence.Convert

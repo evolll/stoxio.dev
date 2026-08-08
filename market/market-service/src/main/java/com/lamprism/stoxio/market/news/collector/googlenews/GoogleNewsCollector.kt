@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Service
 
 /**
@@ -38,15 +39,29 @@ class GoogleNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
-        return fetch("$instrumentCode stock", NewsCategory.STOCK, instrumentCode, limit)
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
+        return fetch("$instrumentCode stock", NewsCategory.STOCK, instrumentCode, limit, context)
     }
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
-        return fetch(queryFor(category), category, null, limit)
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
+        return fetch(queryFor(category), category, null, limit, context)
     }
 
-    private fun fetch(query: String, category: NewsCategory, symbol: String?, limit: Int): List<MarketNews> {
+    private fun fetch(
+        query: String,
+        category: NewsCategory,
+        symbol: String?,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         if (!isEnabled()) {
             return emptyList()
         }
@@ -54,7 +69,7 @@ class GoogleNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val document = client.searchFeed(query) ?: unavailable()
+        val document = client.searchFeed(query, context) ?: unavailable()
         return parser.parse(document, category, symbol).take(safeLimit)
     }
 

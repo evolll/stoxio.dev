@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.rss
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -21,7 +22,7 @@ import org.springframework.web.client.body
  */
 @Service
 class RssNewsClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     // One throttle shared across all RSS hosts: the scheduled run fetches a handful of feeds back to
@@ -32,10 +33,10 @@ class RssNewsClient(
      * Fetches the feed at [feedUrl] as a parsed XML [Document], or null when the request fails or the
      * body is not parseable.
      */
-    fun fetchFeed(feedUrl: String): Document? {
+    fun fetchFeed(feedUrl: String, context: SourceRequestContext? = null): Document? {
         val xml = rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(URI(feedUrl))
                     .retrieve()
                     .body<String>()

@@ -22,21 +22,20 @@ import tech.rollw.common.web.ErrorCode;
 /**
  * @author RollW
  */
-// TODO: rename to LampCommonException
-public class LampException extends CommonRuntimeException {
-    public LampException(ErrorCode errorCode) {
+public class StoxioRuntimeException extends CommonRuntimeException {
+    public StoxioRuntimeException(ErrorCode errorCode) {
         super(errorCode);
     }
 
-    public LampException(ErrorCode errorCode, String message, Object... args) {
+    public StoxioRuntimeException(ErrorCode errorCode, String message, Object... args) {
         super(errorCode, message, args);
     }
 
-    public LampException(ErrorCode errorCode, String message, Throwable cause, Object... args) {
+    public StoxioRuntimeException(ErrorCode errorCode, String message, Throwable cause, Object... args) {
         super(errorCode, message, cause, args);
     }
 
-    public LampException(ErrorCode errorCode, Throwable cause) {
+    public StoxioRuntimeException(ErrorCode errorCode, Throwable cause) {
         super(errorCode, cause);
     }
 }

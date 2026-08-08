@@ -1,19 +1,19 @@
 package com.lamprism.stoxio.market.forex.collector.sina
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -61,7 +61,7 @@ class SinaForexCollector(
         val currency = quoteCurrencyOf(id.code)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getQuote(symbol)
+            client.getQuote(symbol, permit.requestContext)
         }.getOrElse { cause ->
             healthMonitor.recordFailure(permit)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
@@ -87,7 +87,7 @@ class SinaForexCollector(
         val currency = quoteCurrencyOf(id.code)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getMinuteKline(symbol, scale, MINUTE_KLINE_LIMIT)
+            client.getMinuteKline(symbol, scale, MINUTE_KLINE_LIMIT, permit.requestContext)
         }.getOrElse { cause ->
             healthMonitor.recordFailure(permit)
             throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)

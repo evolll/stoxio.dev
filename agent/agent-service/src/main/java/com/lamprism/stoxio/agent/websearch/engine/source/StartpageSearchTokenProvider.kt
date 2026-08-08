@@ -4,12 +4,12 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchSourceException
 import com.lamprism.stoxio.network.health.SourceFailureKind
+import java.time.Duration
 import org.jsoup.Jsoup
-import org.springframework.http.HttpStatusCode
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.http.HttpStatusCode
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
-import java.time.Duration
 
 /**
  * Caches the anti-automation form token required by Startpage searches.

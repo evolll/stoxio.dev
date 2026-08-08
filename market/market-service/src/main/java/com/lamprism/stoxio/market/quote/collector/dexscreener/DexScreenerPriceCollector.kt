@@ -57,7 +57,7 @@ class DexScreenerPriceCollector(
         }
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.searchPairs(query)
+            client.searchPairs(query, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)

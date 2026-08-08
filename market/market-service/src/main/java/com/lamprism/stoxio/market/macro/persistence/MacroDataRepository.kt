@@ -172,8 +172,10 @@ class MacroDataRepository(
             when {
                 region == MacroRegion.US && indicator in YEAR_OVER_YEAR_INDICATORS ->
                     entity.period == YearMonth.from(entity.dataDate).toString()
+
                 indicator == MacroIndicatorCatalog.UNEMPLOYMENT ->
                     entity.period != entity.dataDate.year.toString()
+
                 else -> true
             }
         }

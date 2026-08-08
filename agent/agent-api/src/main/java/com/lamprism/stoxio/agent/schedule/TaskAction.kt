@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.schedule
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonInclude
 
 /**
  * What a [ScheduledAgentTask] does when it fires, stored as one JSON object on the task row. Same

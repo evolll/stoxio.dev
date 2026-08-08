@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.board.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's board node and board member endpoints.
@@ -12,19 +13,19 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaBoardClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getNodes(): String =
+    fun getNodes(context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            getGbk(NODE_URL)
+            getGbk(NODE_URL, context)
         }
 
-    fun getNodeData(node: String, page: Int, num: Int): String =
+    fun getNodeData(node: String, page: Int, num: Int, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            val bytes = restClient.get()
+            val bytes = httpClient.get(context)
                 .uri(NODE_DATA_URL) { builder ->
                     builder
                         .queryParam("page", page)
@@ -40,8 +41,8 @@ class SinaBoardClient(
             String(bytes, GBK)
         }
 
-    private fun getGbk(url: String): String {
-        val bytes = restClient.get()
+    private fun getGbk(url: String, context: SourceRequestContext?): String {
+        val bytes = httpClient.get(context)
             .uri(url)
             .header("Referer", SINA_REFERER)
             .retrieve()

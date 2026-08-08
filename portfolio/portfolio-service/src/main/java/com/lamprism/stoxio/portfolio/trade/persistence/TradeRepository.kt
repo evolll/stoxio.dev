@@ -12,11 +12,10 @@ import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.util.LinkedHashSet
-import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Repository
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 
 /**
  * Access to trade records.

@@ -320,7 +320,7 @@ class EastMoneyFundParser(
     private fun readJsonpObject(body: String): JsonNode? {
         val start = body.indexOf('{')
         val end = body.lastIndexOf('}')
-        if (start < 0 || end <= start) {
+        if (start !in 0..<end) {
             return null
         }
         val json = body.substring(start, end + 1)

@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.network.throttle
 
 import com.lamprism.stoxio.network.health.SourceHealthKey
-import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.atomic.AtomicLong
+import org.springframework.stereotype.Component
 
 /**
  * Applies non-blocking per-source request spacing.

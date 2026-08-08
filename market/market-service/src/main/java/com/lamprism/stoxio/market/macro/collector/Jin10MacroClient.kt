@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -19,19 +20,23 @@ import org.springframework.web.client.body
  */
 @Service
 class Jin10MacroClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val clock: Clock,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
-    fun getPage(attributeId: String, maxDate: LocalDate?): String {
+    fun getPage(
+        attributeId: String,
+        maxDate: LocalDate?,
+        context: SourceRequestContext? = null,
+    ): String {
         val uri = URI(
             "$BASE_URL?max_date=${maxDate ?: ""}" +
                     "&category=ec&attr_id=$attributeId&_=${Instant.now(clock).toEpochMilli()}",
         )
         return rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(uri)
                 .header("User-Agent", USER_AGENT)
                 .header("x-app-id", APP_ID)

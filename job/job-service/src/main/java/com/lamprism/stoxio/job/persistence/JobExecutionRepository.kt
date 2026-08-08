@@ -129,7 +129,12 @@ class JobExecutionRepository(
     }
 
     @Transactional
-    fun complete(resourceId: String, status: JobExecutionStatus, result: JobResult, endedAt: Instant): JobExecutionEntity? {
+    fun complete(
+        resourceId: String,
+        status: JobExecutionStatus,
+        result: JobResult,
+        endedAt: Instant
+    ): JobExecutionEntity? {
         val execution = findLockedByResourceId(resourceId) ?: return null
         execution.status = status
         execution.result = result

@@ -2127,6 +2127,11 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: details
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
                   name: link
                   type: CSVARCHAR(128)
               - column:

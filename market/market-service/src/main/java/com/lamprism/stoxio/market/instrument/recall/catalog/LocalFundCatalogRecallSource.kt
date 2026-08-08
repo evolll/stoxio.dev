@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
 import com.lamprism.stoxio.market.instrument.recall.InstrumentRecallSource
 import com.lamprism.stoxio.market.upstream.eastmoney.fund.EastMoneyFundCatalog
 import com.lamprism.stoxio.market.upstream.eastmoney.fund.FundCatalogSegment
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Component
 
 /**
@@ -39,6 +40,7 @@ class LocalFundCatalogRecallSource(
         region: Region,
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext?,
     ): List<InstrumentRecallCandidate> {
         require(supports(type, region, criterion)) {
             "Unsupported local fund catalog recall."

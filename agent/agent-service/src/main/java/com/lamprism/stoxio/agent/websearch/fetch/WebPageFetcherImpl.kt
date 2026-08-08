@@ -2,26 +2,19 @@ package com.lamprism.stoxio.agent.websearch.fetch
 
 import com.lamprism.stoxio.agent.websearch.cache.WebPageDocumentCache
 import com.lamprism.stoxio.common.content.ReadableContentExtractor
-import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
-import com.lamprism.stoxio.network.http.ExternalUrlPolicy
-import com.lamprism.stoxio.network.http.ExternalUrlTarget
-import com.lamprism.stoxio.network.http.PinnedDnsRouting
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
 import com.lamprism.stoxio.network.health.SourceRequestPermit
-import org.jsoup.Jsoup
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.http.HttpHeaders
-import org.springframework.http.MediaType
-import org.springframework.http.client.ClientHttpResponse
-import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
+import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
+import com.lamprism.stoxio.network.http.ExternalUrlPolicy
+import com.lamprism.stoxio.network.http.ExternalUrlTarget
+import com.lamprism.stoxio.network.http.PinnedDnsRouting
 import java.net.URI
 import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
@@ -29,6 +22,13 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import org.jsoup.Jsoup
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.http.client.ClientHttpResponse
+import org.springframework.stereotype.Component
+import org.springframework.web.client.RestClient
 
 /**
  * Fetches bounded public web pages with redirect and SSRF protections.
@@ -218,7 +218,8 @@ class WebPageFetcherImpl(
             WebFetchFailureKind.TIMEOUT,
             WebFetchFailureKind.SERVER_ERROR,
             WebFetchFailureKind.FETCH_FAILED,
-            -> SourceFailureKind.TRANSIENT
+                -> SourceFailureKind.TRANSIENT
+
             else -> null
         }
         if (sourceFailureKind == null) {

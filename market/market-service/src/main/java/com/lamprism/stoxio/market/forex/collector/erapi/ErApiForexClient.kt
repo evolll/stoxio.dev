@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.forex.collector.erapi
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for open.er-api.com free exchange-rate snapshots.
@@ -13,16 +14,16 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class ErApiForexClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getLatest(base: String): String? {
+    fun getLatest(base: String, context: SourceRequestContext? = null): String? {
         val uri = URI("$BASE_URL/${encode(base)}")
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(uri)
                     .retrieve()
                     .body(String::class.java)

@@ -2,9 +2,9 @@ package com.lamprism.stoxio.agent.model.service
 
 import com.lamprism.stoxio.agent.model.AiModelCatalog
 import com.lamprism.stoxio.agent.model.AiModelCatalogEntry
+import com.lamprism.stoxio.agent.model.AiModelConfiguration
 import com.lamprism.stoxio.agent.model.AiModelConnection
 import com.lamprism.stoxio.agent.model.AiModelConnectionInfo
-import com.lamprism.stoxio.agent.model.AiModelConfiguration
 import com.lamprism.stoxio.agent.model.AiModelExecution
 import com.lamprism.stoxio.agent.model.AiModelInfo
 import com.lamprism.stoxio.agent.model.AiModelPricing

@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -12,6 +11,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -58,14 +58,14 @@ class EastMoneyFundCollector(
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val estimate = runCatching {
-            parser.parseQuote(id.code, client.getEstimate(id.code))
+            parser.parseQuote(id.code, client.getEstimate(id.code, permit.requestContext))
         }.getOrNull()
         if (estimate != null && estimate.last.amount.signum() != 0) {
             healthMonitor.recordSuccess(permit)
             return estimate
         }
 
-        val historyBody = runCatching { client.getNavHistory(id.code) }.getOrElse { cause ->
+        val historyBody = runCatching { client.getNavHistory(id.code, permit.requestContext) }.getOrElse { cause ->
             fail(permit, cause)
         }
         val quote = runCatching {
@@ -91,7 +91,7 @@ class EastMoneyFundCollector(
         // The NAV history endpoint returns the full daily NAV series regardless of period; only daily
         // NAV points exist for a fund, so non-daily periods reuse the same series rather than failing.
         val body = runCatching {
-            client.getNavHistory(id.code)
+            client.getNavHistory(id.code, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         }

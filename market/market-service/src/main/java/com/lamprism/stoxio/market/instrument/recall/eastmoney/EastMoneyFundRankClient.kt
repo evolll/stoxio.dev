@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.instrument.recall.eastmoney
 
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.Clock
 import java.time.LocalDate
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -16,7 +17,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class EastMoneyFundRankClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -27,6 +28,7 @@ class EastMoneyFundRankClient(
     fun openEndedFunds(
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext? = null,
     ): List<EastMoneyFundRankRow> {
         val today = LocalDate.now(clock)
         val body = request(
@@ -37,6 +39,7 @@ class EastMoneyFundRankClient(
             startDate = today.minusYears(1),
             endDate = today,
             openEnded = true,
+            context = context,
         )
         return parser.parse(body, exchangeTraded = false)
     }
@@ -44,6 +47,7 @@ class EastMoneyFundRankClient(
     fun exchangeTradedFunds(
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext? = null,
     ): List<EastMoneyFundRankRow> {
         val body = request(
             dataType = "fb",
@@ -53,6 +57,7 @@ class EastMoneyFundRankClient(
             startDate = null,
             endDate = null,
             openEnded = false,
+            context = context,
         )
         return parser.parse(body, exchangeTraded = true)
     }
@@ -65,9 +70,10 @@ class EastMoneyFundRankClient(
         startDate: LocalDate?,
         endDate: LocalDate?,
         openEnded: Boolean,
+        context: SourceRequestContext?,
     ): String {
         return rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(RANKING_URL) { builder ->
                     builder
                         .queryParam("op", "ph")

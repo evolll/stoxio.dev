@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -31,7 +32,11 @@ class CninfoAnnouncementCollector(
         return category in SUPPORTED_CATEGORIES
     }
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
@@ -39,7 +44,13 @@ class CninfoAnnouncementCollector(
         val stockParameter = CninfoStockFormat.stockParameter(instrumentCode) ?: return emptyList()
         val endDate = LocalDate.now(CN_ZONE)
         val startDate = endDate.minusDays(LOOKBACK_DAYS)
-        val body = client.searchStockAnnouncements(stockParameter, startDate, endDate, safeLimit) ?: unavailable()
+        val body = client.searchStockAnnouncements(
+            stockParameter,
+            startDate,
+            endDate,
+            safeLimit,
+            context,
+        ) ?: unavailable()
         val announcements = runCatching { objectMapper.readTree(body) }
             .getOrNull()
             ?.path("announcements")
@@ -50,7 +61,11 @@ class CninfoAnnouncementCollector(
         return announcements.mapNotNull { node -> parseAnnouncement(node, instrumentCode) }.take(safeLimit)
     }
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         return emptyList()
     }
 

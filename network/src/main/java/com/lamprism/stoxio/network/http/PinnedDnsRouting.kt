@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.network.http
 
-import com.lamprism.stoxio.network.http.ExternalUrlTarget
-
 /**
  * Executes an action with one validated external address set pinned for DNS resolution.
  *

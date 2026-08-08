@@ -14,13 +14,13 @@ import com.lamprism.stoxio.market.facts.InstrumentFactsSnapshot
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotType
 import com.lamprism.stoxio.market.facts.ValuationFact
 import com.lamprism.stoxio.market.profile.AnnualRateFeeRule
-import com.lamprism.stoxio.market.profile.ByAmountFeeRule
-import com.lamprism.stoxio.market.profile.ByHoldingDaysFeeRule
 import com.lamprism.stoxio.market.profile.BuyClosedStatus
 import com.lamprism.stoxio.market.profile.BuyLargeLimitedStatus
 import com.lamprism.stoxio.market.profile.BuyOpenStatus
 import com.lamprism.stoxio.market.profile.BuyStatus
 import com.lamprism.stoxio.market.profile.BuyUnknownStatus
+import com.lamprism.stoxio.market.profile.ByAmountFeeRule
+import com.lamprism.stoxio.market.profile.ByHoldingDaysFeeRule
 import com.lamprism.stoxio.market.profile.ClosedReason
 import com.lamprism.stoxio.market.profile.FixedFeeRule
 import com.lamprism.stoxio.market.profile.InstrumentContractSpecProfile

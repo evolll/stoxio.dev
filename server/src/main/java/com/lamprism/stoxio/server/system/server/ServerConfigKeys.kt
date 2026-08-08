@@ -20,7 +20,6 @@ import com.lamprism.stoxio.config.AttributedConfigSpecification
 import com.lamprism.stoxio.config.ConfigKey
 import com.lamprism.stoxio.config.ConfigSpecificationBuilder
 import com.lamprism.stoxio.config.ConfigSpecificationSupplier
-import com.lamprism.stoxio.server.system.server.ServerConfigKeys.HTTP_EXTERNAL_ADDRESS_INHERITED
 import org.springframework.stereotype.Component
 
 /**

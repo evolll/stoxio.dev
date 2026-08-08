@@ -2,9 +2,9 @@ package com.lamprism.stoxio.server.web.controller.recommendation.model
 
 import com.lamprism.stoxio.market.performance.PerformanceSnapshot
 import com.lamprism.stoxio.recommendation.AnalysisHorizon
+import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
 import com.lamprism.stoxio.recommendation.RecommendationCandidateSnapshot
 import com.lamprism.stoxio.recommendation.RecommendationFactorSnapshot
-import com.lamprism.stoxio.recommendation.PersonalizedRecommendationCandidate
 
 /**
  * Web projection of one ranked recommendation candidate.

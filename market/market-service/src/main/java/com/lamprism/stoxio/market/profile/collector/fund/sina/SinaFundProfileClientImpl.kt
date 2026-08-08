@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.profile.collector.fund.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -12,23 +13,23 @@ import org.springframework.web.client.body
  */
 @Service
 class SinaFundProfileClientImpl(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) : SinaFundProfileClient {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    override fun getProfilePage(code: String): String =
+    override fun getProfilePage(code: String, context: SourceRequestContext?): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri("$PROFILE_PAGE_PREFIX$code$PROFILE_PAGE_SUFFIX")
                 .header("Referer", SINA_REFERER)
                 .retrieve()
                 .body<String>() ?: ""
         }
 
-    override fun getDealRule(code: String): String =
+    override fun getDealRule(code: String, context: SourceRequestContext?): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(DEAL_RULE_URL) { builder ->
                     builder
                         .queryParam("symbol", code)

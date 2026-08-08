@@ -15,6 +15,7 @@ import com.lamprism.stoxio.market.profile.BuyOpenStatus
 import com.lamprism.stoxio.market.profile.BuyUnknownStatus
 import com.lamprism.stoxio.market.profile.collector.fund.eastmoney.EastMoneyFundProfileClient
 import com.lamprism.stoxio.market.profile.collector.fund.eastmoney.EastMoneyFundProfileParser
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import org.springframework.core.annotation.Order
@@ -38,12 +39,16 @@ class EastMoneyFundSubscriptionRuleSnapshotCollector(
 
     override fun supports(instrumentId: InstrumentId, type: InstrumentSnapshotType): Boolean {
         return instrumentId.type == InstrumentType.FUND &&
-            instrumentId.region == Region.CN &&
-            type == InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE
+                instrumentId.region == Region.CN &&
+                type == InstrumentSnapshotType.FUND_SUBSCRIPTION_RULE
     }
 
-    override fun collect(instrumentId: InstrumentId, type: InstrumentSnapshotType): InstrumentSnapshot? {
-        val profile = parser.parseTradeConstraints(client.getFeePage(instrumentId.code)) ?: return null
+    override fun collect(
+        instrumentId: InstrumentId,
+        type: InstrumentSnapshotType,
+        context: SourceRequestContext?,
+    ): InstrumentSnapshot? {
+        val profile = parser.parseTradeConstraints(client.getFeePage(instrumentId.code, context)) ?: return null
         val now = Instant.now(clock)
         val buyStatus = profile.constraints.buyStatus()
         val payload = when (buyStatus) {
@@ -53,6 +58,7 @@ class EastMoneyFundSubscriptionRuleSnapshotCollector(
                 purchaseAvailability = FundPurchaseAvailability.OPEN,
                 dailyPurchaseLimitStatus = DailyPurchaseLimitStatus.UNLIMITED,
             )
+
             is BuyLargeLimitedStatus -> FundSubscriptionRuleSnapshotPayload(
                 source = SOURCE_NAME,
                 channel = CHANNEL,
@@ -60,12 +66,14 @@ class EastMoneyFundSubscriptionRuleSnapshotCollector(
                 dailyPurchaseLimit = buyStatus.maxBuyAmount,
                 dailyPurchaseLimitStatus = DailyPurchaseLimitStatus.LIMITED,
             )
+
             is BuyClosedStatus -> FundSubscriptionRuleSnapshotPayload(
                 source = SOURCE_NAME,
                 channel = CHANNEL,
                 purchaseAvailability = FundPurchaseAvailability.SUSPENDED,
                 dailyPurchaseLimitStatus = DailyPurchaseLimitStatus.UNKNOWN,
             )
+
             is BuyUnknownStatus -> FundSubscriptionRuleSnapshotPayload(
                 source = SOURCE_NAME,
                 channel = CHANNEL,

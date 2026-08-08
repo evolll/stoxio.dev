@@ -5,8 +5,8 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.agent.websearch.model.WebSearchResult
-import org.springframework.stereotype.Component
 import java.time.Duration
+import org.springframework.stereotype.Component
 
 /**
  * Stores successful result sets with a freshness-aware lifetime.

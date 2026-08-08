@@ -40,11 +40,13 @@ class InvestmentPlanRuleValidator {
                     reject()
                 }
             }
+
             InvestmentPlanFrequency.WEEKLY -> {
                 if (weekday !in 1..7 || dayOfMonth != null) {
                     reject()
                 }
             }
+
             InvestmentPlanFrequency.MONTHLY -> {
                 if (dayOfMonth !in 1..31 || weekday != null) {
                     reject()

@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.network.http
 
-import com.lamprism.stoxio.network.health.SourceRequestContextHolder
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -21,18 +21,16 @@ import org.springframework.http.client.ClientHttpResponse
  */
 class ExternalHttpRequestFactory(
     private val registry: ExternalHttpChannelRegistry,
-    private val contextHolder: SourceRequestContextHolder,
 ) : ClientHttpRequestFactory {
 
     override fun createRequest(uri: URI, httpMethod: HttpMethod): ClientHttpRequest {
-        return Request(uri, httpMethod, registry, contextHolder)
+        return Request(uri, httpMethod, registry)
     }
 
     private class Request(
         private val uri: URI,
         private val method: HttpMethod,
         private val registry: ExternalHttpChannelRegistry,
-        private val contextHolder: SourceRequestContextHolder,
     ) : ClientHttpRequest {
 
         private val headers = HttpHeaders()
@@ -95,10 +93,11 @@ class ExternalHttpRequestFactory(
                 return listOf(registry.select(configuredChannel))
             }
 
+            val requestContext = requestContext()
             val selected = if (configuredChannel is ExternalHttpChannel) {
                 configuredChannel
             } else {
-                registry.select()
+                registry.select(requestContext?.channelId)
             }
             val candidates = registry.selectionOrder()
             return buildList {
@@ -112,9 +111,7 @@ class ExternalHttpRequestFactory(
             bytes: ByteArray,
         ): ClientHttpResponse {
             val startedAt = System.nanoTime()
-            contextHolder.current()?.let { context ->
-                context.bindChannel(channel.id)
-            }
+            requestContext()?.bindChannel(channel.id)
             channel.beginRequest()
             attributes[CHANNEL_ATTRIBUTE] = channel
             val requestFactory = channel.requestFactory(
@@ -139,6 +136,10 @@ class ExternalHttpRequestFactory(
             return attributes[DISABLE_REDIRECTS_ATTRIBUTE] == true
         }
 
+        private fun requestContext(): SourceRequestContext? {
+            return attributes[SOURCE_REQUEST_CONTEXT_ATTRIBUTE] as? SourceRequestContext
+        }
+
         private fun failureDescription(failure: IOException): String {
             val message = failure.message?.trim()
             if (!message.isNullOrEmpty()) {
@@ -155,6 +156,7 @@ class ExternalHttpRequestFactory(
 
     companion object {
         const val CHANNEL_ATTRIBUTE = ExternalHttpRequestAttributes.CHANNEL
+        const val SOURCE_REQUEST_CONTEXT_ATTRIBUTE = ExternalHttpRequestAttributes.SOURCE_REQUEST_CONTEXT
         const val DISABLE_REDIRECTS_ATTRIBUTE = ExternalHttpRequestAttributes.DISABLE_REDIRECTS
 
         private const val MAX_FAILURE_DESCRIPTION_LENGTH = 240

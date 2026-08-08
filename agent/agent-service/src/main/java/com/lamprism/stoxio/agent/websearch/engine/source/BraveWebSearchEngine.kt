@@ -6,11 +6,11 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchHttpRequest
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchHttpResponse
 import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
+import java.time.Duration
 import org.jsoup.Jsoup
 import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Component
 import org.springframework.web.util.UriComponentsBuilder
-import java.time.Duration
 
 /**
  * Searches Brave's public HTML endpoint.

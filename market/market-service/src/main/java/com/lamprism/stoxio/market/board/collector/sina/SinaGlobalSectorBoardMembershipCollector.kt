@@ -25,7 +25,10 @@ class SinaGlobalSectorBoardMembershipCollector(
         val sectors = LinkedHashMap<String, RawBoardMembership>()
         for (membership in membershipIndex.membershipsOf(id)) {
             val sector = classificationCatalog.boardByAlias(SINA_BOARD_CODE_PROVIDER, membership.code)
-                ?: classificationCatalog.boardByAlias(BoardClassificationCatalog.CN_INDUSTRY_NAME_PROVIDER, membership.name)
+                ?: classificationCatalog.boardByAlias(
+                    BoardClassificationCatalog.CN_INDUSTRY_NAME_PROVIDER,
+                    membership.name
+                )
                 ?: continue
             for (board in classificationCatalog.lineageOf(sector)) {
                 sectors.putIfAbsent(

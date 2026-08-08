@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCandidate
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
+import com.lamprism.stoxio.network.health.SourceRequestContext
 
 /**
  * One concrete bounded upstream ranking source.
@@ -24,5 +25,6 @@ interface InstrumentRecallSource {
         region: Region,
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext? = null,
     ): List<InstrumentRecallCandidate>
 }

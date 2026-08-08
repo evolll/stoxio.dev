@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -32,11 +33,19 @@ class PeopleNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         CHANNEL_MAP.containsKey(category)
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> = emptyList()
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         val config = CHANNEL_MAP[category] ?: return emptyList()
-        val html = client.fetchChannelPage(config.pageUrl)
+        val html = client.fetchChannelPage(config.pageUrl, context)
         if (html.isNullOrEmpty()) {
             logger.warn("People.cn channel page empty for {}", category)
             unavailable()

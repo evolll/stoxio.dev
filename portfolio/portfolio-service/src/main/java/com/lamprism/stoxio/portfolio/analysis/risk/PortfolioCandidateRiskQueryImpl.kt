@@ -84,10 +84,10 @@ class PortfolioCandidateRiskQueryImpl(
         val correlation = covariance / sqrt(portfolioVariance * candidateVariance)
         val retainedWeight = 1.0 - CANDIDATE_WEIGHT
         val combinedVariance = retainedWeight * retainedWeight * portfolioVariance +
-            CANDIDATE_WEIGHT * CANDIDATE_WEIGHT * candidateVariance +
-            2.0 * retainedWeight * CANDIDATE_WEIGHT * covariance
+                CANDIDATE_WEIGHT * CANDIDATE_WEIGHT * candidateVariance +
+                2.0 * retainedWeight * CANDIDATE_WEIGHT * covariance
         val volatilityChange = (sqrt(combinedVariance.coerceAtLeast(0.0)) - sqrt(portfolioVariance)) *
-            sqrt(ANNUALIZATION_FACTOR.toDouble())
+                sqrt(ANNUALIZATION_FACTOR.toDouble())
         return CandidateRiskImpact(
             instrumentId = series.instrumentId.canonical,
             status = CandidateRiskImpactStatus.AVAILABLE,

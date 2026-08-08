@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.quote.collector.finnhub
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -15,6 +14,7 @@ import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.finnhub.FinnHubClient
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -61,7 +61,7 @@ class FinnHubPriceCollector(
         val apiKey = apiKey() ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getQuote(id.code, apiKey)
+            client.getQuote(id.code, apiKey, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         }

@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -39,14 +40,18 @@ class NbsUrbanUnemploymentCollector(
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean =
         region == MacroRegion.CN && indicator == MacroIndicatorCatalog.UNEMPLOYMENT
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         if (!supports(region, indicator)) {
             return emptyList()
         }
         val today = LocalDate.now(clock)
         val start = YearMonth.from(MacroRecentWindow.earliestDate(indicator, today))
         val end = YearMonth.from(today)
-        val body = runCatching { client.getObservations(start, end) }
+        val body = runCatching { client.getObservations(start, end, context) }
             .getOrElse { cause -> unavailable(cause) }
         return MacroRecentWindow.filter(parse(body), indicator)
     }

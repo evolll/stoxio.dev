@@ -439,18 +439,18 @@ class AdvisorController(
         return messages
             .filterNot { it.id in internalIds }
             .map {
-            ChatMessageView(
-                id = it.id,
-                conversationId = it.conversationId,
-                role = it.role,
-                content = visibleContent(it.content),
-                createdAt = it.createdAt,
-                parentId = visibleParentId(it.parentId, internalIds),
-                activeChildId = it.activeChildId,
-                onActivePath = it.onActivePath,
-                usage = it.metadata,
-            )
-        }
+                ChatMessageView(
+                    id = it.id,
+                    conversationId = it.conversationId,
+                    role = it.role,
+                    content = visibleContent(it.content),
+                    createdAt = it.createdAt,
+                    parentId = visibleParentId(it.parentId, internalIds),
+                    activeChildId = it.activeChildId,
+                    onActivePath = it.onActivePath,
+                    usage = it.metadata,
+                )
+            }
     }
 
     private fun visibleParentId(parentId: String?, internalIds: Set<String>): String? {

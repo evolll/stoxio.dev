@@ -32,7 +32,7 @@ class EastMoneyBoardDailySnapshotCollector(
     override fun fetch(date: LocalDate): List<BoardDailySnapshot> {
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return emptyList()
         return try {
-            val sourceSnapshots = parser.parse(client.getIndustryBoards())
+            val sourceSnapshots = parser.parse(client.getIndustryBoards(permit.requestContext))
             if (sourceSnapshots.isEmpty()) {
                 sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
                 return emptyList()

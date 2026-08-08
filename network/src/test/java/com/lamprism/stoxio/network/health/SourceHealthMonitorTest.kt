@@ -63,6 +63,22 @@ class SourceHealthMonitorTest {
         assertNotNull(monitor.tryAcquire(SOURCE_KEY))
     }
 
+    @Test
+    fun `records success on the channel used after request fallback`() {
+        val monitor = monitor(InMemoryRuntimeStateStore(), INITIAL_TIME)
+        val context = SourceRequestContext.forKey(SOURCE_KEY.withChannel("proxy"))
+        val permit = monitor.tryAcquire(context.effectiveKey(), context)
+
+        assertNotNull(permit)
+        context.bindChannel("direct")
+        monitor.recordSuccess(permit)
+
+        assertEquals(
+            SourceHealthState.ACTIVE,
+            monitor.status(SOURCE_KEY.withChannel("direct")).state,
+        )
+    }
+
     private fun monitor(
         store: RuntimeStateStore,
         instant: Instant,

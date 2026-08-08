@@ -4,10 +4,10 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.network.health.SourceFailureKind
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
 
 /**
  * The authoritative catalog of open-ended funds, sourced from EastMoney's full fund list
@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClient
  */
 @Component
 class EastMoneyFundCatalog(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val fileCache: FundCatalogFileCache,
     private val sourceHealth: MarketSourceHealth,
 ) {
@@ -86,9 +86,9 @@ class EastMoneyFundCatalog(
 
     private fun segmentOf(entry: FundCatalogEntry): FundCatalogSegment {
         val isExchangeCode = entry.code.startsWith(SHENZHEN_EXCHANGE_FUND_PREFIX) ||
-            entry.code.startsWith(SHANGHAI_EXCHANGE_FUND_PREFIX)
+                entry.code.startsWith(SHANGHAI_EXCHANGE_FUND_PREFIX)
         val isEtfName = entry.name.contains(ETF_MARKER, ignoreCase = true) &&
-            !entry.name.contains(ETF_FEEDER_MARKER)
+                !entry.name.contains(ETF_FEEDER_MARKER)
         return if (isExchangeCode && isEtfName) {
             FundCatalogSegment.EXCHANGE_TRADED
         } else {
@@ -120,7 +120,7 @@ class EastMoneyFundCatalog(
     private fun fetchFromUpstream(): LoadedCatalog? {
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
         return try {
-            val body = restClient.get()
+            val body = httpClient.get(permit.requestContext)
                 .uri(FUND_LIST_URL)
                 .retrieve()
                 .body(String::class.java)

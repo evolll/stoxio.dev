@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.forex.collector
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -15,6 +14,7 @@ import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyConstants
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -62,7 +62,7 @@ class EastMoneyForexCollector(
         val currency = quoteCurrencyOf(id.code)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS).body
+            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS, permit.requestContext).body
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -87,7 +87,11 @@ class EastMoneyForexCollector(
         val secidToId = ids.associateBy { resolveSecid(it) }
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS).body
+            client.getBatchQuotes(
+                secidToId.keys.toList(),
+                EastMoneyConstants.BATCH_QUOTE_FIELDS,
+                permit.requestContext,
+            ).body
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -121,7 +125,7 @@ class EastMoneyForexCollector(
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
             if (period == CandlePeriod.MIN_1) {
-                client.getIntradayCandles(secid).body
+                client.getIntradayCandles(secid, context = permit.requestContext).body
             } else {
                 client.getCandles(
                     secid,
@@ -131,6 +135,7 @@ class EastMoneyForexCollector(
                     EastMoneyConstants.FQT_FORWARD,
                     beg,
                     end,
+                    permit.requestContext,
                 ).body
             }
         }.getOrElse { cause ->

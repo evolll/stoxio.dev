@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCandidate
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
 import com.lamprism.stoxio.market.instrument.recall.InstrumentRecallSource
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Component
 
 /**
@@ -26,8 +27,8 @@ class SinaBroadIndexRecallSource(
         criterion: InstrumentRecallCriterion,
     ): Boolean {
         return type == InstrumentType.STOCK &&
-            region == Region.CN &&
-            criterion == InstrumentRecallCriterion.BROAD_INDEX_CONSTITUENT
+                region == Region.CN &&
+                criterion == InstrumentRecallCriterion.BROAD_INDEX_CONSTITUENT
     }
 
     override fun recall(
@@ -35,13 +36,14 @@ class SinaBroadIndexRecallSource(
         region: Region,
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext?,
     ): List<InstrumentRecallCandidate> {
         require(supports(type, region, criterion)) {
             "Unsupported Sina broad-index recall."
         }
         val candidates = LinkedHashMap<String, InstrumentRecallCandidate>()
         for (indexCode in BROAD_INDEX_CODES) {
-            for (constituent in client.fetch(indexCode)) {
+            for (constituent in client.fetch(indexCode, context)) {
                 val instrumentId = InstrumentId.of(type, region, constituent.code)
                 candidates.putIfAbsent(
                     instrumentId.canonical,

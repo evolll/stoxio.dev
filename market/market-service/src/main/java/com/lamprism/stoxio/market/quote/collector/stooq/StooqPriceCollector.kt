@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.quote.collector.stooq
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -15,6 +14,7 @@ import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -76,7 +76,7 @@ class StooqPriceCollector(
             ?: throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val csv = runCatching {
-            client.getDailyCsv(symbol)
+            client.getDailyCsv(symbol, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         }

@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.sec
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for SEC EDGAR (sec.gov), the authoritative source for US company filings.
@@ -22,7 +23,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SecEdgarClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
@@ -31,17 +32,23 @@ class SecEdgarClient(
      * Fetches the full ticker-to-CIK mapping table as raw JSON, or null on failure. The table is
      * small and changes rarely, so callers cache it rather than refetch per lookup.
      */
-    fun fetchTickerTable(userAgent: String): String? {
-        return get(TICKER_TABLE_URL, userAgent)
+    fun fetchTickerTable(userAgent: String, context: SourceRequestContext? = null): String? {
+        return get(TICKER_TABLE_URL, userAgent, context)
     }
 
     /**
      * Fetches the recent filings Atom feed for [cik10] (a zero-padded 10-digit CIK) limited to
      * [formType] (for example "8-K"), parsed as an XML [Document], or null on failure.
      */
-    fun fetchFilingsFeed(cik10: String, formType: String, count: Int, userAgent: String): Document? {
+    fun fetchFilingsFeed(
+        cik10: String,
+        formType: String,
+        count: Int,
+        userAgent: String,
+        context: SourceRequestContext? = null,
+    ): Document? {
         val url = "$BROWSE_URL?action=getcompany&CIK=$cik10&type=$formType&count=$count&output=atom"
-        val xml = get(url, userAgent) ?: return null
+        val xml = get(url, userAgent, context) ?: return null
         return runCatching { Jsoup.parse(xml, url, Parser.xmlParser()) }.getOrNull()
     }
 
@@ -49,14 +56,14 @@ class SecEdgarClient(
      * Fetches the company submissions JSON for [cik10]. The document carries profile metadata such
      * as SIC and SIC description in addition to filing accessions.
      */
-    fun fetchSubmission(cik10: String, userAgent: String): String? {
-        return get("$SUBMISSIONS_URL/CIK$cik10.json", userAgent)
+    fun fetchSubmission(cik10: String, userAgent: String, context: SourceRequestContext? = null): String? {
+        return get("$SUBMISSIONS_URL/CIK$cik10.json", userAgent, context)
     }
 
-    private fun get(url: String, userAgent: String): String? {
+    private fun get(url: String, userAgent: String, context: SourceRequestContext?): String? {
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(URI(url))
                     .header("User-Agent", userAgent)
                     .header("Accept-Encoding", "gzip, deflate")

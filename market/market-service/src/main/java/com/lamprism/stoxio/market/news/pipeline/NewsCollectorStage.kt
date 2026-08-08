@@ -1,11 +1,12 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.InstrumentId
+import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.collector.NewsCollectorRegistry
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
@@ -34,8 +35,8 @@ class NewsCollectorStage(
 
     private fun collectCategory(category: NewsCategory, limit: Int): List<MarketNews> {
         return newsCollectorRegistry.collectorsFor(category).flatMap { collector ->
-            collectFrom(collector, "category $category") {
-                collector.fetchCategoryNews(category, limit)
+            collectFrom(collector, "category $category") { requestContext ->
+                collector.fetchCategoryNews(category, limit, requestContext)
             }
         }
     }
@@ -43,8 +44,8 @@ class NewsCollectorStage(
     private fun collectInstrument(instrumentId: String, limit: Int): List<MarketNews> {
         val instrumentCode = instrumentCodeOf(instrumentId)
         return newsCollectorRegistry.collectorsFor(NewsCategory.STOCK).flatMap { collector ->
-            collectFrom(collector, "instrument $instrumentId") {
-                collector.fetchInstrumentNews(instrumentCode, limit)
+            collectFrom(collector, "instrument $instrumentId") { requestContext ->
+                collector.fetchInstrumentNews(instrumentCode, limit, requestContext)
             }.map { item -> item.copy(instrumentId = instrumentId.trim()) }
         }
     }
@@ -58,11 +59,11 @@ class NewsCollectorStage(
     private fun collectFrom(
         collector: NewsCollector,
         target: String,
-        action: () -> List<MarketNews>,
+        action: (SourceRequestContext?) -> List<MarketNews>,
     ): List<MarketNews> {
         val healthKey = NewsCollectorRegistry.healthKeyOf(collector)
         val permit = healthMonitor.tryAcquire(healthKey) ?: return emptyList()
-        return runCatching { action() }
+        return runCatching { action(permit.requestContext) }
             .onSuccess { healthMonitor.recordSuccess(permit) }
             .onFailure { e ->
                 healthMonitor.recordFailure(permit)

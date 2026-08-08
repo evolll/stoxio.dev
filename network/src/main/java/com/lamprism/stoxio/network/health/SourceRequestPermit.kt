@@ -4,9 +4,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class SourceRequestPermit internal constructor(
     val key: SourceHealthKey,
-    internal val context: SourceRequestContext? = null,
+    val requestContext: SourceRequestContext? = null,
 ) {
     internal val completed = AtomicBoolean(false)
 
-    internal fun effectiveKey(): SourceHealthKey = context?.effectiveKey() ?: key
+    internal fun effectiveKey(): SourceHealthKey = requestContext?.effectiveKey() ?: key
 }

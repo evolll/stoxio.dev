@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.upstream.eastmoney.captcha.CaptchaConstants.KEY
-
 
 /**
  * Fixed values for the EastMoney "Titan" captcha endpoints, reversed from the captcha scripts.

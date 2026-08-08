@@ -124,6 +124,7 @@ class TradeConstraintsValidator(
                 buyStepAmount = constraints.buyStepAmount,
                 sellStepQuantity = constraints.sellStepQuantity,
             )
+
             is TradeLargeLimitedConstraints -> TradeLimits(
                 minBuyAmount = constraints.minBuyAmount,
                 maxBuyAmount = constraints.maxBuyAmount,
@@ -131,6 +132,7 @@ class TradeConstraintsValidator(
                 buyStepAmount = constraints.buyStepAmount,
                 sellStepQuantity = constraints.sellStepQuantity,
             )
+
             else -> null
         }
     }

@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * Fetches the complete EastMoney industry-board quote list in one request.
@@ -11,14 +12,14 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyBoardSnapshotClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getIndustryBoards(): String =
+    fun getIndustryBoards(context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(BASE_URL) { builder ->
                     builder
                         .queryParam("pn", FIRST_PAGE)

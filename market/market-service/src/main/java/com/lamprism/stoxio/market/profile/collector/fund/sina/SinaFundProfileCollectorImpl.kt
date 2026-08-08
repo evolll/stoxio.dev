@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -42,10 +43,11 @@ class SinaFundProfileCollectorImpl(
         instrumentId: InstrumentId,
         profileType: InstrumentProfileType,
         collectedDate: LocalDate,
+        context: SourceRequestContext?,
     ): CollectedInstrumentProfile? {
-        val dealRule = client.getDealRule(instrumentId.code)
+        val dealRule = client.getDealRule(instrumentId.code, context)
         val payload = parser.parseDealRule(dealRule)
-            ?: parser.parseTradeConstraints(client.getProfilePage(instrumentId.code))
+            ?: parser.parseTradeConstraints(client.getProfilePage(instrumentId.code, context))
             ?: return null
         return CollectedInstrumentProfile(
             type = profileType,

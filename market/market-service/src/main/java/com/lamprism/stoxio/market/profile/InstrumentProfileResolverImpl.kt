@@ -83,7 +83,7 @@ class InstrumentProfileResolverImpl(
             val healthKey = InstrumentProfileCollector.healthKeyOf(collector)
             val permit = healthMonitor.tryAcquire(healthKey) ?: continue
             val collection = runCatching {
-                collector.collect(instrumentId, type, collectedDate)
+                collector.collect(instrumentId, type, collectedDate, permit.requestContext)
             }.onFailure { cause ->
                 healthMonitor.recordFailure(permit)
                 logger.info(

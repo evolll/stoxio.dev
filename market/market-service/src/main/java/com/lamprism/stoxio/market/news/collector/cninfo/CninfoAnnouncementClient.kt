@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.cninfo
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.LocalDate
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -16,12 +17,18 @@ import org.springframework.web.client.body
  */
 @Service
 class CninfoAnnouncementClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun searchStockAnnouncements(stockParameter: String, startDate: LocalDate, endDate: LocalDate, limit: Int): String? {
+    fun searchStockAnnouncements(
+        stockParameter: String,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        limit: Int,
+        context: SourceRequestContext? = null,
+    ): String? {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("pageNum", "1")
             add("pageSize", limit.coerceIn(1, MAX_PAGE_SIZE).toString())
@@ -30,13 +37,16 @@ class CninfoAnnouncementClient(
             add("stock", stockParameter)
             add("seDate", "$startDate~$endDate")
         }
-        return post(form)
+        return post(form, context)
     }
 
-    private fun post(form: LinkedMultiValueMap<String, String>): String? {
+    private fun post(
+        form: LinkedMultiValueMap<String, String>,
+        context: SourceRequestContext?,
+    ): String? {
         return rateLimiter.throttled {
             runCatching {
-                restClient.post()
+                httpClient.post(context)
                     .uri(URI.create(SEARCH_URL))
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .header("Referer", REFERER)

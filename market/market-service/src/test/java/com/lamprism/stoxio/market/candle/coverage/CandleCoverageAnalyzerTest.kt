@@ -31,7 +31,9 @@ class CandleCoverageAnalyzerTest {
         )
 
         assertEquals(CandleCoverageStatus.INCOMPLETE, coverage.status)
-        assertEquals(listOf(CandleGapKind.HEAD, CandleGapKind.INTERNAL, CandleGapKind.TAIL), coverage.gaps.map { it.kind })
+        assertEquals(
+            listOf(CandleGapKind.HEAD, CandleGapKind.INTERNAL, CandleGapKind.TAIL),
+            coverage.gaps.map { it.kind })
         assertEquals(5, coverage.expectedObservationCount)
         assertEquals(2, coverage.storedObservationCount)
     }

@@ -61,7 +61,11 @@ class BoardIdentityResolverImpl(
         return compatible
     }
 
-    private fun createBoard(provider: String, raw: RawBoardMembership, existingMapping: BoardMappingEntity?): BoardEntity {
+    private fun createBoard(
+        provider: String,
+        raw: RawBoardMembership,
+        existingMapping: BoardMappingEntity?
+    ): BoardEntity {
         val entity = BoardEntity().apply {
             resourceId = identifierGenerator.nextId()
             type = raw.type

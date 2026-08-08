@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.websearch.engine
 
-import org.springframework.http.HttpMethod
 import java.net.URI
+import org.springframework.http.HttpMethod
 
 data class WebSearchHttpRequest(
     val method: HttpMethod,

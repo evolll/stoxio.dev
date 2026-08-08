@@ -74,60 +74,61 @@ object PortfolioToolResultRenderer {
         append(summary.totalProfitLoss)
     }
 
-    fun renderRisk(snapshot: PortfolioRiskSnapshot, instrumentNames: Map<String, String> = emptyMap()): String = buildString {
-        append("Portfolio risk analysis")
-        append("\nStatus: ")
-        append(riskStatusText(snapshot.status))
-        append("\nDisplay currency: ")
-        append(snapshot.displayCurrency)
-        append("\nAs of: ")
-        append(snapshot.asOf ?: "unavailable")
-        append("\nEffective history: ")
-        append(snapshot.effectiveDays)
-        append(" days")
-        appendPercent("Annualized volatility", snapshot.annualizedVolatilityPercent)
-        appendPercent("Maximum drawdown", snapshot.maxDrawdownPercent)
-        appendMetric("Sharpe ratio", snapshot.sharpeRatio)
-        append("\nRisk-free rate status: ")
-        append(riskFreeRateStatusText(snapshot.riskFreeRateStatus))
-        if (!snapshot.warning.isNullOrBlank()) {
-            append("\nWarning: ")
-            append(ToolResultText.inline(snapshot.warning))
-        }
-        if (snapshot.contributors.isNotEmpty()) {
-            append("\nRisk contributors:")
-            for (contributor in snapshot.contributors) {
-                append("\n- ")
-                append(instrumentLabel(contributor.instrumentId, instrumentNames))
-                append(" (")
-                append(contributor.instrumentId)
-                append(")")
-                append(" | ")
-                append(contributorRoleText(contributor.role))
-                append(": ")
-                append(ToolResultText.percent(contributor.valuePercent))
+    fun renderRisk(snapshot: PortfolioRiskSnapshot, instrumentNames: Map<String, String> = emptyMap()): String =
+        buildString {
+            append("Portfolio risk analysis")
+            append("\nStatus: ")
+            append(riskStatusText(snapshot.status))
+            append("\nDisplay currency: ")
+            append(snapshot.displayCurrency)
+            append("\nAs of: ")
+            append(snapshot.asOf ?: "unavailable")
+            append("\nEffective history: ")
+            append(snapshot.effectiveDays)
+            append(" days")
+            appendPercent("Annualized volatility", snapshot.annualizedVolatilityPercent)
+            appendPercent("Maximum drawdown", snapshot.maxDrawdownPercent)
+            appendMetric("Sharpe ratio", snapshot.sharpeRatio)
+            append("\nRisk-free rate status: ")
+            append(riskFreeRateStatusText(snapshot.riskFreeRateStatus))
+            if (!snapshot.warning.isNullOrBlank()) {
+                append("\nWarning: ")
+                append(ToolResultText.inline(snapshot.warning))
+            }
+            if (snapshot.contributors.isNotEmpty()) {
+                append("\nRisk contributors:")
+                for (contributor in snapshot.contributors) {
+                    append("\n- ")
+                    append(instrumentLabel(contributor.instrumentId, instrumentNames))
+                    append(" (")
+                    append(contributor.instrumentId)
+                    append(")")
+                    append(" | ")
+                    append(contributorRoleText(contributor.role))
+                    append(": ")
+                    append(ToolResultText.percent(contributor.valuePercent))
+                }
+            }
+            if (snapshot.correlations.isNotEmpty()) {
+                append("\nPairwise correlations:")
+                for (correlation in snapshot.correlations) {
+                    append("\n- ")
+                    append(instrumentLabel(correlation.firstInstrumentId, instrumentNames))
+                    append(" (")
+                    append(correlation.firstInstrumentId)
+                    append(") / ")
+                    append(instrumentLabel(correlation.secondInstrumentId, instrumentNames))
+                    append(" (")
+                    append(correlation.secondInstrumentId)
+                    append(")")
+                    append(": ")
+                    append(ToolResultText.decimal(correlation.correlation))
+                    append(" over ")
+                    append(correlation.commonDays)
+                    append(" common days")
+                }
             }
         }
-        if (snapshot.correlations.isNotEmpty()) {
-            append("\nPairwise correlations:")
-            for (correlation in snapshot.correlations) {
-                append("\n- ")
-                append(instrumentLabel(correlation.firstInstrumentId, instrumentNames))
-                append(" (")
-                append(correlation.firstInstrumentId)
-                append(") / ")
-                append(instrumentLabel(correlation.secondInstrumentId, instrumentNames))
-                append(" (")
-                append(correlation.secondInstrumentId)
-                append(")")
-                append(": ")
-                append(ToolResultText.decimal(correlation.correlation))
-                append(" over ")
-                append(correlation.commonDays)
-                append(" common days")
-            }
-        }
-    }
 
     fun renderTrade(result: TradeResult): String = buildString {
         append("Trade recorded")

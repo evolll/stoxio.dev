@@ -2,10 +2,10 @@ package com.lamprism.stoxio.portfolio.trade
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.market.InstrumentId
-import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionGate
-import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
 import com.lamprism.stoxio.portfolio.holding.availability.PositionAvailability
 import com.lamprism.stoxio.portfolio.holding.pricing.TradePriceResolution
+import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionGate
+import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
 import com.lamprism.stoxio.portfolio.projection.PortfolioSourceChangePublisher
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeEntity
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
@@ -61,6 +61,7 @@ class TradeStateWriter(
                 requirePriceResolution(preparation),
                 requireNativeCurrency(preparation),
             )
+
             TradeStatus.SETTLED -> recordSettledInTransaction(
                 draft = preparation.draft,
                 quantity = requireQuantity(preparation),
@@ -69,6 +70,7 @@ class TradeStateWriter(
                 fxRate = requireFxRate(preparation),
                 sourceVersion = requireSourceVersion(sourceVersion),
             )
+
             TradeStatus.CANCELLED -> error("A cancelled trade cannot be created.")
         }
     }

@@ -25,7 +25,16 @@ package com.lamprism.stoxio.push.notification
  */
 interface UserNotificationProvider {
 
-    fun create(params: UserNotificationParams): UserNotification
+    fun create(
+        userId: Long,
+        type: UserNotificationType,
+        title: String,
+        content: String,
+        details: UserNotificationDetails = GeneralUserNotificationDetails(),
+        resourceId: String? = null,
+        link: String? = null,
+        conversationId: String? = null,
+    ): UserNotification
 
     /**
      * The caller's notifications, newest first.

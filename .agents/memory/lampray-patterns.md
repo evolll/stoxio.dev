@@ -6,7 +6,7 @@
 - Encoding scheme: C=Common, M=Market, U=User, S=Security, P=Portfolio, N=News
 
 ## Exception Handling
-- Single `StoxioException` extending `CommonRuntimeException`, no domain subclasses
+- Single `StoxioRuntimeException` extending `CommonRuntimeException`, no domain subclasses
 - `StoxioSystemExceptionHandler` (Java, aligned with LampraySystemExceptionHandler)
 - Global handler with `@ControllerAdvice` + `@RestController`
 

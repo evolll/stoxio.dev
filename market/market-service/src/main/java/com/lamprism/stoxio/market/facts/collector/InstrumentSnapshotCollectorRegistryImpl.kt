@@ -30,7 +30,9 @@ class InstrumentSnapshotCollectorRegistryImpl(
                 continue
             }
             val permit = healthMonitor.tryAcquire(healthKeyOf(collector)) ?: continue
-            val result = runCatching { collector.collectAll(instrumentId, type) }
+            val result = runCatching {
+                collector.collectAll(instrumentId, type, permit.requestContext)
+            }
             if (result.isFailure) {
                 healthMonitor.recordFailure(permit)
                 logger.info(

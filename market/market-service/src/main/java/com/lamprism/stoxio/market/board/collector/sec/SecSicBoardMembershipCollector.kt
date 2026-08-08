@@ -75,7 +75,7 @@ class SecSicBoardMembershipCollector(
     private fun loadProfile(ticker: String): SicProfile? {
         val userAgent = userAgent() ?: return null
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
-        val company = runCatching { resolver.resolve(ticker, userAgent) }
+        val company = runCatching { resolver.resolve(ticker, userAgent, permit.requestContext) }
             .getOrElse {
                 sourceHealth.recordFailure(permit)
                 return null
@@ -84,7 +84,7 @@ class SecSicBoardMembershipCollector(
             sourceHealth.recordSuccess(permit)
             return null
         }
-        val body = client.fetchSubmission(company.cik10, userAgent)
+        val body = client.fetchSubmission(company.cik10, userAgent, permit.requestContext)
         if (body == null) {
             sourceHealth.recordFailure(permit)
             return null

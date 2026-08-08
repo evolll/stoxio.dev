@@ -8,13 +8,13 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchSourceException
 import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.network.health.SourceFailureKind
-import org.jsoup.Jsoup
-import org.springframework.http.HttpMethod
-import org.springframework.stereotype.Component
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Duration
+import org.jsoup.Jsoup
+import org.springframework.http.HttpMethod
+import org.springframework.stereotype.Component
 
 /**
  * Searches DuckDuckGo's no-JavaScript HTML endpoint.

@@ -48,7 +48,7 @@ class XirrCalculator {
         var leftValue = netPresentValue(cashFlows, left)
         for (index in 1..SCAN_INTERVALS) {
             val right = MINIMUM_LOG_RATE +
-                (MAXIMUM_LOG_RATE - MINIMUM_LOG_RATE) * index.toDouble() / SCAN_INTERVALS
+                    (MAXIMUM_LOG_RATE - MINIMUM_LOG_RATE) * index.toDouble() / SCAN_INTERVALS
             val rightValue = netPresentValue(cashFlows, right)
             if (leftValue.isFinite() && abs(leftValue) <= NPV_TOLERANCE) {
                 addDistinctRoot(roots, left)

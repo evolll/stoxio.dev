@@ -89,7 +89,7 @@ class PerformanceAnalyticsImpl : PerformanceAnalytics {
         } else {
             available(
                 (moments.mean - input.minimumAcceptableReturn) /
-                    downsideDeviation * sqrt(input.annualizationFactor.toDouble()),
+                        downsideDeviation * sqrt(input.annualizationFactor.toDouble()),
             )
         }
         val sortedReturns = input.returns.map { it.returnValue }.sorted()
@@ -211,7 +211,7 @@ class PerformanceAnalyticsImpl : PerformanceAnalytics {
             }
             alphaMoments.add(
                 aligned.assetReturn -
-                    (riskFreeReturn + betaValue * (aligned.benchmarkReturn - riskFreeReturn)),
+                        (riskFreeReturn + betaValue * (aligned.benchmarkReturn - riskFreeReturn)),
             )
         }
         return available(alphaMoments.mean * input.annualizationFactor)

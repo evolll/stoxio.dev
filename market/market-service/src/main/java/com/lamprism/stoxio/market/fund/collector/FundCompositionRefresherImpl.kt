@@ -32,10 +32,15 @@ class FundCompositionRefresherImpl(
         val constituentsByReport = LinkedHashMap<LocalDate, LinkedHashMap<String, DisclosedFundConstituent>>()
         for (source in compositionSources) {
             val permit = sourceHealth.tryAcquire(healthKeyOf(source)) ?: continue
-            val loaded = runCatching { source.collect(id) }
+            val loaded = runCatching { source.collect(id, permit.requestContext) }
             if (loaded.isFailure) {
                 sourceHealth.recordFailure(permit)
-                logger.warn("Failed to load composition for fund {} from {}", id, source.provider, loaded.exceptionOrNull())
+                logger.warn(
+                    "Failed to load composition for fund {} from {}",
+                    id,
+                    source.provider,
+                    loaded.exceptionOrNull()
+                )
                 continue
             }
             sourceHealth.recordSuccess(permit)

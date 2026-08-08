@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.net.URI
 import java.net.URLEncoder
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
-import org.springframework.web.client.body
 
 /**
  * REST client for the Google News RSS search feed (news.google.com).
@@ -22,7 +22,7 @@ import org.springframework.web.client.body
  */
 @Service
 class GoogleNewsClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -31,13 +31,13 @@ class GoogleNewsClient(
      *
      * @param query the free-text search query, used verbatim (callers add any `site:` qualifiers)
      */
-    fun searchFeed(query: String): Document? {
+    fun searchFeed(query: String, context: SourceRequestContext? = null): Document? {
         val uri = URI(
             "$SEARCH_URL?q=${encode(query)}" +
                     "&hl=$LANG&gl=$COUNTRY&ceid=$COUNTRY:${LANG.substringBefore('-')}",
         )
         val xml = runCatching {
-            restClient.get()
+            httpClient.get(context)
                 .uri(uri)
                 .retrieve()
                 .body(String::class.java)

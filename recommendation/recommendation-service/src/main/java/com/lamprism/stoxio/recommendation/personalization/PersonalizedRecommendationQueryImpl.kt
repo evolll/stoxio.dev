@@ -72,6 +72,7 @@ class PersonalizedRecommendationQueryImpl(
     private fun performanceWindow(horizon: AnalysisHorizon): PortfolioPerformanceWindow = when (horizon) {
         AnalysisHorizon.SHORT,
         AnalysisHorizon.MEDIUM -> PortfolioPerformanceWindow.ONE_YEAR
+
         AnalysisHorizon.LONG -> PortfolioPerformanceWindow.THREE_YEARS
     }
 

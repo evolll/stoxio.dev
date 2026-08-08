@@ -104,21 +104,22 @@ class ScheduledTaskServiceImpl(
         return tasks.map { task -> task.toView(latestRuns[task.resourceId]) }
     }
 
-    private fun ScheduledAgentTaskEntity.toView(latestRun: ScheduledAgentTaskRunEntity?): ScheduledTaskView = ScheduledTaskView(
-        id = resourceId,
-        userId = userId,
-        title = title,
-        enabled = enabled,
-        trigger = trigger,
-        action = action,
-        delivery = delivery,
-        conversationId = conversationId,
-        lastRun = latestRun?.toScheduledTaskRun(),
-        status = status,
-        nextFireAt = nextFireAt,
-        lastFiredAt = lastFiredAt,
-        runCount = runCount,
-        maxRuns = maxRuns,
-        expiresAt = expiresAt,
-    )
+    private fun ScheduledAgentTaskEntity.toView(latestRun: ScheduledAgentTaskRunEntity?): ScheduledTaskView =
+        ScheduledTaskView(
+            id = resourceId,
+            userId = userId,
+            title = title,
+            enabled = enabled,
+            trigger = trigger,
+            action = action,
+            delivery = delivery,
+            conversationId = conversationId,
+            lastRun = latestRun?.toScheduledTaskRun(),
+            status = status,
+            nextFireAt = nextFireAt,
+            lastFiredAt = lastFiredAt,
+            runCount = runCount,
+            maxRuns = maxRuns,
+            expiresAt = expiresAt,
+        )
 }

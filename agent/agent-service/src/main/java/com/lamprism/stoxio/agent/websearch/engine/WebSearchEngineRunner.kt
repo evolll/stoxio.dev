@@ -7,14 +7,14 @@ import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
 import com.lamprism.stoxio.network.throttle.SourceRequestGate
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpStatusCode
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
 
 /**
  * Executes one search engine request and records its health outcome.

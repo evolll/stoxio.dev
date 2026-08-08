@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
@@ -35,10 +36,14 @@ class ChinaBondTreasuryYieldCollector(
         return indicators(region).contains(indicator)
     }
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         val selector = YIELD_SELECTORS[indicator] ?: return emptyList()
         val today = LocalDate.now(clock.withZone(MarketRegion.CN.zoneId))
-        val curves = client.history(MacroRecentWindow.earliestDate(indicator, today), today)
+        val curves = client.history(MacroRecentWindow.earliestDate(indicator, today), today, context)
             .flatMap(parser::parse)
             .distinctBy(ChinaBondTreasuryYieldCurve::date)
         val points = curves.map { curve ->

@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -25,7 +26,7 @@ import org.springframework.web.client.body
  */
 @Service
 class EastMoneyFundClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     // Funds use their own hosts (fundgz / fund.eastmoney.com), so they get a dedicated throttle that
@@ -38,9 +39,9 @@ class EastMoneyFundClient(
      * @param code the six-digit fund code, for example "161725"
      * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getEstimate(code: String): ByteArray =
+    fun getEstimate(code: String, context: SourceRequestContext? = null): ByteArray =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri("$ESTIMATE_URL$code.js")
                 .retrieve()
                 .body<ByteArray>() ?: ByteArray(0)
@@ -52,9 +53,9 @@ class EastMoneyFundClient(
      * @param code the six-digit fund code, for example "161725"
      * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getNavHistory(code: String): ByteArray =
+    fun getNavHistory(code: String, context: SourceRequestContext? = null): ByteArray =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri("$HISTORY_URL$code.js")
                 .retrieve()
                 .body<ByteArray>() ?: ByteArray(0)
@@ -63,9 +64,9 @@ class EastMoneyFundClient(
     /**
      * Fetches the latest rows from EastMoney's public daily NAV table.
      */
-    fun getDailyNav(code: String, rows: Int): String =
+    fun getDailyNav(code: String, rows: Int, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri("$DAILY_NAV_URL?type=lsjz&code=$code&page=1&per=$rows")
                 .retrieve()
                 .body(String::class.java) ?: ""

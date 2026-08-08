@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.instrument.InstrumentRecallCandidate
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
 import com.lamprism.stoxio.market.instrument.recall.InstrumentRecallSource
 import com.lamprism.stoxio.market.upstream.eastmoney.fund.EastMoneyFundCatalog
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Component
 
 /**
@@ -36,11 +37,12 @@ class EastMoneyFundRankRecallSource(
         region: Region,
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext?,
     ): List<InstrumentRecallCandidate> {
         require(supports(type, region, criterion)) {
             "Unsupported EastMoney fund ranking recall."
         }
-        return recallUpstream(type, region, criterion, limit)
+        return recallUpstream(type, region, criterion, limit, context)
     }
 
     private fun recallUpstream(
@@ -48,16 +50,22 @@ class EastMoneyFundRankRecallSource(
         region: Region,
         criterion: InstrumentRecallCriterion,
         limit: Int,
+        context: SourceRequestContext?,
     ): List<InstrumentRecallCandidate> {
         val rows = if (type == InstrumentType.FUND) {
-            val saleableCodes = availabilityClient.saleableCodes()
+            val saleableCodes = availabilityClient.saleableCodes(context)
             client.openEndedFunds(
                 criterion,
                 (limit * FUND_FETCH_MULTIPLIER).coerceAtMost(MAX_FETCH_SIZE),
+                context,
             ).filter { row -> row.code in saleableCodes }
                 .take(limit)
         } else {
-            client.exchangeTradedFunds(criterion, (limit * ETF_FETCH_MULTIPLIER).coerceAtMost(MAX_FETCH_SIZE))
+            client.exchangeTradedFunds(
+                criterion,
+                (limit * ETF_FETCH_MULTIPLIER).coerceAtMost(MAX_FETCH_SIZE),
+                context,
+            )
                 .filter { row -> row.category?.contains(ETF_CATEGORY_MARKER, ignoreCase = true) == true }
                 .take(limit)
         }

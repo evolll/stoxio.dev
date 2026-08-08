@@ -14,11 +14,11 @@ import com.lamprism.stoxio.market.board.RankingDirection
 import com.lamprism.stoxio.market.board.collector.BoardMembershipProviderPolicy
 import com.lamprism.stoxio.market.board.collector.BoardMembershipScope
 import com.lamprism.stoxio.market.board.persistence.BoardDailyEntity
-import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
+import com.lamprism.stoxio.market.board.persistence.BoardEntity
 import com.lamprism.stoxio.market.board.persistence.BoardRepository
-import com.lamprism.stoxio.market.board.sync.InstrumentBoardMembershipSynchronizer
 import com.lamprism.stoxio.market.board.sync.BoardCompositionSynchronizer
+import com.lamprism.stoxio.market.board.sync.InstrumentBoardMembershipSynchronizer
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.composition.CompositionConstituent
@@ -359,6 +359,7 @@ class BoardQueryImpl(
             RankingDirection.UP -> items.sortedWith(
                 compareByDescending<BoardRankingItem> { item -> item.changePercent }.thenBy { item -> item.id },
             )
+
             RankingDirection.DOWN -> items.sortedWith(
                 compareBy<BoardRankingItem> { item -> item.changePercent }.thenBy { item -> item.id },
             )

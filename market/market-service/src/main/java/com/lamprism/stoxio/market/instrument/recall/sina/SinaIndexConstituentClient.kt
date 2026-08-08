@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.instrument.recall.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import tools.jackson.databind.ObjectMapper
 
@@ -13,16 +14,16 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class SinaIndexConstituentClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun fetch(indexCode: String): List<SinaIndexConstituent> {
+    fun fetch(indexCode: String, context: SourceRequestContext? = null): List<SinaIndexConstituent> {
         val node = if (indexCode == CSI_300_CODE) CSI_300_NODE else "zhishu_$indexCode"
         val body = rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(CONSTITUENT_URL) { builder ->
                     builder
                         .queryParam("page", 1)

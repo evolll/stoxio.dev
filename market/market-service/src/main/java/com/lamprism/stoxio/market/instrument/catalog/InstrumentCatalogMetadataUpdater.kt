@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.instrument.catalog
 
-import com.lamprism.stoxio.market.instrument.InstrumentCatalogEvidence
-import com.lamprism.stoxio.market.instrument.InstrumentCatalogDetails
-import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogDetails
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogEvidence
+import com.lamprism.stoxio.market.instrument.InstrumentCatalogStatus
 import java.time.Instant
 import java.time.LocalDate
 
@@ -63,7 +63,7 @@ class InstrumentCatalogMetadataUpdater {
         }
         val sufficientlyMissing = metadata.observations.isNotEmpty() && metadata.observations.all { observation ->
             observation.state == InstrumentCatalogObservationState.MISSING &&
-                observation.consecutiveMisses >= MISSING_SYNCHRONIZATION_THRESHOLD
+                    observation.consecutiveMisses >= MISSING_SYNCHRONIZATION_THRESHOLD
         }
         return if (sufficientlyMissing) InstrumentCatalogStatus.UNVERIFIED else currentStatus
     }

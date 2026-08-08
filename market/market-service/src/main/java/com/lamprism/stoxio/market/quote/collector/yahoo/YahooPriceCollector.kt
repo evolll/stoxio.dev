@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.quote.collector.yahoo
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -14,6 +13,7 @@ import com.lamprism.stoxio.market.config.MarketSourceConfigKeys
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -76,7 +76,7 @@ class YahooPriceCollector(
         val symbol = yahooSymbol(id)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getChart(symbol, INTERVAL_DAILY, RANGE_QUOTE)
+            client.getChart(symbol, INTERVAL_DAILY, RANGE_QUOTE, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -104,7 +104,7 @@ class YahooPriceCollector(
         val range = rangeFor(startDate)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getChart(symbol, interval, range)
+            client.getChart(symbol, interval, range, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         }

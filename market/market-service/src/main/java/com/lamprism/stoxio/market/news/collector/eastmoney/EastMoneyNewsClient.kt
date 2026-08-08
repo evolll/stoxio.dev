@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.news.collector.eastmoney
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -19,7 +20,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class EastMoneyNewsClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
 ) {
 
@@ -30,7 +31,11 @@ class EastMoneyNewsClient(
      * @param pageSize the maximum number of items to request
      * @return the unwrapped JSON body (without jQuery wrapper)
      */
-    fun searchNews(keyword: String, pageSize: Int): String {
+    fun searchNews(
+        keyword: String,
+        pageSize: Int,
+        context: SourceRequestContext? = null,
+    ): String {
         val innerParam = mapOf(
             "uid" to "",
             "keyword" to keyword,
@@ -57,7 +62,7 @@ class EastMoneyNewsClient(
                     "&param=" + URLEncoder.encode(paramJson, Charsets.UTF_8) +
                     "&_=" + System.currentTimeMillis()
         )
-        val raw = restClient.get()
+        val raw = httpClient.get(context)
             .uri(uri)
             .retrieve()
             .body(String::class.java) ?: ""

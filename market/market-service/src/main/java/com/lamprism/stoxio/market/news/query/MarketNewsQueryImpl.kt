@@ -5,8 +5,8 @@ import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.MarketNewsQuery
-import com.lamprism.stoxio.market.news.NewsCollection
 import com.lamprism.stoxio.market.news.NewsCategory
+import com.lamprism.stoxio.market.news.NewsCollection
 import com.lamprism.stoxio.market.news.NewsSearchFilter
 import com.lamprism.stoxio.market.news.NewsSearchProvider
 import com.lamprism.stoxio.market.news.persistence.MarketNewsRepository

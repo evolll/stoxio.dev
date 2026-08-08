@@ -11,9 +11,11 @@ import org.springframework.stereotype.Component
  */
 @Component
 class RecommendationStateRepository(
-    private val stateDao: RecommendationStateDao,
+    stateDao: RecommendationStateDao,
 ) : CommonRepository<RecommendationStateEntity, Long>(stateDao) {
 
     fun findByInstrumentType(instrumentType: InstrumentType): RecommendationStateEntity? =
-        stateDao.findByInstrumentType(instrumentType).orElse(null)
+        findOne { root, _, cb ->
+            cb.equal(root.get<InstrumentType>(RecommendationStateEntity_.instrumentType), instrumentType)
+        }.orElse(null)
 }

@@ -6,14 +6,14 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchEngineRunner
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchEngineSelector
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.agent.websearch.model.WebSearchResult
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.stereotype.Component
 import java.net.URI
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executor
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.stereotype.Component
 
 /**
  * Combines independent search engines within a fixed request budget.

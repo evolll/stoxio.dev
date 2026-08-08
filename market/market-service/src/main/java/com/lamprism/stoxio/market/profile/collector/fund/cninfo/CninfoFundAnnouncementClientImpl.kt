@@ -1,12 +1,13 @@
 package com.lamprism.stoxio.market.profile.collector.fund.cninfo
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.LocalDate
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -18,7 +19,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class CninfoFundAnnouncementClientImpl(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
 ) : CninfoFundAnnouncementClient {
 
@@ -29,12 +30,13 @@ class CninfoFundAnnouncementClientImpl(
         startDate: LocalDate,
         endDate: LocalDate,
         limit: Int,
+        context: SourceRequestContext?,
     ): String? {
         val code = keyword.trim()
         if (code.isEmpty()) {
             return null
         }
-        val preciseStock = preciseFundStock(code)
+        val preciseStock = preciseFundStock(code, context)
         if (preciseStock != null) {
             val preciseBody = searchFundAnnouncements(
                 stock = preciseStock,
@@ -42,6 +44,7 @@ class CninfoFundAnnouncementClientImpl(
                 startDate = startDate,
                 endDate = endDate,
                 limit = limit,
+                context = context,
             )
             if (hasAnnouncements(preciseBody)) {
                 return preciseBody
@@ -53,16 +56,17 @@ class CninfoFundAnnouncementClientImpl(
             startDate = startDate,
             endDate = endDate,
             limit = limit,
+            context = context,
         )
     }
 
-    override fun download(adjunctUrl: String): ByteArray? {
+    override fun download(adjunctUrl: String, context: SourceRequestContext?): ByteArray? {
         if (adjunctUrl.isBlank()) {
             return null
         }
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(URI.create(urlOf(adjunctUrl)))
                     .header("Referer", REFERER)
                     .retrieve()
@@ -71,10 +75,10 @@ class CninfoFundAnnouncementClientImpl(
         }
     }
 
-    private fun preciseFundStock(code: String): String? {
+    private fun preciseFundStock(code: String, context: SourceRequestContext?): String? {
         val body = rateLimiter.throttled {
             runCatching {
-                restClient.post()
+                httpClient.post(context)
                     .uri(URI.create("$TOP_SEARCH_URL?keyWord=$code&maxNum=$TOP_SEARCH_LIMIT"))
                     .header("Referer", REFERER)
                     .header("X-Requested-With", "XMLHttpRequest")
@@ -111,6 +115,7 @@ class CninfoFundAnnouncementClientImpl(
         startDate: LocalDate,
         endDate: LocalDate,
         limit: Int,
+        context: SourceRequestContext?,
     ): String? {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("pageNum", "1")
@@ -127,7 +132,7 @@ class CninfoFundAnnouncementClientImpl(
         }
         return rateLimiter.throttled {
             runCatching {
-                restClient.post()
+                httpClient.post(context)
                     .uri(URI.create(SEARCH_URL))
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .header("Referer", REFERER)

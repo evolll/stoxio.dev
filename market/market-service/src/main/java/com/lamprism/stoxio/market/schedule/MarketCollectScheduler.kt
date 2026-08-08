@@ -17,14 +17,13 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.candle.CollectedCandleWriter
 import com.lamprism.stoxio.market.candle.coverage.DailyCandlePublicationCalendar
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
-import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.event.DailyInstrumentMetricPublisher
+import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.instrument.WatchedInstrumentQuery
-import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
 import com.lamprism.stoxio.market.quote.CollectedQuote
+import com.lamprism.stoxio.market.quote.CollectedQuoteWriter
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry
-import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.quote.persistence.QuoteRepository
 import java.time.Clock
 import org.slf4j.LoggerFactory
@@ -148,7 +147,12 @@ class MarketCollectScheduler(
             val results = runCatching {
                 collector.fetchQuotes(supported)
             }.onFailure { cause ->
-                logger.warn("Failed to collect quotes for {} instruments via {}", supported.size, collector.sourceName, cause)
+                logger.warn(
+                    "Failed to collect quotes for {} instruments via {}",
+                    supported.size,
+                    collector.sourceName,
+                    cause
+                )
             }.getOrDefault(emptyMap())
             val collected = results.mapNotNull { (canonical, quote) ->
                 val id = pending[canonical] ?: return@mapNotNull null

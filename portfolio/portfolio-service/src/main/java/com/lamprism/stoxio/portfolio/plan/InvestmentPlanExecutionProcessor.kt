@@ -4,9 +4,9 @@ import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.portfolio.PortfolioErrorCode
+import com.lamprism.stoxio.portfolio.holding.pricing.TradePricingPolicy
 import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionGate
 import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
-import com.lamprism.stoxio.portfolio.holding.pricing.TradePricingPolicy
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanExecutionEntity
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanExecutionRepository
 import com.lamprism.stoxio.portfolio.plan.persistence.InvestmentPlanRepository
@@ -68,7 +68,7 @@ class InvestmentPlanExecutionProcessor(
                     InvestmentPlanFailureDetails(instrumentId = execution.ruleSnapshot.instrumentId),
                 )
                 return false
-        }
+            }
         val preparation = try {
             instrumentPolicy.requireSupported(instrumentId)
             tradePlacementPreparer.prepare(
@@ -161,7 +161,7 @@ class InvestmentPlanExecutionProcessor(
     private fun isTemporary(cause: StoxioException): Boolean {
         val code = cause.getErrorCode()
         return code == PortfolioErrorCode.ERROR_PRICE_UNAVAILABLE ||
-            code == PortfolioErrorCode.ERROR_FX_RATE_UNAVAILABLE
+                code == PortfolioErrorCode.ERROR_FX_RATE_UNAVAILABLE
     }
 
     private fun failureReasonOf(cause: StoxioException): InvestmentPlanFailureReason {
@@ -169,6 +169,7 @@ class InvestmentPlanExecutionProcessor(
             PortfolioErrorCode.ERROR_INVALID_INVESTMENT_PLAN -> InvestmentPlanFailureReason.INVALID_CONFIGURATION
             PortfolioErrorCode.ERROR_UNSUPPORTED_INVESTMENT_PLAN_INSTRUMENT,
             PortfolioErrorCode.ERROR_INSTRUMENT_NOT_HOLDABLE -> InvestmentPlanFailureReason.UNSUPPORTED_INSTRUMENT
+
             PortfolioErrorCode.ERROR_TRADE_RESTRICTED -> InvestmentPlanFailureReason.TRADE_RESTRICTED
             PortfolioErrorCode.ERROR_INVALID_FEE -> InvestmentPlanFailureReason.INVALID_FEE
             PortfolioErrorCode.ERROR_INVALID_TRADE_REQUEST -> InvestmentPlanFailureReason.INVALID_TRADE_REQUEST

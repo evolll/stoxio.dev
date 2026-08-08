@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.profile.InstrumentTradeConstraintsProfile
 import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collector.InstrumentProfileHistoryCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -48,16 +49,18 @@ class CninfoFundProfileHistoryCollectorImpl(
         profileType: InstrumentProfileType,
         startDate: LocalDate,
         endDate: LocalDate,
+        context: SourceRequestContext?,
     ): List<CollectedInstrumentProfile> {
         val body = client.searchFundAnnouncements(
             keyword = instrumentId.code,
             startDate = startDate,
             endDate = endDate,
             limit = MAX_ANNOUNCEMENTS,
+            context = context,
         ) ?: return emptyList()
         val collectedAt = Instant.now(clock)
         return announcementParser.parse(body, instrumentId.code)
-            .mapNotNull { announcement -> tradeConstraintsFact(announcement) }
+            .mapNotNull { announcement -> tradeConstraintsFact(announcement, context) }
             .sortedWith(compareBy<CninfoFundTradeConstraintsFact> { it.effectiveDate }.thenByDescending { it.publishedAt })
             .distinctBy { fact -> fact.effectiveDate }
             .map { fact ->
@@ -70,8 +73,11 @@ class CninfoFundProfileHistoryCollectorImpl(
             }
     }
 
-    private fun tradeConstraintsFact(announcement: CninfoFundAnnouncement): CninfoFundTradeConstraintsFact? {
-        val disclosureText = client.download(announcement.adjunctUrl)
+    private fun tradeConstraintsFact(
+        announcement: CninfoFundAnnouncement,
+        context: SourceRequestContext?,
+    ): CninfoFundTradeConstraintsFact? {
+        val disclosureText = client.download(announcement.adjunctUrl, context)
             ?.let { bytes -> textExtractor.extract(bytes) }
             .orEmpty()
         return tradeConstraintsParser.parse(announcement, disclosureText)

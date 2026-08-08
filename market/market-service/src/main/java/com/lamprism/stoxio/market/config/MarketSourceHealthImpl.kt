@@ -3,10 +3,9 @@ package com.lamprism.stoxio.market.config
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
-import com.lamprism.stoxio.network.health.SourceHealthStatus
 import com.lamprism.stoxio.network.health.SourceHealthState
+import com.lamprism.stoxio.network.health.SourceHealthStatus
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
 import org.springframework.stereotype.Component
@@ -20,7 +19,6 @@ import org.springframework.stereotype.Component
 class MarketSourceHealthImpl(
     private val monitor: SourceHealthMonitor,
     private val channelRegistry: ExternalHttpChannelRegistry,
-    private val contextHolder: SourceRequestContextHolder,
 ) : MarketSourceHealth {
 
     override fun tryAcquire(sourceName: String): SourceRequestPermit? {
@@ -28,26 +26,17 @@ class MarketSourceHealthImpl(
             val key = keyOf(sourceName, channel.id)
             val context = SourceRequestContext.forKey(key)
             val permit = monitor.tryAcquire(key, context) ?: continue
-            contextHolder.bind(context)
             return permit
         }
         return null
     }
 
     override fun recordSuccess(permit: SourceRequestPermit) {
-        try {
-            monitor.recordSuccess(permit)
-        } finally {
-            contextHolder.clear()
-        }
+        monitor.recordSuccess(permit)
     }
 
     override fun recordFailure(permit: SourceRequestPermit, failureKind: SourceFailureKind) {
-        try {
-            monitor.recordFailure(permit, failureKind)
-        } finally {
-            contextHolder.clear()
-        }
+        monitor.recordFailure(permit, failureKind)
     }
 
     override fun isHealthy(sourceName: String): Boolean {
@@ -57,11 +46,6 @@ class MarketSourceHealthImpl(
     }
 
     override fun recordSuccess(sourceName: String) {
-        val channelId = contextHolder.current()?.channelId
-        if (channelId != null) {
-            recordSuccess(sourceName, channelId)
-            return
-        }
         for (channel in channelRegistry.selectionOrder()) {
             monitor.recordSuccess(keyOf(sourceName, channel.id))
         }
@@ -72,11 +56,6 @@ class MarketSourceHealthImpl(
     }
 
     override fun recordFailure(sourceName: String, failureKind: SourceFailureKind) {
-        val channelId = contextHolder.current()?.channelId
-        if (channelId != null) {
-            monitor.recordFailure(keyOf(sourceName, channelId), failureKind)
-            return
-        }
         for (channel in channelRegistry.selectionOrder()) {
             monitor.recordFailure(keyOf(sourceName, channel.id), failureKind)
         }

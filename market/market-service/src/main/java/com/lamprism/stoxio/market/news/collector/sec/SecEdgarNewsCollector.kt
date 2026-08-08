@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -43,14 +44,18 @@ class SecEdgarNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         val userAgent = userAgent() ?: return emptyList()
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
         }
-        val company = resolver.resolve(instrumentCode, userAgent) ?: return emptyList()
-        val document = client.fetchFilingsFeed(company.cik10, FORM_TYPE, safeLimit, userAgent)
+        val company = resolver.resolve(instrumentCode, userAgent, context) ?: return emptyList()
+        val document = client.fetchFilingsFeed(company.cik10, FORM_TYPE, safeLimit, userAgent, context)
         if (document == null) {
             logger.warn("SEC filings feed failed for {} (CIK {})", instrumentCode, company.cik10)
             unavailable()
@@ -60,7 +65,11 @@ class SecEdgarNewsCollector(
             .take(safeLimit)
     }
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> = emptyList()
 
     private fun parseEntry(entry: Element, symbol: String, companyTitle: String): MarketNews? {
         val rawTitle = entry.selectFirst("title")?.text()?.trim().orEmpty()

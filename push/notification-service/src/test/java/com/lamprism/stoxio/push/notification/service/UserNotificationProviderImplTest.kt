@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.push.notification.service
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
-import com.lamprism.stoxio.push.notification.UserNotificationParams
 import com.lamprism.stoxio.push.notification.UserNotificationType
 import com.lamprism.stoxio.push.notification.persistence.UserNotificationEntity
 import com.lamprism.stoxio.push.notification.persistence.UserNotificationRepository
@@ -27,13 +26,11 @@ class UserNotificationProviderImplTest {
         val provider = UserNotificationProviderImpl(repository, identifierGenerator)
 
         val notification = provider.create(
-            UserNotificationParams(
-                resourceId = "execution-1",
-                userId = 42L,
-                type = UserNotificationType.ALERT,
-                title = "Price alert",
-                content = "Target reached.",
-            ),
+            resourceId = "execution-1",
+            userId = 42L,
+            type = UserNotificationType.ALERT,
+            title = "Price alert",
+            content = "Target reached.",
         )
 
         assertSame(existing, notification)

@@ -12,6 +12,7 @@ import com.lamprism.stoxio.market.facts.collector.InstrumentSnapshotCollector
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.upstream.eastmoney.ExchangeResolver
 import com.lamprism.stoxio.market.upstream.eastmoney.SecidResolver
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -40,11 +41,15 @@ class EastMoneyValuationSnapshotCollector(
 
     override fun supports(instrumentId: InstrumentId, type: InstrumentSnapshotType): Boolean =
         instrumentId.type == InstrumentType.STOCK &&
-            instrumentId.region in SUPPORTED_REGIONS &&
-            type == InstrumentSnapshotType.VALUATION
+                instrumentId.region in SUPPORTED_REGIONS &&
+                type == InstrumentSnapshotType.VALUATION
 
-    override fun collect(instrumentId: InstrumentId, type: InstrumentSnapshotType): InstrumentSnapshot? {
-        val response = client.getQuote(secidResolver.resolve(instrumentId), FIELDS)
+    override fun collect(
+        instrumentId: InstrumentId,
+        type: InstrumentSnapshotType,
+        context: SourceRequestContext?,
+    ): InstrumentSnapshot? {
+        val response = client.getQuote(secidResolver.resolve(instrumentId), FIELDS, context)
         val data = objectMapper.readTree(response.body).path("data")
         if (data.isMissingNode || data.isNull) {
             return null

@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.profile.InstrumentProfilePayload
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -43,8 +44,9 @@ class EastMoneyFundProfileCollectorImpl(
         instrumentId: InstrumentId,
         profileType: InstrumentProfileType,
         collectedDate: LocalDate,
+        context: SourceRequestContext?,
     ): CollectedInstrumentProfile? {
-        val body = client.getFeePage(instrumentId.code)
+        val body = client.getFeePage(instrumentId.code, context)
         val payload = payloadOf(profileType, body) ?: return null
         return CollectedInstrumentProfile(
             type = profileType,

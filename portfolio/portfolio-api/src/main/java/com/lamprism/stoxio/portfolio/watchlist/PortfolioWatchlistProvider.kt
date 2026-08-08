@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.portfolio.watchlist
 
 import com.lamprism.stoxio.market.InstrumentId
+
 /**
  * Manages a user's watchlist: the set of instruments they track without holding a position.
  *

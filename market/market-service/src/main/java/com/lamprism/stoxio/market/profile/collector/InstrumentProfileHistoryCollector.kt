@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.LocalDate
 
 /**
@@ -27,6 +28,7 @@ interface InstrumentProfileHistoryCollector {
         profileType: InstrumentProfileType,
         startDate: LocalDate,
         endDate: LocalDate,
+        context: SourceRequestContext? = null,
     ): List<CollectedInstrumentProfile>
 
     val sourceName: String

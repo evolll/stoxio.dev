@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.network.throttle
 
-import com.google.common.util.concurrent.RateLimiter as GuavaRateLimiter
 import java.util.concurrent.ThreadLocalRandom
+import com.google.common.util.concurrent.RateLimiter as GuavaRateLimiter
 
 /**
  * Per-upstream request throttle built on Guava's token-bucket rate limiter.

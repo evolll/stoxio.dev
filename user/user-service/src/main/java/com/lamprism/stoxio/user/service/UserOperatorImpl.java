@@ -16,7 +16,7 @@
 
 package com.lamprism.stoxio.user.service;
 
-import com.lamprism.stoxio.LampException;
+import com.lamprism.stoxio.StoxioRuntimeException;
 import com.lamprism.stoxio.user.Role;
 import com.lamprism.stoxio.user.User;
 import com.lamprism.stoxio.user.UserOperator;
@@ -114,7 +114,7 @@ public class UserOperatorImpl implements UserOperator {
     public UserOperator rename(String username) throws CommonRuntimeException {
         checkDelete();
         if (username == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "username is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "username is null");
         }
         if (user.getUsername().equals(username)) {
             return this;
@@ -134,7 +134,7 @@ public class UserOperatorImpl implements UserOperator {
             throws CommonRuntimeException {
         checkDelete();
         if (email == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "email is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "email is null");
         }
         if (user.getEmail().equals(email)) {
             return this;
@@ -153,7 +153,7 @@ public class UserOperatorImpl implements UserOperator {
     public UserOperator setRole(Role role) throws CommonRuntimeException {
         checkDelete();
         if (role == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "role is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "role is null");
         }
         if (user.getRole().equals(role)) {
             return this;
@@ -167,7 +167,7 @@ public class UserOperatorImpl implements UserOperator {
     public UserOperator setPassword(String password) throws CommonRuntimeException {
         checkDelete();
         if (password == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "password is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "password is null");
         }
         if (user.getPassword().equals(password)) {
             return this;
@@ -197,10 +197,10 @@ public class UserOperatorImpl implements UserOperator {
             throws CommonRuntimeException {
         checkDelete();
         if (oldPassword == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "oldPassword is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "oldPassword is null");
         }
         if (password == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "password is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "password is null");
         }
         PasswordEncoder encoder = delegate.getPasswordEncoder();
         if (!encoder.matches(oldPassword, user.getPassword())) {
@@ -216,7 +216,7 @@ public class UserOperatorImpl implements UserOperator {
     public UserOperator setStatus(UserStatus status) throws CommonRuntimeException {
         checkDelete();
         if (status == null) {
-            throw new LampException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "status is null");
+            throw new StoxioRuntimeException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, "status is null");
         }
         if (user.getStatus() == status) {
             return this;

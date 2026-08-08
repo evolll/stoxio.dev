@@ -16,12 +16,12 @@
 
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
+import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
-import com.lamprism.stoxio.common.data.CommonRepository
-import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 
 /**
  * @author RollW

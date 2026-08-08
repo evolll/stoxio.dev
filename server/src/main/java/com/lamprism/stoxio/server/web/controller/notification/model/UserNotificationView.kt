@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.notification.model
 
 import com.lamprism.stoxio.push.notification.UserNotification
+import com.lamprism.stoxio.push.notification.UserNotificationDetails
 import com.lamprism.stoxio.push.notification.UserNotificationType
 import java.time.Instant
 
@@ -16,6 +17,7 @@ data class UserNotificationView(
     val type: UserNotificationType,
     val title: String,
     val content: String,
+    val details: UserNotificationDetails,
     val link: String?,
     val conversationId: String?,
     val readAt: Instant?,
@@ -29,6 +31,7 @@ data class UserNotificationView(
             type = notification.type,
             title = notification.title,
             content = notification.content,
+            details = notification.details,
             link = notification.link,
             conversationId = notification.conversationId,
             readAt = notification.readAt,

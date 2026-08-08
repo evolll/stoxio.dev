@@ -35,7 +35,8 @@ class MacroQueryImpl(
             return stored.map { entity -> entity.toMacroDataPoint() }
         }
         refreshMissing(region, indicator)
-        return macroDataRepository.historyByIndicator(region, indicator, limit).map { entity -> entity.toMacroDataPoint() }
+        return macroDataRepository.historyByIndicator(region, indicator, limit)
+            .map { entity -> entity.toMacroDataPoint() }
     }
 
     override fun allLatest(region: MacroRegion): List<MacroDataPoint> {

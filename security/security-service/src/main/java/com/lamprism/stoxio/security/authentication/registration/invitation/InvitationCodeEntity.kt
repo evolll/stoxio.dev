@@ -17,8 +17,6 @@
 package com.lamprism.stoxio.security.authentication.registration.invitation
 
 import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeEntity.Companion.NEVER_EXPIRES
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeEntity.Companion.UNLIMITED_USES
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
 import jakarta.persistence.Entity

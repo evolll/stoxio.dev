@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.board.sync
 
+import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionType
-import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import java.util.concurrent.Executor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier

@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for EastMoney mobile fund position disclosures.
@@ -12,14 +13,14 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyFundPositionClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getPositions(code: String): String =
+    fun getPositions(code: String, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(POSITION_URL) { builder ->
                     builder
                         .queryParam("FCODE", code)

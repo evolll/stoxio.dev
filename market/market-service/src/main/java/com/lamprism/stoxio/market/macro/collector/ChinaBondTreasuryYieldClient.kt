@@ -1,11 +1,12 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import java.time.Duration
 import java.time.LocalDate
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
 
 /**
  * Reads bounded one-year history pages from the official ChinaBond yield-curve site.
@@ -14,7 +15,7 @@ import org.springframework.web.client.RestClient
  */
 @Component
 class ChinaBondTreasuryYieldClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val cache: Cache<DateRange, String> = Caffeine.newBuilder()
@@ -22,7 +23,11 @@ class ChinaBondTreasuryYieldClient(
         .expireAfterWrite(Duration.ofHours(CACHE_HOURS))
         .build()
 
-    fun history(startDate: LocalDate, endDate: LocalDate): List<String> {
+    fun history(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        context: SourceRequestContext? = null,
+    ): List<String> {
         require(!startDate.isAfter(endDate)) {
             "ChinaBond history start date must not be after end date."
         }
@@ -32,7 +37,7 @@ class ChinaBondTreasuryYieldClient(
             val earliestAllowed = rangeEnd.minusYears(1).plusDays(1)
             val rangeStart = maxOf(startDate, earliestAllowed)
             val range = DateRange(rangeStart, rangeEnd)
-            val body = cache.get(range, ::fetch).orEmpty()
+            val body = cache.get(range) { fetch(range, context) }.orEmpty()
             if (body.isEmpty()) {
                 cache.invalidate(range)
                 error("ChinaBond treasury yield history returned an empty response for $range.")
@@ -43,8 +48,8 @@ class ChinaBondTreasuryYieldClient(
         return bodies
     }
 
-    private fun fetch(range: DateRange): String {
-        return restClient.get()
+    private fun fetch(range: DateRange, context: SourceRequestContext?): String {
+        return httpClient.get(context)
             .uri(HISTORY_URL) { builder ->
                 builder
                     .queryParam("startDate", range.startDate)

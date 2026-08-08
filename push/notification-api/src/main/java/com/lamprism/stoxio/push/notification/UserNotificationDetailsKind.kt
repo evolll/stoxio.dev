@@ -17,16 +17,11 @@
 package com.lamprism.stoxio.push.notification
 
 /**
- * Parameters to create a [UserNotification].
+ * Discriminator for typed user notification details.
  *
  * @author RollW
  */
-data class UserNotificationParams(
-    val resourceId: String? = null,
-    val userId: Long,
-    val type: UserNotificationType,
-    val title: String,
-    val content: String,
-    val link: String? = null,
-    val conversationId: String? = null,
-)
+enum class UserNotificationDetailsKind {
+    GENERAL,
+    PRICE_ALERT,
+}

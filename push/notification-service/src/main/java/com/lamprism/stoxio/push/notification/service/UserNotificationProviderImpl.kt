@@ -18,8 +18,9 @@ package com.lamprism.stoxio.push.notification.service
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.push.notification.UserNotification
-import com.lamprism.stoxio.push.notification.UserNotificationParams
+import com.lamprism.stoxio.push.notification.UserNotificationDetails
 import com.lamprism.stoxio.push.notification.UserNotificationProvider
+import com.lamprism.stoxio.push.notification.UserNotificationType
 import com.lamprism.stoxio.push.notification.persistence.UserNotificationEntity
 import com.lamprism.stoxio.push.notification.persistence.UserNotificationRepository
 import java.time.Instant
@@ -36,21 +37,31 @@ class UserNotificationProviderImpl(
 ) : UserNotificationProvider {
 
     @Transactional
-    override fun create(params: UserNotificationParams): UserNotification {
-        params.resourceId?.let { resourceId ->
-            repository.findByResourceId(resourceId)?.let { existing ->
-                require(existing.userId == params.userId) { "Notification resource id belongs to another user." }
+    override fun create(
+        userId: Long,
+        type: UserNotificationType,
+        title: String,
+        content: String,
+        details: UserNotificationDetails,
+        resourceId: String?,
+        link: String?,
+        conversationId: String?,
+    ): UserNotification {
+        resourceId?.let { stableResourceId ->
+            repository.findByResourceId(stableResourceId)?.let { existing ->
+                require(existing.userId == userId) { "Notification resource id belongs to another user." }
                 return existing
             }
         }
         val entity = UserNotificationEntity().apply {
-            resourceId = params.resourceId ?: identifierGenerator.nextId()
-            userId = params.userId
-            type = params.type
-            title = params.title
-            content = params.content
-            link = params.link
-            conversationId = params.conversationId
+            this.resourceId = resourceId ?: identifierGenerator.nextId()
+            this.userId = userId
+            this.type = type
+            this.title = title
+            this.content = content
+            this.details = details
+            this.link = link
+            this.conversationId = conversationId
         }
         return repository.save(entity)
     }

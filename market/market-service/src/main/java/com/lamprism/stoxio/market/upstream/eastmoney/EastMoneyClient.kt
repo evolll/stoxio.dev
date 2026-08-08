@@ -3,10 +3,11 @@ package com.lamprism.stoxio.market.upstream.eastmoney
 import com.lamprism.stoxio.network.http.ExternalHttpChannel
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
 import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the EastMoney push2 quote and candle endpoints.
@@ -15,7 +16,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val channelRegistry: ExternalHttpChannelRegistry,
 ) {
 
@@ -23,11 +24,15 @@ class EastMoneyClient(
     // cadence is paced with jitter rather than at a fixed interval (which is easy to fingerprint).
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getQuote(secid: String, fields: String): EastMoneyHttpResponse =
+    fun getQuote(
+        secid: String,
+        fields: String,
+        context: SourceRequestContext? = null,
+    ): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            val channel = channelRegistry.select()
+            val channel = channelRegistry.select(context?.channelId)
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(QUOTE_URL) { builder ->
                         builder
                             .queryParam("secid", secid)
@@ -56,11 +61,15 @@ class EastMoneyClient(
      * @param fields the comma-joined field codes
      * @return the raw JSON body
      */
-    fun getBatchQuotes(secids: List<String>, fields: String): EastMoneyHttpResponse =
+    fun getBatchQuotes(
+        secids: List<String>,
+        fields: String,
+        context: SourceRequestContext? = null,
+    ): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            val channel = channelRegistry.select()
+            val channel = channelRegistry.select(context?.channelId)
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(ULIST_URL) { builder ->
                         builder
                             .queryParam("secids", secids.joinToString(","))
@@ -88,11 +97,12 @@ class EastMoneyClient(
         fqt: String,
         beg: String,
         end: String,
+        context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            val channel = channelRegistry.select()
+            val channel = channelRegistry.select(context?.channelId)
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(KLINE_URL) { builder ->
                         builder
                             .queryParam("secid", secid)
@@ -123,11 +133,12 @@ class EastMoneyClient(
     fun getIntradayCandles(
         secid: String,
         days: Int = INTRADAY_DAYS,
+        context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
         rateLimiter.throttled {
-            val channel = channelRegistry.select()
+            val channel = channelRegistry.select(context?.channelId)
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(TRENDS_URL) { builder ->
                         builder
                             .queryParam("fields1", EastMoneyConstants.INTRADAY_FIELDS_META)

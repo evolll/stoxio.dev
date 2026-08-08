@@ -92,7 +92,8 @@ class RecommendationScorerImpl : RecommendationScorer {
         if (candidates.isEmpty()) {
             return emptyMap()
         }
-        val orderedValues = candidates.map { candidate -> requireNotNull(metric(candidate, factor.name).value) }.sorted()
+        val orderedValues =
+            candidates.map { candidate -> requireNotNull(metric(candidate, factor.name).value) }.sorted()
         val lowerBound = quantile(orderedValues, LOWER_WINSOR_PERCENTILE)
         val upperBound = quantile(orderedValues, UPPER_WINSOR_PERCENTILE)
         val ranked = candidates.map { candidate ->
@@ -141,7 +142,7 @@ class RecommendationScorerImpl : RecommendationScorer {
         }
         val score = factorSnapshots.sumOf { factor -> factor.contribution ?: 0.0 }
         val eligible = factorSnapshots.all { factor -> factor.contribution != null } &&
-            candidate.performance.observationCount >= requiredObservations
+                candidate.performance.observationCount >= requiredObservations
         return RecommendationCandidateSnapshot(
             instrumentId = candidate.instrumentId.canonical,
             instrumentName = candidate.instrumentName,

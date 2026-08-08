@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.user;
 
-import com.lamprism.stoxio.LampException;
+import com.lamprism.stoxio.StoxioRuntimeException;
 import tech.rollw.common.web.ErrorCode;
 
 /**
  * @author RollW
  */
-public class UserViewException extends LampException {
+public class UserViewException extends StoxioRuntimeException {
     public UserViewException(ErrorCode errorCode) {
         super(errorCode);
     }

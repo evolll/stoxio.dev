@@ -4,8 +4,8 @@ import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.agent.model.AiModelConnection
 import com.lamprism.stoxio.agent.model.AiModelExecution
 import com.lamprism.stoxio.agent.model.AiModelPricing
-import jakarta.persistence.Convert
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType

@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.facts.InstrumentSnapshot
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotType
 import com.lamprism.stoxio.market.facts.ValuationSnapshotPayload
 import com.lamprism.stoxio.market.facts.collector.InstrumentSnapshotCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
@@ -29,16 +30,21 @@ class BaiduValuationSnapshotCollector(
 
     override fun supports(instrumentId: InstrumentId, type: InstrumentSnapshotType): Boolean =
         instrumentId.type == InstrumentType.STOCK &&
-            instrumentId.region in SUPPORTED_REGIONS &&
-            type == InstrumentSnapshotType.VALUATION
+                instrumentId.region in SUPPORTED_REGIONS &&
+                type == InstrumentSnapshotType.VALUATION
 
-    override fun collect(instrumentId: InstrumentId, type: InstrumentSnapshotType): InstrumentSnapshot? {
-        val peTtm = client.latest(instrumentId.code, instrumentId.region, BaiduValuationMetric.PE_TTM)
-        val pb = client.latest(instrumentId.code, instrumentId.region, BaiduValuationMetric.PB)
+    override fun collect(
+        instrumentId: InstrumentId,
+        type: InstrumentSnapshotType,
+        context: SourceRequestContext?,
+    ): InstrumentSnapshot? {
+        val peTtm = client.latest(instrumentId.code, instrumentId.region, BaiduValuationMetric.PE_TTM, context)
+        val pb = client.latest(instrumentId.code, instrumentId.region, BaiduValuationMetric.PB, context)
         val marketCapitalization = client.latest(
             instrumentId.code,
             instrumentId.region,
             BaiduValuationMetric.MARKET_CAPITALIZATION,
+            context,
         )
         if (peTtm == null && pb == null && marketCapitalization == null) {
             return null

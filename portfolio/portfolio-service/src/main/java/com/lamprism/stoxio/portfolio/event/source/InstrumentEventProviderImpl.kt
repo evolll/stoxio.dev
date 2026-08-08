@@ -94,11 +94,11 @@ class InstrumentEventProviderImpl(
         payload: InstrumentEventPayload,
     ): Boolean {
         return entity.instrumentId != instrumentId.canonical ||
-            entity.type != type ||
-            entity.eventDate != eventDate ||
-            entity.eligibilityDate != eligibilityDate ||
-            entity.effectiveDate != effectiveDate ||
-            entity.payload != payload
+                entity.type != type ||
+                entity.eventDate != eventDate ||
+                entity.eligibilityDate != eligibilityDate ||
+                entity.effectiveDate != effectiveDate ||
+                entity.payload != payload
     }
 
     private fun publishImpactIfDue(event: InstrumentEvent) {

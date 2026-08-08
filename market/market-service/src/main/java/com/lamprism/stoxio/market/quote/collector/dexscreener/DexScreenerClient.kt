@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.quote.collector.dexscreener
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for DEX Screener's public pair-search endpoint.
@@ -17,7 +18,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class DexScreenerClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
@@ -25,11 +26,11 @@ class DexScreenerClient(
     /**
      * Searches decentralized-exchange pairs matching [query].
      */
-    fun searchPairs(query: String): String? {
+    fun searchPairs(query: String, context: SourceRequestContext? = null): String? {
         val uri = URI("$BASE_URL?q=${encode(query)}")
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(uri)
                     .retrieve()
                     .body(String::class.java)

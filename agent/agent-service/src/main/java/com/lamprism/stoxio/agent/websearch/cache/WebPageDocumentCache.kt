@@ -5,8 +5,8 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.config.WebFetchConfigKeys
 import com.lamprism.stoxio.agent.websearch.fetch.WebPageDocument
 import com.lamprism.stoxio.config.ConfigProvider
-import org.springframework.stereotype.Component
 import java.time.Duration
+import org.springframework.stereotype.Component
 
 /**
  * Retains only extracted text needed for short-lived continuation reads.

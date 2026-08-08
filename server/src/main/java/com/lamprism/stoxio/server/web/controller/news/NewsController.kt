@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.server.web.controller.news
 
+import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
-import com.lamprism.stoxio.common.StoxioException
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.market.news.MarketNewsQuery
 import com.lamprism.stoxio.market.news.NewsCategory

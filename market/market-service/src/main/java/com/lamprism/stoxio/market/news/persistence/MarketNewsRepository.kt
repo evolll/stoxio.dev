@@ -2,13 +2,13 @@ package com.lamprism.stoxio.market.news.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.common.data.Page
-import com.lamprism.stoxio.common.data.PageRequest as StoxioPageRequest
 import com.lamprism.stoxio.market.news.NewsCategory
 import java.time.Instant
-import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Component
+import com.lamprism.stoxio.common.data.PageRequest as StoxioPageRequest
+import org.springframework.data.domain.PageRequest as SpringPageRequest
 
 /**
  * Access to the market_news table, including the recent-first lookups that back the read API.

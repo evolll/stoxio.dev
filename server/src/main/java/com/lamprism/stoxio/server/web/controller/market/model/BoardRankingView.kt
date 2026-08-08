@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.server.web.controller.market.model
 
 import com.lamprism.stoxio.common.Money
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.BoardRankingItem
 import com.lamprism.stoxio.market.board.BoardType
-import com.lamprism.stoxio.market.Region
 import java.time.LocalDate
 
 /**

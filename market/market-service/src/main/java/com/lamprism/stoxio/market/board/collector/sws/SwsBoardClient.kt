@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.board.collector.sws
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * Client for SWS Research index component endpoints.
@@ -11,14 +12,14 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SwsBoardClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getComponents(indexCode: String): String =
+    fun getComponents(indexCode: String, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(COMPONENT_URL) { builder ->
                     builder
                         .queryParam("swindexcode", indexCode)

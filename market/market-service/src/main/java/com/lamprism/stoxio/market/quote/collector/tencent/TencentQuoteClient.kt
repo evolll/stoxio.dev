@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the Tencent Finance real-time quote API (qt.gtimg.cn).
@@ -27,7 +28,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class TencentQuoteClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -36,10 +37,10 @@ class TencentQuoteClient(
      * @param tencentSymbol e.g. "sh600519", "hk00700"
      * @return the GBK-decoded response line, or an empty string when the body is absent
      */
-    fun getQuote(tencentSymbol: String): String {
+    fun getQuote(tencentSymbol: String, context: SourceRequestContext? = null): String {
         // The symbol is the literal value of the "q" query parameter (qt.gtimg.cn/q=sh600519), so
         // it is appended directly rather than added via queryParam, which would re-escape the "=".
-        val bytes = restClient.get()
+        val bytes = httpClient.get(context)
             .uri("$QUOTE_URL$tencentSymbol")
             .retrieve()
             .body(ByteArray::class.java) ?: return ""

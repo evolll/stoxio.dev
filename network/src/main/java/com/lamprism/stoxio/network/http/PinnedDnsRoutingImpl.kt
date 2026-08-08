@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.network.http
 
-import com.lamprism.stoxio.network.http.ExternalUrlTarget
 import java.net.InetAddress
 import java.net.UnknownHostException
 import org.apache.hc.client5.http.DnsResolver

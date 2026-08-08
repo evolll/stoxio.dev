@@ -1,15 +1,14 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
+import com.lamprism.stoxio.market.news.pipeline.NewsArticleRedirectResolver
 import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
-import com.lamprism.stoxio.market.news.pipeline.NewsArticleRedirectResolver
 import java.net.URI
 import org.jsoup.Jsoup
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
-import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 

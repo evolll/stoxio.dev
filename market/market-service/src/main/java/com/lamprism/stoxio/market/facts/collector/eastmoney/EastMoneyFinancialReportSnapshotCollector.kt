@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.market.facts.collector.eastmoney
 
+import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -9,12 +10,12 @@ import com.lamprism.stoxio.market.facts.FinancialReportType
 import com.lamprism.stoxio.market.facts.InstrumentSnapshot
 import com.lamprism.stoxio.market.facts.InstrumentSnapshotType
 import com.lamprism.stoxio.market.facts.collector.InstrumentSnapshotCollector
-import com.github.benmanes.caffeine.cache.Caffeine
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.Duration
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -41,15 +42,22 @@ class EastMoneyFinancialReportSnapshotCollector(
 
     override fun supports(instrumentId: InstrumentId, type: InstrumentSnapshotType): Boolean =
         instrumentId.type == InstrumentType.STOCK &&
-            instrumentId.region in SUPPORTED_REGIONS &&
-            type == InstrumentSnapshotType.FINANCIAL_REPORT
+                instrumentId.region in SUPPORTED_REGIONS &&
+                type == InstrumentSnapshotType.FINANCIAL_REPORT
 
-    override fun collect(instrumentId: InstrumentId, type: InstrumentSnapshotType): InstrumentSnapshot? =
-        collectAll(instrumentId, type).firstOrNull()
+    override fun collect(
+        instrumentId: InstrumentId,
+        type: InstrumentSnapshotType,
+        context: SourceRequestContext?,
+    ): InstrumentSnapshot? = collectAll(instrumentId, type, context).firstOrNull()
 
-    override fun collectAll(instrumentId: InstrumentId, type: InstrumentSnapshotType): List<InstrumentSnapshot> {
-        val descriptor = descriptor(instrumentId) ?: return emptyList()
-        val body = client.reports(descriptor.reportName, descriptor.secuCode, REPORT_LIMIT)
+    override fun collectAll(
+        instrumentId: InstrumentId,
+        type: InstrumentSnapshotType,
+        context: SourceRequestContext?,
+    ): List<InstrumentSnapshot> {
+        val descriptor = descriptor(instrumentId, context) ?: return emptyList()
+        val body = client.reports(descriptor.reportName, descriptor.secuCode, REPORT_LIMIT, context = context)
         return objectMapper.readTree(body).path("result").path("data")
             .mapNotNull { row -> snapshotOf(instrumentId, type, descriptor, row) }
     }
@@ -85,15 +93,18 @@ class EastMoneyFinancialReportSnapshotCollector(
         )
     }
 
-    private fun descriptor(instrumentId: InstrumentId): FinancialReportDescriptor? = when (instrumentId.region) {
+    private fun descriptor(
+        instrumentId: InstrumentId,
+        context: SourceRequestContext?,
+    ): FinancialReportDescriptor? = when (instrumentId.region) {
         Region.CN -> cnDescriptor(instrumentId.code)
-        Region.US -> usDescriptor(instrumentId.code)
+        Region.US -> usDescriptor(instrumentId.code, context)
         else -> null
     }
 
-    private fun usDescriptor(ticker: String): FinancialReportDescriptor? {
+    private fun usDescriptor(ticker: String, context: SourceRequestContext?): FinancialReportDescriptor? {
         val normalizedTicker = ticker.uppercase()
-        val secuCode = usSecuCodeCache.get(normalizedTicker) { key -> resolveUsSecuCode(key) } ?: return null
+        val secuCode = usSecuCodeCache.get(normalizedTicker) { key -> resolveUsSecuCode(key, context) } ?: return null
         return FinancialReportDescriptor(
             reportName = US_REPORT_NAME,
             secuCode = secuCode,
@@ -107,16 +118,16 @@ class EastMoneyFinancialReportSnapshotCollector(
         )
     }
 
-    private fun resolveUsSecuCode(ticker: String): String? =
-        objectMapper.readTree(client.organizationProfile(ticker)).path("result").path("data")
+    private fun resolveUsSecuCode(ticker: String, context: SourceRequestContext?): String? =
+        objectMapper.readTree(client.organizationProfile(ticker, context)).path("result").path("data")
             .firstOrNull()?.path("SECUCODE")?.asString("")?.trim()?.ifEmpty { null }
 
     private fun cnDescriptor(code: String): FinancialReportDescriptor? {
         val secuCode = when {
-        code.startsWith("6") -> "$code.SH"
-        code.startsWith("0") || code.startsWith("3") -> "$code.SZ"
-        code.startsWith("4") || code.startsWith("8") || code.startsWith("9") -> "$code.BJ"
-        else -> null
+            code.startsWith("6") -> "$code.SH"
+            code.startsWith("0") || code.startsWith("3") -> "$code.SZ"
+            code.startsWith("4") || code.startsWith("8") || code.startsWith("9") -> "$code.BJ"
+            else -> null
         } ?: return null
         return FinancialReportDescriptor(
             reportName = CN_REPORT_NAME,
@@ -145,7 +156,8 @@ class EastMoneyFinancialReportSnapshotCollector(
         row.path(field).asString("").trim().ifEmpty { null }
 
     private fun decimal(row: JsonNode, field: String): BigDecimal? =
-        row.path(field).asString("").trim().takeIf { value -> value.isNotEmpty() && value != "--" }?.toBigDecimalOrNull()
+        row.path(field).asString("").trim().takeIf { value -> value.isNotEmpty() && value != "--" }
+            ?.toBigDecimalOrNull()
 
     private fun money(row: JsonNode, field: String, currency: String): Money? =
         decimal(row, field)?.let { amount -> Money.of(amount, currency) }

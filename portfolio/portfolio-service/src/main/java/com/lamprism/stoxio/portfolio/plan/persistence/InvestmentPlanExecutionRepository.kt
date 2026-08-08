@@ -5,10 +5,8 @@ import com.lamprism.stoxio.portfolio.plan.InvestmentPlanExecutionStatus
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import jakarta.persistence.PersistenceContext
-import jakarta.persistence.criteria.Predicate
 import java.math.BigDecimal
 import java.time.Instant
-import java.util.HashMap
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository

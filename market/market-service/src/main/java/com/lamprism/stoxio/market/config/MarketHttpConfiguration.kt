@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.config
 
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
-import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import java.io.InputStream
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
@@ -31,10 +31,9 @@ class MarketHttpConfiguration {
     @Primary
     fun restClient(
         channelRegistry: ExternalHttpChannelRegistry,
-        contextHolder: SourceRequestContextHolder,
     ): RestClient {
         return RestClient.builder()
-            .requestFactory(ExternalHttpRequestFactory(channelRegistry, contextHolder))
+            .requestFactory(ExternalHttpRequestFactory(channelRegistry))
             .requestInterceptor { request, body, execution ->
                 sanitizeContentType(execution.execute(request, body))
             }
@@ -63,6 +62,11 @@ class MarketHttpConfiguration {
             .defaultHeader("Upgrade-Insecure-Requests", "1")
             .defaultHeader("Connection", "keep-alive")
             .build()
+    }
+
+    @Bean
+    fun externalHttpClient(restClient: RestClient): ExternalHttpClient {
+        return ExternalHttpClient(restClient)
     }
 
     /**

@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.forex.collector.frankfurter
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -16,6 +15,7 @@ import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
@@ -71,7 +71,7 @@ class FrankfurterForexCollector(
         val pair = pairParser.parse(id.code) ?: unavailable()
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getLatest(pair.base, pair.quote)
+            client.getLatest(pair.base, pair.quote, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)
@@ -102,7 +102,7 @@ class FrankfurterForexCollector(
         val start = startDate
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getHistory(pair.base, pair.quote, start, end)
+            client.getHistory(pair.base, pair.quote, start, end, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)

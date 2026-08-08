@@ -98,7 +98,7 @@ class InstrumentProfileCollectSchedulerImpl(
             val healthKey = InstrumentProfileCollector.healthKeyOf(collector)
             val permit = healthMonitor.tryAcquire(healthKey) ?: continue
             val collection = runCatching {
-                collector.collect(instrumentId, profileType, collectedDate)
+                collector.collect(instrumentId, profileType, collectedDate, permit.requestContext)
             }.onFailure { cause ->
                 healthMonitor.recordFailure(permit)
                 logger.info(
@@ -183,7 +183,7 @@ class InstrumentProfileCollectSchedulerImpl(
             val healthKey = InstrumentProfileHistoryCollector.healthKeyOf(collector)
             val permit = healthMonitor.tryAcquire(healthKey) ?: continue
             val collection = runCatching {
-                collector.collect(instrumentId, profileType, startDate, endDate)
+                collector.collect(instrumentId, profileType, startDate, endDate, permit.requestContext)
             }.onFailure { cause ->
                 healthMonitor.recordFailure(permit)
                 logger.info(

@@ -5,15 +5,15 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchEngineResult
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchHttpRequest
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchHttpResponse
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
-import org.jsoup.Jsoup
-import org.springframework.http.HttpMethod
-import org.springframework.stereotype.Component
-import org.springframework.web.util.UriComponentsBuilder
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.Base64
+import org.jsoup.Jsoup
+import org.springframework.http.HttpMethod
+import org.springframework.stereotype.Component
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * Searches Bing's public HTML endpoint.

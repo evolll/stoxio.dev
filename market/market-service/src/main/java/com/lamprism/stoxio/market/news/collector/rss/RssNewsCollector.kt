@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -44,9 +45,17 @@ class RssNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in RssFeedRegistry.SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> = emptyList()
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         if (!isEnabled()) {
             return emptyList()
         }
@@ -58,7 +67,7 @@ class RssNewsCollector(
         if (feeds.isEmpty()) {
             return emptyList()
         }
-        val fetched = feeds.mapNotNull { feed -> fetchFeed(feed, category) }
+        val fetched = feeds.mapNotNull { feed -> fetchFeed(feed, category, context) }
         if (fetched.isEmpty()) {
             unavailable()
         }
@@ -68,8 +77,12 @@ class RssNewsCollector(
             .take(safeLimit)
     }
 
-    private fun fetchFeed(feed: RssFeedRegistry.Feed, category: NewsCategory): List<MarketNews>? {
-        val document = client.fetchFeed(feed.url) ?: return null
+    private fun fetchFeed(
+        feed: RssFeedRegistry.Feed,
+        category: NewsCategory,
+        context: SourceRequestContext?,
+    ): List<MarketNews>? {
+        val document = client.fetchFeed(feed.url, context) ?: return null
         return document.select("item").mapNotNull { item -> parseItem(item, feed, category) }
     }
 

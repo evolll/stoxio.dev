@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.market.upstream.eastmoney.captcha.XxteaCipher.encryptToBase64
 import com.lamprism.stoxio.market.upstream.eastmoney.captcha.XxteaCipher.encryptWords
 import com.lamprism.stoxio.market.upstream.eastmoney.captcha.XxteaCipher.toWords
 import java.nio.charset.StandardCharsets

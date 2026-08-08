@@ -1,11 +1,11 @@
 package com.lamprism.stoxio.agent.schedule.service
 
+import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
-import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunResult
 import com.lamprism.stoxio.agent.schedule.TaskAgentRunner

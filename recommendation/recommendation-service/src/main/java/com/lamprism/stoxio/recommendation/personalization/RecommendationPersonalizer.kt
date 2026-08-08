@@ -79,13 +79,13 @@ class RecommendationPersonalizer {
             ?: 0.0
         val riskAdjustment = riskAdjustment(candidate, preference)
         val diversificationAdjustment = -(
-            existingPositionWeight * EXISTING_POSITION_PENALTY +
-                categoryExposure * CATEGORY_EXPOSURE_PENALTY
-            ).coerceAtMost(MAXIMUM_DIVERSIFICATION_PENALTY)
+                existingPositionWeight * EXISTING_POSITION_PENALTY +
+                        categoryExposure * CATEGORY_EXPOSURE_PENALTY
+                ).coerceAtMost(MAXIMUM_DIVERSIFICATION_PENALTY)
         val marginalRiskAdjustment = marginalRiskAdjustment(riskImpact)
         val score = (
-            candidate.score + riskAdjustment + diversificationAdjustment + marginalRiskAdjustment
-            ).coerceIn(0.0, 100.0)
+                candidate.score + riskAdjustment + diversificationAdjustment + marginalRiskAdjustment
+                ).coerceIn(0.0, 100.0)
         return PersonalizedRecommendationCandidate(
             candidate = candidate,
             rank = 0,
@@ -108,7 +108,7 @@ class RecommendationPersonalizer {
         val available = availableImpact(impact) ?: return 0.0
         val correlationPenalty = max(available.correlation ?: 0.0, 0.0) * CORRELATION_PENALTY_SCALE
         val volatilityAdjustment = -(available.annualizedVolatilityChange ?: 0.0) *
-            PERCENT_SCALE * VOLATILITY_CHANGE_SCALE
+                PERCENT_SCALE * VOLATILITY_CHANGE_SCALE
         return (volatilityAdjustment - correlationPenalty).coerceIn(
             MINIMUM_MARGINAL_RISK_ADJUSTMENT,
             MAXIMUM_MARGINAL_RISK_ADJUSTMENT,
@@ -168,7 +168,7 @@ class RecommendationPersonalizer {
             ): PortfolioExposure {
                 val pricedPositions = positions.filter { position ->
                     position.pricingStatus == PortfolioPositionPricingStatus.PRICED &&
-                        position.marketValue.amount.signum() > 0
+                            position.marketValue.amount.signum() > 0
                 }
                 val totalValue = pricedPositions.sumOf { position -> position.marketValue.amount.toDouble() }
                 if (totalValue <= 0.0) {
@@ -181,9 +181,9 @@ class RecommendationPersonalizer {
                     position.instrumentId.canonical to position.marketValue.amount.toDouble() / totalValue
                 }
                 val categoryWeights = HashMap<String, Double>()
-                for (position in pricedPositions) {
-                    val category = categories[position.instrumentId.canonical] ?: continue
-                    val weight = position.marketValue.amount.toDouble() / totalValue
+                for ((instrumentId, _, _, _, _, marketValue) in pricedPositions) {
+                    val category = categories[instrumentId.canonical] ?: continue
+                    val weight = marketValue.amount.toDouble() / totalValue
                     categoryWeights[category] = categoryWeights.getOrDefault(category, 0.0) + weight
                 }
                 return PortfolioExposure(instrumentWeights, categoryWeights)

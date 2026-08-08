@@ -146,7 +146,11 @@ class ScheduledTaskController(
                 }
             }
         } catch (cause: IllegalArgumentException) {
-            throw StoxioException(CommonErrorCode.ERROR_ILLEGAL_ARGUMENT, cause.message ?: "Invalid delivery channels.", cause)
+            throw StoxioException(
+                CommonErrorCode.ERROR_ILLEGAL_ARGUMENT,
+                cause.message ?: "Invalid delivery channels.",
+                cause
+            )
         }
 
     private fun ownedTrigger(trigger: TaskTrigger, userId: Long): TaskTrigger {

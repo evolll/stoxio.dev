@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.facts.collector.baidu
 
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
-import java.math.BigDecimal
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -18,15 +18,20 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class BaiduValuationClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
 ) {
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val logger = LoggerFactory.getLogger(BaiduValuationClient::class.java)
 
-    fun latest(code: String, region: Region, metric: BaiduValuationMetric): BaiduValuationPoint? {
+    fun latest(
+        code: String,
+        region: Region,
+        metric: BaiduValuationMetric,
+        context: SourceRequestContext? = null,
+    ): BaiduValuationPoint? {
         val response = rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(urlOf(region)) { builder ->
                     builder
                         .queryParam("openapi", 1)

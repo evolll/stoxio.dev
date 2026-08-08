@@ -89,7 +89,8 @@ class InstrumentFactsQueryImpl(
         val existingPayload = existing.payload as? FinancialReportSnapshotPayload ?: return true
         val candidatePayload = candidate.payload as? FinancialReportSnapshotPayload ?: return false
         if (candidatePayload.reportType == FinancialReportType.ANNUAL &&
-            existingPayload.reportType != FinancialReportType.ANNUAL) {
+            existingPayload.reportType != FinancialReportType.ANNUAL
+        ) {
             return true
         }
         return candidate.observedAt.isAfter(existing.observedAt)

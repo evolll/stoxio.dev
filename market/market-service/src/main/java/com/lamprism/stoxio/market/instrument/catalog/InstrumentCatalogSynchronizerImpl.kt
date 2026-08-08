@@ -41,7 +41,7 @@ class InstrumentCatalogSynchronizerImpl(
             }
             check(observedIds.size >= minimumExpectedItemCount) {
                 "Catalog source ${source.sourceName} returned ${observedIds.size} items for $scope; " +
-                    "at least $minimumExpectedItemCount are required for a complete snapshot."
+                        "at least $minimumExpectedItemCount are required for a complete snapshot."
             }
             observedCount += observedIds.size
             missingCount += markMissing(scope, source.sourceName, observedIds, observedAt)

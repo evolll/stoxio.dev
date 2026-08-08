@@ -1,11 +1,11 @@
 package com.lamprism.stoxio.market.news.pipeline
 
-import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
-import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import com.lamprism.stoxio.common.content.ReadableContentExtractor
 import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.processor.NewsPublishedTimeExtractor
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
+import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.time.Instant
 import org.slf4j.LoggerFactory

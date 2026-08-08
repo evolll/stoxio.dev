@@ -8,8 +8,8 @@ import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.collector.BoardMembershipProviderPolicy
 import com.lamprism.stoxio.market.board.persistence.BoardDailyRepository
-import com.lamprism.stoxio.market.candle.persistence.CandleEntity
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.market.candle.persistence.CandleEntity
 import com.lamprism.stoxio.market.candle.persistence.CandleRepository
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionOwnerType

@@ -310,7 +310,8 @@ class ScheduleTaskTool(
     private fun describeEventTrigger(trigger: TaskTrigger): String {
         val condition = trigger.eventCondition
         if (condition != null) {
-            val subject = trigger.instrumentId ?: if (condition.metric.isPortfolioMetric()) "portfolio" else "instrument"
+            val subject =
+                trigger.instrumentId ?: if (condition.metric.isPortfolioMetric()) "portfolio" else "instrument"
             return "Event [EVENT]: when ${metricText(condition.metric)} for $subject " +
                     "${comparatorText(condition.comparator)} ${condition.threshold}"
         }

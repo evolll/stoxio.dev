@@ -1,7 +1,8 @@
 package com.lamprism.stoxio.market.macro.collector
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the EastMoney datacenter macroeconomic data API.
@@ -14,7 +15,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyMacroClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -25,8 +26,13 @@ class EastMoneyMacroClient(
      * @param pageNumber 1-based page number
      * @return the raw JSON response body
      */
-    fun getReport(reportName: String, pageSize: Int, pageNumber: Int): String =
-        restClient.get()
+    fun getReport(
+        reportName: String,
+        pageSize: Int,
+        pageNumber: Int,
+        context: SourceRequestContext? = null,
+    ): String =
+        httpClient.get(context)
             .uri(BASE_URL) { builder ->
                 builder
                     .queryParam("reportName", reportName)

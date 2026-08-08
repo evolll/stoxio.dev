@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.eastmoney.EastMoneyNewsClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -43,24 +44,45 @@ class EastMoneyNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> =
-        fetch(keyword = instrumentCode, category = NewsCategory.STOCK, instrumentCode = instrumentCode, limit = limit)
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> =
+        fetch(
+            keyword = instrumentCode,
+            category = NewsCategory.STOCK,
+            instrumentCode = instrumentCode,
+            limit = limit,
+            context = context,
+        )
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> =
-        fetch(keyword = keywordFor(category), category = category, instrumentCode = null, limit = limit)
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> =
+        fetch(
+            keyword = keywordFor(category),
+            category = category,
+            instrumentCode = null,
+            limit = limit,
+            context = context,
+        )
 
     private fun fetch(
         keyword: String,
         category: NewsCategory,
         instrumentCode: String?,
         limit: Int,
+        context: SourceRequestContext?,
     ): List<MarketNews> {
         val safeLimit = limit.coerceIn(0, MAX_ITEMS)
         if (safeLimit == 0) {
             return emptyList()
         }
         val body = runCatching {
-            client.searchNews(keyword, safeLimit)
+            client.searchNews(keyword, safeLimit, context)
         }.getOrElse { cause ->
             unavailable(cause)
         }

@@ -211,15 +211,15 @@ class RecommendationCapacityGuardImpl(
         )
         require(
             settings.warningBytes > 0 &&
-                settings.warningBytes < settings.protectionBytes &&
-                settings.protectionBytes < settings.criticalBytes,
+                    settings.warningBytes < settings.protectionBytes &&
+                    settings.protectionBytes < settings.criticalBytes,
         ) {
             "Recommendation capacity thresholds must be positive and strictly increasing."
         }
         require(
             settings.diskCriticalAvailableBytes > 0 &&
-                settings.diskCriticalAvailableBytes < settings.diskProtectionAvailableBytes &&
-                settings.diskProtectionAvailableBytes < settings.diskWarningAvailableBytes,
+                    settings.diskCriticalAvailableBytes < settings.diskProtectionAvailableBytes &&
+                    settings.diskProtectionAvailableBytes < settings.diskWarningAvailableBytes,
         ) {
             "Recommendation disk thresholds must be positive and strictly decreasing in severity."
         }

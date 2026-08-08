@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for an EastMoney board's latest quote. A board is addressed on push2 as a secid with
@@ -13,7 +14,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyBoardQuoteClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     // Boards live on push2; pace this client like the other push2 callers to avoid rate-limit blocks.
@@ -24,9 +25,9 @@ class EastMoneyBoardQuoteClient(
      *
      * @return the raw JSON response body, or an empty string when absent
      */
-    fun getQuote(code: String): String =
+    fun getQuote(code: String, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(BASE_URL) { builder ->
                     builder
                         .queryParam("secid", "$BOARD_MARKET.$code")

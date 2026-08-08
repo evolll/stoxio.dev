@@ -260,8 +260,8 @@ class FileRuntimeStateStore private constructor(
             )
         }
         val payloadStart = (
-            decoded.pointer.payloadOffset - pointer.recordOffset - format.recordPrefixSize
-        ).toInt()
+                decoded.pointer.payloadOffset - pointer.recordOffset - format.recordPrefixSize
+                ).toInt()
         return body.copyOfRange(payloadStart, payloadStart + decoded.pointer.payloadLength)
     }
 

@@ -16,12 +16,14 @@
 
 package com.lamprism.stoxio.user.service;
 
+import com.lamprism.stoxio.common.data.Page;
+import com.lamprism.stoxio.common.data.PageRequest;
 import com.lamprism.stoxio.user.AttributedUser;
 import com.lamprism.stoxio.user.AttributedUserDetails;
 import com.lamprism.stoxio.user.Role;
+import com.lamprism.stoxio.user.UserDataRevision;
 import com.lamprism.stoxio.user.UserManageService;
 import com.lamprism.stoxio.user.UserProvider;
-import com.lamprism.stoxio.user.UserDataRevision;
 import com.lamprism.stoxio.user.UserSearchService;
 import com.lamprism.stoxio.user.UserSignatureProvider;
 import com.lamprism.stoxio.user.UserStatus;
@@ -33,8 +35,6 @@ import com.lamprism.stoxio.user.filter.UserFilteringInfoType;
 import com.lamprism.stoxio.user.filter.UserInfoFilter;
 import com.lamprism.stoxio.user.repository.UserEntity;
 import com.lamprism.stoxio.user.repository.UserRepository;
-import com.lamprism.stoxio.common.data.Page;
-import com.lamprism.stoxio.common.data.PageRequest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -44,7 +44,6 @@ import tech.rollw.common.web.ErrorCode;
 import tech.rollw.common.web.UserErrorCode;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -79,7 +78,7 @@ public class UserServiceImpl implements UserSignatureProvider,
             return null;
         }
         // TODO: custom config
-        return "LamprayUserSignature-" + user.getPassword();
+        return "StoxioUserSignature-" + user.getPassword();
     }
 
     @Override

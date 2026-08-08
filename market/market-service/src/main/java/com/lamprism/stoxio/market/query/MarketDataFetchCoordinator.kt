@@ -5,8 +5,8 @@ import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.MarketErrorCode
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
-import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.query.MarketQueryCache.CandleRangeKey
+import com.lamprism.stoxio.market.quote.Quote
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException

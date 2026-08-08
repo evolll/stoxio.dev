@@ -20,8 +20,8 @@ class PortfolioRiskCalculator {
         drawdown: DrawdownSnapshot,
     ): List<PortfolioRiskContributor> {
         return concentrationContributors(latestValuation) +
-            volatilityContributors(observations) +
-            drawdownContributors(observations, drawdown)
+                volatilityContributors(observations) +
+                drawdownContributors(observations, drawdown)
     }
 
     fun correlations(
@@ -96,7 +96,10 @@ class PortfolioRiskCalculator {
                 PortfolioRiskContributor(
                     instrumentId = instrumentId,
                     role = PortfolioRiskContributorRole.VOLATILITY,
-                    valuePercent = sampleCovariance(contributions, portfolioReturns) / portfolioVariance * PERCENT_SCALE,
+                    valuePercent = sampleCovariance(
+                        contributions,
+                        portfolioReturns
+                    ) / portfolioVariance * PERCENT_SCALE,
                 )
             }
             .sortedByDescending { contributor -> abs(contributor.valuePercent) }
@@ -121,7 +124,7 @@ class PortfolioRiskCalculator {
         for (observation in drawdownObservations) {
             for ((instrumentId, contributionReturn) in observation.instrumentContributionReturns) {
                 contributions[instrumentId] = contributions.getOrDefault(instrumentId, 0.0) +
-                    wealth * contributionReturn
+                        wealth * contributionReturn
             }
             wealth *= 1.0 + observation.portfolioReturn
         }

@@ -3,9 +3,9 @@ package com.lamprism.stoxio.market.composition.persistence
 import com.lamprism.stoxio.DataEntity
 import com.lamprism.stoxio.market.composition.CompositionConstituent
 import com.lamprism.stoxio.market.composition.CompositionMetadata
+import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
-import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionType
 import jakarta.persistence.Column
 import jakarta.persistence.Convert

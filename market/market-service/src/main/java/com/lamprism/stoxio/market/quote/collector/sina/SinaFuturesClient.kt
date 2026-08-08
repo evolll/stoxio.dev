@@ -1,7 +1,8 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's domestic futures realtime quote feed.
@@ -18,7 +19,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaFuturesClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -27,8 +28,8 @@ class SinaFuturesClient(
      * @param contract the futures contract code
      * @return the raw response body (a JavaScript assignment), or an empty string on no content
      */
-    fun getRealtimeQuote(contract: String): String =
-        restClient.get()
+    fun getRealtimeQuote(contract: String, context: SourceRequestContext? = null): String =
+        httpClient.get(context)
             .uri("$QUOTE_URL$NF_PREFIX${contract.uppercase()}")
             .header("Referer", SINA_REFERER)
             .retrieve()

@@ -1,3 +1,5 @@
+import type {Money} from './market'
+
 export type AnnouncementType = 'INFO' | 'WARNING' | 'MAINTENANCE'
 export type AnnouncementVisibility = 'NONE' | 'FEED' | 'BANNER' | 'ALL'
 
@@ -35,11 +37,25 @@ export interface AnnouncementRequest {
 // broadcast AnnouncementVo above; the bell aggregates both sources.
 export type UserNotificationType = 'INFO' | 'ALERT'
 
+export type UserNotificationDetails =
+  | {
+      schemaVersion: number
+      kind: 'GENERAL'
+    }
+  | {
+      schemaVersion: number
+      kind: 'PRICE_ALERT'
+      instrumentId: string
+      targetPrice: Money
+      observedPrice: Money
+    }
+
 export interface UserNotificationVo {
   id: string
   type: UserNotificationType
   title: string
   content: string
+  details: UserNotificationDetails
   link: string | null
   conversationId: string | null
   readAt: string | null

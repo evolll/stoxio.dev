@@ -1,7 +1,8 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's K-line data API.
@@ -18,11 +19,16 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaKlineClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
-    fun getKline(sinaSymbol: String, scale: Int, datalen: Int): String =
-        restClient.get()
+    fun getKline(
+        sinaSymbol: String,
+        scale: Int,
+        datalen: Int,
+        context: SourceRequestContext? = null,
+    ): String =
+        httpClient.get(context)
             .uri(KLINE_URL) { builder ->
                 builder
                     .queryParam("symbol", sinaSymbol)

@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.news.collector.gdelt
 
+import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the GDELT DOC 2.0 article-search API (api.gdeltproject.org).
@@ -20,7 +21,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class GdeltClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     // GDELT explicitly asks for no more than one request every 5 seconds per IP; the throttle plus
@@ -31,14 +32,14 @@ class GdeltClient(
      * Searches GDELT for [query] over the recent window, filtered to English + Chinese, returning
      * the raw JSON body, or null when the request fails.
      */
-    fun searchArticles(query: String): String? {
+    fun searchArticles(query: String, context: SourceRequestContext? = null): String? {
         val uri = URI(
             "$DOC_URL?query=${encode("$query $LANGUAGE_FILTER")}" +
                     "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
         )
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(uri)
                     .retrieve()
                     .body(String::class.java)

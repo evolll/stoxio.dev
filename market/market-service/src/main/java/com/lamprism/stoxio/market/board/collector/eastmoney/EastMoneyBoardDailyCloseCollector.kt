@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.collector.BoardDailyClose
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseCollector
 import com.lamprism.stoxio.market.board.collector.BoardDailyCloseTarget
 import com.lamprism.stoxio.market.board.mapping.BoardProviderCodeLookup
-import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import com.lamprism.stoxio.network.health.SourceFailureKind
@@ -38,7 +38,7 @@ class EastMoneyBoardDailyCloseCollector(
         val code = boardProviderCodeLookup.findCode(board.id, PROVIDER) ?: return null
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
         return try {
-            val quote = responseParser.parseQuote(code, boardQuoteClient.getQuote(code))
+            val quote = responseParser.parseQuote(code, boardQuoteClient.getQuote(code, permit.requestContext))
             if (quote.last.amount.signum() == 0) {
                 sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
                 return null

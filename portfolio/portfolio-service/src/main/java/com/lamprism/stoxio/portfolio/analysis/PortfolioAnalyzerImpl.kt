@@ -265,7 +265,13 @@ class PortfolioAnalyzerImpl(
     ): List<PortfolioCalendarEntry> {
         val target = displayCurrency.uppercase()
         runCatching { dailyPnlRefresher.ensureCurrent(userId) }
-            .onFailure { cause -> logger.warn("Failed to refresh daily P/L before calendar query for user {}", userId, cause) }
+            .onFailure { cause ->
+                logger.warn(
+                    "Failed to refresh daily P/L before calendar query for user {}",
+                    userId,
+                    cause
+                )
+            }
         val stored = dailyPnlTimeline.entries(userId, start, end)
 
         val byDate = mutableMapOf<LocalDate, DailyPortfolioAmounts>()

@@ -1,0 +1,27 @@
+databaseChangeLog:
+  - changeSet:
+      id: user-notification-details
+      author: stoxio
+      context: incremental
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: user_notification
+            columns:
+              - column:
+                  name: details
+                  type: text
+        - update:
+            tableName: user_notification
+            columns:
+              - column:
+                  name: details
+                  value: '{"schemaVersion":1,"kind":"GENERAL"}'
+        - addNotNullConstraint:
+            tableName: user_notification
+            columnName: details
+            columnDataType: text
+      rollback:
+        - dropColumn:
+            tableName: user_notification
+            columnName: details

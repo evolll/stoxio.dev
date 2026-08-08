@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the EastMoney fund archive composition endpoint
@@ -16,7 +17,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyFundCompositionClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     // Shares the fund hosts, so it gets its own throttle independent of the push2 limiter.
@@ -33,9 +34,14 @@ class EastMoneyFundCompositionClient(
      *        cap since they list the whole portfolio rather than the top constituents
      * @return the raw response body, or an empty string when the body is absent
      */
-    fun getConstituents(code: String, year: Int? = null, topline: Int = DEFAULT_TOPLINE): String =
+    fun getConstituents(
+        code: String,
+        year: Int? = null,
+        topline: Int = DEFAULT_TOPLINE,
+        context: SourceRequestContext? = null,
+    ): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(COMPOSITION_URL) { builder ->
                     builder
                         .queryParam("type", "jjcc")

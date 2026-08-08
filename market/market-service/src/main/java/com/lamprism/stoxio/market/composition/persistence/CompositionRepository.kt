@@ -166,6 +166,7 @@ class CompositionRepository(
                 when (snapshot.metadata.completeness) {
                     CompositionCompleteness.PARTIAL,
                     CompositionCompleteness.FULL -> true
+
                     null -> false
                 }
             }

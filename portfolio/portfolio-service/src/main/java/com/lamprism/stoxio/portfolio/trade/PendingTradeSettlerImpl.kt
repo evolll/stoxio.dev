@@ -4,10 +4,10 @@ import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.currency.ExchangeRateProvider
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
-import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
 import com.lamprism.stoxio.portfolio.holding.pricing.PriceDateResolver
 import com.lamprism.stoxio.portfolio.holding.pricing.TradePriceResolution
 import com.lamprism.stoxio.portfolio.holding.pricing.TradePriceResolver
+import com.lamprism.stoxio.portfolio.holding.projection.HoldingLotProjectionStaleException
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeEntity
 import com.lamprism.stoxio.portfolio.trade.persistence.TradeRepository
 import java.math.BigDecimal
@@ -117,7 +117,10 @@ class PendingTradeSettlerImpl(
         try {
             return tradeStateWriter.settlePending(settlement)
         } catch (_: HoldingLotProjectionStaleException) {
-            logger.info("Pending trade {} deferred because its holding projection remained stale", settlement.resourceId)
+            logger.info(
+                "Pending trade {} deferred because its holding projection remained stale",
+                settlement.resourceId
+            )
             return false
         }
     }

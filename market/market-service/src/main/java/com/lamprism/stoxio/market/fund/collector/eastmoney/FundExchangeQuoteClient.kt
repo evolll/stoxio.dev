@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyConstants
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 
@@ -16,10 +17,10 @@ class FundExchangeQuoteClient(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun getQuote(code: String): ByteArray? {
+    fun getQuote(code: String, context: SourceRequestContext? = null): ByteArray? {
         for (prefix in marketPrefixes(code)) {
             val body = runCatching {
-                client.getQuote("$prefix.$code", EastMoneyConstants.QUOTE_FIELDS).body
+                client.getQuote("$prefix.$code", EastMoneyConstants.QUOTE_FIELDS, context).body
             }.getOrNull()
             if (hasData(body)) {
                 return body

@@ -17,7 +17,7 @@
 package com.lamprism.stoxio.security.authentication.registration.service;
 
 import com.google.common.base.Preconditions;
-import com.lamprism.stoxio.LampException;
+import com.lamprism.stoxio.StoxioRuntimeException;
 import com.lamprism.stoxio.RequestMetadata;
 import com.lamprism.stoxio.security.authentication.UserInfoSignature;
 import com.lamprism.stoxio.security.authentication.VerifiableToken;
@@ -152,7 +152,7 @@ public class LoginRegisterService implements LoginProvider, RegisterTokenProvide
         } catch (IOException e) {
             logger.error("Failed to send token to user: {}@{}, due to: {}",
                     user.getUserId(), user.getUsername(), e.getMessage(), e);
-            throw new LampException(IoErrorCode.ERROR_IO);
+            throw new StoxioRuntimeException(IoErrorCode.ERROR_IO);
         }
     }
 

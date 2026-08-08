@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.fund.collector.ths
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -12,6 +11,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -45,7 +45,7 @@ class ThsFundCollector(
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getFund(id.code)
+            client.getFund(id.code, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)

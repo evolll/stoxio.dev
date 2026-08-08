@@ -40,7 +40,7 @@ class FinnHubBoardMembershipCollector(
             return emptyList()
         }
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return emptyList()
-        val body = client.getCompanyProfile(id.code, apiKey)
+        val body = client.getCompanyProfile(id.code, apiKey, permit.requestContext)
         if (body == null) {
             sourceHealth.recordFailure(permit)
             return emptyList()

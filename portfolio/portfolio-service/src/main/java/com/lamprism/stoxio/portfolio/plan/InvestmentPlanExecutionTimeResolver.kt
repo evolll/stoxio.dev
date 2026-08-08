@@ -21,7 +21,7 @@ class InvestmentPlanExecutionTimeResolver(
 
     fun isTradingDay(instrumentId: InstrumentId, date: LocalDate): Boolean {
         return MarketRegion.of(instrumentId.region) == MarketRegion.CONTINUOUS ||
-            tradingCalendar.isTradingDay(instrumentId.region, date)
+                tradingCalendar.isTradingDay(instrumentId.region, date)
     }
 
     fun resolve(instrumentId: InstrumentId, date: LocalDate, time: LocalTime): Instant {
@@ -75,13 +75,16 @@ class InvestmentPlanExecutionTimeResolver(
                 SessionWindow(LocalTime.of(9, 30), LocalTime.of(11, 30)),
                 SessionWindow(LocalTime.of(13, 0), LocalTime.of(15, 0)),
             )
+
             MarketRegion.US -> listOf(
                 SessionWindow(LocalTime.of(9, 30), LocalTime.of(16, 0)),
             )
+
             MarketRegion.HK -> listOf(
                 SessionWindow(LocalTime.of(9, 30), LocalTime.of(12, 0)),
                 SessionWindow(LocalTime.of(13, 0), LocalTime.of(16, 0)),
             )
+
             MarketRegion.CONTINUOUS -> emptyList()
         }
     }

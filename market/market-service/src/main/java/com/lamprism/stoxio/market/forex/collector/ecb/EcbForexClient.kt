@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.forex.collector.ecb
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the ECB Data Portal SDMX API.
@@ -13,19 +14,24 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EcbForexClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
-    fun getCsv(flow: String, key: String, observations: Int): String? {
+    fun getCsv(
+        flow: String,
+        key: String,
+        observations: Int,
+        context: SourceRequestContext? = null,
+    ): String? {
         val uri = URI(
             "$BASE_URL/${encode(flow)}/${encode(key)}" +
                     "?lastNObservations=$observations&format=csvdata",
         )
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(uri)
                     .retrieve()
                     .body(String::class.java)

@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.forex.collector.erapi
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.config.ConfigProvider
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
@@ -16,6 +15,7 @@ import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.forex.collector.ForexPairParser
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -57,7 +57,7 @@ class ErApiForexCollector(
         val pair = pairParser.parse(id.code) ?: unavailable()
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            client.getLatest(pair.base)
+            client.getLatest(pair.base, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, cause)
         } ?: fail(permit)

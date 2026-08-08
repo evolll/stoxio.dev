@@ -14,8 +14,8 @@ import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionRecorder
 import com.lamprism.stoxio.market.composition.CompositionType
-import java.time.LocalDate
 import java.time.Instant
+import java.time.LocalDate
 import org.springframework.stereotype.Component
 
 /**

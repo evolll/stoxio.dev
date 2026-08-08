@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.technical
 
 import com.lamprism.stoxio.common.Money
-import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.Candle
+import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import java.math.BigDecimal
 import java.math.MathContext
 import kotlin.math.sqrt
@@ -133,8 +133,10 @@ class TechnicalIndicatorCalculator {
             val change = closes[index].subtract(closes[index - 1])
             val gain = if (change.signum() > 0) change else BigDecimal.ZERO
             val loss = if (change.signum() < 0) change.abs() else BigDecimal.ZERO
-            averageGain = averageGain.multiply(BigDecimal(period - 1)).add(gain).divide(BigDecimal(period), MathContext.DECIMAL64)
-            averageLoss = averageLoss.multiply(BigDecimal(period - 1)).add(loss).divide(BigDecimal(period), MathContext.DECIMAL64)
+            averageGain =
+                averageGain.multiply(BigDecimal(period - 1)).add(gain).divide(BigDecimal(period), MathContext.DECIMAL64)
+            averageLoss =
+                averageLoss.multiply(BigDecimal(period - 1)).add(loss).divide(BigDecimal(period), MathContext.DECIMAL64)
         }
         if (averageGain.signum() == 0 && averageLoss.signum() == 0) {
             return 50.0
@@ -151,7 +153,8 @@ class TechnicalIndicatorCalculator {
         ).toDouble()
     }
 
-    private fun simpleMovingAverage(values: List<BigDecimal>, period: Int): BigDecimal = average(values.takeLast(period))
+    private fun simpleMovingAverage(values: List<BigDecimal>, period: Int): BigDecimal =
+        average(values.takeLast(period))
 
     private fun exponentialMovingAverageSeries(values: List<BigDecimal>, period: Int): List<BigDecimal?> {
         val result = MutableList<BigDecimal?>(values.size) { null }
@@ -185,18 +188,18 @@ class TechnicalIndicatorCalculator {
             }
             require(
                 candle.open.currency == currency &&
-                    candle.high.currency == currency &&
-                    candle.low.currency == currency &&
-                    candle.close.currency == currency,
+                        candle.high.currency == currency &&
+                        candle.low.currency == currency &&
+                        candle.close.currency == currency,
             ) {
                 "Technical indicator candles must use one currency."
             }
             require(
                 candle.open.amount.signum() > 0 &&
-                    candle.high.amount.signum() > 0 &&
-                    candle.low.amount.signum() > 0 &&
-                    candle.close.amount.signum() > 0 &&
-                    candle.high.amount >= candle.low.amount,
+                        candle.high.amount.signum() > 0 &&
+                        candle.low.amount.signum() > 0 &&
+                        candle.close.amount.signum() > 0 &&
+                        candle.high.amount >= candle.low.amount,
             ) {
                 "Technical indicator candles contain invalid prices."
             }

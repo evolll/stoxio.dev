@@ -61,7 +61,7 @@ class InstrumentRecallQueryImpl(
         for (source in supportedSources) {
             val permit = sourceHealth.tryAcquire(healthKeyOf(source)) ?: continue
             val candidates = runCatching {
-                source.recall(type, region, criterion, limit)
+                source.recall(type, region, criterion, limit, permit.requestContext)
             }.onFailure { cause ->
                 val sourceFailure = cause as? InstrumentRecallSourceException
                 sourceHealth.recordFailure(

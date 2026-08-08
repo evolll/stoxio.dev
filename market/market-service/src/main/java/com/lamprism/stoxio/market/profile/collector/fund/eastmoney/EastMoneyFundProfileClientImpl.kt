@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.profile.collector.fund.eastmoney
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -12,14 +13,14 @@ import org.springframework.web.client.body
  */
 @Service
 class EastMoneyFundProfileClientImpl(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) : EastMoneyFundProfileClient {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    override fun getFeePage(code: String): String =
+    override fun getFeePage(code: String, context: SourceRequestContext?): String =
         rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri("$FEE_PAGE_URL$code.html")
                 .retrieve()
                 .body<String>() ?: ""

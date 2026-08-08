@@ -48,7 +48,8 @@ class AdvisorRuntime internal constructor(
         callbacks: AdvisorRunCallbacks,
     ) {
         val model = advisorFactory.streamingModel(modelResourceId)
-        val state = AdvisorRunState(modelResourceId, parentUserMessageId, userMessageOverride, parentUserMessageId == null)
+        val state =
+            AdvisorRunState(modelResourceId, parentUserMessageId, userMessageOverride, parentUserMessageId == null)
         requestNext(conversationId, model, state, callbacks)
     }
 

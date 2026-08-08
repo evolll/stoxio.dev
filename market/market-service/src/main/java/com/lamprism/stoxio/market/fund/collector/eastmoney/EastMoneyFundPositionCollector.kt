@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.fund.collector.eastmoney
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.fund.collector.DisclosedFundConstituent
 import com.lamprism.stoxio.market.fund.collector.FundCompositionSource
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -23,8 +24,11 @@ class EastMoneyFundPositionCollector(
 
     override val provider: String get() = PROVIDER
 
-    override fun collect(id: InstrumentId): List<DisclosedFundConstituent> {
-        return parser.parse(client.getPositions(id.code))
+    override fun collect(
+        id: InstrumentId,
+        context: SourceRequestContext?,
+    ): List<DisclosedFundConstituent> {
+        return parser.parse(client.getPositions(id.code, context))
     }
 
     companion object {

@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
@@ -43,9 +44,13 @@ class EastMoneyMacroCollector(
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean =
         indicators(region).contains(indicator)
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         val report = REPORTS[indicator] ?: return emptyList()
-        val body = runCatching { client.getReport(report.reportName, PAGE_SIZE, 1) }
+        val body = runCatching { client.getReport(report.reportName, PAGE_SIZE, 1, context) }
             .getOrElse { cause ->
                 throw StoxioException(MarketErrorCode.ERROR_MACRO_SOURCE_UNAVAILABLE, cause)
             }
@@ -106,7 +111,12 @@ class EastMoneyMacroCollector(
                 PERCENT_UNIT,
                 PERCENT_UNIT,
             ),
-            MacroIndicatorCatalog.INTEREST_RATE to Report("RPT_ECONOMY_LPR", "LOANPrime_RATE", PERCENT_UNIT, PERCENT_UNIT),
+            MacroIndicatorCatalog.INTEREST_RATE to Report(
+                "RPT_ECONOMY_LPR",
+                "LOANPrime_RATE",
+                PERCENT_UNIT,
+                PERCENT_UNIT
+            ),
         )
     }
 }

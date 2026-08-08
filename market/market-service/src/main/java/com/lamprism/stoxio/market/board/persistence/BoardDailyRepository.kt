@@ -105,6 +105,7 @@ class BoardDailyRepository(
                 Sort.Order.desc(BoardDailyEntity_.CHANGE_PERCENT),
                 Sort.Order.asc(BoardDailyEntity_.BOARD_RESOURCE_ID),
             )
+
             RankingDirection.DOWN -> Sort.by(
                 Sort.Order.asc(BoardDailyEntity_.CHANGE_PERCENT),
                 Sort.Order.asc(BoardDailyEntity_.BOARD_RESOURCE_ID),

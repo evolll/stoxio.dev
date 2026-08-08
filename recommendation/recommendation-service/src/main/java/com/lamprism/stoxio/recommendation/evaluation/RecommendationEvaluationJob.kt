@@ -96,7 +96,12 @@ class RecommendationEvaluationJob(
                         .onFailure { cause ->
                             val key = "${edition.resourceId}:$maturityMonths"
                             failures[key] = cause.message ?: cause::class.java.simpleName
-                            logger.error("Recommendation evaluation failed for {} at {} months", edition.resourceId, maturityMonths, cause)
+                            logger.error(
+                                "Recommendation evaluation failed for {} at {} months",
+                                edition.resourceId,
+                                maturityMonths,
+                                cause
+                            )
                         }
                 }
             }

@@ -3,13 +3,14 @@ package com.lamprism.stoxio.market.instrument.recall.eastmoney
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestClient
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -19,7 +20,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class EastMoneyFundAvailabilityClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -30,8 +31,8 @@ class EastMoneyFundAvailabilityClient(
         .build()
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun saleableCodes(): Set<String> {
-        val codes = cache.get(CACHE_KEY) { fetch() }
+    fun saleableCodes(context: SourceRequestContext? = null): Set<String> {
+        val codes = cache.get(CACHE_KEY) { fetch(context) }
         if (codes.size < MINIMUM_EXPECTED_SALEABLE_COUNT) {
             cache.invalidate(CACHE_KEY)
             error("EastMoney saleable fund snapshot is incomplete: ${codes.size} items.")
@@ -39,10 +40,10 @@ class EastMoneyFundAvailabilityClient(
         return codes
     }
 
-    private fun fetch(): Set<String> {
+    private fun fetch(context: SourceRequestContext?): Set<String> {
         val marketDate = LocalDate.now(clock.withZone(MarketRegion.CN.zoneId))
         val body = rateLimiter.throttled {
-            restClient.get()
+            httpClient.get(context)
                 .uri(AVAILABILITY_URL) { builder ->
                     builder
                         .queryParam("t", "1")

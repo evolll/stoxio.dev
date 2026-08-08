@@ -48,18 +48,22 @@ class InstrumentEventPortfolioScopeImpl(
                     merged.add(requireNotNull(eventId))
                     eventIndex++
                 }
+
                 eventId == null -> {
                     merged.add(requireNotNull(tradeId))
                     tradeIndex++
                 }
+
                 tradeId.canonical < eventId.canonical -> {
                     merged.add(tradeId)
                     tradeIndex++
                 }
+
                 eventId.canonical < tradeId.canonical -> {
                     merged.add(eventId)
                     eventIndex++
                 }
+
                 else -> {
                     merged.add(tradeId)
                     tradeIndex++

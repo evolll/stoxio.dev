@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.profile.InstrumentContractSpecProfile
 import com.lamprism.stoxio.market.profile.InstrumentProfileType
 import com.lamprism.stoxio.market.profile.collector.CollectedInstrumentProfile
 import com.lamprism.stoxio.market.profile.collector.InstrumentProfileCollector
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -43,8 +44,9 @@ class SinaFuturesContractSpecCollectorImpl(
         instrumentId: InstrumentId,
         profileType: InstrumentProfileType,
         collectedDate: LocalDate,
+        context: SourceRequestContext?,
     ): CollectedInstrumentProfile? {
-        val spec = parser.parse(client.getContractPage(instrumentId.code)) ?: return null
+        val spec = parser.parse(client.getContractPage(instrumentId.code, context)) ?: return null
         return CollectedInstrumentProfile(
             type = profileType,
             effectiveDate = collectedDate,

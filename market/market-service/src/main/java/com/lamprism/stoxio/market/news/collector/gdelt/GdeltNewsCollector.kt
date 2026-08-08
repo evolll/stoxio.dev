@@ -8,6 +8,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -44,15 +45,29 @@ class GdeltNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category in SUPPORTED_CATEGORIES && isEnabled()
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
-        return fetch(instrumentCode, NewsCategory.STOCK, instrumentCode, limit)
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
+        return fetch(instrumentCode, NewsCategory.STOCK, instrumentCode, limit, context)
     }
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> {
-        return fetch(queryFor(category), category, null, limit)
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
+        return fetch(queryFor(category), category, null, limit, context)
     }
 
-    private fun fetch(query: String, category: NewsCategory, symbol: String?, limit: Int): List<MarketNews> {
+    private fun fetch(
+        query: String,
+        category: NewsCategory,
+        symbol: String?,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         if (!isEnabled()) {
             return emptyList()
         }
@@ -60,7 +75,7 @@ class GdeltNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val body = client.searchArticles(query) ?: unavailable()
+        val body = client.searchArticles(query, context) ?: unavailable()
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         val articles = root.path("articles")
         if (!articles.isArray) {

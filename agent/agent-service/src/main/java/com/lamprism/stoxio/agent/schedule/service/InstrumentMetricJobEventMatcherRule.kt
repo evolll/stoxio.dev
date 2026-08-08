@@ -35,6 +35,7 @@ class InstrumentMetricJobEventMatcherRule : JobEventMatcherRule {
             ?.asSequence()
             ?.filter { contributor -> contributor.role == PortfolioRiskContributorRole.CONCENTRATION }
             ?.maxOfOrNull { contributor -> contributor.valuePercent }
+
         TaskEventMetric.PORTFOLIO_MAX_DRAWDOWN_PERCENT -> portfolioSnapshot(context)?.maxDrawdownPercent
         TaskEventMetric.PORTFOLIO_ANNUALIZED_VOLATILITY_PERCENT -> portfolioSnapshot(context)?.annualizedVolatilityPercent
         else -> (context.event.payload as? InstrumentMetricEvent)

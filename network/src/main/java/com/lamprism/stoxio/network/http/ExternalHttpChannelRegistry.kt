@@ -1,14 +1,13 @@
 package com.lamprism.stoxio.network.http
 
 import com.lamprism.stoxio.config.ConfigProvider
-import com.lamprism.stoxio.network.health.SourceRequestContextHolder
 import java.util.concurrent.ConcurrentHashMap
 import org.apache.hc.client5.http.auth.AuthScope
 import org.apache.hc.client5.http.config.RequestConfig
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider
 import org.apache.hc.client5.http.impl.classic.HttpClients
-import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy
@@ -33,18 +32,12 @@ class ExternalHttpChannelRegistry(
     private val channelInitializers: List<ExternalHttpChannelInitializer>,
     private val pinnedDnsRouting: PinnedDnsRoutingImpl,
     private val tlsProfileFactory: TlsProfileFactory,
-    private val contextHolder: SourceRequestContextHolder,
 ) : DisposableBean {
 
     private val channels = ConcurrentHashMap<String, ExternalHttpChannel>()
 
     fun select(): ExternalHttpChannel {
-        val boundChannelId = contextHolder.current()?.channelId
-        return if (boundChannelId != null) {
-            channelById(boundChannelId)
-        } else {
-            selectBest(selectCandidates())
-        }
+        return selectBest(selectCandidates())
     }
 
     fun select(channelId: String?): ExternalHttpChannel {

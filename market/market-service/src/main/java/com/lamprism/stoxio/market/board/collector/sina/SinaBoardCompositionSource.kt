@@ -7,6 +7,7 @@ import com.lamprism.stoxio.market.board.sync.BoardCompositionObservation
 import com.lamprism.stoxio.market.board.sync.BoardCompositionSource
 import com.lamprism.stoxio.market.board.sync.SwsIndustryConstituents
 import com.lamprism.stoxio.market.composition.CompositionQuality
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -33,12 +34,12 @@ class SinaBoardCompositionSource(
 
     override val quality: CompositionQuality get() = CompositionQuality.FALLBACK
 
-    override fun fetch(): List<BoardCompositionObservation> {
-        val nodes = parser.parseNodes(client.getNodes())
+    override fun fetch(context: SourceRequestContext?): List<BoardCompositionObservation> {
+        val nodes = parser.parseNodes(client.getNodes(context))
             .filter { node -> node.code.startsWith(SWS_LEVEL_ONE_PREFIX) }
         val classifications = Sws2021IndustryCatalog.industries().map { industry ->
             val node = findNode(industry, nodes)
-            SwsIndustryConstituents(industry.code, fetchStockCodes(node))
+            SwsIndustryConstituents(industry.code, fetchStockCodes(node, context))
         }
         return assembler.assemble(classifications)
     }
@@ -61,10 +62,10 @@ class SinaBoardCompositionSource(
                 node.name,
             )
 
-    private fun fetchStockCodes(node: SinaBoardNode): Set<String> {
+    private fun fetchStockCodes(node: SinaBoardNode, context: SourceRequestContext?): Set<String> {
         val stockCodes = LinkedHashSet<String>()
         for (page in FIRST_PAGE..MAX_PAGES) {
-            val pageCodes = parser.parseStockCodes(client.getNodeData(node.code, page, PAGE_SIZE))
+            val pageCodes = parser.parseStockCodes(client.getNodeData(node.code, page, PAGE_SIZE, context))
             check(pageCodes.isNotEmpty() || page > FIRST_PAGE) {
                 "Sina returned no constituents for node ${node.code}."
             }

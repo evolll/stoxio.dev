@@ -45,6 +45,11 @@ interface UserNotification : TimeAttributed {
     val content: String
 
     /**
+     * Versioned, typed details for notification-specific content.
+     */
+    val details: UserNotificationDetails
+
+    /**
      * An optional canonical instrumentId the notification deep-links to (e.g. the instrument a price
      * alert fired on), or null.
      */

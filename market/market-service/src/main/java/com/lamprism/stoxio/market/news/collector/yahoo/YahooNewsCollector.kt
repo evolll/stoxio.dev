@@ -9,6 +9,7 @@ import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.NewsErrorCode
 import com.lamprism.stoxio.market.news.collector.NewsSnippetCleaner
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -42,7 +43,11 @@ class YahooNewsCollector(
     override fun supports(category: NewsCategory): Boolean =
         category == NewsCategory.STOCK && isEnabled()
 
-    override fun fetchInstrumentNews(instrumentCode: String, limit: Int): List<MarketNews> {
+    override fun fetchInstrumentNews(
+        instrumentCode: String,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> {
         if (!isEnabled()) {
             return emptyList()
         }
@@ -50,7 +55,7 @@ class YahooNewsCollector(
         if (safeLimit == 0) {
             return emptyList()
         }
-        val document = client.headlineFeed(instrumentCode)
+        val document = client.headlineFeed(instrumentCode, context)
         if (document == null) {
             logger.warn("Yahoo news feed failed for instrument code '{}'", instrumentCode)
             unavailable()
@@ -60,7 +65,11 @@ class YahooNewsCollector(
             .take(safeLimit)
     }
 
-    override fun fetchCategoryNews(category: NewsCategory, limit: Int): List<MarketNews> = emptyList()
+    override fun fetchCategoryNews(
+        category: NewsCategory,
+        limit: Int,
+        context: SourceRequestContext?,
+    ): List<MarketNews> = emptyList()
 
     private fun parseItem(item: Element, instrumentCode: String): MarketNews? {
         val title = item.selectFirst("title")?.text()?.trim().orEmpty()

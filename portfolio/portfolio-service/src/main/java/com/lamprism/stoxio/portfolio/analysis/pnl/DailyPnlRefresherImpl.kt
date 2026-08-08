@@ -375,8 +375,9 @@ class DailyPnlRefresherImpl(
             tradeQuantityDelta,
             eventQuantityDelta,
         )
-        val eventCash = inputs.cashByDate[date]?.sumOf { cash -> convertedAmount(cash, todayCandle.close.currency, date) }
-            ?: BigDecimal.ZERO
+        val eventCash =
+            inputs.cashByDate[date]?.sumOf { cash -> convertedAmount(cash, todayCandle.close.currency, date) }
+                ?: BigDecimal.ZERO
         return DailyPnlDraft(
             userId = userId,
             instrumentId = instrumentId,

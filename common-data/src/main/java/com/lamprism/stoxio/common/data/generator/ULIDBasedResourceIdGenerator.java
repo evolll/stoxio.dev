@@ -25,7 +25,7 @@ import tech.rollw.common.web.system.SystemResourceKind;
 /**
  * @author RollW
  */
-@Service// TODO: move to configuration class
+@Service
 public class ULIDBasedResourceIdGenerator implements ResourceIdGenerator {
     @Override
     public String nextId(SystemResourceKind systemResourceKind) {

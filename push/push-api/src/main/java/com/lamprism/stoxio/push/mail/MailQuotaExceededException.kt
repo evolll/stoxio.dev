@@ -11,5 +11,5 @@ class MailQuotaExceededException(
     val requestedRecipients: Int,
 ) : RuntimeException(
     "Daily mail recipient quota exceeded: consumed=$consumedRecipients, " +
-        "requested=$requestedRecipients, limit=$dailyLimit"
+            "requested=$requestedRecipients, limit=$dailyLimit"
 )

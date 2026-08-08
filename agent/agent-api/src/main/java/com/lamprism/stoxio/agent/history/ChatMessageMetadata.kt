@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.agent.history
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonInclude
 
 /**
  * Extensible metadata attached to a chat message row. Stored as a separate column for efficient

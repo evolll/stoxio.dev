@@ -25,7 +25,7 @@ class BoardCompositionSynchronizer(
         }
         for (source in sources) {
             val permit = sourceHealth.tryAcquire(source.sourceName) ?: continue
-            val loaded = runCatching { source.fetch() }
+            val loaded = runCatching { source.fetch(permit.requestContext) }
             if (loaded.isFailure) {
                 sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
                 logger.warn("Board composition source {} failed", source.sourceName, loaded.exceptionOrNull())

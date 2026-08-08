@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.market.board.persistence
 
 import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.board.Board
 import com.lamprism.stoxio.market.board.BoardType
-import com.lamprism.stoxio.market.Region
 import com.lamprism.stoxio.market.persistence.StringMapAttributeConverter
 import jakarta.persistence.Column
 import jakarta.persistence.Convert

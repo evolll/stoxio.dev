@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.quote.collector.yahoo
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for the Yahoo Finance chart endpoint (query1.finance.yahoo.com).
@@ -17,7 +18,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class YahooMarketClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -28,7 +29,12 @@ class YahooMarketClient(
      * @param interval the bar interval, for example "1d", "1wk", "1mo", "60m"
      * @param range the lookback window, for example "1d", "1mo", "1y", "5y", "max"
      */
-    fun getChart(yahooSymbol: String, interval: String, range: String): String? {
+    fun getChart(
+        yahooSymbol: String,
+        interval: String,
+        range: String,
+        context: SourceRequestContext? = null,
+    ): String? {
         val uri = URI(
             "$CHART_URL${encode(yahooSymbol)}" +
                     "?interval=${encode(interval)}" +
@@ -36,7 +42,7 @@ class YahooMarketClient(
                     "&includePrePost=false",
         )
         return runCatching {
-            restClient.get()
+            httpClient.get(context)
                 .uri(uri)
                 .retrieve()
                 .body(String::class.java)

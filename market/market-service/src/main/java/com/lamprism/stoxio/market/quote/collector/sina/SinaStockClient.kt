@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's stock/index realtime quote feed.
@@ -24,11 +25,11 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaStockClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
-    fun getQuote(sinaSymbol: String): String {
-        val bytes = restClient.get()
+    fun getQuote(sinaSymbol: String, context: SourceRequestContext? = null): String {
+        val bytes = httpClient.get(context)
             .uri("$QUOTE_URL$sinaSymbol")
             .header("Referer", SINA_REFERER)
             .retrieve()

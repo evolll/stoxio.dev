@@ -1,7 +1,8 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Sina Finance's Hong Kong realtime quote feed.
@@ -19,7 +20,7 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaHkClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
@@ -28,8 +29,8 @@ class SinaHkClient(
      * @param code the Hong Kong stock code, zero-padded as listed (for example "00700")
      * @return the raw response body (a JavaScript assignment), or an empty string on no content
      */
-    fun getRealtimeQuote(code: String): String =
-        restClient.get()
+    fun getRealtimeQuote(code: String, context: SourceRequestContext? = null): String =
+        httpClient.get(context)
             .uri("$QUOTE_URL$RT_HK_PREFIX$code")
             .header("Referer", SINA_REFERER)
             .retrieve()

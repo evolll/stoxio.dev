@@ -10,9 +10,15 @@
         "en": "Energy"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Energy" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Energy"
+        }
       ],
-      "sicRanges": ["1200-1399", "2900-2999"],
+      "sicRanges": [
+        "1200-1399",
+        "2900-2999"
+      ],
       "children": [
         {
           "code": "energy.coal",
@@ -21,10 +27,18 @@
             "zh-Hans": "煤炭",
             "en": "Coal"
           },
-          "sicRanges": ["1200-1299"],
+          "sicRanges": [
+            "1200-1299"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801950" },
-            { "provider": "sina-board-name", "code": "煤炭行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801950"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "煤炭行业"
+            }
           ]
         },
         {
@@ -34,11 +48,23 @@
             "zh-Hans": "石油天然气",
             "en": "Oil and Gas"
           },
-          "sicRanges": ["1300-1399", "2900-2999"],
+          "sicRanges": [
+            "1300-1399",
+            "2900-2999"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801960" },
-            { "provider": "sina-board-name", "code": "石油行业" },
-            { "provider": "sina-board-name", "code": "采掘行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801960"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "石油行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "采掘行业"
+            }
           ]
         },
         {
@@ -49,7 +75,10 @@
             "en": "Energy Metals"
           },
           "aliases": [
-            { "provider": "sina-board-name", "code": "能源金属" }
+            {
+              "provider": "sina-board-name",
+              "code": "能源金属"
+            }
           ]
         }
       ]
@@ -62,9 +91,18 @@
         "en": "Materials"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Basic Materials" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Basic Materials"
+        }
       ],
-      "sicRanges": ["1000-1099", "1400-1499", "2600-2699", "2800-2899", "3200-3399"],
+      "sicRanges": [
+        "1000-1099",
+        "1400-1499",
+        "2600-2699",
+        "2800-2899",
+        "3200-3399"
+      ],
       "children": [
         {
           "code": "materials.metals",
@@ -73,12 +111,27 @@
             "zh-Hans": "有色金属",
             "en": "Metals"
           },
-          "sicRanges": ["1000-1099", "3300-3399"],
+          "sicRanges": [
+            "1000-1099",
+            "3300-3399"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801050" },
-            { "provider": "sina-board-name", "code": "有色金属" },
-            { "provider": "sina-board-name", "code": "贵金属" },
-            { "provider": "sina-board-name", "code": "小金属" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801050"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "有色金属"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "贵金属"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "小金属"
+            }
           ]
         },
         {
@@ -88,10 +141,18 @@
             "zh-Hans": "钢铁",
             "en": "Steel"
           },
-          "sicRanges": ["3310-3329"],
+          "sicRanges": [
+            "3310-3329"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801040" },
-            { "provider": "sina-board-name", "code": "钢铁行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801040"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "钢铁行业"
+            }
           ]
         },
         {
@@ -101,17 +162,47 @@
             "zh-Hans": "化工材料",
             "en": "Chemicals"
           },
-          "sicRanges": ["2800-2829", "2840-2899"],
+          "sicRanges": [
+            "2800-2829",
+            "2840-2899"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801030" },
-            { "provider": "sina-board-name", "code": "化学原料" },
-            { "provider": "sina-board-name", "code": "化学制品" },
-            { "provider": "sina-board-name", "code": "塑料制品" },
-            { "provider": "sina-board-name", "code": "橡胶制品" },
-            { "provider": "sina-board-name", "code": "化肥行业" },
-            { "provider": "sina-board-name", "code": "农药兽药" },
-            { "provider": "sina-board-name", "code": "化纤行业" },
-            { "provider": "sina-board-name", "code": "非金属材料" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801030"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "化学原料"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "化学制品"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "塑料制品"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "橡胶制品"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "化肥行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "农药兽药"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "化纤行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "非金属材料"
+            }
           ]
         },
         {
@@ -121,12 +212,26 @@
             "zh-Hans": "建材",
             "en": "Construction Materials"
           },
-          "sicRanges": ["3200-3299"],
+          "sicRanges": [
+            "3200-3299"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801710" },
-            { "provider": "sina-board-name", "code": "玻璃玻纤" },
-            { "provider": "sina-board-name", "code": "水泥建材" },
-            { "provider": "sina-board-name", "code": "装修建材" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801710"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "玻璃玻纤"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "水泥建材"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "装修建材"
+            }
           ]
         },
         {
@@ -136,10 +241,18 @@
             "zh-Hans": "纸业包装",
             "en": "Paper and Packaging"
           },
-          "sicRanges": ["2600-2699"],
+          "sicRanges": [
+            "2600-2699"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "造纸印刷" },
-            { "provider": "sina-board-name", "code": "包装材料" }
+            {
+              "provider": "sina-board-name",
+              "code": "造纸印刷"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "包装材料"
+            }
           ]
         }
       ]
@@ -152,9 +265,19 @@
         "en": "Industrials"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Industrials" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Industrials"
+        }
       ],
-      "sicRanges": ["1500-1799", "3400-3569", "3580-3669", "3690-3999", "4000-4799", "5000-5199"],
+      "sicRanges": [
+        "1500-1799",
+        "3400-3569",
+        "3580-3669",
+        "3690-3999",
+        "4000-4799",
+        "5000-5199"
+      ],
       "children": [
         {
           "code": "industrials.machinery-equipment",
@@ -163,15 +286,41 @@
             "zh-Hans": "机械设备",
             "en": "Machinery and Equipment"
           },
-          "sicRanges": ["3400-3569", "3580-3599", "3700-3799", "3900-3999"],
+          "sicRanges": [
+            "3400-3569",
+            "3580-3599",
+            "3700-3799",
+            "3900-3999"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801890" },
-            { "provider": "sina-board-name", "code": "机械行业" },
-            { "provider": "sina-board-name", "code": "工程机械" },
-            { "provider": "sina-board-name", "code": "专用设备" },
-            { "provider": "sina-board-name", "code": "通用设备" },
-            { "provider": "sina-board-name", "code": "船舶制造" },
-            { "provider": "sina-board-name", "code": "交运设备" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801890"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "机械行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "工程机械"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "专用设备"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "通用设备"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "船舶制造"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "交运设备"
+            }
           ]
         },
         {
@@ -181,12 +330,27 @@
             "zh-Hans": "电气设备",
             "en": "Electrical Equipment"
           },
-          "sicRanges": ["3600-3669", "3690-3699"],
+          "sicRanges": [
+            "3600-3669",
+            "3690-3699"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801730" },
-            { "provider": "sina-board-name", "code": "电机" },
-            { "provider": "sina-board-name", "code": "电网设备" },
-            { "provider": "sina-board-name", "code": "电源设备" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801730"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电机"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电网设备"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电源设备"
+            }
           ]
         },
         {
@@ -196,11 +360,22 @@
             "zh-Hans": "航空航天与国防",
             "en": "Aerospace and Defense"
           },
-          "sicRanges": ["3720-3769"],
+          "sicRanges": [
+            "3720-3769"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801740" },
-            { "provider": "sina-board-name", "code": "航天航空" },
-            { "provider": "sina-board-name", "code": "军工" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801740"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "航天航空"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "军工"
+            }
           ]
         },
         {
@@ -210,13 +385,30 @@
             "zh-Hans": "运输物流",
             "en": "Transportation and Logistics"
           },
-          "sicRanges": ["4000-4799"],
+          "sicRanges": [
+            "4000-4799"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801170" },
-            { "provider": "sina-board-name", "code": "铁路公路" },
-            { "provider": "sina-board-name", "code": "物流行业" },
-            { "provider": "sina-board-name", "code": "航运港口" },
-            { "provider": "sina-board-name", "code": "航空机场" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801170"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "铁路公路"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "物流行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "航运港口"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "航空机场"
+            }
           ]
         },
         {
@@ -226,10 +418,18 @@
             "zh-Hans": "工程建设",
             "en": "Construction and Engineering"
           },
-          "sicRanges": ["1500-1799"],
+          "sicRanges": [
+            "1500-1799"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801720" },
-            { "provider": "sina-board-name", "code": "工程建设" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801720"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "工程建设"
+            }
           ]
         },
         {
@@ -239,10 +439,18 @@
             "zh-Hans": "环保服务",
             "en": "Environmental Services"
           },
-          "sicRanges": ["4950-4959"],
+          "sicRanges": [
+            "4950-4959"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801970" },
-            { "provider": "sina-board-name", "code": "环保行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801970"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "环保行业"
+            }
           ]
         },
         {
@@ -252,9 +460,14 @@
             "zh-Hans": "仪器仪表",
             "en": "Instruments"
           },
-          "sicRanges": ["3810-3829"],
+          "sicRanges": [
+            "3810-3829"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "仪器仪表" }
+            {
+              "provider": "sina-board-name",
+              "code": "仪器仪表"
+            }
           ]
         },
         {
@@ -265,9 +478,18 @@
             "en": "Diversified Industrials"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801230" },
-            { "provider": "sina-board-name", "code": "综合" },
-            { "provider": "sina-board-name", "code": "综合行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801230"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "综合"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "综合行业"
+            }
           ]
         }
       ]
@@ -280,10 +502,20 @@
         "en": "Consumer Discretionary"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Consumer Cyclical" },
-        { "provider": "finnhub-industry", "code": "Consumer Discretionary" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Consumer Cyclical"
+        },
+        {
+          "provider": "finnhub-industry",
+          "code": "Consumer Discretionary"
+        }
       ],
-      "sicRanges": ["2200-2599", "5500-5999", "7000-7999"],
+      "sicRanges": [
+        "2200-2599",
+        "5500-5999",
+        "7000-7999"
+      ],
       "children": [
         {
           "code": "consumer-discretionary.automobiles",
@@ -292,12 +524,27 @@
             "zh-Hans": "汽车",
             "en": "Automobiles"
           },
-          "sicRanges": ["3710-3719", "5500-5599"],
+          "sicRanges": [
+            "3710-3719",
+            "5500-5599"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801880" },
-            { "provider": "sina-board-name", "code": "汽车整车" },
-            { "provider": "sina-board-name", "code": "汽车服务" },
-            { "provider": "sina-board-name", "code": "汽车零部件" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801880"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "汽车整车"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "汽车服务"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "汽车零部件"
+            }
           ]
         },
         {
@@ -308,10 +555,18 @@
             "zh-Hans": "家用电器",
             "en": "Household Appliances"
           },
-          "sicRanges": ["3630-3639"],
+          "sicRanges": [
+            "3630-3639"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801110" },
-            { "provider": "sina-board-name", "code": "家电行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801110"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "家电行业"
+            }
           ]
         },
         {
@@ -323,7 +578,10 @@
             "en": "Consumer Electronics"
           },
           "aliases": [
-            { "provider": "sina-board-name", "code": "消费电子" }
+            {
+              "provider": "sina-board-name",
+              "code": "消费电子"
+            }
           ]
         },
         {
@@ -334,8 +592,14 @@
             "en": "Consumer Durables"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801140" },
-            { "provider": "sina-board-name", "code": "轻工制造" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801140"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "轻工制造"
+            }
           ]
         },
         {
@@ -346,8 +610,14 @@
             "en": "Consumer Services"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801210" },
-            { "provider": "sina-board-name", "code": "社会服务" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801210"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "社会服务"
+            }
           ]
         },
         {
@@ -358,9 +628,14 @@
             "zh-Hans": "旅游休闲",
             "en": "Travel and Leisure"
           },
-          "sicRanges": ["7000-7999"],
+          "sicRanges": [
+            "7000-7999"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "旅游酒店" }
+            {
+              "provider": "sina-board-name",
+              "code": "旅游酒店"
+            }
           ]
         },
         {
@@ -370,11 +645,22 @@
             "zh-Hans": "零售贸易",
             "en": "Retail Trade"
           },
-          "sicRanges": ["5600-5999"],
+          "sicRanges": [
+            "5600-5999"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801200" },
-            { "provider": "sina-board-name", "code": "商业百货" },
-            { "provider": "sina-board-name", "code": "贸易行业" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801200"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "商业百货"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "贸易行业"
+            }
           ]
         },
         {
@@ -385,10 +671,18 @@
             "zh-Hans": "纺织服装",
             "en": "Textile and Apparel"
           },
-          "sicRanges": ["2200-2399"],
+          "sicRanges": [
+            "2200-2399"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801130" },
-            { "provider": "sina-board-name", "code": "纺织服装" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801130"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "纺织服装"
+            }
           ]
         },
         {
@@ -399,9 +693,15 @@
             "zh-Hans": "家居装饰",
             "en": "Home Improvement"
           },
-          "sicRanges": ["2400-2599", "5200-5299"],
+          "sicRanges": [
+            "2400-2599",
+            "5200-5299"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "装修装饰" }
+            {
+              "provider": "sina-board-name",
+              "code": "装修装饰"
+            }
           ]
         },
         {
@@ -412,9 +712,14 @@
             "zh-Hans": "教育",
             "en": "Education"
           },
-          "sicRanges": ["8200-8299"],
+          "sicRanges": [
+            "8200-8299"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "教育" }
+            {
+              "provider": "sina-board-name",
+              "code": "教育"
+            }
           ]
         }
       ]
@@ -427,10 +732,20 @@
         "en": "Consumer Staples"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Consumer Defensive" },
-        { "provider": "finnhub-industry", "code": "Consumer Staples" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Consumer Defensive"
+        },
+        {
+          "provider": "finnhub-industry",
+          "code": "Consumer Staples"
+        }
       ],
-      "sicRanges": ["0100-0999", "2000-2199", "5400-5499"],
+      "sicRanges": [
+        "0100-0999",
+        "2000-2199",
+        "5400-5499"
+      ],
       "children": [
         {
           "code": "consumer-staples.food-beverage",
@@ -439,12 +754,27 @@
             "zh-Hans": "食品饮料",
             "en": "Food and Beverage"
           },
-          "sicRanges": ["2000-2099", "5400-5499"],
+          "sicRanges": [
+            "2000-2099",
+            "5400-5499"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801120" },
-            { "provider": "sina-board-name", "code": "食品饮料" },
-            { "provider": "sina-board-name", "code": "食品加工" },
-            { "provider": "sina-board-name", "code": "饮料乳品" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801120"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "食品饮料"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "食品加工"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "饮料乳品"
+            }
           ]
         },
         {
@@ -454,9 +784,14 @@
             "zh-Hans": "酒类烟草",
             "en": "Alcohol and Tobacco"
           },
-          "sicRanges": ["2080-2199"],
+          "sicRanges": [
+            "2080-2199"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "酿酒行业" }
+            {
+              "provider": "sina-board-name",
+              "code": "酿酒行业"
+            }
           ]
         },
         {
@@ -466,10 +801,18 @@
             "zh-Hans": "农业",
             "en": "Agriculture"
           },
-          "sicRanges": ["0100-0999"],
+          "sicRanges": [
+            "0100-0999"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801010" },
-            { "provider": "sina-board-name", "code": "农牧饲渔" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801010"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "农牧饲渔"
+            }
           ]
         },
         {
@@ -480,9 +823,18 @@
             "en": "Personal Care"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801980" },
-            { "provider": "sina-board-name", "code": "美容护理" },
-            { "provider": "sina-board-name", "code": "家用轻工" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801980"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "美容护理"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "家用轻工"
+            }
           ]
         }
       ]
@@ -495,14 +847,33 @@
         "en": "Health Care"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Healthcare" },
-        { "provider": "finnhub-industry", "code": "Health Care" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Healthcare"
+        },
+        {
+          "provider": "finnhub-industry",
+          "code": "Health Care"
+        }
       ],
-      "sicRanges": ["2830-2839", "3840-3859", "8000-8099"],
+      "sicRanges": [
+        "2830-2839",
+        "3840-3859",
+        "8000-8099"
+      ],
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Healthcare" },
-        { "provider": "finnhub-industry", "code": "Health Care" },
-        { "provider": "sws-2021-level1", "code": "801150" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Healthcare"
+        },
+        {
+          "provider": "finnhub-industry",
+          "code": "Health Care"
+        },
+        {
+          "provider": "sws-2021-level1",
+          "code": "801150"
+        }
       ],
       "children": [
         {
@@ -512,10 +883,18 @@
             "zh-Hans": "制药",
             "en": "Pharmaceuticals"
           },
-          "sicRanges": ["2830-2839"],
+          "sicRanges": [
+            "2830-2839"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "中药" },
-            { "provider": "sina-board-name", "code": "化学制药" }
+            {
+              "provider": "sina-board-name",
+              "code": "中药"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "化学制药"
+            }
           ]
         },
         {
@@ -526,7 +905,10 @@
             "en": "Biotechnology"
           },
           "aliases": [
-            { "provider": "sina-board-name", "code": "生物制品" }
+            {
+              "provider": "sina-board-name",
+              "code": "生物制品"
+            }
           ]
         },
         {
@@ -536,11 +918,23 @@
             "zh-Hans": "医疗器械与服务",
             "en": "Health Care Equipment and Services"
           },
-          "sicRanges": ["3840-3859", "8000-8099"],
+          "sicRanges": [
+            "3840-3859",
+            "8000-8099"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "医药商业" },
-            { "provider": "sina-board-name", "code": "医疗器械" },
-            { "provider": "sina-board-name", "code": "医疗服务" }
+            {
+              "provider": "sina-board-name",
+              "code": "医药商业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "医疗器械"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "医疗服务"
+            }
           ]
         }
       ]
@@ -553,10 +947,19 @@
         "en": "Financials"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Financial Services" },
-        { "provider": "finnhub-industry", "code": "Financials" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Financial Services"
+        },
+        {
+          "provider": "finnhub-industry",
+          "code": "Financials"
+        }
       ],
-      "sicRanges": ["6000-6499", "6700-6799"],
+      "sicRanges": [
+        "6000-6499",
+        "6700-6799"
+      ],
       "children": [
         {
           "code": "financials.banks",
@@ -565,10 +968,18 @@
             "zh-Hans": "银行",
             "en": "Banks"
           },
-          "sicRanges": ["6000-6099"],
+          "sicRanges": [
+            "6000-6099"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801780" },
-            { "provider": "sina-board-name", "code": "银行" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801780"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "银行"
+            }
           ]
         },
         {
@@ -579,8 +990,14 @@
             "en": "Non-bank Financials"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801790" },
-            { "provider": "sina-board-name", "code": "非银金融" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801790"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "非银金融"
+            }
           ]
         },
         {
@@ -591,9 +1008,14 @@
             "zh-Hans": "保险",
             "en": "Insurance"
           },
-          "sicRanges": ["6300-6399"],
+          "sicRanges": [
+            "6300-6399"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "保险" }
+            {
+              "provider": "sina-board-name",
+              "code": "保险"
+            }
           ]
         },
         {
@@ -604,9 +1026,14 @@
             "zh-Hans": "资本市场",
             "en": "Capital Markets"
           },
-          "sicRanges": ["6200-6299"],
+          "sicRanges": [
+            "6200-6299"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "证券" }
+            {
+              "provider": "sina-board-name",
+              "code": "证券"
+            }
           ]
         },
         {
@@ -617,9 +1044,15 @@
             "zh-Hans": "多元金融",
             "en": "Diversified Financials"
           },
-          "sicRanges": ["6100-6199", "6700-6799"],
+          "sicRanges": [
+            "6100-6199",
+            "6700-6799"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "多元金融" }
+            {
+              "provider": "sina-board-name",
+              "code": "多元金融"
+            }
           ]
         }
       ]
@@ -632,9 +1065,16 @@
         "en": "Information Technology"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Technology" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Technology"
+        }
       ],
-      "sicRanges": ["3570-3579", "3670-3679", "7370-7379"],
+      "sicRanges": [
+        "3570-3579",
+        "3670-3679",
+        "7370-7379"
+      ],
       "children": [
         {
           "code": "information-technology.computing",
@@ -644,8 +1084,14 @@
             "en": "Computing"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801750" },
-            { "provider": "sina-board-name", "code": "计算机" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801750"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "计算机"
+            }
           ]
         },
         {
@@ -656,10 +1102,18 @@
             "zh-Hans": "软件与信息服务",
             "en": "Software and Services"
           },
-          "sicRanges": ["7370-7379"],
+          "sicRanges": [
+            "7370-7379"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "软件开发" },
-            { "provider": "sina-board-name", "code": "互联网服务" }
+            {
+              "provider": "sina-board-name",
+              "code": "软件开发"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "互联网服务"
+            }
           ]
         },
         {
@@ -670,9 +1124,14 @@
             "zh-Hans": "计算机硬件",
             "en": "Computer Hardware"
           },
-          "sicRanges": ["3570-3579"],
+          "sicRanges": [
+            "3570-3579"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "计算机设备" }
+            {
+              "provider": "sina-board-name",
+              "code": "计算机设备"
+            }
           ]
         },
         {
@@ -683,8 +1142,14 @@
             "en": "Electronics"
           },
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801080" },
-            { "provider": "sina-board-name", "code": "电子" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801080"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电子"
+            }
           ]
         },
         {
@@ -695,9 +1160,14 @@
             "zh-Hans": "半导体",
             "en": "Semiconductors"
           },
-          "sicRanges": ["3670-3674"],
+          "sicRanges": [
+            "3670-3674"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "半导体" }
+            {
+              "provider": "sina-board-name",
+              "code": "半导体"
+            }
           ]
         },
         {
@@ -708,11 +1178,22 @@
             "zh-Hans": "电子元件",
             "en": "Electronic Components"
           },
-          "sicRanges": ["3675-3679"],
+          "sicRanges": [
+            "3675-3679"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "电子元件" },
-            { "provider": "sina-board-name", "code": "电子化学品" },
-            { "provider": "sina-board-name", "code": "光学光电子" }
+            {
+              "provider": "sina-board-name",
+              "code": "电子元件"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电子化学品"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "光学光电子"
+            }
           ]
         },
         {
@@ -722,9 +1203,14 @@
             "zh-Hans": "通信设备",
             "en": "Communications Equipment"
           },
-          "sicRanges": ["3660-3669"],
+          "sicRanges": [
+            "3660-3669"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "通信设备" }
+            {
+              "provider": "sina-board-name",
+              "code": "通信设备"
+            }
           ]
         }
       ]
@@ -737,12 +1223,25 @@
         "en": "Communication Services"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Communication Services" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Communication Services"
+        }
       ],
-      "sicRanges": ["2700-2799", "4800-4899", "7310-7319"],
+      "sicRanges": [
+        "2700-2799",
+        "4800-4899",
+        "7310-7319"
+      ],
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Communication Services" },
-        { "provider": "sws-2021-level1", "code": "801770" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Communication Services"
+        },
+        {
+          "provider": "sws-2021-level1",
+          "code": "801770"
+        }
       ],
       "children": [
         {
@@ -752,10 +1251,18 @@
             "zh-Hans": "电信服务",
             "en": "Telecommunication Services"
           },
-          "sicRanges": ["4800-4899"],
+          "sicRanges": [
+            "4800-4899"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "通信服务" },
-            { "provider": "sina-board-name", "code": "电信运营" }
+            {
+              "provider": "sina-board-name",
+              "code": "通信服务"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "电信运营"
+            }
           ]
         },
         {
@@ -765,12 +1272,27 @@
             "zh-Hans": "传媒娱乐",
             "en": "Media and Entertainment"
           },
-          "sicRanges": ["2700-2799", "7310-7319"],
+          "sicRanges": [
+            "2700-2799",
+            "7310-7319"
+          ],
           "aliases": [
-            { "provider": "sws-2021-level1", "code": "801760" },
-            { "provider": "sina-board-name", "code": "文化传媒" },
-            { "provider": "sina-board-name", "code": "游戏" },
-            { "provider": "sina-board-name", "code": "出版" }
+            {
+              "provider": "sws-2021-level1",
+              "code": "801760"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "文化传媒"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "游戏"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "出版"
+            }
           ]
         }
       ]
@@ -783,12 +1305,23 @@
         "en": "Utilities"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Utilities" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Utilities"
+        }
       ],
-      "sicRanges": ["4900-4999"],
+      "sicRanges": [
+        "4900-4999"
+      ],
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Utilities" },
-        { "provider": "sws-2021-level1", "code": "801160" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Utilities"
+        },
+        {
+          "provider": "sws-2021-level1",
+          "code": "801160"
+        }
       ],
       "children": [
         {
@@ -798,10 +1331,19 @@
             "zh-Hans": "电力",
             "en": "Power Utilities"
           },
-          "sicRanges": ["4910-4919", "4930-4939"],
+          "sicRanges": [
+            "4910-4919",
+            "4930-4939"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "电力行业" },
-            { "provider": "sina-board-name", "code": "公用事业" }
+            {
+              "provider": "sina-board-name",
+              "code": "电力行业"
+            },
+            {
+              "provider": "sina-board-name",
+              "code": "公用事业"
+            }
           ]
         },
         {
@@ -811,9 +1353,15 @@
             "zh-Hans": "水务",
             "en": "Water Utilities"
           },
-          "sicRanges": ["4940-4949", "4950-4959"],
+          "sicRanges": [
+            "4940-4949",
+            "4950-4959"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "水务" }
+            {
+              "provider": "sina-board-name",
+              "code": "水务"
+            }
           ]
         },
         {
@@ -823,9 +1371,14 @@
             "zh-Hans": "燃气",
             "en": "Gas Utilities"
           },
-          "sicRanges": ["4920-4929"],
+          "sicRanges": [
+            "4920-4929"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "燃气" }
+            {
+              "provider": "sina-board-name",
+              "code": "燃气"
+            }
           ]
         }
       ]
@@ -838,12 +1391,23 @@
         "en": "Real Estate"
       },
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Real Estate" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Real Estate"
+        }
       ],
-      "sicRanges": ["6500-6599"],
+      "sicRanges": [
+        "6500-6599"
+      ],
       "aliases": [
-        { "provider": "finnhub-industry", "code": "Real Estate" },
-        { "provider": "sws-2021-level1", "code": "801180" }
+        {
+          "provider": "finnhub-industry",
+          "code": "Real Estate"
+        },
+        {
+          "provider": "sws-2021-level1",
+          "code": "801180"
+        }
       ],
       "children": [
         {
@@ -853,9 +1417,14 @@
             "zh-Hans": "房地产开发",
             "en": "Real Estate Development"
           },
-          "sicRanges": ["6500-6549"],
+          "sicRanges": [
+            "6500-6549"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "房地产开发" }
+            {
+              "provider": "sina-board-name",
+              "code": "房地产开发"
+            }
           ]
         },
         {
@@ -865,9 +1434,14 @@
             "zh-Hans": "房地产服务",
             "en": "Real Estate Services"
           },
-          "sicRanges": ["6550-6599"],
+          "sicRanges": [
+            "6550-6599"
+          ],
           "aliases": [
-            { "provider": "sina-board-name", "code": "房地产服务" }
+            {
+              "provider": "sina-board-name",
+              "code": "房地产服务"
+            }
           ]
         }
       ]

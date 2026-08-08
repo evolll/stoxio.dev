@@ -24,7 +24,7 @@ class MacroDataRefresher(
         val collector = collectorRegistry.collectorFor(region, indicator) ?: return emptyList()
         val healthKey = MacroCollectorRegistry.healthKeyOf(collector)
         val permit = healthMonitor.tryAcquire(healthKey) ?: return emptyList()
-        val points = runCatching { collector.fetch(region, indicator) }
+        val points = runCatching { collector.fetch(region, indicator, permit.requestContext) }
             .onSuccess { healthMonitor.recordSuccess(permit) }
             .getOrElse { cause ->
                 healthMonitor.recordFailure(permit)

@@ -3,8 +3,8 @@ package com.lamprism.stoxio.agent.websearch.metrics
 import io.micrometer.core.instrument.DistributionSummary
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
-import org.springframework.stereotype.Component
 import java.time.Duration
+import org.springframework.stereotype.Component
 
 /**
  * Publishes bounded-cardinality web search source metrics through Micrometer.

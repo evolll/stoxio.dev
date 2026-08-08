@@ -9,8 +9,9 @@ import com.lamprism.stoxio.market.macro.MacroDataPoint
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
-import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
 import com.lamprism.stoxio.market.macro.collector.MacroValueNormalizer
+import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -45,13 +46,17 @@ class WorldBankMacroCollector(
         return isEnabled() && indicators(region).contains(indicator)
     }
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         val countryCode = COUNTRY_CODES[region] ?: return emptyList()
         val series = SERIES[region]?.get(indicator) ?: return emptyList()
         val today = LocalDate.now(clock.withZone(ZoneOffset.UTC))
         val currentYear = today.year
         val startYear = MacroRecentWindow.earliestDate(indicator, today).year
-        val body = client.getIndicator(countryCode, series.id, startYear, currentYear) ?: unavailable()
+        val body = client.getIndicator(countryCode, series.id, startYear, currentYear, context) ?: unavailable()
         return MacroRecentWindow.filter(parse(body, region, indicator, series), indicator)
     }
 

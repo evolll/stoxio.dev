@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.fund.collector.danjuan
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 
 /**
@@ -13,15 +14,15 @@ import org.springframework.web.client.body
  */
 @Service
 class DanjuanFundClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getDetail(code: String): String? {
+    fun getDetail(code: String, context: SourceRequestContext? = null): String? {
         return rateLimiter.throttled {
             runCatching {
-                restClient.get()
+                httpClient.get(context)
                     .uri(URI.create("$DETAIL_URL$code"))
                     .retrieve()
                     .body<String>()

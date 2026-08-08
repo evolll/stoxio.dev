@@ -8,12 +8,12 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchSourceException
 import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.network.health.SourceFailureKind
-import org.jsoup.parser.Parser
-import org.springframework.http.HttpMethod
-import org.springframework.stereotype.Component
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import org.jsoup.parser.Parser
+import org.springframework.http.HttpMethod
+import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -65,11 +65,19 @@ class StartpageWebSearchEngine(
         val contentStart = start + RESULT_START.length
         val end = body.indexOf(RESULT_END, contentStart)
         if (end < 0) {
-            throw WebSearchSourceException(SourceFailureKind.INVALID_RESPONSE, "Startpage result payload is incomplete.")
+            throw WebSearchSourceException(
+                SourceFailureKind.INVALID_RESPONSE,
+                "Startpage result payload is incomplete."
+            )
         }
         val json = "{${body.substring(contentStart, end)}}}"
         return runCatching { objectMapper.readTree(json) }
-            .getOrElse { throw WebSearchSourceException(SourceFailureKind.INVALID_RESPONSE, "Invalid Startpage result payload.") }
+            .getOrElse {
+                throw WebSearchSourceException(
+                    SourceFailureKind.INVALID_RESPONSE,
+                    "Invalid Startpage result payload."
+                )
+            }
     }
 
     private fun toResult(entry: JsonNode): WebSearchEngineResult? = WebSearchEngineResult(
@@ -115,6 +123,7 @@ class StartpageWebSearchEngine(
         private const val WEB_RESULT_TYPE = "web-google"
         private const val RESULT_START = "React.createElement(UIStartpage.AppSerpWeb, {"
         private const val RESULT_END = "}})"
-        private const val PREFERENCES_COOKIE = "preferences=date_timeEEEworldN1Nenable_post_methodEEE1N1Nnum_of_resultsEEE10"
+        private const val PREFERENCES_COOKIE =
+            "preferences=date_timeEEEworldN1Nenable_post_methodEEE1N1Nnum_of_resultsEEE10"
     }
 }

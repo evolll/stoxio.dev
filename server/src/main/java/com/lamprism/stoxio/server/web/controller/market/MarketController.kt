@@ -33,8 +33,8 @@ import com.lamprism.stoxio.server.web.controller.market.model.BoardDailyView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardMemberView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardRankingView
 import com.lamprism.stoxio.server.web.controller.market.model.BoardView
-import com.lamprism.stoxio.server.web.controller.market.model.CandleView
 import com.lamprism.stoxio.server.web.controller.market.model.CalendarBucketView
+import com.lamprism.stoxio.server.web.controller.market.model.CandleView
 import com.lamprism.stoxio.server.web.controller.market.model.FundConstituentView
 import com.lamprism.stoxio.server.web.controller.market.model.FundValuationView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentCandlesView
@@ -43,8 +43,8 @@ import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfileV
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentProfilesView
 import com.lamprism.stoxio.server.web.controller.market.model.InstrumentView
 import com.lamprism.stoxio.server.web.controller.market.model.QuoteView
-import com.lamprism.stoxio.server.web.controller.market.model.TradingDayView
 import com.lamprism.stoxio.server.web.controller.market.model.TechnicalAnalysisView
+import com.lamprism.stoxio.server.web.controller.market.model.TradingDayView
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime

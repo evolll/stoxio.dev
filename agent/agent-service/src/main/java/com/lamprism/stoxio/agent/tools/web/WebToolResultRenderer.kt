@@ -125,16 +125,21 @@ object WebToolResultRenderer {
     private fun recoveryAction(kind: WebFetchFailureKind): String = when (kind) {
         WebFetchFailureKind.INVALID_URL,
         WebFetchFailureKind.DISALLOWED_REDIRECT,
-        -> "Check the URL and use only a public HTTP or HTTPS address."
+            -> "Check the URL and use only a public HTTP or HTTPS address."
+
         WebFetchFailureKind.ACCESS_RESTRICTED,
         WebFetchFailureKind.SOURCE_COOLDOWN,
-        -> "Do not retry this URL immediately. Use another public source if the missing information matters."
+            -> "Do not retry this URL immediately. Use another public source if the missing information matters."
+
         WebFetchFailureKind.RATE_LIMITED ->
             "Do not retry this URL immediately. Use another public source or try again later."
+
         WebFetchFailureKind.AUTHENTICATION_REQUIRED ->
             "Use a public source that does not require authentication."
+
         WebFetchFailureKind.NO_READABLE_CONTENT ->
             "Use another public source because this page may require client-side rendering."
+
         WebFetchFailureKind.INTERRUPTED -> "Retry only if the original request is still active."
         else -> "Use another public source if the missing information matters."
     }

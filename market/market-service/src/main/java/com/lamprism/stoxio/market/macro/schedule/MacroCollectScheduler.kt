@@ -11,8 +11,8 @@ import com.lamprism.stoxio.job.JobTrigger
 import com.lamprism.stoxio.job.JobTriggerType
 import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroRegion
-import com.lamprism.stoxio.market.macro.collector.MacroDataRefresher
 import com.lamprism.stoxio.market.macro.collector.MacroCollectorRegistry
+import com.lamprism.stoxio.market.macro.collector.MacroDataRefresher
 import com.lamprism.stoxio.market.macro.persistence.MacroDataRepository
 import com.lamprism.stoxio.market.macro.policy.MacroRefreshPolicy
 import com.lamprism.stoxio.market.schedule.IsolatedCollection

@@ -3,9 +3,9 @@ package com.lamprism.stoxio.agent.schedule.service
 import com.lamprism.stoxio.agent.schedule.TaskTrigger
 import com.lamprism.stoxio.job.JobEvent
 import com.lamprism.stoxio.job.JobEventGateway
-import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
-import com.lamprism.stoxio.market.event.InstrumentMetricEvent
 import com.lamprism.stoxio.market.event.FundSubscriptionRuleUpdatedEvent
+import com.lamprism.stoxio.market.event.InstrumentMetricEvent
+import com.lamprism.stoxio.market.event.QuoteUpdatedEvent
 import com.lamprism.stoxio.market.facts.FundPurchaseAvailability
 import com.lamprism.stoxio.portfolio.analysis.risk.PortfolioRiskSnapshotReadyEvent
 import java.time.Clock
@@ -82,7 +82,12 @@ class PriceAlertEventListener(
                 type = TaskTrigger.EVENT_INSTRUMENT_METRIC_UPDATED,
                 key = instrumentId,
                 occurredAt = occurredAt,
-                payload = InstrumentMetricEvent(instrumentId, metric, value, occurredAt.atZone(ZoneOffset.UTC).toLocalDate()),
+                payload = InstrumentMetricEvent(
+                    instrumentId,
+                    metric,
+                    value,
+                    occurredAt.atZone(ZoneOffset.UTC).toLocalDate()
+                ),
             ),
         )
     }

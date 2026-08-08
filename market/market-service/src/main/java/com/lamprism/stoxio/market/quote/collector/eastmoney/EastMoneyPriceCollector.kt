@@ -1,7 +1,6 @@
 package com.lamprism.stoxio.market.quote.collector.eastmoney
 
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -10,7 +9,6 @@ import com.lamprism.stoxio.market.calendar.MarketRegion
 import com.lamprism.stoxio.market.candle.Candle
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.market.candle.CandlePeriod
-import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.currency.InstrumentCurrency
 import com.lamprism.stoxio.market.quote.PriceDataCollector
@@ -22,6 +20,8 @@ import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import com.lamprism.stoxio.market.upstream.eastmoney.ExchangeResolver
 import com.lamprism.stoxio.market.upstream.eastmoney.SecidResolver
 import com.lamprism.stoxio.market.upstream.eastmoney.captcha.EastMoneyUnblocker
+import com.lamprism.stoxio.network.health.SourceRequestPermit
+import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -68,7 +68,7 @@ class EastMoneyPriceCollector(
         val currency = InstrumentCurrency.of(id.type, id.region)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val response = runCatching {
-            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS)
+            client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS, permit.requestContext)
         }.getOrElse { cause ->
             fail(permit, channelIdOf(cause), cause)
         }
@@ -98,7 +98,11 @@ class EastMoneyPriceCollector(
         val secidToId = ids.associateBy { secidResolver.resolve(it) }
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val response = runCatching {
-            client.getBatchQuotes(secidToId.keys.toList(), EastMoneyConstants.BATCH_QUOTE_FIELDS)
+            client.getBatchQuotes(
+                secidToId.keys.toList(),
+                EastMoneyConstants.BATCH_QUOTE_FIELDS,
+                permit.requestContext,
+            )
         }.getOrElse { cause ->
             fail(permit, channelIdOf(cause), cause)
         }
@@ -143,7 +147,7 @@ class EastMoneyPriceCollector(
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val response = runCatching {
             if (period == CandlePeriod.MIN_1) {
-                client.getIntradayCandles(secid)
+                client.getIntradayCandles(secid, context = permit.requestContext)
             } else {
                 client.getCandles(
                     secid,
@@ -153,6 +157,7 @@ class EastMoneyPriceCollector(
                     fqt,
                     beg,
                     end,
+                    permit.requestContext,
                 )
             }
         }.getOrElse { cause ->

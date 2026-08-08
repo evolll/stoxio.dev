@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.profile.collector.futures.sina
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * Fetches domestic futures contract detail pages from Sina Finance.
@@ -12,14 +13,14 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class SinaFuturesContractSpecClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
-    fun getContractPage(contract: String): String =
+    fun getContractPage(contract: String, context: SourceRequestContext? = null): String =
         rateLimiter.throttled {
-            val bytes = restClient.get()
+            val bytes = httpClient.get(context)
                 .uri("$PAGE_URL${contract.uppercase()}$PAGE_SUFFIX")
                 .header("Referer", SINA_REFERER)
                 .retrieve()

@@ -76,20 +76,24 @@ class MacroValueNormalizer {
                 CNY_TRILLION -> BigDecimal.TEN.pow(12)
                 else -> null
             }
+
             USD -> when (source) {
                 USD_HUNDRED_MILLION -> BigDecimal.TEN.pow(8)
                 USD_BILLION -> BigDecimal.TEN.pow(9)
                 USD_TRILLION -> BigDecimal.TEN.pow(12)
                 else -> null
             }
+
             PERSONS -> when (source) {
                 TEN_THOUSAND_PERSONS, GENERIC_TEN_THOUSAND_COUNT -> BigDecimal.TEN.pow(4)
                 else -> null
             }
+
             CLAIMS -> when (source) {
                 TEN_THOUSAND_CLAIMS, GENERIC_TEN_THOUSAND_COUNT -> BigDecimal.TEN.pow(4)
                 else -> null
             }
+
             PERCENT, INDEX -> if (source == target) BigDecimal.ONE else null
             else -> null
         }

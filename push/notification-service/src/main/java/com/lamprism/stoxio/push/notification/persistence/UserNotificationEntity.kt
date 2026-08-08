@@ -17,9 +17,12 @@
 package com.lamprism.stoxio.push.notification.persistence
 
 import com.lamprism.stoxio.DataEntity
+import com.lamprism.stoxio.push.notification.GeneralUserNotificationDetails
 import com.lamprism.stoxio.push.notification.UserNotification
+import com.lamprism.stoxio.push.notification.UserNotificationDetails
 import com.lamprism.stoxio.push.notification.UserNotificationType
 import jakarta.persistence.Column
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -76,10 +79,13 @@ class UserNotificationEntity : DataEntity<Long>, UserNotification {
     @Column(name = "content", columnDefinition = "text", nullable = false)
     override var content: String = ""
 
+    @Convert(converter = UserNotificationDetailsConverter::class)
+    @Column(name = "details", columnDefinition = "text", nullable = false)
+    override var details: UserNotificationDetails = GeneralUserNotificationDetails()
+
     @Column(name = "link", length = 128)
     override var link: String? = null
 
-    // TODO: Consider a JSON column for arbitrary metadata, e.g. for a price alert notification, the stock symbol and target price.
     @Column(name = "conversation_id", length = 64)
     override var conversationId: String? = null
 

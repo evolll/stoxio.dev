@@ -16,13 +16,13 @@
 
 package com.lamprism.stoxio.security.authentication.login;
 
-import com.lamprism.stoxio.LampException;
+import com.lamprism.stoxio.StoxioRuntimeException;
 import tech.rollw.common.web.ErrorCode;
 
 /**
  * @author RollW
  */
-public class LoginTokenException extends LampException {
+public class LoginTokenException extends StoxioRuntimeException {
     public LoginTokenException(ErrorCode errorCode) {
         super(errorCode);
     }

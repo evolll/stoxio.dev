@@ -222,9 +222,9 @@ class SourceHealthMonitor(
         @Synchronized
         fun recordSuccess(): Boolean {
             val changed = state != SourceHealthState.ACTIVE ||
-                consecutiveFailures != 0 ||
-                lastFailureKind != null ||
-                suspendedUntil != null
+                    consecutiveFailures != 0 ||
+                    lastFailureKind != null ||
+                    suspendedUntil != null
             state = SourceHealthState.ACTIVE
             consecutiveFailures = 0
             lastFailureKind = null
@@ -264,15 +264,17 @@ class SourceHealthMonitor(
             suspendedUntil,
         )
 
-        private fun suspensionFor(failureKind: SourceFailureKind, retryAfter: Duration?): Duration? = when (failureKind) {
-            SourceFailureKind.AUTHENTICATION_ERROR -> Duration.ZERO
-            SourceFailureKind.RATE_LIMITED -> retryAfter ?: RATE_LIMIT_COOLDOWN
-            SourceFailureKind.ACCESS_DENIED, SourceFailureKind.CAPTCHA -> accessDeniedCooldown()
-            SourceFailureKind.PARSER_ERROR, SourceFailureKind.INVALID_RESPONSE ->
-                if (consecutiveFailures >= PARSER_FAILURE_THRESHOLD) PARSER_COOLDOWN else null
-            SourceFailureKind.TRANSIENT ->
-                if (consecutiveFailures >= TRANSIENT_FAILURE_THRESHOLD) TRANSIENT_COOLDOWN else null
-        }
+        private fun suspensionFor(failureKind: SourceFailureKind, retryAfter: Duration?): Duration? =
+            when (failureKind) {
+                SourceFailureKind.AUTHENTICATION_ERROR -> Duration.ZERO
+                SourceFailureKind.RATE_LIMITED -> retryAfter ?: RATE_LIMIT_COOLDOWN
+                SourceFailureKind.ACCESS_DENIED, SourceFailureKind.CAPTCHA -> accessDeniedCooldown()
+                SourceFailureKind.PARSER_ERROR, SourceFailureKind.INVALID_RESPONSE ->
+                    if (consecutiveFailures >= PARSER_FAILURE_THRESHOLD) PARSER_COOLDOWN else null
+
+                SourceFailureKind.TRANSIENT ->
+                    if (consecutiveFailures >= TRANSIENT_FAILURE_THRESHOLD) TRANSIENT_COOLDOWN else null
+            }
 
         private fun accessDeniedCooldown(): Duration {
             val multiplier = 1L shl (consecutiveFailures - 1).coerceAtMost(MAX_BACKOFF_SHIFT)

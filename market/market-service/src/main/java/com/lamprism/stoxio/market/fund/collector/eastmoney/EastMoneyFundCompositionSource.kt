@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.fund.collector.DisclosedFundConstituent
 import com.lamprism.stoxio.market.fund.collector.FundCompositionCompleteness
 import com.lamprism.stoxio.market.fund.collector.FundCompositionSource
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
@@ -27,9 +28,18 @@ class EastMoneyFundCompositionSource(
 
     private val logger = LoggerFactory.getLogger(EastMoneyFundCompositionSource::class.java)
 
-    override fun collect(id: InstrumentId): List<DisclosedFundConstituent> {
+    override fun collect(
+        id: InstrumentId,
+        context: SourceRequestContext?,
+    ): List<DisclosedFundConstituent> {
         val bareCode = id.code
-        val latest = compositionParser.parse(compositionClient.getConstituents(bareCode, topline = latestTopline(id)))
+        val latest = compositionParser.parse(
+            compositionClient.getConstituents(
+                bareCode,
+                topline = latestTopline(id),
+                context = context,
+            ),
+        )
         if (latest.isEmpty()) {
             return emptyList()
         }
@@ -38,7 +48,7 @@ class EastMoneyFundCompositionSource(
         if (FundCompositionCompleteness.of(latestDate) == CompositionCompleteness.PARTIAL) {
             rows.addAll(latest.filter { it.reportDate == latestDate })
         }
-        rows.addAll(latestFull(bareCode, id, latestDate.year))
+        rows.addAll(latestFull(bareCode, id, latestDate.year, context))
         return rows
     }
 
@@ -53,14 +63,20 @@ class EastMoneyFundCompositionSource(
         bareCode: String,
         id: InstrumentId,
         fromYear: Int,
+        context: SourceRequestContext?,
     ): List<DisclosedFundConstituent> {
         var year = fromYear
         repeat(MAX_FULL_LOOKBACK_YEARS) {
-            val rows = runCatching { compositionParser.parse(compositionClient.getConstituents(bareCode, year, FULL_TOPLINE)) }
-                .getOrElse { cause ->
-                    logger.warn("Failed to load {} composition for fund {} from {}", year, id, provider, cause)
-                    emptyList()
+            val rows =
+                runCatching {
+                    compositionParser.parse(
+                        compositionClient.getConstituents(bareCode, year, FULL_TOPLINE, context),
+                    )
                 }
+                    .getOrElse { cause ->
+                        logger.warn("Failed to load {} composition for fund {} from {}", year, id, provider, cause)
+                        emptyList()
+                    }
             val fullDate = rows.filter { it.completeness == CompositionCompleteness.FULL }
                 .maxOfOrNull { it.reportDate }
             if (fullDate != null) {

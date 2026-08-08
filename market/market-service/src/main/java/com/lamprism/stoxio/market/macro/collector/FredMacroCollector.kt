@@ -10,6 +10,7 @@ import com.lamprism.stoxio.market.macro.MacroIndicator
 import com.lamprism.stoxio.market.macro.MacroIndicatorCatalog
 import com.lamprism.stoxio.market.macro.MacroRegion
 import com.lamprism.stoxio.market.macro.policy.MacroRecentWindow
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
@@ -49,10 +50,14 @@ class FredMacroCollector(
     override fun supports(region: MacroRegion, indicator: MacroIndicator): Boolean =
         indicators(region).contains(indicator) && isEnabled()
 
-    override fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint> {
+    override fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext?,
+    ): List<MacroDataPoint> {
         val series = SERIES[indicator] ?: return emptyList()
         val apiKey = apiKey() ?: return emptyList()
-        val body = client.getObservations(series.id, apiKey) ?: unavailable()
+        val body = client.getObservations(series.id, apiKey, context) ?: unavailable()
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         val observations = root.path("observations")
         if (!observations.isArray) {

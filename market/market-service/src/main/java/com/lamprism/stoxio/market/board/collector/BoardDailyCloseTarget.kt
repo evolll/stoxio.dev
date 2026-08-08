@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.market.board.collector
 
-import com.lamprism.stoxio.market.board.BoardType
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.market.board.BoardType
 
 /**
  * Board identity needed by daily close collectors.

@@ -1,5 +1,7 @@
 package com.lamprism.stoxio.market.macro
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+
 /**
  * Service provider interface for fetching macroeconomic data from one upstream source.
  *
@@ -26,7 +28,11 @@ interface MacroCollector {
      * Fetches recent data points for [indicator] in [region], newest first. Returns an empty list
      * when the upstream has no data; throws only on an upstream failure.
      */
-    fun fetch(region: MacroRegion, indicator: MacroIndicator): List<MacroDataPoint>
+    fun fetch(
+        region: MacroRegion,
+        indicator: MacroIndicator,
+        context: SourceRequestContext? = null,
+    ): List<MacroDataPoint>
 
     /**
      * Stable name of the upstream source, used for logging and diagnostics.

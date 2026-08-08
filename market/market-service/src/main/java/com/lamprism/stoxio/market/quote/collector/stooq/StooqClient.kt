@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.quote.collector.stooq
 
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpClient
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
 
 /**
  * REST client for Stooq's daily historical CSV endpoint (stooq.com).
@@ -16,17 +17,17 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class StooqClient(
-    private val restClient: RestClient,
+    private val httpClient: ExternalHttpClient,
 ) {
 
     /**
      * Fetches the daily CSV history for [stooqSymbol] (for example "aapl.us"), returning the raw CSV
      * body, or null when the request fails or carries no rows.
      */
-    fun getDailyCsv(stooqSymbol: String): String? {
+    fun getDailyCsv(stooqSymbol: String, context: SourceRequestContext? = null): String? {
         val uri = URI("$CSV_URL?s=${encode(stooqSymbol)}&i=d")
         val body = runCatching {
-            restClient.get()
+            httpClient.get(context)
                 .uri(uri)
                 .retrieve()
                 .body(String::class.java)

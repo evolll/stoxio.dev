@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.market.board.sync
 
 import com.lamprism.stoxio.market.composition.CompositionQuality
+import com.lamprism.stoxio.network.health.SourceRequestContext
 
 /**
  * Full-market source for canonical board memberships.
@@ -15,5 +16,5 @@ interface BoardCompositionSource {
 
     val quality: CompositionQuality
 
-    fun fetch(): List<BoardCompositionObservation>
+    fun fetch(context: SourceRequestContext? = null): List<BoardCompositionObservation>
 }

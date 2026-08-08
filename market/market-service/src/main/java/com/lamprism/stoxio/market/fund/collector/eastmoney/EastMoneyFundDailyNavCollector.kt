@@ -2,7 +2,6 @@ package com.lamprism.stoxio.market.fund.collector.eastmoney
 
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.StoxioException
-import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.InstrumentType
 import com.lamprism.stoxio.market.MarketErrorCode
@@ -13,6 +12,7 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.springframework.core.annotation.Order
@@ -49,14 +49,16 @@ class EastMoneyFundDailyNavCollector(
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val historyQuote = runCatching {
-            fundParser.parseLatestQuote(id.code, fundClient.getNavHistory(id.code))
+            fundParser.parseLatestQuote(id.code, fundClient.getNavHistory(id.code, permit.requestContext))
         }.getOrNull()
         if (historyQuote != null && historyQuote.last.amount.signum() != 0) {
             healthMonitor.recordSuccess(permit)
             return historyQuote
         }
 
-        val body = runCatching { fundClient.getDailyNav(id.code, DAILY_NAV_ROWS) }.getOrElse { cause ->
+        val body = runCatching {
+            fundClient.getDailyNav(id.code, DAILY_NAV_ROWS, permit.requestContext)
+        }.getOrElse { cause ->
             fail(permit, cause)
         }
         val nav = runCatching {
