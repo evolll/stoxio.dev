@@ -8,7 +8,6 @@ import com.lamprism.stoxio.market.board.identity.BoardIdentityResolver
 import com.lamprism.stoxio.market.composition.CompositionCollectionMode
 import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.composition.CompositionConstituent
-import com.lamprism.stoxio.market.composition.CompositionConstituentMetadata
 import com.lamprism.stoxio.market.composition.CompositionMetadata
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
@@ -70,11 +69,6 @@ class BoardCompositionSnapshotWriter(
                     CompositionConstituent(
                         instrumentId = instrumentId.canonical,
                         weightPercent = null,
-                        metadata = CompositionConstituentMetadata(
-                            sourceProvider = sourceProvider,
-                            observedAt = observedAt,
-                            taxonomyVersion = taxonomyVersion,
-                        ),
                     )
                 },
             )

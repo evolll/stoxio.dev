@@ -72,11 +72,9 @@ class BoardClassificationSeeder(
             }
         entity.type = definition.type
         entity.displayName = definition.displayName
-        entity.labels = definition.labels + mapOf(
-            BoardEntity.REGION_LABEL to region.name,
-            BoardEntity.TAXONOMY_CODE_LABEL to definition.code,
-            BoardEntity.TAXONOMY_VERSION_LABEL to catalog.taxonomyVersion(),
-        )
+        entity.region = region
+        entity.taxonomyCode = definition.code
+        entity.labels = definition.labels + mapOf(BoardEntity.TAXONOMY_VERSION_LABEL to catalog.taxonomyVersion())
         state.boardsById[entity.resourceId] = entity
         return entity
     }

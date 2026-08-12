@@ -103,21 +103,33 @@ class BoardDailyScheduler(
         }
     }
 
-    private fun collectLatest(region: Region) {
-        val date = marketClosePolicy.latestCompletedSession(region) ?: return
-        collectAll(region, date)
-    }
-
-    fun collectLatest(boardId: String) {
-        val board = boardRepository.findByBoardId(boardId) ?: return
-        val date = marketClosePolicy.latestCompletedSession(board.region()) ?: return
-        if (boardDailyRepository.findByBoardAndDate(boardId, date) != null) {
-            return
+    fun collectLatest(region: Region): Boolean {
+        if (region == Region.GLOBAL) {
+            return false
         }
-        storeClose(board, date)
+        val date = marketClosePolicy.latestCompletedSession(region) ?: return false
+        return collectAll(region, date) > 0
     }
 
-    private fun collectAll(region: Region, date: LocalDate) {
+    fun collectLatest(boardId: String): Boolean {
+        val board = boardRepository.findByBoardId(boardId) ?: return false
+        val region = board.region()
+        if (region == Region.GLOBAL) {
+            return false
+        }
+        val date = marketClosePolicy.latestCompletedSession(region) ?: return false
+        if (boardDailyRepository.findByBoardAndDate(boardId, date) != null) {
+            return true
+        }
+        val snapshotClose = collectSnapshot(region, date, listOf(board))[boardId]
+        if (snapshotClose != null) {
+            storeDailyClose(boardId, date, snapshotClose)
+            return true
+        }
+        return storeClose(board, date)
+    }
+
+    private fun collectAll(region: Region, date: LocalDate): Int {
         val boards = boardRepository.findByRegion(region)
         val collectedCloses = LinkedHashMap<String, BoardDailyClose>()
         collectedCloses.putAll(collectSnapshot(region, date, boards))
@@ -135,6 +147,9 @@ class BoardDailyScheduler(
             }
         }
         persistDailyCloses(collectedCloses, existingById, date)
+        val availableBoardIds = LinkedHashSet(existingById.keys)
+        availableBoardIds.addAll(collectedCloses.keys)
+        return availableBoardIds.size
     }
 
     private fun collectSnapshot(
@@ -168,8 +183,10 @@ class BoardDailyScheduler(
         return emptyMap()
     }
 
-    private fun storeClose(board: BoardEntity, date: LocalDate) {
-        fetchClose(board, date)?.let { close -> storeDailyClose(board.resourceId, date, close) }
+    private fun storeClose(board: BoardEntity, date: LocalDate): Boolean {
+        val close = fetchClose(board, date) ?: return false
+        storeDailyClose(board.resourceId, date, close)
+        return true
     }
 
     private fun fetchClose(board: BoardEntity, date: LocalDate): BoardDailyClose? {

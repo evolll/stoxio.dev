@@ -1,8 +1,11 @@
 package com.lamprism.stoxio.market.composition.persistence
 
 import com.lamprism.stoxio.common.data.CommonRepository
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.composition.CompositionConstituent
+import org.springframework.data.domain.PageRequest as JpaPageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 
@@ -54,6 +57,30 @@ class CompositionConstituentRepository(
         return findAll { root, _, cb ->
             root.get<InstrumentId>(CompositionConstituentEntity_.constituentInstrumentId).`in`(ids)
         }
+    }
+
+    fun findInstrumentIdsForSnapshots(
+        snapshotResourceIds: Collection<String>,
+        pageRequest: PageRequest,
+    ): Page<InstrumentId> {
+        val ids = snapshotResourceIds.distinct()
+        if (ids.isEmpty()) {
+            return Page(emptyList(), pageRequest.page, pageRequest.size, 0)
+        }
+        val result = findAll(
+            { root, _, _ -> root.get<String>(CompositionConstituentEntity_.snapshotResourceId).`in`(ids) },
+            JpaPageRequest.of(
+                pageRequest.page,
+                pageRequest.size,
+                Sort.by(Sort.Direction.ASC, CompositionConstituentEntity_.CONSTITUENT_INSTRUMENT_ID),
+            ),
+        )
+        return Page(
+            content = result.content.map(CompositionConstituentEntity::constituentInstrumentId),
+            page = pageRequest.page,
+            size = pageRequest.size,
+            total = result.totalElements,
+        )
     }
 
     fun findBySnapshotAndConstituent(

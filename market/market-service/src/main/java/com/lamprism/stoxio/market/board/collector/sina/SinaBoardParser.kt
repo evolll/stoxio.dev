@@ -32,17 +32,24 @@ class SinaBoardParser(
         }
         val codes = LinkedHashSet<String>()
         root.forEach { node ->
-            val code = node.path("code").asString("").trim()
-            if (code.isNotEmpty()) {
-                codes.add(code)
-                return@forEach
-            }
-            val symbol = node.path("symbol").asString("").trim()
-            if (symbol.length > STOCK_CODE_LENGTH) {
-                codes.add(symbol.takeLast(STOCK_CODE_LENGTH))
-            }
+            val code = normalizedStockCode(node.path("code").asString(""))
+                ?: normalizedStockCode(node.path("symbol").asString(""))
+                ?: return@forEach
+            codes.add(code)
         }
         return codes
+    }
+
+    private fun normalizedStockCode(value: String): String? {
+        val trimmed = value.trim()
+        if (trimmed.length < STOCK_CODE_LENGTH) {
+            return null
+        }
+        val candidate = trimmed.takeLast(STOCK_CODE_LENGTH)
+        if (!candidate.all { character -> character.isDigit() }) {
+            return null
+        }
+        return candidate
     }
 
     private fun collectNodes(node: JsonNode, result: MutableMap<String, SinaBoardNode>) {

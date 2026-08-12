@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.composition.CompositionMetadata
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
+import com.lamprism.stoxio.market.composition.CompositionSnapshotHeader
 import com.lamprism.stoxio.market.composition.CompositionType
 import jakarta.persistence.Column
 import jakarta.persistence.Convert
@@ -82,6 +83,12 @@ class CompositionSnapshotEntity : DataEntity<Long> {
     @Column(name = "coverage", nullable = true, precision = 12, scale = 6)
     var coverage: BigDecimal? = null
 
+    @Column(name = "constituent_count", nullable = false)
+    var constituentCount: Int = 0
+
+    @Column(name = "content_hash", nullable = false, length = 64)
+    var contentHash: String = ""
+
     @Column(name = "metadata", nullable = false, columnDefinition = "text")
     @Convert(converter = CompositionMetadataAttributeConverter::class)
     var metadata: CompositionMetadata = CompositionMetadata()
@@ -120,5 +127,19 @@ class CompositionSnapshotEntity : DataEntity<Long> {
             coverage = coverage,
             metadata = metadata,
             constituents = constituents,
+        )
+
+    fun toHeader(): CompositionSnapshotHeader =
+        CompositionSnapshotHeader(
+            id = resourceId,
+            ownerType = ownerType,
+            ownerId = ownerResourceId,
+            type = compositionType,
+            asOfDate = asOfDate,
+            provider = provider,
+            quality = quality,
+            coverage = coverage,
+            metadata = metadata,
+            constituentCount = constituentCount,
         )
 }

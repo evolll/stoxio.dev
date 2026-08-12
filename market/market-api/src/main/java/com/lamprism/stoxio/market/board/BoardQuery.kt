@@ -17,9 +17,9 @@ import com.lamprism.stoxio.market.Region
 interface BoardQuery {
 
     /**
-     * Returns the initialized canonical board catalog.
+     * Returns the initialized canonical board catalog for [region].
      */
-    fun boards(): List<Board>
+    fun boards(region: Region): List<Board>
 
     /**
      * Returns the stored boards [id] belongs to. Empty when no synchronized membership is available.

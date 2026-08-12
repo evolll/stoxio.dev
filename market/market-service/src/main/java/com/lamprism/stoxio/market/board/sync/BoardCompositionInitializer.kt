@@ -1,10 +1,5 @@
 package com.lamprism.stoxio.market.board.sync
 
-import com.lamprism.stoxio.market.Region
-import com.lamprism.stoxio.market.board.persistence.BoardRepository
-import com.lamprism.stoxio.market.composition.CompositionArchive
-import com.lamprism.stoxio.market.composition.CompositionOwnerType
-import com.lamprism.stoxio.market.composition.CompositionType
 import java.util.concurrent.Executor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
@@ -22,8 +17,6 @@ import org.springframework.stereotype.Component
 @Component
 class BoardCompositionInitializer(
     private val synchronizer: BoardCompositionSynchronizer,
-    private val compositionArchive: CompositionArchive,
-    private val boardRepository: BoardRepository,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) {
 
@@ -32,19 +25,10 @@ class BoardCompositionInitializer(
     @EventListener(ApplicationReadyEvent::class)
     @Order(Ordered.LOWEST_PRECEDENCE)
     fun initialize() {
-        if (hasRegionalCompositions()) {
-            return
-        }
         executor.execute {
-            runCatching { synchronizer.synchronize() }
-                .onFailure { cause -> logger.warn("Initial board composition sync failed", cause) }
+            if (!synchronizer.ensureSynchronized()) {
+                logger.warn("Initial board composition sync did not produce a complete China snapshot")
+            }
         }
     }
-
-    private fun hasRegionalCompositions(): Boolean =
-        compositionArchive.hasCompositionsForOwners(
-            ownerType = CompositionOwnerType.BOARD,
-            ownerIds = boardRepository.findByRegion(Region.CN).map { board -> board.resourceId },
-            type = CompositionType.BOARD_MEMBER,
-        )
 }

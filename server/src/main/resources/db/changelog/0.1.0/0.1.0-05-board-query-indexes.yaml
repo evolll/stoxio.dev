@@ -1,0 +1,69 @@
+databaseChangeLog:
+  - changeSet:
+      id: board-query-indexes
+      author: stoxio
+      context: incremental
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: board
+            columns:
+              - column:
+                  name: region
+                  type: CIVARCHAR(8)
+                  defaultValue: GLOBAL
+              - column:
+                  name: taxonomy_code
+                  type: CIVARCHAR(128)
+                  defaultValue: ''
+        - addColumn:
+            tableName: composition_snapshot
+            columns:
+              - column:
+                  name: constituent_count
+                  type: int
+                  defaultValueNumeric: 0
+              - column:
+                  name: content_hash
+                  type: CIVARCHAR(64)
+                  defaultValue: ''
+        - addNotNullConstraint:
+            tableName: board
+            columnName: region
+            columnDataType: CIVARCHAR(8)
+        - addNotNullConstraint:
+            tableName: board
+            columnName: taxonomy_code
+            columnDataType: CIVARCHAR(128)
+        - addNotNullConstraint:
+            tableName: composition_snapshot
+            columnName: constituent_count
+            columnDataType: int
+        - addNotNullConstraint:
+            tableName: composition_snapshot
+            columnName: content_hash
+            columnDataType: CIVARCHAR(64)
+        - createIndex:
+            indexName: idx_board_region_taxonomy
+            tableName: board
+            columns:
+              - column:
+                  name: region
+              - column:
+                  name: taxonomy_code
+      rollback:
+        - dropIndex:
+            indexName: idx_board_region_taxonomy
+            tableName: board
+        - dropColumn:
+            tableName: board
+            columnName: taxonomy_code
+        - dropColumn:
+            tableName: board
+            columnName: region
+        - dropColumn:
+            tableName: composition_snapshot
+            columnName: content_hash
+        - dropColumn:
+            tableName: composition_snapshot
+            columnName: constituent_count

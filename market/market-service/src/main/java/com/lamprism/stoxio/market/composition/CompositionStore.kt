@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.market.composition
 
 import com.lamprism.stoxio.common.id.IdentifierGenerator
+import com.lamprism.stoxio.common.data.Page
+import com.lamprism.stoxio.common.data.PageRequest
 import com.lamprism.stoxio.market.InstrumentId
 import com.lamprism.stoxio.market.composition.persistence.CompositionConstituentEntity
 import com.lamprism.stoxio.market.composition.persistence.CompositionConstituentEntity_
@@ -9,8 +11,10 @@ import com.lamprism.stoxio.market.composition.persistence.CompositionRepository
 import com.lamprism.stoxio.market.composition.persistence.CompositionSnapshotEntity
 import jakarta.persistence.EntityManager
 import java.math.BigDecimal
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
+import java.util.TreeMap
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
@@ -68,6 +72,13 @@ class CompositionStore(
         type: CompositionType,
     ): List<CompositionSnapshot> = snapshotRepository.findCompositionsForOwners(ownerType, ownerIds, type)
 
+    override fun compositionHeadersForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): List<CompositionSnapshotHeader> =
+        snapshotRepository.findCompositionHeadersForOwners(ownerType, ownerIds, type)
+
     override fun latestCompositionsByCompleteness(
         ownerType: CompositionOwnerType,
         ownerId: String,
@@ -94,6 +105,24 @@ class CompositionStore(
     ): List<CompositionMembership> =
         snapshotRepository.findMembershipsContaining(constituentIds, ownerType, type)
 
+    override fun constituentIdsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+        asOfDate: LocalDate,
+        providers: Collection<String>,
+        pageRequest: PageRequest,
+    ): Page<InstrumentId> {
+        val snapshotIds = snapshotRepository.findSnapshotIdsForOwners(
+            ownerType,
+            ownerIds,
+            type,
+            asOfDate,
+            providers,
+        )
+        return constituentRepository.findInstrumentIdsForSnapshots(snapshotIds, pageRequest)
+    }
+
     @Transactional
     override fun replaceConstituents(
         ownerType: CompositionOwnerType,
@@ -106,8 +135,25 @@ class CompositionStore(
         metadata: CompositionMetadata,
         constituents: List<CompositionConstituent>,
     ): CompositionSnapshot {
-        val snapshot = saveHeader(ownerType, ownerId, type, asOfDate, provider, quality, coverage, metadata)
         val storedConstituents = canonicalConstituents(constituents)
+        val contentHash = contentHashOf(storedConstituents)
+        val existing = snapshotRepository.findExact(ownerType, ownerId, type, asOfDate, provider)
+        if (existing != null && hasSameContent(existing, quality, coverage, metadata, storedConstituents, contentHash)) {
+            return unchangedSnapshot(existing, ownerType, storedConstituents)
+        }
+        val snapshot = saveHeader(
+            existing,
+            ownerType,
+            ownerId,
+            type,
+            asOfDate,
+            provider,
+            quality,
+            coverage,
+            metadata,
+            storedConstituents.size,
+            contentHash,
+        )
         replaceStoredConstituents(snapshot.resourceId, storedConstituents)
         return snapshot.toSnapshot(storedConstituents)
     }
@@ -124,15 +170,67 @@ class CompositionStore(
         metadata: CompositionMetadata,
         constituent: CompositionConstituent,
     ): CompositionSnapshot {
-        val snapshot = saveHeader(ownerType, ownerId, type, asOfDate, provider, quality, coverage, metadata)
         val storedConstituent = canonicalConstituent(constituent)
-        if (storedConstituent != null) {
-            saveConstituent(snapshot.resourceId, storedConstituent)
+        if (storedConstituent == null) {
+            val existing = snapshotRepository.findExact(ownerType, ownerId, type, asOfDate, provider)
+            return existing?.let { snapshot ->
+                snapshot.toSnapshot(constituentRepository.constituentsOf(snapshot.resourceId))
+            } ?: saveHeader(
+                null,
+                ownerType,
+                ownerId,
+                type,
+                asOfDate,
+                provider,
+                quality,
+                coverage,
+                metadata,
+                0,
+                EMPTY_CONTENT_HASH,
+            ).toSnapshot(emptyList())
         }
-        return snapshot.toSnapshot(constituentRepository.constituentsOf(snapshot.resourceId))
+        val existing = snapshotRepository.findExact(ownerType, ownerId, type, asOfDate, provider)
+        val existingConstituents = existing?.let { snapshot ->
+            constituentRepository.constituentsOf(snapshot.resourceId)
+        }.orEmpty()
+        val constituents = canonicalConstituents(existingConstituents
+            .filterNot { item -> item.instrumentId == storedConstituent.instrumentId }
+            .plus(storedConstituent))
+        val contentHash = contentHashOf(constituents)
+        if (existing != null && hasSameContent(existing, quality, coverage, metadata, constituents, contentHash)) {
+            return unchangedSnapshot(existing, ownerType, constituents)
+        }
+        val snapshot = saveHeader(
+            existing,
+            ownerType,
+            ownerId,
+            type,
+            asOfDate,
+            provider,
+            quality,
+            coverage,
+            metadata,
+            constituents.size,
+            contentHash,
+        )
+        if (existing == null || existingConstituents.none { item -> item.instrumentId == storedConstituent.instrumentId }) {
+            saveConstituent(snapshot.resourceId, storedConstituent)
+        } else {
+            val stored = constituentRepository.findBySnapshotAndConstituent(
+                snapshot.resourceId,
+                InstrumentId.parse(storedConstituent.instrumentId),
+            )
+            if (stored != null) {
+                stored.weightPercent = storedConstituent.weightPercent
+                stored.metadata = storedConstituent.metadata
+                constituentRepository.save(stored)
+            }
+        }
+        return snapshot.toSnapshot(constituents)
     }
 
     private fun saveHeader(
+        existing: CompositionSnapshotEntity?,
         ownerType: CompositionOwnerType,
         ownerId: String,
         type: CompositionType,
@@ -141,9 +239,10 @@ class CompositionStore(
         quality: CompositionQuality,
         coverage: BigDecimal?,
         metadata: CompositionMetadata,
+        constituentCount: Int,
+        contentHash: String,
     ): CompositionSnapshotEntity {
-        val snapshot = snapshotRepository.findExact(ownerType, ownerId, type, asOfDate, provider)
-            ?: CompositionSnapshotEntity().also { it.resourceId = identifierGenerator.nextId() }
+        val snapshot = existing ?: CompositionSnapshotEntity().also { it.resourceId = identifierGenerator.nextId() }
         snapshot.updatedAt = Instant.now()
         snapshot.ownerType = ownerType
         snapshot.ownerResourceId = ownerId
@@ -153,8 +252,36 @@ class CompositionStore(
         snapshot.quality = quality
         snapshot.coverage = coverage
         snapshot.metadata = metadata
+        snapshot.constituentCount = constituentCount
+        snapshot.contentHash = contentHash
         return snapshotRepository.save(snapshot)
     }
+
+    private fun unchangedSnapshot(
+        snapshot: CompositionSnapshotEntity,
+        ownerType: CompositionOwnerType,
+        constituents: List<CompositionConstituent>,
+    ): CompositionSnapshot {
+        if (ownerType == CompositionOwnerType.INSTRUMENT) {
+            snapshot.updatedAt = Instant.now()
+            snapshotRepository.save(snapshot)
+        }
+        return snapshot.toSnapshot(constituents)
+    }
+
+    private fun hasSameContent(
+        snapshot: CompositionSnapshotEntity,
+        quality: CompositionQuality,
+        coverage: BigDecimal?,
+        metadata: CompositionMetadata,
+        constituents: List<CompositionConstituent>,
+        contentHash: String,
+    ): Boolean =
+        snapshot.quality == quality &&
+                sameCoverage(snapshot.coverage, coverage) &&
+                sameMetadata(snapshot.metadata, metadata) &&
+                snapshot.constituentCount == constituents.size &&
+                snapshot.contentHash == contentHash
 
     private fun replaceStoredConstituents(
         snapshotResourceId: String,
@@ -185,7 +312,12 @@ class CompositionStore(
     }
 
     private fun canonicalConstituents(constituents: List<CompositionConstituent>): List<CompositionConstituent> {
-        return constituents.mapNotNull(::canonicalConstituent)
+        val byInstrumentId = TreeMap<String, CompositionConstituent>()
+        for (constituent in constituents) {
+            val canonical = canonicalConstituent(constituent) ?: continue
+            byInstrumentId[canonical.instrumentId] = canonical
+        }
+        return byInstrumentId.values.toList()
     }
 
     private fun canonicalConstituent(constituent: CompositionConstituent): CompositionConstituent? {
@@ -196,6 +328,15 @@ class CompositionStore(
         }
         return constituent.copy(instrumentId = instrumentId.canonical)
     }
+
+    private fun sameMetadata(left: CompositionMetadata, right: CompositionMetadata): Boolean =
+        left.completeness == right.completeness &&
+                left.collectionMode == right.collectionMode &&
+                left.sourceProvider == right.sourceProvider &&
+                left.taxonomyVersion == right.taxonomyVersion
+
+    private fun sameCoverage(left: BigDecimal?, right: BigDecimal?): Boolean =
+        left === right || left == null && right == null || left != null && right != null && left.compareTo(right) == 0
 
     private fun entityOf(
         snapshotResourceId: String,
@@ -210,7 +351,34 @@ class CompositionStore(
         }
     }
 
+    private fun contentHashOf(constituents: List<CompositionConstituent>): String {
+        val digest = MessageDigest.getInstance(HASH_ALGORITHM)
+        for (constituent in constituents) {
+            updateDigest(digest, constituent.instrumentId)
+            updateDigest(digest, constituent.weightPercent?.stripTrailingZeros()?.toPlainString().orEmpty())
+            updateDigest(digest, constituent.metadata.shares?.stripTrailingZeros()?.toPlainString().orEmpty())
+            updateDigest(digest, constituent.metadata.marketValue?.stripTrailingZeros()?.toPlainString().orEmpty())
+            updateDigest(digest, constituent.metadata.sourceProvider.orEmpty())
+            updateDigest(digest, constituent.metadata.taxonomyVersion.orEmpty())
+        }
+        return digest.digest().joinToString(separator = "") { byte ->
+            HEX_CHARS[(byte.toInt() ushr HIGH_NIBBLE_SHIFT) and NIBBLE_MASK].toString() +
+                    HEX_CHARS[byte.toInt() and NIBBLE_MASK]
+        }
+    }
+
+    private fun updateDigest(digest: MessageDigest, value: String) {
+        digest.update(value.toByteArray(Charsets.UTF_8))
+        digest.update(CONTENT_SEPARATOR)
+    }
+
     companion object {
         private const val CONSTITUENT_BATCH_SIZE = 500
+        private const val HASH_ALGORITHM = "SHA-256"
+        private const val HIGH_NIBBLE_SHIFT = 4
+        private const val NIBBLE_MASK = 0x0F
+        private const val CONTENT_SEPARATOR: Byte = 0
+        private const val EMPTY_CONTENT_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        private val HEX_CHARS = "0123456789abcdef".toCharArray()
     }
 }

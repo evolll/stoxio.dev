@@ -21,12 +21,10 @@ class BoardCompositionAssembler(
         validateCoverage(classifications)
         val constituentsByBoard = LinkedHashMap<String, MutableSet<InstrumentId>>()
         for (classification in classifications) {
-            val industry = classificationCatalog.boardByAlias(SWS_LEVEL_ONE_PROVIDER, classification.industryCode)
-                ?: error("SWS industry ${classification.industryCode} has no reviewed board mapping.")
             val constituents = classification.stockCodes.mapTo(LinkedHashSet()) { code ->
                 InstrumentId(InstrumentType.STOCK, Region.CN, code)
             }
-            for (board in classificationCatalog.lineageOf(industry)) {
+            for (board in canonicalLineage(classification.industryCode)) {
                 constituentsByBoard.computeIfAbsent(board.code) { LinkedHashSet() }.addAll(constituents)
             }
         }
@@ -36,6 +34,18 @@ class BoardCompositionAssembler(
                 constituents = constituents.sortedBy(InstrumentId::canonical),
             )
         }
+    }
+
+    fun expectedCanonicalBoardCodes(): Set<String> =
+        Sws2021IndustryCatalog.industries()
+            .flatMap { industry -> canonicalLineage(industry.code) }
+            .map { board -> board.code }
+            .toSet()
+
+    private fun canonicalLineage(industryCode: String): List<BoardClassificationCatalog.BoardDefinition> {
+        val industry = classificationCatalog.boardByAlias(SWS_LEVEL_ONE_PROVIDER, industryCode)
+            ?: error("SWS industry $industryCode has no reviewed board mapping.")
+        return classificationCatalog.lineageOf(industry)
     }
 
     private fun validateCoverage(classifications: List<SwsIndustryConstituents>) {

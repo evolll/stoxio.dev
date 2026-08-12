@@ -7,7 +7,6 @@ import com.lamprism.stoxio.market.board.persistence.BoardRepository
 import com.lamprism.stoxio.market.composition.CompositionArchive
 import com.lamprism.stoxio.market.composition.CompositionCollectionMode
 import com.lamprism.stoxio.market.composition.CompositionConstituent
-import com.lamprism.stoxio.market.composition.CompositionConstituentMetadata
 import com.lamprism.stoxio.market.composition.CompositionMetadata
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionQuality
@@ -75,11 +74,6 @@ class InstrumentBoardMembershipWriter(
                     CompositionConstituent(
                         instrumentId = instrumentId.canonical,
                         weightPercent = null,
-                        metadata = CompositionConstituentMetadata(
-                            sourceProvider = sourceProvider,
-                            observedAt = observedAt,
-                            taxonomyVersion = taxonomyVersion,
-                        ),
                     ),
                 )
             }

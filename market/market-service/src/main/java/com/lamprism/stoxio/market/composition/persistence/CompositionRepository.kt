@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.composition.CompositionCompleteness
 import com.lamprism.stoxio.market.composition.CompositionMembership
 import com.lamprism.stoxio.market.composition.CompositionOwnerType
 import com.lamprism.stoxio.market.composition.CompositionSnapshot
+import com.lamprism.stoxio.market.composition.CompositionSnapshotHeader
 import com.lamprism.stoxio.market.composition.CompositionType
 import java.time.Instant
 import java.time.LocalDate
@@ -146,6 +147,38 @@ class CompositionRepository(
         return toSnapshots(snapshots)
     }
 
+    fun findCompositionHeadersForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): List<CompositionSnapshotHeader> {
+        val snapshots = findSnapshotHeaders(ownerType, ownerIds, type)
+        return snapshots.map(CompositionSnapshotEntity::toHeader)
+    }
+
+    fun findSnapshotIdsForOwners(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+        asOfDate: LocalDate,
+        providers: Collection<String>,
+    ): List<String> {
+        val ids = ownerIds.distinct()
+        val providerValues = providers.distinct()
+        if (ids.isEmpty() || providerValues.isEmpty()) {
+            return emptyList()
+        }
+        return findAll { root, _, cb ->
+            cb.and(
+                cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                root.get<String>(CompositionSnapshotEntity_.ownerResourceId).`in`(ids),
+                cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                cb.equal(root.get(CompositionSnapshotEntity_.asOfDate), asOfDate),
+                root.get<String>(CompositionSnapshotEntity_.provider).`in`(providerValues),
+            )
+        }.map(CompositionSnapshotEntity::resourceId)
+    }
+
     fun findLatestCompositionsByCompleteness(
         ownerType: CompositionOwnerType,
         ownerId: String,
@@ -275,5 +308,29 @@ class CompositionRepository(
         return snapshots.map { snapshot ->
             snapshot.toSnapshot(constituentsBySnapshot[snapshot.resourceId].orEmpty())
         }
+    }
+
+    private fun findSnapshotHeaders(
+        ownerType: CompositionOwnerType,
+        ownerIds: Collection<String>,
+        type: CompositionType,
+    ): List<CompositionSnapshotEntity> {
+        val ids = ownerIds.distinct()
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        return findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(CompositionSnapshotEntity_.ownerType), ownerType),
+                    root.get<String>(CompositionSnapshotEntity_.ownerResourceId).`in`(ids),
+                    cb.equal(root.get(CompositionSnapshotEntity_.compositionType), type),
+                )
+            },
+            Sort.by(
+                Sort.Order.asc(CompositionSnapshotEntity_.OWNER_RESOURCE_ID),
+                Sort.Order.desc(CompositionSnapshotEntity_.AS_OF_DATE),
+            ),
+        )
     }
 }

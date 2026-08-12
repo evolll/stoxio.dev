@@ -1,6 +1,5 @@
 package com.lamprism.stoxio.market.board.collector.sina
 
-import com.lamprism.stoxio.market.board.classification.BoardClassificationCatalog
 import com.lamprism.stoxio.market.board.collector.sws.Sws2021IndustryCatalog
 import com.lamprism.stoxio.market.board.sync.BoardCompositionAssembler
 import com.lamprism.stoxio.market.board.sync.BoardCompositionObservation
@@ -22,7 +21,6 @@ import tools.jackson.databind.ObjectMapper
 class SinaBoardCompositionSource(
     private val client: SinaBoardClient,
     private val assembler: BoardCompositionAssembler,
-    private val classificationCatalog: BoardClassificationCatalog,
     objectMapper: ObjectMapper,
 ) : BoardCompositionSource {
 
@@ -30,37 +28,19 @@ class SinaBoardCompositionSource(
 
     override val sourceName: String get() = SOURCE_NAME
 
-    override val provider: String get() = BoardClassificationCatalog.SINA_PROVIDER
+    override val provider: String get() = PROVIDER
 
     override val quality: CompositionQuality get() = CompositionQuality.FALLBACK
 
     override fun fetch(context: SourceRequestContext?): List<BoardCompositionObservation> {
-        val nodes = parser.parseNodes(client.getNodes(context))
-            .filter { node -> node.code.startsWith(SWS_LEVEL_ONE_PREFIX) }
+        val nodesByCode = parser.parseNodes(client.getNodes(context)).associateBy(SinaBoardNode::code)
         val classifications = Sws2021IndustryCatalog.industries().map { industry ->
-            val node = findNode(industry, nodes)
+            val node = nodesByCode[industry.sinaLevelOneNodeCode]
+                ?: error("Sina must expose reviewed level-one node ${industry.sinaLevelOneNodeCode} for ${industry.code}.")
             SwsIndustryConstituents(industry.code, fetchStockCodes(node, context))
         }
         return assembler.assemble(classifications)
     }
-
-    private fun findNode(
-        industry: Sws2021IndustryCatalog.Industry,
-        nodes: List<SinaBoardNode>,
-    ): SinaBoardNode {
-        val canonicalBoard = classificationCatalog.boardByAlias(SWS_LEVEL_ONE_PROVIDER, industry.code)
-            ?: error("SWS industry ${industry.code} has no canonical board mapping.")
-        val candidates = nodes.filter { node -> canonicalBoardOf(node)?.code == canonicalBoard.code }
-        return candidates.singleOrNull()
-            ?: error("Sina must expose exactly one reviewed level-one node for ${industry.code}.")
-    }
-
-    private fun canonicalBoardOf(node: SinaBoardNode): BoardClassificationCatalog.BoardDefinition? =
-        classificationCatalog.boardByDisplayName(node.name)
-            ?: classificationCatalog.boardByAlias(
-                BoardClassificationCatalog.CN_INDUSTRY_NAME_PROVIDER,
-                node.name,
-            )
 
     private fun fetchStockCodes(node: SinaBoardNode, context: SourceRequestContext?): Set<String> {
         val stockCodes = LinkedHashSet<String>()
@@ -85,7 +65,6 @@ class SinaBoardCompositionSource(
         private const val FIRST_PAGE = 1
         private const val PAGE_SIZE = 100
         private const val MAX_PAGES = 100
-        private const val SWS_LEVEL_ONE_PREFIX = "sw1_"
-        private const val SWS_LEVEL_ONE_PROVIDER = "sws-2021-level1"
+        private const val PROVIDER = "stoxio-sector-sina"
     }
 }

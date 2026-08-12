@@ -81,11 +81,33 @@ class BoardRepository(
         )
     }
 
-    fun findByRegion(region: Region): List<BoardEntity> =
-        findAllBoards().filter { board -> board.region() == region }
+    fun findByRegion(region: Region): List<BoardEntity> {
+        val indexed = findAll(
+            { root, _, cb -> cb.equal(root.get(BoardEntity_.region), region) },
+            BOARD_SORT,
+        ).filter { board -> board.region() == region }
+        if (indexed.isNotEmpty()) {
+            return indexed
+        }
+        return findAllBoards().filter { board -> board.region() == region }
+    }
 
-    fun findByRegionAndTaxonomyCode(region: Region, taxonomyCode: String): BoardEntity? =
-        findByRegion(region).firstOrNull { board -> board.taxonomyCode() == taxonomyCode }
+    fun findByRegionAndTaxonomyCode(region: Region, taxonomyCode: String): BoardEntity? {
+        val indexed = findAll(
+            { root, _, cb ->
+                cb.and(
+                    cb.equal(root.get(BoardEntity_.region), region),
+                    cb.equal(root.get(BoardEntity_.taxonomyCode), taxonomyCode),
+                )
+            },
+        ).firstOrNull { board -> board.region() == region && board.taxonomyCode() == taxonomyCode }
+        if (indexed != null) {
+            return indexed
+        }
+        return findAllBoards().firstOrNull { board ->
+            board.region() == region && board.taxonomyCode() == taxonomyCode
+        }
+    }
 
     companion object {
         private const val MIN_BATCH_SIZE = 1

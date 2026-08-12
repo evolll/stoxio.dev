@@ -165,7 +165,7 @@ export const marketApi = {
     apiGet<FundValuation>(`/instruments/${encodeURIComponent(instrumentId)}/valuation`),
   instrumentBoards: (instrumentId: string) =>
     apiGet<BoardItem[]>(`/instruments/${encodeURIComponent(instrumentId)}/boards`),
-  boards: () => apiGet<BoardItem[]>('/boards'),
+  boards: (region: BoardRegion = 'CN') => apiGet<BoardItem[]>('/boards', {region}),
   boardRanking: (region: BoardRegion, limit = 10, direction: 'up' | 'down' = 'up') =>
     apiGet<BoardRankingItem[]>('/boards/ranking', {region, limit, direction}),
   boardDaily: (boardId: string, limit = 120) =>

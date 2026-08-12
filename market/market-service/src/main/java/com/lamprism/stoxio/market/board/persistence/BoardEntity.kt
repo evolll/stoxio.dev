@@ -52,6 +52,13 @@ class BoardEntity : DataEntity<Long> {
     @Column(name = "display_name", nullable = false, length = 128)
     var displayName: String = ""
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "region", nullable = false, length = 8)
+    var region: Region = Region.GLOBAL
+
+    @Column(name = "taxonomy_code", nullable = false, length = 128)
+    var taxonomyCode: String = ""
+
     @Column(name = "labels", nullable = false, columnDefinition = "text")
     @Convert(converter = StringMapAttributeConverter::class)
     var labels: Map<String, String> = emptyMap()
@@ -90,12 +97,15 @@ class BoardEntity : DataEntity<Long> {
         parentId = parentResourceId,
     )
 
-    fun region(): Region =
-        labels[REGION_LABEL]?.let { value -> runCatching { Region.valueOf(value) }.getOrNull() }
+    fun region(): Region {
+        if (region != Region.GLOBAL) {
+            return region
+        }
+        return labels[REGION_LABEL]?.let { value -> runCatching { Region.valueOf(value) }.getOrNull() }
             ?: Region.GLOBAL
+    }
 
-    fun taxonomyCode(): String =
-        labels[TAXONOMY_CODE_LABEL].orEmpty()
+    fun taxonomyCode(): String = taxonomyCode.ifEmpty { labels[TAXONOMY_CODE_LABEL].orEmpty() }
 
     companion object {
         const val REGION_LABEL = "region"

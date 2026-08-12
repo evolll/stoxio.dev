@@ -283,11 +283,11 @@ class MarketController(
     // -- Board classification --
 
     /**
-     * Returns the initialized canonical board catalog.
+     * Returns the initialized canonical board catalog for one market region.
      */
     @GetMapping("/boards")
-    fun boards(): HttpResponse<List<BoardView>> =
-        HttpResponse.success(boardQuery.boards().map { BoardView.from(it) })
+    fun boards(@RequestParam(defaultValue = "CN") region: Region): HttpResponse<List<BoardView>> =
+        HttpResponse.success(boardQuery.boards(region).map { BoardView.from(it) })
 
     /**
      * Returns the classification boards the instrument with canonical [instrumentId] belongs to. Ids

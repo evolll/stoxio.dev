@@ -2267,6 +2267,16 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: region
+                  type: CIVARCHAR(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: taxonomy_code
+                  type: CIVARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
                   name: labels
                   type: text
                   constraints:
@@ -2291,6 +2301,14 @@ databaseChangeLog:
             columns:
               - column:
                   name: parent_resource_id
+        - createIndex:
+            indexName: idx_board_region_taxonomy
+            tableName: board
+            columns:
+              - column:
+                  name: region
+              - column:
+                  name: taxonomy_code
 
         - createTable:
             tableName: board_mapping
@@ -2464,6 +2482,18 @@ databaseChangeLog:
                   type: numeric(12,6)
                   constraints:
                     nullable: true
+              - column:
+                  name: constituent_count
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_hash
+                  type: CIVARCHAR(64)
+                  defaultValue: ''
+                  constraints:
+                    nullable: false
               - column:
                   name: metadata
                   type: text
