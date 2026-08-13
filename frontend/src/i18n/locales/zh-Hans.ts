@@ -739,6 +739,7 @@ export default {
     tableSort: '按 {label} 排序',
     tableSortAscending: '升序',
     tableSortDescending: '降序',
+    tableRestoreOriginalOrder: '恢复原始顺序',
     askConfirm: '确认',
     askNext: '下一题',
     customAnswerPlaceholder: '请输入你的回答……',

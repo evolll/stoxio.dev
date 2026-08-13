@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.tools
 
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 /**
  * Shared conventions for model-facing tool result text.
@@ -30,11 +31,18 @@ object ToolResultText {
         if (!value.isFinite()) {
             return value.toString()
         }
-        if (value == 0.0) {
+        return decimal(BigDecimal.valueOf(value))
+    }
+
+    fun decimal(value: BigDecimal): String {
+        if (value.signum() == 0) {
             return "0"
         }
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+        val scale = value.scale().coerceAtMost(MAX_DECIMAL_SCALE)
+        return value.setScale(scale, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
     }
 
     fun percent(value: Double): String = "${decimal(value)}%"
+
+    private const val MAX_DECIMAL_SCALE = 6
 }

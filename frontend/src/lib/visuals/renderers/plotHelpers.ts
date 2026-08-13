@@ -128,7 +128,11 @@ export function valueDomain(node: VisualPlotNode, values: number[]): [number, nu
   if (node.scale === 'log') {
     return positiveDomain([...values, ...annotationValues(node)])
   }
-  return numericDomain([...values, ...annotationValues(node), 0])
+  const domainValues = [...values, ...annotationValues(node)]
+  if (requiresZeroBaseline(node)) {
+    domainValues.push(0)
+  }
+  return numericDomain(domainValues)
 }
 
 export function createValueScale(
@@ -148,6 +152,11 @@ export function numericDomain(values: number[]): [number, number] {
     return [minimum - 1, maximum + 1]
   }
   return [minimum, maximum]
+}
+
+function requiresZeroBaseline(node: VisualPlotNode): boolean {
+  return node.mark === 'bar' || node.mark === 'area' || node.mark === 'bullet' || node.mark === 'lollipop'
+    || node.mark === 'waterfall' || node.mark === 'histogram' || node.mark === 'quadrant'
 }
 
 function positiveDomain(values: number[]): [number, number] {

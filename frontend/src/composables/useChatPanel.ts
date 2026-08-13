@@ -1,6 +1,6 @@
 import {computed, effectScope, nextTick, onActivated, onMounted, ref, shallowRef, watch, watchEffect, type EffectScope} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import {useRoute, useRouter} from 'vue-router'
 import {toast} from 'vue-sonner'
 import {advisorApi} from '@/lib/services'
 import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from '@/lib/services/advisor.service'
@@ -79,8 +79,10 @@ let abortController: AbortController | null = null
 let stopping = false
 let activeTitleHint: string | null = null
 let sharedScope: EffectScope | null = null
+let conversationLoadToken = 0
 
 export function useChatPanel(options: UseChatPanelOptions = {}) {
+  const route = useRoute()
   const router = useRouter()
   const { t } = useI18n()
   const chat = useChatStore()
@@ -145,7 +147,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     userScrolledUp.value = !atBottom
   }
 
-  function newChat() {
+  function resetConversation() {
     turns.value = []
     directiveSnapshots.value = new Map()
     chat.conversationId = undefined
@@ -156,13 +158,35 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     editingText.value = ''
   }
 
+  function newChat() {
+    resetConversation()
+    if (route.meta.agent) {
+      router.push({ name: 'agent' })
+    }
+  }
+
   function onConversationDeleted(id: string) {
     if (chat.conversationId === id) {
-      newChat()
+      resetConversation()
+      if (route.meta.agent) {
+        router.replace({ name: 'agent' })
+      }
     }
   }
 
   async function selectConversation(id: string) {
+    if (route.meta.agent) {
+      if (id === route.params.conversationId) {
+        showHistory.value = false
+        return
+      }
+      await router.push({ name: 'agent-conversation', params: { conversationId: id } })
+      return
+    }
+    await loadConversation(id)
+  }
+
+  async function loadConversation(id: string) {
     if (id === chat.conversationId) {
       showHistory.value = false
       return
@@ -170,20 +194,56 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     if (chat.sending) {
       detachStream()
     }
+    const loadToken = ++conversationLoadToken
     try {
       const history = await advisorApi.messages(id)
+      if (loadToken !== conversationLoadToken) {
+        return
+      }
       turns.value = mapHistoryToTurns(history)
       selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
+      if (loadToken !== conversationLoadToken) {
+        return
+      }
       chat.conversationId = id
       chat.setContextTokens(null)
       await refreshContextUsage(id)
+      if (loadToken !== conversationLoadToken) {
+        return
+      }
       userScrolledUp.value = false
       showHistory.value = false
       await scrollToBottom(true)
       await attachResumeStream(id)
     } catch {
       // History loading is non-critical; keep the current conversation visible.
+    }
+  }
+
+  function routeConversationId(): string | undefined {
+    const conversationId = route.params.conversationId
+    return typeof conversationId === 'string' ? conversationId : undefined
+  }
+
+  async function syncConversationFromRoute() {
+    if (!route.meta.agent) {
+      return
+    }
+    const conversationId = routeConversationId()
+    if (conversationId) {
+      await loadConversation(conversationId)
+      return
+    }
+    if (chat.conversationId) {
+      conversationLoadToken += 1
+      resetConversation()
+    }
+  }
+
+  function replaceConversationRoute(conversationId: string) {
+    if (route.meta.agent && route.params.conversationId !== conversationId) {
+      router.replace({ name: 'agent-conversation', params: { conversationId } })
     }
   }
 
@@ -641,6 +701,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       },
       onConversationId(id: string) {
         chat.conversationId = id
+        replaceConversationRoute(id)
         chat.markActiveStream(id)
         if (activeTitleHint) {
           historyRef.value?.applyTitleHint(id, activeTitleHint)
@@ -852,6 +913,12 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       watch(() => chat.modelResourceId, () => {
         refreshContextUsage()
       })
+      watch(
+        () => route.fullPath,
+        () => {
+          syncConversationFromRoute()
+        },
+      )
     })
   }
 
@@ -860,10 +927,13 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
   if (options.lifecycle !== false) {
     onMounted(async () => {
       chat.bindGeneratingStatus()
+      await syncConversationFromRoute()
       if (consumeAndSend()) {
         return
       }
-      await resumeActiveStreamIfAny()
+      if (!routeConversationId()) {
+        await resumeActiveStreamIfAny()
+      }
     })
 
     onActivated(() => {

@@ -137,7 +137,7 @@ object PortfolioToolResultRenderer {
         append("\nInstrument: ")
         append(result.instrumentId)
         append("\nQuantity: ")
-        append(result.quantity.stripTrailingZeros().toPlainString())
+        append(ToolResultText.decimal(result.quantity))
         append("\nStatus: ")
         append(tradeStatusText(result.status))
         append("\nResult: ")
@@ -164,7 +164,7 @@ object PortfolioToolResultRenderer {
                 append(trade.amount)
                 if (trade.quantity != null) {
                     append(" | quantity: ")
-                    append(trade.quantity.stripTrailingZeros().toPlainString())
+                    append(ToolResultText.decimal(trade.quantity))
                 }
                 if (!trade.price.isNullOrBlank()) {
                     append(" | price: ")

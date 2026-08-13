@@ -45,7 +45,7 @@ class MacroAdvisorTool(
             parsedRegion.name,
             MacroBrief(
                 parsed.code,
-                point.value.toPlainString(),
+                ToolResultText.decimal(point.value),
                 point.period ?: point.date.toString(),
             ),
         )
@@ -71,7 +71,7 @@ class MacroAdvisorTool(
             ?: return ToolResultText.failure(unknownIndicatorMessage(indicator))
         val limit = ToolArguments.coerceLimit(n, 20)
         val points = macroQuery.history(parsedRegion, parsed, limit).map {
-            MacroHistoryPoint(it.date.toString(), it.value.toPlainString())
+            MacroHistoryPoint(it.date.toString(), ToolResultText.decimal(it.value))
         }
         return MacroToolResultRenderer.renderHistory(parsedRegion.name, parsed.code, points)
     }

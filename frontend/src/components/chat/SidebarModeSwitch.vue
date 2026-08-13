@@ -14,14 +14,14 @@ const route = useRoute()
     <RouterLink
       :to="{ name: 'agent' }"
       class="hover-surface relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition-colors"
-      :class="route.name === 'agent'
+      :class="route.meta.agent
         ? 'text-foreground'
         : 'text-muted-foreground hover:text-foreground'"
-      :aria-current="route.name === 'agent' ? 'page' : undefined"
+      :aria-current="route.meta.agent ? 'page' : undefined"
     >
       <MessageSquare class="size-3.5" />
       {{ t('schedule.tabChat') }}
-      <span v-if="route.name === 'agent'" class="absolute inset-x-2 bottom-0 h-0.5 bg-primary" aria-hidden="true" />
+      <span v-if="route.meta.agent" class="absolute inset-x-2 bottom-0 h-0.5 bg-primary" aria-hidden="true" />
     </RouterLink>
     <RouterLink
       :to="{ name: 'tasks' }"

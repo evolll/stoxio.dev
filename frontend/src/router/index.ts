@@ -16,11 +16,16 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, hideShell: true, titleKey: 'route.activate' },
   },
   {
-    // Agent-first: single page with two columns.
     path: '/',
     name: 'agent',
     component: () => import('@/views/AgentChatView.vue'),
-    meta: { titleKey: 'route.agent' },
+    meta: { agent: true, titleKey: 'route.agent' },
+  },
+  {
+    path: '/conversations/:conversationId',
+    name: 'agent-conversation',
+    component: () => import('@/views/AgentChatView.vue'),
+    meta: { agent: true, titleKey: 'route.agent' },
   },
   {
     // Scheduled tasks page. Same agent-first shell as the chat view, with the left column showing

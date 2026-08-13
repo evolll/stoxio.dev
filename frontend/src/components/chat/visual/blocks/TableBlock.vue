@@ -240,7 +240,12 @@ function sortableValue(value: VisualTableCell | undefined): string | number | nu
 
 function toggleSort(column: VisualTableColumn): void {
   if (sortKey.value === column.key) {
-    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+    if (sortDirection.value === 'asc') {
+      sortDirection.value = 'desc'
+      return
+    }
+    sortKey.value = null
+    sortDirection.value = 'asc'
     return
   }
   sortKey.value = column.key
@@ -267,7 +272,7 @@ function sortLabel(column: VisualTableColumn): string {
     return `${t('chat.tableSort', {label: column.label})} (${t('chat.tableSortAscending')})`
   }
   if (state === 'descending') {
-    return `${t('chat.tableSort', {label: column.label})} (${t('chat.tableSortDescending')})`
+    return t('chat.tableRestoreOriginalOrder')
   }
   return t('chat.tableSort', {label: column.label})
 }

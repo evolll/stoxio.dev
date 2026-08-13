@@ -28,6 +28,8 @@ const auth = useAuthStore()
 const chat = useChatStore()
 const notifications = useNotificationsStore()
 
+const isAgentRoute = computed(() => route.meta.agent === true)
+
 const ALL_SEARCH_FILTERS = 'ALL'
 const SEARCH_TYPE_OPTIONS = ['STOCK', 'FUND', 'ETF', 'INDEX', 'BOND', 'FUTURES', 'CURRENCY', 'CRYPTO'] as const
 const SEARCH_REGION_OPTIONS = ['CN', 'US', 'HK', 'GLOBAL'] as const
@@ -72,7 +74,7 @@ const showBackButton = computed(() => {
   if (route.path.startsWith('/admin')) {
       return false
   }
-  return route.name !== 'agent';
+  return !isAgentRoute.value;
 })
 
 const showChatPanel = computed(() => {
@@ -88,7 +90,7 @@ const showChatPanel = computed(() => {
   if (route.path.startsWith('/admin')) {
       return false
   }
-  return route.name !== 'agent'
+  return !isAgentRoute.value
 })
 const isMobileViewport = ref(false)
 const renderChatPanel = ref(false)

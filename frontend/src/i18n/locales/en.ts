@@ -739,6 +739,7 @@ export default {
     tableSort: 'Sort by {label}',
     tableSortAscending: 'Ascending',
     tableSortDescending: 'Descending',
+    tableRestoreOriginalOrder: 'Restore original order',
     askConfirm: 'Confirm',
     askNext: 'Next question',
     customAnswerPlaceholder: 'Type your answer...',

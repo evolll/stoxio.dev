@@ -90,7 +90,7 @@ async function create(request: ScheduledTaskRequest) {
 
 // Opens an AGENT_RUN task's conversation thread in the chat view.
 function openThread(conversationId: string) {
-  router.push({name: 'agent', query: {conversation: conversationId}})
+  router.push({name: 'agent-conversation', params: {conversationId}})
 }
 
 onMounted(load)

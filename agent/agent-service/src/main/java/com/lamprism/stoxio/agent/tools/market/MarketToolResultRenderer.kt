@@ -372,7 +372,7 @@ object MarketToolResultRenderer {
             append(" | ")
             append(label)
             append(": ")
-            append(value.stripTrailingZeros().toPlainString())
+            append(ToolResultText.decimal(value))
         }
     }
 
@@ -408,13 +408,13 @@ object MarketToolResultRenderer {
             append("\n")
             append(label)
             append(": ")
-            append(value.stripTrailingZeros().toPlainString())
+            append(ToolResultText.decimal(value))
         }
     }
 
     private fun StringBuilder.appendRate(rate: BigDecimal) {
         append(" | rate: ")
-        append(rate.multiply(PERCENT_SCALE).stripTrailingZeros().toPlainString())
+        append(ToolResultText.decimal(rate.multiply(PERCENT_SCALE)))
         append("%")
     }
 
