@@ -13,6 +13,7 @@ import com.lamprism.stoxio.security.token.TokenSubjectSignKeyProvider
 import com.lamprism.stoxio.security.token.TokenType
 import com.lamprism.stoxio.security.token.UserTokenSubject
 import com.lamprism.stoxio.server.web.controller.Api
+import com.lamprism.stoxio.server.legal.LegalDocumentStore
 import com.lamprism.stoxio.server.web.controller.auth.model.ActivationRequest
 import com.lamprism.stoxio.server.web.controller.auth.model.AuthView
 import com.lamprism.stoxio.server.web.controller.auth.model.LoginRequest
@@ -42,6 +43,7 @@ class AuthController(
     private val tokenSubjectSignKeyProvider: TokenSubjectSignKeyProvider,
     private val userProvider: UserProvider,
     private val configReader: ConfigReader,
+    private val legalDocumentStore: LegalDocumentStore,
 ) {
 
     /**
@@ -77,6 +79,7 @@ class AuthController(
      */
     @PostMapping("/auth/register")
     fun register(@Valid @RequestBody request: RegisterRequest): HttpResponse<UserView> {
+        legalDocumentStore.requireAcceptedRegistrationDocuments(request.acceptedLegalDocuments)
         val attributedUser = registerProvider.register(
             SimpleRegistration(
                 request.username,

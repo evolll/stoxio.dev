@@ -85,6 +85,7 @@ public class WebSecurityConfiguration {
                 .requestMatchers("/api/{version}/auth/token:refresh").permitAll()
                 .requestMatchers("/api/{version}/health").permitAll()
                 .requestMatchers("/api/{version}/auth/**").permitAll()
+                .requestMatchers("/api/{version}/legal/**").permitAll()
                 .requestMatchers("/api/{version}/admin/**").hasAnyAuthority("role:ADMIN")
                 .requestMatchers("/api/**").hasAnyAuthority("USER", "role:USER")
                 .anyRequest().permitAll()

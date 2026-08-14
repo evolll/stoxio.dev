@@ -1,0 +1,92 @@
+{
+  "documents": [
+    {
+      "key": "service-terms",
+      "translations": [
+        {
+          "language": "zh-Hans",
+          "title": "服务条款",
+          "summary": "Stoxio 服务的使用规则。",
+          "fileName": "zh-Hans/service-terms.md",
+          "template": "legal/templates/zh-Hans/service-terms.md",
+          "published": false
+        },
+        {
+          "language": "en",
+          "title": "Service Terms",
+          "summary": "Rules for using Stoxio.",
+          "fileName": "en/service-terms.md",
+          "template": "legal/templates/en/service-terms.md",
+          "published": false
+        }
+      ],
+      "requiredForRegistration": true
+    },
+    {
+      "key": "privacy-policy",
+      "translations": [
+        {
+          "language": "zh-Hans",
+          "title": "隐私政策",
+          "summary": "我们如何处理个人信息。",
+          "fileName": "zh-Hans/privacy-policy.md",
+          "template": "legal/templates/zh-Hans/privacy-policy.md",
+          "published": false
+        },
+        {
+          "language": "en",
+          "title": "Privacy Policy",
+          "summary": "How we process personal information.",
+          "fileName": "en/privacy-policy.md",
+          "template": "legal/templates/en/privacy-policy.md",
+          "published": false
+        }
+      ],
+      "requiredForRegistration": true
+    },
+    {
+      "key": "ai-investment-risk",
+      "translations": [
+        {
+          "language": "zh-Hans",
+          "title": "AI 与投资风险披露",
+          "summary": "AI 功能和投资相关的重要风险。",
+          "fileName": "zh-Hans/ai-investment-risk.md",
+          "template": "legal/templates/zh-Hans/ai-investment-risk.md",
+          "published": false
+        },
+        {
+          "language": "en",
+          "title": "AI and Investment Risk Disclosure",
+          "summary": "Important AI and investment-related risks.",
+          "fileName": "en/ai-investment-risk.md",
+          "template": "legal/templates/en/ai-investment-risk.md",
+          "published": false
+        }
+      ],
+      "requiredForRegistration": false
+    },
+    {
+      "key": "credit-purchase-rules",
+      "translations": [
+        {
+          "language": "zh-Hans",
+          "title": "Credit 与购买规则",
+          "summary": "尚未启用的 Credit 与购买功能说明。",
+          "fileName": "zh-Hans/credit-purchase-rules.md",
+          "template": "legal/templates/zh-Hans/credit-purchase-rules.md",
+          "published": false
+        },
+        {
+          "language": "en",
+          "title": "Credit and Purchase Rules",
+          "summary": "Terms for future Credit and purchase features.",
+          "fileName": "en/credit-purchase-rules.md",
+          "template": "legal/templates/en/credit-purchase-rules.md",
+          "published": false
+        }
+      ],
+      "requiredForRegistration": false
+    }
+  ]
+}

@@ -17,6 +17,7 @@ export interface RegisterRequest {
   email: string
   password: string
   invitationCode?: string
+  acceptedLegalDocuments?: string[]
 }
 
 export interface ActivationRequest {

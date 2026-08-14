@@ -10,13 +10,14 @@ import {Input} from '@/components/ui/input'
 import {Card, CardContent, CardDescription, CardHeader, CardTitle,} from '@/components/ui/card'
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {ApiError} from '@/lib/api'
-import {authApi} from '@/lib/services'
-import type {RegisterPolicy} from '@/lib/types'
+import {authApi, legalApi} from '@/lib/services'
+import type {LegalDocumentVo, RegisterPolicy} from '@/lib/types'
+import {Checkbox} from '@/components/ui/checkbox'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const mode = ref<'login' | 'register'>('login')
 const status = ref<'idle' | 'loading' | 'success' | 'error'>('idle')
@@ -25,6 +26,8 @@ const fieldErrors = ref<Record<string, string>>({})
 
 const loginForm = ref({ username: '', password: '' })
 const registerForm = ref({ username: '', email: '', password: '', invitationCode: '' })
+const acceptedLegalDocuments = ref<string[]>([])
+const requiredLegalDocuments = ref<LegalDocumentVo[]>([])
 
 // Registration policy from the server, decides whether the register tab and the invitation field
 // show. Defaults keep the register entry visible until the real policy lands.
@@ -39,7 +42,12 @@ const resendStatus = ref<'idle' | 'loading' | 'sent'>('idle')
 
 onMounted(async () => {
   try {
-    policy.value = await authApi.getRegisterPolicy()
+    const [registerPolicy, legalDocuments] = await Promise.all([
+      authApi.getRegisterPolicy(),
+      legalApi.documents(locale.value),
+    ])
+    policy.value = registerPolicy
+    requiredLegalDocuments.value = legalDocuments.filter((document) => document.requiredForRegistration)
   } catch {
     // Keep the permissive defaults when the policy cannot be fetched.
   }
@@ -106,6 +114,14 @@ async function submitRegister() {
   errorMsg.value = ''
   status.value = 'loading'
   const invitationCode = registerForm.value.invitationCode.trim()
+  const acceptedDocuments = new Set(acceptedLegalDocuments.value)
+  if (requiredLegalDocuments.value.some((document) => !acceptedDocuments.has(document.key))) {
+    errorMsg.value = t('auth.legalConsentRequired')
+    fieldErrors.value = { legal: errorMsg.value }
+    status.value = 'error'
+    setTimeout(() => { status.value = 'idle' }, 2000)
+    return
+  }
   try {
     // The account is created disabled and must be activated via the email link, so we do not log in
     // automatically; instead we show the "check your email" notice.
@@ -114,6 +130,7 @@ async function submitRegister() {
       email: registerForm.value.email,
       password: registerForm.value.password,
       invitationCode: invitationCode || undefined,
+      acceptedLegalDocuments: [...acceptedDocuments],
     })
     status.value = 'idle'
     registered.value = true
@@ -135,6 +152,17 @@ async function submitRegister() {
     status.value = 'error'
     setTimeout(() => { status.value = 'idle' }, 2000)
   }
+}
+
+function toggleLegalDocument(documentKey: string, checked: boolean | 'indeterminate') {
+  if (checked === true) {
+    if (!acceptedLegalDocuments.value.includes(documentKey)) {
+      acceptedLegalDocuments.value = [...acceptedLegalDocuments.value, documentKey]
+    }
+    clearFieldError('legal')
+    return
+  }
+  acceptedLegalDocuments.value = acceptedLegalDocuments.value.filter((key) => key !== documentKey)
 }
 
 async function resendVerification() {
@@ -192,6 +220,32 @@ function backToLogin() {
                   <Input id="login-pass" v-model="loginForm.password" type="password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="current-password" :aria-invalid="!!fieldErrors.password" @focus="clearFieldError('password')" />
                   <p v-if="fieldErrors.password" class="flex items-center gap-1 text-xs text-destructive">
                     <AlertCircle class="size-3" />{{ fieldErrors.password }}
+                  </p>
+                </div>
+                <div v-if="requiredLegalDocuments.length > 0" class="space-y-2 rounded-lg border border-border/60 p-3">
+                  <label
+                    v-for="document in requiredLegalDocuments"
+                    :key="document.key"
+                    class="flex cursor-pointer items-start gap-2.5 text-sm leading-5"
+                  >
+                    <Checkbox
+                      class="mt-0.5"
+                      :model-value="acceptedLegalDocuments.includes(document.key)"
+                      @update:model-value="toggleLegalDocument(document.key, $event)"
+                    />
+                    <span>
+                      {{ t('auth.legalConsentPrefix') }}
+                      <RouterLink
+                        :to="{ name: 'legal-document', params: { documentKey: document.key } }"
+                        target="_blank"
+                        class="font-medium text-primary hover:underline"
+                      >
+                        {{ document.title }}
+                      </RouterLink>
+                    </span>
+                  </label>
+                  <p v-if="fieldErrors.legal" class="flex items-center gap-1 text-xs text-destructive">
+                    <AlertCircle class="size-3" />{{ fieldErrors.legal }}
                   </p>
                 </div>
                 <Button type="submit" class="w-full" :disabled="status !== 'idle'"

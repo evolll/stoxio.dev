@@ -16,6 +16,12 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, hideShell: true, titleKey: 'route.activate' },
   },
   {
+    path: '/legal/:documentKey',
+    name: 'legal-document',
+    component: () => import('@/views/LegalDocumentView.vue'),
+    meta: { public: true, hideShell: true, titleKey: 'route.legal' },
+  },
+  {
     path: '/',
     name: 'agent',
     component: () => import('@/views/AgentChatView.vue'),
@@ -198,6 +204,11 @@ const routes: RouteRecordRaw[] = [
         path: 'data',
         name: 'admin-data',
         component: () => import('@/views/admin/DataView.vue'),
+      },
+      {
+        path: 'legal-documents',
+        name: 'admin-legal-documents',
+        component: () => import('@/views/admin/LegalDocumentsView.vue'),
       },
     ],
   },

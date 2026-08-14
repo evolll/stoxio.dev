@@ -9,6 +9,7 @@ import {
     Bot,
     Check,
     Database,
+    FileText,
     Languages,
     LayoutGrid,
     ListChecks,
@@ -56,6 +57,7 @@ const navItems = [
   { name: 'admin-collection', labelKey: 'admin.collection', icon: Database },
   { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
   { name: 'admin-data', labelKey: 'admin.data', icon: Database },
+  { name: 'admin-legal-documents', labelKey: 'admin.legal.title', icon: FileText },
 ]
 
 const pageTitle = computed(() => {

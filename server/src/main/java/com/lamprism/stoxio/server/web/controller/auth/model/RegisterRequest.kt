@@ -20,4 +20,5 @@ data class RegisterRequest(
     @field:Size(min = 6)
     val password: String,
     val invitationCode: String? = null,
+    val acceptedLegalDocuments: Set<String> = emptySet(),
 )

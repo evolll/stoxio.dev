@@ -7,6 +7,7 @@ import type {
   Page, UserDetailVo, UserMemoryVo, UserPreferenceVo,
   UserRole, UserStatus, UserVo, WatchlistItemVo,
   DataInstrumentVo, DataQuoteVo, DataNewsVo, DataMacroVo,
+  LegalDocumentDetailVo, LegalDocumentUpdateRequest,
 } from '../types'
 
 export const adminApi = {
@@ -65,4 +66,7 @@ export const adminApi = {
     apiPut<AdminAiModelVo[]>('/admin/models/order', {resourceIds}),
   disableModel: (modelResourceId: string) =>
     apiDelete<AdminAiModelVo>(`/admin/models/${modelResourceId}`),
+  legalDocuments: (language: string) => apiGet<LegalDocumentDetailVo[]>('/admin/legal-documents', {language}),
+  updateLegalDocument: (documentKey: string, language: string, body: LegalDocumentUpdateRequest) =>
+    apiPut<LegalDocumentDetailVo>(`/admin/legal-documents/${encodeURIComponent(documentKey)}`, body, {params: {language}}),
 }
