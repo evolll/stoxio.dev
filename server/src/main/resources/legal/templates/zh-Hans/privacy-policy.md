@@ -2,11 +2,9 @@
 
 生效日期：2026 年 8 月 14 日
 
-发布前必须填写：灯棱有限公司的香港注册办事处地址及公司编号。不得以示例、随机信息或他人信息替代。
-
 ## 1. 我们是谁和本政策的范围
 
-灯棱有限公司（Lamprism Limited，下称“我们”或“Lamprism”）运营 Stoxio。我们的香港注册办事处地址为 [TO BE COMPLETED BEFORE PUBLICATION]，公司编号为 [TO BE COMPLETED BEFORE PUBLICATION]，隐私联系邮箱为 contact@lamprism.com。
+Stoxio 由灯棱有限公司（Lamprism Limited，下称“我们”或“Lamprism”）运营。公司注册地及注册信息可通过 contact@lamprism.com 索取。隐私联系邮箱为 contact@lamprism.com。
 
 本政策说明你注册、访问或使用 Stoxio 网站、应用程序、API、AI 对话、虚拟投资组合、研究和相关服务时，我们如何收集、使用、存储、共享、跨境传输和保护个人信息。本政策应与《服务条款》及《AI 与投资风险披露》一并阅读。
 

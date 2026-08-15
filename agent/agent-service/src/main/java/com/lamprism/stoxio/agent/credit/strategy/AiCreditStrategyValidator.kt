@@ -1,14 +1,13 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
-import org.springframework.stereotype.Component
+import com.lamprism.stoxio.agent.credit.AiCreditAmount
 
 /**
  * Validates the bounded strategy payload before it is stored or evaluated.
  *
  * @author RollW
  */
-@Component
-class AiCreditStrategyValidator {
+object AiCreditStrategyValidator {
 
     fun validate(strategy: AiCreditStrategy) {
         require(strategy.schemaVersion == AiCreditStrategy.CURRENT_SCHEMA_VERSION) {
@@ -78,13 +77,11 @@ class AiCreditStrategyValidator {
         }
     }
 
-    companion object {
-        private const val MAX_OFFERS = 100
-        private const val MAX_PROMOTIONS = 100
-        private const val MAX_RESOURCE_ID_LENGTH = 64
-        private const val MAX_VALUE_LENGTH = 128
-        private const val MAX_BASIS_POINTS = 10_000
-        private const val MAX_DECIMAL_SCALE = 6
-        private const val MAX_PRICE_PRECISION = 20
-    }
+    private const val MAX_OFFERS = 100
+    private const val MAX_PROMOTIONS = 100
+    private const val MAX_RESOURCE_ID_LENGTH = 64
+    private const val MAX_VALUE_LENGTH = 128
+    private const val MAX_BASIS_POINTS = 10_000
+    private const val MAX_DECIMAL_SCALE = 6
+    private const val MAX_PRICE_PRECISION = 20
 }

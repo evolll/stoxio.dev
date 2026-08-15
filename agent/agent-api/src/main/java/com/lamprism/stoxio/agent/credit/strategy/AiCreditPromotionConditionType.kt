@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 /**
  * Whitelisted promotion predicates. Arbitrary expressions are intentionally unsupported.

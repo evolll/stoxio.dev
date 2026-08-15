@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.order
 
 /**
  * Applies a refund already confirmed by a trusted payment adapter.

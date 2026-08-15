@@ -1,9 +1,9 @@
 package com.lamprism.stoxio.agent.credit.persistence
 
 import com.lamprism.stoxio.DataEntity
-import com.lamprism.stoxio.agent.credit.AiCreditOrder
-import com.lamprism.stoxio.agent.credit.AiCreditOrderStatus
-import com.lamprism.stoxio.agent.credit.AiCreditOfferType
+import com.lamprism.stoxio.agent.credit.order.AiCreditOrder
+import com.lamprism.stoxio.agent.credit.order.AiCreditOrderStatus
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferType
 import com.lamprism.stoxio.common.Money
 import jakarta.persistence.Column
 import jakarta.persistence.Entity

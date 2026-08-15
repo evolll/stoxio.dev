@@ -2,11 +2,9 @@
 
 Effective Date: 14 August 2026
 
-Required before publication: Lamprism Limited's Hong Kong registered office address and company number. They must not be replaced with examples, random information, or another person's information.
-
 ## 1. Who We Are and Scope
 
-Lamprism Limited ("Lamprism", "we", "us", or "our") operates Stoxio. Our Hong Kong registered office is [TO BE COMPLETED BEFORE PUBLICATION], our company number is [TO BE COMPLETED BEFORE PUBLICATION], and our privacy contact is contact@lamprism.com.
+Stoxio is operated by Lamprism Limited ("Lamprism", "we", "us", or "our"). Our company registration details and place of incorporation are available on request at contact@lamprism.com. Our privacy contact is contact@lamprism.com.
 
 This Policy explains how we collect, use, store, share, transfer internationally, and protect personal information when you register for, access, or use Stoxio websites, applications, APIs, AI chat, virtual portfolios, research, and related Services. Read it with the Service Terms and AI and Investment Risk Disclosure.
 

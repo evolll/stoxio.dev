@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 import java.time.Instant
 

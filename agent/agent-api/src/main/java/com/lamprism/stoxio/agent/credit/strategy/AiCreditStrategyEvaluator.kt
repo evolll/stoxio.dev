@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 /**
  * Applies a validated commercial strategy without persistence or network access.

@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.credit
 
 import com.lamprism.stoxio.agent.credit.AiCreditProvider
-import com.lamprism.stoxio.agent.credit.AiCreditStrategyCatalog
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditStrategyCatalog
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.Api

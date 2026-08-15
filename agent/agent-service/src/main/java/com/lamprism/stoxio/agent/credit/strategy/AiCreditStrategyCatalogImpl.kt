@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 import com.lamprism.stoxio.agent.config.AiCreditPolicyConfigKeys
 import com.lamprism.stoxio.config.ConfigProvider
@@ -17,7 +17,6 @@ import tools.jackson.databind.ObjectMapper
 class AiCreditStrategyCatalogImpl(
     private val configProvider: ConfigProvider,
     private val objectMapper: ObjectMapper,
-    private val validator: AiCreditStrategyValidator,
 ) : AiCreditStrategyCatalog {
 
     override fun current(): AiCreditStrategy = parse(
@@ -35,7 +34,7 @@ class AiCreditStrategyCatalogImpl(
     }
 
     override fun replace(strategy: AiCreditStrategy): AiCreditStrategy {
-        validator.validate(strategy)
+        AiCreditStrategyValidator.validate(strategy)
         val payload = objectMapper.writeValueAsString(strategy)
         check(configProvider.set(AiCreditPolicyConfigKeys.STRATEGY_JSON, payload) != ConfigSource.NONE) {
             "AI credit strategy cannot be stored by the configured provider."
@@ -44,7 +43,7 @@ class AiCreditStrategyCatalogImpl(
     }
 
     private fun parse(payload: String): AiCreditStrategy = try {
-        objectMapper.readValue(payload, AiCreditStrategy::class.java).also(validator::validate)
+        objectMapper.readValue(payload, AiCreditStrategy::class.java).also(AiCreditStrategyValidator::validate)
     } catch (cause: RuntimeException) {
         throw IllegalStateException("AI credit strategy configuration is invalid.", cause)
     }

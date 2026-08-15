@@ -3,8 +3,8 @@ package com.lamprism.stoxio.server.web.controller.admin
 import com.lamprism.stoxio.agent.credit.AiCreditGrantor
 import com.lamprism.stoxio.agent.credit.AiCreditPolicyManager
 import com.lamprism.stoxio.agent.credit.AiCreditProvider
-import com.lamprism.stoxio.agent.credit.AiCreditStrategy
-import com.lamprism.stoxio.agent.credit.AiCreditStrategyCatalog
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditStrategy
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditStrategyCatalog
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.security.authorization.PrivilegedUser

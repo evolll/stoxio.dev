@@ -1,7 +1,5 @@
 package com.lamprism.stoxio.network.defense
 
-import java.net.URI
-
 /**
  * Default active recovery for sites without a reverse-engineered unblock flow.
  *
@@ -19,7 +17,7 @@ class WarmupSiteDefense(
     private val defenseCooldownMillis: Long = SiteDefense.DEFAULT_COOLDOWN_MILLIS,
 ) : SiteDefense {
 
-    private val hostRoute = DefenseRoute(hostPatterns, emptyList())
+    private val hostRoute = SourceDefensePlan(hostPatterns, emptyList())
 
     override fun supports(host: String): Boolean =
         hostRoute.matches(host)
@@ -31,21 +29,11 @@ class WarmupSiteDefense(
 
     override fun cooldownMillis(): Long = defenseCooldownMillis
 
-    override fun unblock(channelId: String, host: String): SiteDefenseUnblockResult {
-        val recovered = warmupUrls.any { url ->
-            runCatching {
-                val response = channelBoundHttpSupport.get(channelId, URI.create(url))
-                response.statusCode in RECOVERED_STATUS_RANGE
-            }.getOrDefault(false)
-        }
-        return if (recovered) {
+    override fun unblock(channelId: String, host: String): SiteDefenseUnblockResult =
+        if (SiteWarmupRecovery.warmup(channelBoundHttpSupport, channelId, warmupUrls)) {
             SiteDefenseUnblockResult.PASSED
         } else {
             SiteDefenseUnblockResult.FAILED
         }
-    }
 
-    companion object {
-        private val RECOVERED_STATUS_RANGE = 200..399
-    }
 }

@@ -6,7 +6,7 @@ Effective date: 14 August 2026
 
 These Service Terms, the Privacy Policy, the AI and Investment Risk Disclosure, and any product-specific terms that we clearly present to you form the agreement governing your use of Stoxio (together, the "Terms"). By creating an account, accessing, or using Stoxio, you agree to the Terms. If you do not agree, do not use the Services.
 
-Stoxio is operated by Lamprism Limited, a company operating from Hong Kong ("Lamprism", "we", "us", or "our"). Registered office: [TO BE COMPLETED BEFORE PUBLICATION]. Company number: [TO BE COMPLETED BEFORE PUBLICATION]. Contact: contact@lamprism.com. We may make the Services accessible globally, but do not actively market them to a particular country or territory.
+Stoxio is operated by Lamprism Limited ("Lamprism", "we", "us", or "our"). Our company registration details and place of incorporation are available on request at contact@lamprism.com. We may make the Services accessible globally, but do not actively market them to a particular country or territory.
 
 If you use Stoxio for an organization, you confirm that you have authority to bind that organization; "you" includes that organization. Mandatory rights that apply to you under applicable law are not excluded by these Terms.
 

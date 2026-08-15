@@ -29,6 +29,12 @@ class DefenseContext(
     var challengeVendor: String? = null
         private set
 
+    var statusCode: Int = 0
+        private set
+
+    var body: String? = null
+        private set
+
     var failedChannelId: String? = null
         private set
 
@@ -72,6 +78,11 @@ class DefenseContext(
 
     fun markDeferred() {
         deferred = true
+    }
+
+    fun setResponse(statusCode: Int, body: String) {
+        this.statusCode = statusCode
+        this.body = body
     }
 
     companion object {

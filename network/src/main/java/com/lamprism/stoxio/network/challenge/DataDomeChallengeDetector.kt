@@ -8,7 +8,7 @@ package com.lamprism.stoxio.network.challenge
 class DataDomeChallengeDetector : ChallengeDetector {
 
     override fun detect(statusCode: Int, body: String): ChallengeSignal? {
-        if (statusCode == 403 && body.contains(DATADOME_MARKER, ignoreCase = true)) {
+        if (statusCode == 403 && ChallengeBodySampler.sample(body).contains(DATADOME_MARKER, ignoreCase = true)) {
             return ChallengeSignal(ChallengeVendor.DATADOME)
         }
         return null

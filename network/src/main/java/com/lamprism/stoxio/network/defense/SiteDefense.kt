@@ -11,19 +11,40 @@ package com.lamprism.stoxio.network.defense
  */
 interface SiteDefense {
 
+    /**
+     * Whether this strategy applies to the target host.
+     */
     fun supports(host: String): Boolean
 
+    /**
+     * Whether this strategy applies to a source health name that does not carry a host.
+     */
     fun supportsSource(sourceName: String): Boolean = false
 
+    /**
+     * Lower values run earlier when multiple strategies match the same source.
+     */
     fun priority(): Int = DEFAULT_PRIORITY
 
+    /**
+     * Minimum spacing between recovery attempts for this strategy, in milliseconds.
+     */
     fun cooldownMillis(): Long = DEFAULT_COOLDOWN_MILLIS
 
+    /**
+     * Lightweight request-time check executed on the pinned channel.
+     */
     fun preflight(channelId: String, host: String): SiteDefensePreflightResult =
         SiteDefensePreflightResult.READY
 
+    /**
+     * Whether the pinned channel is currently blocked for this host.
+     */
     fun isBlocked(channelId: String, host: String): Boolean = false
 
+    /**
+     * Runs the site-specific unblock or recovery flow on the pinned channel.
+     */
     fun unblock(channelId: String, host: String): SiteDefenseUnblockResult =
         SiteDefenseUnblockResult.NOT_SUPPORTED
 

@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 /**
  * Versioned, declarative commercial strategy. It is stored as one typed JSON payload so adding a

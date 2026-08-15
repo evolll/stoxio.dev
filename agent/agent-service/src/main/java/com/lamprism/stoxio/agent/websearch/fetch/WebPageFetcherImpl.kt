@@ -2,7 +2,9 @@ package com.lamprism.stoxio.agent.websearch.fetch
 
 import com.lamprism.stoxio.agent.websearch.cache.WebPageDocumentCache
 import com.lamprism.stoxio.common.content.ReadableContentExtractor
-import com.lamprism.stoxio.network.challenge.ChallengeDetectorChain
+import com.lamprism.stoxio.network.defense.DefenseCleared
+import com.lamprism.stoxio.network.defense.DefenseDeferred
+import com.lamprism.stoxio.network.defense.DefenseFailed
 import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
@@ -45,7 +47,6 @@ class WebPageFetcherImpl(
     private val pinnedDnsRouting: PinnedDnsRouting,
     private val documentCache: WebPageDocumentCache,
     private val healthMonitor: SourceHealthMonitor,
-    private val challengeDetectorChain: ChallengeDetectorChain,
     private val sourceDefenseChain: SourceDefenseChain,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : WebPageFetcher {
@@ -107,15 +108,23 @@ class WebPageFetcherImpl(
         requestContext: SourceRequestContext,
     ): WebPageDocument {
         val fetched = fetchFollowingRedirects(initialTarget, 0, requestContext)
-        val challenge = challengeDetectorChain.detectFirst(fetched.statusCode, fetched.body)
-        if (challenge != null) {
+        val channelId = requestContext.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID
+        val outcome = sourceDefenseChain.analyze(
+            initialTarget.uri.host,
+            channelId,
+            fetched.statusCode,
+            fetched.body,
+        )
+        if (outcome is DefenseFailed || outcome is DefenseDeferred) {
+            val vendor = if (outcome is DefenseFailed) outcome.challengeVendor else null
             throw WebFetchException(
                 WebFetchFailureKind.BOT_CHALLENGE,
-                "The page presented a ${challenge.vendor.name.lowercase()} challenge.",
+                "The page presented a ${vendor?.lowercase() ?: "bot"} challenge.",
                 statusCode = fetched.statusCode,
-                challengeVendor = challenge.vendor.name,
+                challengeVendor = vendor,
             )
         }
+        check(outcome is DefenseCleared)
         val content = contentExtractor.extract(fetched.body, fetched.uri.toString())
             ?: throw WebFetchException(
                 WebFetchFailureKind.NO_READABLE_CONTENT,

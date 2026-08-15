@@ -1,4 +1,6 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.order
+
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferQuote
 
 /**
  * Creates a pending AI credit order from a previously evaluated commercial quote.

@@ -72,7 +72,7 @@
         {
           "language": "zh-Hans",
           "title": "Credit 与购买规则",
-          "summary": "尚未启用的 Credit 与购买功能说明。",
+          "summary": "Credit 的定义、发放、购买、消耗、退款与到期规则。",
           "fileName": "zh-Hans/credit-purchase-rules.md",
           "template": "legal/templates/zh-Hans/credit-purchase-rules.md",
           "published": false
@@ -80,7 +80,7 @@
         {
           "language": "en",
           "title": "Credit and Purchase Rules",
-          "summary": "Terms for future Credit and purchase features.",
+          "summary": "Rules for Credit issuance, purchase, consumption, refund, and expiry.",
           "fileName": "en/credit-purchase-rules.md",
           "template": "legal/templates/en/credit-purchase-rules.md",
           "published": false

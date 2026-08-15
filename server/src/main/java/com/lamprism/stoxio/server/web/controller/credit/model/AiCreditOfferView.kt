@@ -1,7 +1,7 @@
 package com.lamprism.stoxio.server.web.controller.credit.model
 
 import com.lamprism.stoxio.agent.credit.AiCreditAmount
-import com.lamprism.stoxio.agent.credit.AiCreditOffer
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditOffer
 import java.math.RoundingMode
 
 /**

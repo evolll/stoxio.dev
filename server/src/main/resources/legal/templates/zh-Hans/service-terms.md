@@ -6,7 +6,7 @@
 
 本《服务条款》、隐私政策、AI 与投资风险披露以及我们向您明确展示的任何产品专项条款，共同构成您使用 Stoxio 的协议（统称“本条款”）。注册账户、访问或使用 Stoxio，即表示您同意本条款；如不同意，请勿使用服务。
 
-Stoxio 由灯棱有限公司 Lamprism Limited（“灯棱”“我们”）运营，运营地为香港。注册地址：[TO BE COMPLETED BEFORE PUBLICATION]。公司编号：[TO BE COMPLETED BEFORE PUBLICATION]。联系邮箱：contact@lamprism.com。服务可以从全球访问，但我们不主动面向任何特定国家或地区营销服务。
+Stoxio 由灯棱有限公司（Lamprism Limited，下称“灯棱”或“我们”）运营。公司注册地及注册信息可通过 contact@lamprism.com 索取。服务可以从全球访问，但我们不主动面向任何特定国家或地区营销服务。
 
 如您代表组织使用服务，您确认有权代表该组织同意本条款，“您”包括该组织。本条款不排除适用于您的任何不可依法排除的强制性权利。
 

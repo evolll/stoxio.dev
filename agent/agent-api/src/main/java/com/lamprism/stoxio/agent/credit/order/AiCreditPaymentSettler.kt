@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.order
 
 import com.lamprism.stoxio.common.Money
 

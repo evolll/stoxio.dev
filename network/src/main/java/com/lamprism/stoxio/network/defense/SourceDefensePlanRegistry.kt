@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component
  * @author RollW
  */
 @Component
-class DefenseRouteRegistry(
-    routes: List<DefenseRoute>,
+class SourceDefensePlanRegistry(
+    routes: List<SourceDefensePlan>,
     defaultSteps: List<DefenseStep>,
 ) {
 
     private val orderedRoutes = routes.sortedByDescending { route -> route.specificity() }
-    private val universalRoute = DefenseRoute.universal(defaultSteps)
+    private val universalRoute = SourceDefensePlan.universal(defaultSteps)
 
-    fun find(host: String): DefenseRoute =
+    fun find(host: String): SourceDefensePlan =
         orderedRoutes.firstOrNull { route -> route.matches(host) } ?: universalRoute
 }

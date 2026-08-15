@@ -2,6 +2,8 @@
 
 Effective date: 14 August 2026
 
+This Disclosure is published by Lamprism Limited. Our company registration details and place of incorporation are available on request at contact@lamprism.com. If any statement in this Disclosure conflicts with a mandatory legal protection that applies to you, the mandatory protection prevails.
+
 ## 1. Purpose and Scope
 
 This Disclosure forms part of the Stoxio Service Terms. It applies to market data, charts, research candidates, simulated results, AI responses, search results, virtual portfolios, virtual trades, investment plans, and all other Stoxio content. Read it before using the Services and again before making a real-world financial decision.

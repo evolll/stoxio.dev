@@ -5,7 +5,7 @@ package com.lamprism.stoxio.network.defense
  *
  * @author RollW
  */
-class DefenseRoute(
+class SourceDefensePlan(
     val hostPatterns: List<String>,
     val steps: List<DefenseStep>,
     val specializedDefense: SiteDefense? = null,
@@ -43,11 +43,11 @@ class DefenseRoute(
         private const val WILDCARD_SUFFIX = "*."
 
         @JvmStatic
-        fun forHosts(hostPatterns: List<String>, steps: List<DefenseStep>): DefenseRoute =
-            DefenseRoute(hostPatterns, steps)
+        fun forHosts(hostPatterns: List<String>, steps: List<DefenseStep>): SourceDefensePlan =
+            SourceDefensePlan(hostPatterns, steps)
 
         @JvmStatic
-        fun universal(steps: List<DefenseStep>): DefenseRoute =
-            DefenseRoute(listOf(WILDCARD), steps)
+        fun universal(steps: List<DefenseStep>): SourceDefensePlan =
+            SourceDefensePlan(listOf(WILDCARD), steps)
     }
 }

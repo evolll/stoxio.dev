@@ -1,4 +1,4 @@
-package com.lamprism.stoxio.agent.credit
+package com.lamprism.stoxio.agent.credit.strategy
 
 import com.lamprism.stoxio.common.Money
 import java.math.BigDecimal
@@ -12,16 +12,14 @@ import org.springframework.stereotype.Service
  * @author RollW
  */
 @Service
-class AiCreditStrategyEvaluatorImpl(
-    private val validator: AiCreditStrategyValidator,
-) : AiCreditStrategyEvaluator {
+class AiCreditStrategyEvaluatorImpl : AiCreditStrategyEvaluator {
 
     override fun quote(
         strategy: AiCreditStrategy,
         offerResourceId: String,
         context: AiCreditQuoteContext,
     ): AiCreditOfferQuote {
-        validator.validate(strategy)
+        AiCreditStrategyValidator.validate(strategy)
         require(strategy.enabled) { "AI credit commercial strategy is disabled." }
         val offer = strategy.offers.firstOrNull {
             it.resourceId == offerResourceId && it.enabled

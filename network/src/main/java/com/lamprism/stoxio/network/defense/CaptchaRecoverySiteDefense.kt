@@ -1,8 +1,6 @@
 package com.lamprism.stoxio.network.defense
 
 import com.lamprism.stoxio.network.http.ExternalHttpCookieStoreProvider
-import java.net.URI
-
 /**
  * Active recovery for sites that present CAPTCHA or challenge pages without a known solver.
  *
@@ -21,7 +19,7 @@ class CaptchaRecoverySiteDefense(
     private val defenseCooldownMillis: Long = SiteDefense.DEFAULT_COOLDOWN_MILLIS,
 ) : SiteDefense {
 
-    private val hostRoute = DefenseRoute(hostPatterns, emptyList())
+    private val hostRoute = SourceDefensePlan(hostPatterns, emptyList())
 
     override fun supports(host: String): Boolean =
         hostRoute.matches(host)
@@ -35,20 +33,11 @@ class CaptchaRecoverySiteDefense(
 
     override fun unblock(channelId: String, host: String): SiteDefenseUnblockResult {
         cookieStoreProvider.removeCookies(channelId, host)
-        val recovered = warmupUrls.any { url ->
-            runCatching {
-                val response = channelBoundHttpSupport.get(channelId, URI.create(url))
-                response.statusCode in RECOVERED_STATUS_RANGE
-            }.getOrDefault(false)
-        }
-        return if (recovered) {
+        return if (SiteWarmupRecovery.warmup(channelBoundHttpSupport, channelId, warmupUrls)) {
             SiteDefenseUnblockResult.PASSED
         } else {
             SiteDefenseUnblockResult.FAILED
         }
     }
 
-    companion object {
-        private val RECOVERED_STATUS_RANGE = 200..399
-    }
 }
