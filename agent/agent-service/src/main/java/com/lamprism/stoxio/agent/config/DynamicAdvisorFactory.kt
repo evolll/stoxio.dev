@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.config
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelRuntimeConfiguration
 import com.lamprism.stoxio.agent.service.InvestmentAdvisor
 import com.lamprism.stoxio.agent.tools.AdvisorTool
 import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
@@ -29,15 +30,19 @@ class DynamicAdvisorFactory(
     private val headlessAdvisorTools: List<HeadlessAdvisorTool>,
 ) {
 
-    private val streamingModels: Cache<String, StreamingChatModel> = modelCache()
+    private val streamingModels: Cache<AiModelRuntimeConfiguration, StreamingChatModel> = modelCache()
     private val chatModels: Cache<String, DynamicChatModel> = modelCache()
     private val advisors: Cache<String, InvestmentAdvisor> = modelCache()
     private val headlessAdvisors: Cache<String, InvestmentAdvisor> = modelCache()
 
-    fun streamingModel(modelResourceId: String): StreamingChatModel =
-        streamingModels.get(modelResourceId) {
-            DynamicStreamingChatModel(aiModelProvider, it)
-        }
+    fun streamingModel(modelResourceId: String): StreamingChatModel {
+        val configuration = aiModelProvider.resolve(modelResourceId)
+            ?: throw IllegalStateException("No enabled AI model configured for resource ID $modelResourceId.")
+        return streamingModel(configuration)
+    }
+
+    fun streamingModel(configuration: AiModelRuntimeConfiguration): StreamingChatModel =
+        streamingModels.get(configuration) { ConfiguredStreamingChatModel(it) }
 
     fun advisor(modelResourceId: String): InvestmentAdvisor =
         advisors.get(modelResourceId) { createAdvisor(it, advisorTools) }
@@ -48,7 +53,7 @@ class DynamicAdvisorFactory(
     fun chatModel(modelResourceId: String): DynamicChatModel =
         chatModels.get(modelResourceId) { DynamicChatModel(aiModelProvider, it) }
 
-    private fun <T : Any> modelCache(): Cache<String, T> = Caffeine.newBuilder()
+    private fun <K : Any, T : Any> modelCache(): Cache<K, T> = Caffeine.newBuilder()
         .maximumSize(MAX_CACHED_MODEL_IDS)
         .expireAfterAccess(MODEL_CACHE_TTL)
         .build()

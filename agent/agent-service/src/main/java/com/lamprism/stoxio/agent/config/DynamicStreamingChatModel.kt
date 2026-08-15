@@ -6,6 +6,7 @@ import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel
 import java.time.Duration
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * A [StreamingChatModel] that resolves one profile from the model catalog. The delegate is cached
@@ -27,10 +28,11 @@ class DynamicStreamingChatModel(
         val baseUrl: String,
         val apiKey: String,
         val modelName: String,
+        val maximumOutputTokens: Int,
         val reasoningEffort: String?,
     )
 
-    private val lock = Any()
+    private val lock = ReentrantLock()
 
     @Volatile
     private var cachedKey: ModelKey? = null
@@ -47,12 +49,15 @@ class DynamicStreamingChatModel(
         if (current != null && key == cachedKey) {
             return current
         }
-        return synchronized(lock) {
+        lock.lock()
+        return try {
             if (delegate == null || key != cachedKey) {
                 delegate = build(key)
                 cachedKey = key
             }
             delegate!!
+        } finally {
+            lock.unlock()
         }
     }
 
@@ -69,6 +74,7 @@ class DynamicStreamingChatModel(
             baseUrl = conn.baseUrl.trim(),
             apiKey = apiKey,
             modelName = conn.modelName.trim(),
+            maximumOutputTokens = configuration.execution.maximumOutputTokens,
             reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
         )
     }
@@ -78,6 +84,7 @@ class DynamicStreamingChatModel(
             .baseUrl(key.baseUrl)
             .apiKey(key.apiKey)
             .modelName(key.modelName)
+            .maxTokens(key.maximumOutputTokens)
             .timeout(Duration.ofMinutes(3))
             .returnThinking(true)
             .sendThinking(true)

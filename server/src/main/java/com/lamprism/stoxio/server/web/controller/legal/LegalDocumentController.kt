@@ -25,7 +25,7 @@ class LegalDocumentController(
         @RequestParam(defaultValue = "en") language: String,
     ): HttpResponse<List<LegalDocumentView>> = HttpResponse.success(
         legalDocumentStore.list(language)
-            .filter { it.translation.published }
+            .filter { it.published }
             .map { LegalDocumentView.from(it) },
     )
 
@@ -34,8 +34,8 @@ class LegalDocumentController(
         @PathVariable documentKey: String,
         @RequestParam(defaultValue = "en") language: String,
     ): HttpResponse<LegalDocumentDetailView> {
-        val documentContent = legalDocumentStore.publishedContent(documentKey, language)
+        val document = legalDocumentStore.publishedDocument(documentKey, language)
             ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        return HttpResponse.success(LegalDocumentDetailView.from(documentContent.document, documentContent.content))
+        return HttpResponse.success(LegalDocumentDetailView.from(document))
     }
 }

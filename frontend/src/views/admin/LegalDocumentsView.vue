@@ -21,6 +21,7 @@ const selectedKey = shallowRef<string | null>(null)
 const loading = shallowRef(false)
 const saving = shallowRef(false)
 const error = shallowRef('')
+const publicationPlaceholder = '[TO BE COMPLETED BEFORE PUBLICATION]'
 const draft = reactive<LegalDocumentUpdateRequest>({
   title: '',
   summary: '',
@@ -32,6 +33,7 @@ const draft = reactive<LegalDocumentUpdateRequest>({
 const selectedDocument = computed(() =>
   documents.value.find((document) => document.key === selectedKey.value) ?? null,
 )
+const hasPublicationPlaceholder = computed(() => draft.content.includes(publicationPlaceholder))
 
 function setDraft(document: LegalDocumentDetailVo | null) {
   draft.title = document?.title ?? ''
@@ -148,6 +150,9 @@ watch(language, load)
         </div>
 
         <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+        <p v-if="hasPublicationPlaceholder" class="text-sm text-amber-700 dark:text-amber-400">
+          {{ t('admin.legal.publicationPlaceholderWarning') }}
+        </p>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">

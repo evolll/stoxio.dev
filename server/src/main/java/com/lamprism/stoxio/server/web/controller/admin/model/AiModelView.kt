@@ -3,7 +3,6 @@ package com.lamprism.stoxio.server.web.controller.admin.model
 import com.lamprism.stoxio.agent.model.AiModelCatalogEntry
 import com.lamprism.stoxio.agent.model.AiModelConnectionInfo
 import com.lamprism.stoxio.agent.model.AiModelExecution
-import com.lamprism.stoxio.agent.model.AiModelPricing
 
 /**
  * Non-secret administrative view of one configured AI model profile.
@@ -18,7 +17,7 @@ data class AiModelView(
     val labels: Map<String, String>,
     val connection: AiModelConnectionInfo,
     val execution: AiModelExecution,
-    val pricing: AiModelPricing,
+    val pricing: AiModelPricingView,
 ) {
 
     companion object {
@@ -31,7 +30,7 @@ data class AiModelView(
             labels = model.labels,
             connection = model.connection,
             execution = model.execution,
-            pricing = model.pricing,
+            pricing = AiModelPricingView.from(model.pricing),
         )
     }
 }

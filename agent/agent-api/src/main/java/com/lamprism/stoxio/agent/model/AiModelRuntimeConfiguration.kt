@@ -8,4 +8,5 @@ package com.lamprism.stoxio.agent.model
 data class AiModelRuntimeConfiguration(
     val connection: AiModelConnection,
     val execution: AiModelExecution,
+    val pricing: AiModelPricing,
 )

@@ -96,12 +96,13 @@ export interface AdminAiModelConnection {
 
 export interface AdminAiModelExecution {
   contextWindow: number
+  maximumOutputTokens: number
   reasoningEffort?: string | null
 }
 
 export interface AdminAiModelPricing {
-  inputCreditCostPer1k: number
-  outputCreditCostPer1k: number
+  inputCreditsPer1k: string
+  outputCreditsPer1k: string
 }
 
 export interface AdminAiModelVo {

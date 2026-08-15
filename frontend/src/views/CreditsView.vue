@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import {onMounted, ref, shallowRef} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {Coins, Loader2, RefreshCw} from 'lucide-vue-next'
+import {creditApi} from '@/lib/services'
+import type {AiCreditLedgerEntry, AiCreditOffer, AiCreditUserOverview} from '@/lib/types'
+import {Badge} from '@/components/ui/badge'
+import {Button} from '@/components/ui/button'
+
+const { t, locale } = useI18n()
+const overview = shallowRef<AiCreditUserOverview | null>(null)
+const offers = ref<AiCreditOffer[]>([])
+const entries = ref<AiCreditLedgerEntry[]>([])
+const nextCursor = shallowRef<string | null>(null)
+const loading = shallowRef(false)
+const loadingMore = shallowRef(false)
+const error = shallowRef('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [account, availableOffers, page] = await Promise.all([
+      creditApi.overview(),
+      creditApi.offers(),
+      creditApi.ledger(),
+    ])
+    overview.value = account
+    offers.value = availableOffers
+    entries.value = page.entries
+    nextCursor.value = page.nextCursor
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : t('credits.loadFailed')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadMore() {
+  if (!nextCursor.value || loadingMore.value) {
+    return
+  }
+  loadingMore.value = true
+  try {
+    const page = await creditApi.ledger(nextCursor.value)
+    entries.value = entries.value.concat(page.entries)
+    nextCursor.value = page.nextCursor
+  } catch {
+    error.value = t('credits.loadFailed')
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat(locale.value, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+function entryLabel(entry: AiCreditLedgerEntry): string {
+  const key = `credits.entryTypes.${entry.type}`
+  const translated = t(key)
+  return translated === key ? entry.type : translated
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="mx-auto max-w-5xl space-y-6">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Coins class="size-5" />
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight">{{ t('credits.title') }}</h1>
+          <p class="mt-1 text-sm text-muted-foreground">{{ t('credits.subtitle') }}</p>
+        </div>
+      </div>
+      <Button variant="outline" size="sm" :disabled="loading" @click="load">
+        <Loader2 v-if="loading" class="size-3.5 animate-spin" />
+        <RefreshCw v-else class="size-3.5" />
+        {{ t('common.refresh') }}
+      </Button>
+    </header>
+
+    <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+    <div v-if="loading && !overview" class="flex justify-center py-16">
+      <Loader2 class="size-6 animate-spin text-muted-foreground" />
+    </div>
+
+    <template v-else-if="overview">
+      <section class="grid gap-3 sm:grid-cols-3">
+        <div class="rounded-lg border border-border/60 p-4">
+          <p class="text-sm text-muted-foreground">{{ t('credits.available') }}</p>
+          <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.availableCredits }}</p>
+        </div>
+        <div class="rounded-lg border border-border/60 p-4">
+          <p class="text-sm text-muted-foreground">{{ t('credits.reserved') }}</p>
+          <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.reservedCredits }}</p>
+        </div>
+        <div class="rounded-lg border border-border/60 p-4">
+          <p class="text-sm text-muted-foreground">{{ t('credits.refundable') }}</p>
+          <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.refundableCredits }}</p>
+        </div>
+      </section>
+
+      <section class="rounded-lg border border-border/60 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">{{ t('credits.offersTitle') }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">{{ t('credits.offersHint') }}</p>
+          </div>
+          <Badge v-if="overview.purchaseEnabled" variant="secondary">{{ t('credits.purchaseEnabled') }}</Badge>
+          <Badge v-else variant="outline">{{ t('credits.purchaseUnavailable') }}</Badge>
+        </div>
+        <div v-if="offers.length" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div v-for="offer in offers" :key="offer.resourceId" class="rounded-md border border-border/60 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium">{{ offer.resourceId }}</span>
+              <span class="text-sm tabular-nums">{{ offer.priceAmount }} {{ offer.priceCurrency }}</span>
+            </div>
+            <p class="mt-2 text-sm text-muted-foreground">
+              {{ t('credits.offerCredits', {credits: offer.baseCredits}) }}
+            </p>
+          </div>
+        </div>
+        <p v-else class="mt-4 text-sm text-muted-foreground">{{ t('credits.noOffers') }}</p>
+      </section>
+
+      <section class="rounded-lg border border-border/60 p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">{{ t('credits.ledgerTitle') }}</h2>
+          <span class="text-sm text-muted-foreground">{{ t('credits.sixDecimals') }}</span>
+        </div>
+        <div v-if="entries.length" class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[42rem] text-left text-sm">
+            <thead class="border-b border-border/60 text-muted-foreground">
+              <tr>
+                <th class="px-2 py-2 font-medium">{{ t('credits.entryType') }}</th>
+                <th class="px-2 py-2 font-medium">{{ t('credits.amount') }}</th>
+                <th class="px-2 py-2 font-medium">{{ t('credits.description') }}</th>
+                <th class="px-2 py-2 font-medium">{{ t('credits.date') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="entry in entries" :key="entry.resourceId" class="border-b border-border/40 last:border-0">
+                <td class="px-2 py-2.5">{{ entryLabel(entry) }}</td>
+                <td class="px-2 py-2.5 font-medium tabular-nums" :class="entry.amountCredits.startsWith('-') ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'">
+                  {{ entry.amountCredits }}
+                </td>
+                <td class="max-w-[20rem] truncate px-2 py-2.5 text-muted-foreground">{{ entry.description }}</td>
+                <td class="whitespace-nowrap px-2 py-2.5 text-muted-foreground">{{ formatDate(entry.createdAt) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="mt-4 text-sm text-muted-foreground">{{ t('credits.noLedger') }}</p>
+        <div v-if="nextCursor" class="mt-4 flex justify-center">
+          <Button variant="outline" size="sm" :disabled="loadingMore" @click="loadMore">
+            <Loader2 v-if="loadingMore" class="size-3.5 animate-spin" />
+            {{ t('credits.loadMore') }}
+          </Button>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>

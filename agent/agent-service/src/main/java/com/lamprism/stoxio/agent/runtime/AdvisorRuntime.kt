@@ -1,6 +1,11 @@
 package com.lamprism.stoxio.agent.runtime
 
 import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
+import com.lamprism.stoxio.agent.credit.AiCreditInsufficientException
+import com.lamprism.stoxio.agent.credit.AiCreditInvocationSource
+import com.lamprism.stoxio.agent.credit.AiCreditReservation
+import com.lamprism.stoxio.agent.credit.AiCreditRequest
+import com.lamprism.stoxio.agent.credit.AiCreditRequestAccounting
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
@@ -8,7 +13,9 @@ import com.lamprism.stoxio.agent.history.ContentBlock
 import com.lamprism.stoxio.agent.history.ContentBlocks
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
+import com.lamprism.stoxio.agent.model.AiModelProvider
 import com.lamprism.stoxio.agent.service.GenerationCancelledException
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import dev.langchain4j.agent.tool.ReturnBehavior
 import dev.langchain4j.agent.tool.ToolExecutionRequest
 import dev.langchain4j.data.message.AiMessage
@@ -32,6 +39,9 @@ import org.springframework.stereotype.Component
 @Component
 class AdvisorRuntime internal constructor(
     private val advisorFactory: DynamicAdvisorFactory,
+    private val aiModelProvider: AiModelProvider,
+    private val creditAccounting: AiCreditRequestAccounting,
+    private val identifierGenerator: IdentifierGenerator,
     private val requestContextBuilder: AdvisorRequestContextBuilder,
     pauseHandlers: List<ToolPauseHandler>,
     private val conversationWriter: ConversationWriter,
@@ -41,15 +51,27 @@ class AdvisorRuntime internal constructor(
     private val pauseHandlers = pauseHandlers.associateBy { it.toolName }
 
     fun run(
+        userId: Long,
         conversationId: String,
         parentUserMessageId: String?,
         userMessageOverride: String? = null,
         modelResourceId: String,
+        invocationSource: AiCreditInvocationSource,
         callbacks: AdvisorRunCallbacks,
     ) {
-        val model = advisorFactory.streamingModel(modelResourceId)
-        val state =
-            AdvisorRunState(modelResourceId, parentUserMessageId, userMessageOverride, parentUserMessageId == null)
+        val configuration = aiModelProvider.resolve(modelResourceId)
+            ?: throw IllegalArgumentException("AI model '$modelResourceId' is not available.")
+        val model = advisorFactory.streamingModel(configuration)
+        val state = AdvisorRunState(
+            userId = userId,
+            invocationId = identifierGenerator.nextId(),
+            invocationSource = invocationSource,
+            modelResourceId = modelResourceId,
+            modelConfiguration = configuration,
+            parentUserMessageId = parentUserMessageId,
+            userMessageOverride = userMessageOverride,
+            assistantStarted = parentUserMessageId == null,
+        )
         requestNext(conversationId, model, state, callbacks)
     }
 
@@ -68,6 +90,16 @@ class AdvisorRuntime internal constructor(
             .messages(context.messages)
             .toolSpecifications(context.tools.specifications)
             .build()
+        val reservation = try {
+            reserve(state)
+        } catch (error: AiCreditInsufficientException) {
+            callbacks.onError(error)
+            return
+        } catch (error: RuntimeException) {
+            callbacks.onError(error)
+            return
+        }
+        state.currentReservation = reservation
         val partialText = StringBuilder()
         val partialThinkingBuffer = StringBuilder()
         val handler = object : StreamingChatResponseHandler {
@@ -93,6 +125,7 @@ class AdvisorRuntime internal constructor(
                 val partialBlocks = partialBlocks(partialThinkingBuffer.toString(), partialText.toString())
                 state.currentResponseBlocksPersisted = false
                 runCatching {
+                    settle(state, completeResponse)
                     handleCompleteResponse(
                         conversationId = conversationId,
                         model = model,
@@ -106,6 +139,7 @@ class AdvisorRuntime internal constructor(
             }
 
             override fun onError(error: Throwable) {
+                release(state)
                 handleError(
                     conversationId,
                     state,
@@ -117,6 +151,7 @@ class AdvisorRuntime internal constructor(
         }
         runCatching { model.chat(request, handler) }
             .onFailure { error ->
+                release(state)
                 handleError(
                     conversationId,
                     state,
@@ -163,6 +198,7 @@ class AdvisorRuntime internal constructor(
         error: Throwable,
         callbacks: AdvisorRunCallbacks,
     ) {
+        release(state)
         if (error is GenerationCancelledException || callbacks.cancellation()) {
             handleCancellation(conversationId, state, emptyList(), callbacks)
             return
@@ -477,6 +513,44 @@ class AdvisorRuntime internal constructor(
 
     private fun truncatePreview(result: String): String =
         if (result.length <= PREVIEW_MAX_LENGTH) result else result.take(PREVIEW_MAX_LENGTH)
+
+    private fun reserve(state: AdvisorRunState): AiCreditReservation? {
+        state.requestSequence += 1
+        val execution = state.modelConfiguration.execution
+        val pricing = state.modelConfiguration.pricing
+        val maximumInputTokens = execution.contextWindow - execution.maximumOutputTokens
+        val request = AiCreditRequest(
+            userId = state.userId,
+            invocationId = state.invocationId,
+            requestSequence = state.requestSequence,
+            source = state.invocationSource,
+            modelResourceId = state.modelResourceId,
+            maximumInputTokens = maximumInputTokens,
+            maximumOutputTokens = execution.maximumOutputTokens,
+            inputCreditMicrosPer1k = pricing.inputCreditMicrosPer1k,
+            outputCreditMicrosPer1k = pricing.outputCreditMicrosPer1k,
+        )
+        return creditAccounting.reserve(request)
+    }
+
+    private fun settle(state: AdvisorRunState, completeResponse: ChatResponse) {
+        val reservation = state.currentReservation ?: return
+        state.currentReservation = null
+        val usage = completeResponse.tokenUsage()
+        val inputTokens = usage?.inputTokenCount()
+        val outputTokens = usage?.outputTokenCount()
+        if (inputTokens == null || outputTokens == null) {
+            creditAccounting.release(reservation)
+            return
+        }
+        creditAccounting.settle(reservation, inputTokens.toLong(), outputTokens.toLong())
+    }
+
+    private fun release(state: AdvisorRunState) {
+        val reservation = state.currentReservation ?: return
+        state.currentReservation = null
+        creditAccounting.release(reservation)
+    }
 
     companion object {
 

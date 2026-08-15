@@ -23,9 +23,10 @@ interface ModelProfileForm {
   apiKey: string
   modelName: string
   contextWindow: number
+  maximumOutputTokens: number
   reasoningEffort: string
-  inputCreditCostPer1k: number
-  outputCreditCostPer1k: number
+  inputCreditsPer1k: string
+  outputCreditsPer1k: string
   enabled: boolean
 }
 
@@ -57,9 +58,10 @@ function emptyForm(): ModelProfileForm {
     apiKey: '',
     modelName: '',
     contextWindow: 128000,
+    maximumOutputTokens: 4096,
     reasoningEffort: '',
-    inputCreditCostPer1k: 0,
-    outputCreditCostPer1k: 0,
+    inputCreditsPer1k: '0.000000',
+    outputCreditsPer1k: '0.000000',
     enabled: false,
   }
 }
@@ -72,9 +74,10 @@ function resetForm(model: AdminAiModelVo | null) {
   form.apiKey = next.apiKey
   form.modelName = next.modelName
   form.contextWindow = next.contextWindow
+  form.maximumOutputTokens = next.maximumOutputTokens
   form.reasoningEffort = next.reasoningEffort
-  form.inputCreditCostPer1k = next.inputCreditCostPer1k
-  form.outputCreditCostPer1k = next.outputCreditCostPer1k
+  form.inputCreditsPer1k = next.inputCreditsPer1k
+  form.outputCreditsPer1k = next.outputCreditsPer1k
   form.enabled = next.enabled
 }
 
@@ -89,9 +92,10 @@ function formFor(model: AdminAiModelVo): ModelProfileForm {
     apiKey: '',
     modelName: model.connection.modelName,
     contextWindow: model.execution.contextWindow,
+    maximumOutputTokens: model.execution.maximumOutputTokens,
     reasoningEffort: model.execution.reasoningEffort ?? '',
-    inputCreditCostPer1k: model.pricing.inputCreditCostPer1k,
-    outputCreditCostPer1k: model.pricing.outputCreditCostPer1k,
+    inputCreditsPer1k: model.pricing.inputCreditsPer1k,
+    outputCreditsPer1k: model.pricing.outputCreditsPer1k,
     enabled: model.enabled,
   }
 }
@@ -134,11 +138,12 @@ function submit() {
     },
     execution: {
       contextWindow: form.contextWindow,
+      maximumOutputTokens: form.maximumOutputTokens,
       reasoningEffort: form.reasoningEffort.trim() || null,
     },
     pricing: {
-      inputCreditCostPer1k: form.inputCreditCostPer1k,
-      outputCreditCostPer1k: form.outputCreditCostPer1k,
+      inputCreditsPer1k: form.inputCreditsPer1k.trim(),
+      outputCreditsPer1k: form.outputCreditsPer1k.trim(),
     },
     enabled: isEditing.value && form.enabled,
   })
@@ -164,8 +169,32 @@ function isValid(): boolean {
     Boolean(form.baseUrl.trim()) &&
     Boolean(form.modelName.trim()) &&
     Number.isFinite(form.contextWindow) && form.contextWindow > 0 &&
-    Number.isFinite(form.inputCreditCostPer1k) && form.inputCreditCostPer1k >= 0 &&
-    Number.isFinite(form.outputCreditCostPer1k) && form.outputCreditCostPer1k >= 0
+    Number.isFinite(form.maximumOutputTokens) && form.maximumOutputTokens > 0 &&
+    form.maximumOutputTokens < form.contextWindow &&
+    isNonNegativeCredit(form.inputCreditsPer1k) &&
+    isNonNegativeCredit(form.outputCreditsPer1k)
+}
+
+function isNonNegativeCredit(value: string): boolean {
+  const text = value.trim()
+  let decimalPoint = false
+  let digits = 0
+  let fractionalDigits = 0
+  for (const character of text) {
+    if (character >= '0' && character <= '9') {
+      digits += 1
+      if (decimalPoint) {
+        fractionalDigits += 1
+      }
+      continue
+    }
+    if (character === '.' && !decimalPoint) {
+      decimalPoint = true
+      continue
+    }
+    return false
+  }
+  return digits > 0 && fractionalDigits <= 6
 }
 </script>
 
@@ -218,16 +247,20 @@ function isValid(): boolean {
             <Input v-model.number="form.contextWindow" class="mt-1" type="number" min="1" step="1" />
           </div>
           <div>
+            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsMaximumOutputTokens') }}</label>
+            <Input v-model.number="form.maximumOutputTokens" class="mt-1" type="number" min="1" step="1" />
+          </div>
+          <div>
             <label class="text-sm font-medium text-foreground">{{ t('admin.modelsReasoningEffort') }}</label>
             <Input v-model="form.reasoningEffort" class="mt-1" :placeholder="t('admin.modelsProviderDefault')" />
           </div>
           <div>
             <label class="text-sm font-medium text-foreground">{{ t('admin.modelsInputCredit') }}</label>
-            <Input v-model.number="form.inputCreditCostPer1k" class="mt-1" type="number" min="0" step="1" />
+            <Input v-model="form.inputCreditsPer1k" class="mt-1" inputmode="decimal" />
           </div>
           <div>
             <label class="text-sm font-medium text-foreground">{{ t('admin.modelsOutputCredit') }}</label>
-            <Input v-model.number="form.outputCreditCostPer1k" class="mt-1" type="number" min="0" step="1" />
+            <Input v-model="form.outputCreditsPer1k" class="mt-1" inputmode="decimal" />
           </div>
         </section>
 

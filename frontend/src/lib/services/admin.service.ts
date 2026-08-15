@@ -8,6 +8,7 @@ import type {
   UserRole, UserStatus, UserVo, WatchlistItemVo,
   DataInstrumentVo, DataQuoteVo, DataNewsVo, DataMacroVo,
   LegalDocumentDetailVo, LegalDocumentUpdateRequest,
+  AdminAiCreditPolicy, AdminAiCreditStrategyJson, AiCreditBalance, AiCreditLedgerPage,
 } from '../types'
 
 export const adminApi = {
@@ -69,4 +70,14 @@ export const adminApi = {
   legalDocuments: (language: string) => apiGet<LegalDocumentDetailVo[]>('/admin/legal-documents', {language}),
   updateLegalDocument: (documentKey: string, language: string, body: LegalDocumentUpdateRequest) =>
     apiPut<LegalDocumentDetailVo>(`/admin/legal-documents/${encodeURIComponent(documentKey)}`, body, {params: {language}}),
+  creditPolicy: () => apiGet<AdminAiCreditPolicy>('/admin/credits/policy'),
+  updateCreditPolicy: (body: AdminAiCreditPolicy) => apiPut<AdminAiCreditPolicy>('/admin/credits/policy', body),
+  creditStrategy: () => apiGet<AdminAiCreditStrategyJson>('/admin/credits/strategy'),
+  updateCreditStrategy: (json: string) =>
+    apiPut<AdminAiCreditStrategyJson>('/admin/credits/strategy', {json}),
+  creditUserBalance: (userId: number) => apiGet<AiCreditBalance>(`/admin/credits/users/${userId}`),
+  creditUserLedger: (userId: number, cursor?: string | null, limit = 25) =>
+    apiGet<AiCreditLedgerPage>(`/admin/credits/users/${userId}/ledger`, {cursor, limit}),
+  grantCredit: (userId: number, amountCredits: string, reason: string) =>
+    apiPost<AiCreditBalance>(`/admin/credits/users/${userId}/grants`, {amountCredits, reason}),
 }

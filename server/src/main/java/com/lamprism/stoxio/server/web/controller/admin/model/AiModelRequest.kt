@@ -3,7 +3,6 @@ package com.lamprism.stoxio.server.web.controller.admin.model
 import com.lamprism.stoxio.agent.model.AiModelConfiguration
 import com.lamprism.stoxio.agent.model.AiModelConnection
 import com.lamprism.stoxio.agent.model.AiModelExecution
-import com.lamprism.stoxio.agent.model.AiModelPricing
 
 /**
  * Complete editable configuration for one AI model profile. A null API key preserves the stored key
@@ -15,7 +14,7 @@ data class AiModelRequest(
     val labels: Map<String, String>,
     val connection: AiModelConnection,
     val execution: AiModelExecution,
-    val pricing: AiModelPricing,
+    val pricing: AiModelPricingRequest,
     val enabled: Boolean,
 ) {
 
@@ -23,7 +22,7 @@ data class AiModelRequest(
         labels = labels,
         connection = connection,
         execution = execution,
-        pricing = pricing,
+        pricing = pricing.toPricing(),
         enabled = enabled,
     )
 }

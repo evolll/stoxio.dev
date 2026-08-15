@@ -2772,3 +2772,362 @@ databaseChangeLog:
             tableName: board_mapping
         - dropTable:
             tableName: board
+
+  - changeSet:
+      id: baseline-ai-credit-accounting
+      author: stoxio
+      context: baseline
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: ai_credit_account
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_ai_credit_account
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: available_micros
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reserved_micros
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refundable_available_micros
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_credit_account
+            columnNames: user_id
+            constraintName: uk_ai_credit_account_user
+
+        - createTable:
+            tableName: ai_credit_reservation
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_ai_credit_reservation
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: invocation_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_sequence
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: model_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: input_credit_micros_per_1k
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: output_credit_micros_per_1k
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reserved_micros
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refundable_reserved_micros
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: actual_input_tokens
+                  type: bigint
+              - column:
+                  name: actual_output_tokens
+                  type: bigint
+              - column:
+                  name: state
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: settled_at
+                  type: timestamp(6)
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_credit_reservation
+            columnNames: invocation_id, request_sequence
+            constraintName: uk_ai_credit_reservation_invocation_sequence
+        - createIndex:
+            indexName: idx_ai_credit_reservation_expiry
+            tableName: ai_credit_reservation
+            columns:
+              - column:
+                  name: state
+              - column:
+                  name: expires_at
+
+        - createTable:
+            tableName: ai_credit_ledger
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_ai_credit_ledger
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: entry_type
+                  type: CIVARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount_micros
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: operation_reference
+                  type: CIVARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: CIVARCHAR(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source
+                  type: CIVARCHAR(16)
+              - column:
+                  name: model_resource_id
+                  type: CIVARCHAR(64)
+              - column:
+                  name: input_credit_micros_per_1k
+                  type: bigint
+              - column:
+                  name: output_credit_micros_per_1k
+                  type: bigint
+              - column:
+                  name: input_tokens
+                  type: bigint
+              - column:
+                  name: output_tokens
+                  type: bigint
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_credit_ledger
+            columnNames: resource_id
+            constraintName: uk_ai_credit_ledger_resource_id
+        - addUniqueConstraint:
+            tableName: ai_credit_ledger
+            columnNames: operation_reference
+            constraintName: uk_ai_credit_ledger_operation
+        - createIndex:
+            indexName: idx_ai_credit_ledger_user_created
+            tableName: ai_credit_ledger
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+      rollback:
+        - dropTable:
+            tableName: ai_credit_ledger
+        - dropTable:
+            tableName: ai_credit_reservation
+        - dropTable:
+            tableName: ai_credit_account
+
+  - changeSet:
+      id: baseline-ai-credit-order
+      author: stoxio
+      context: baseline
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: ai_credit_order
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_ai_credit_order
+                    nullable: false
+              - column:
+                  name: resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: offer_resource_id
+                  type: CIVARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: offer_type
+                  type: CIVARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price_amount
+                  type: numeric(20,6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price_currency
+                  type: CIVARCHAR(8)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: granted_micros
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refundable_micros
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refunded_micros
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: CIVARCHAR(24)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payment_reference
+                  type: CIVARCHAR(48)
+              - column:
+                  name: paid_at
+                  type: timestamp(6)
+              - column:
+                  name: created_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp(6)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_credit_order
+            columnNames: resource_id
+            constraintName: uk_ai_credit_order_resource_id
+        - addUniqueConstraint:
+            tableName: ai_credit_order
+            columnNames: payment_reference
+            constraintName: uk_ai_credit_order_payment_reference
+        - createIndex:
+            indexName: idx_ai_credit_order_user_created
+            tableName: ai_credit_order
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+        - createIndex:
+            indexName: idx_ai_credit_order_status_created
+            tableName: ai_credit_order
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: created_at
+              - column:
+                  name: id
+      rollback:
+        - dropTable:
+            tableName: ai_credit_order

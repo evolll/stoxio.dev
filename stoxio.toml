@@ -5,7 +5,7 @@
 port = 6900
 
 [logging]
-level = ['com.lamprism.stoxio:info', 'org.apache.http:warn', 'org.apache.http.wire:off']
+level = ['com.lamprism.stoxio:info', 'org.apache.http:warn', 'org.apache.http.wire:warn']
 
 # -- Database --
 [database]

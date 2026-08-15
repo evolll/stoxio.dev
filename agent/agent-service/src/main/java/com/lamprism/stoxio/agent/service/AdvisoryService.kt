@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.service
 import com.lamprism.stoxio.agent.context.InternalContextBlocks
 import com.lamprism.stoxio.agent.context.InternalContextTool
 import com.lamprism.stoxio.agent.context.UserContextSnapshotProvider
+import com.lamprism.stoxio.agent.credit.AiCreditInvocationSource
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ConversationWriter
 import com.lamprism.stoxio.agent.memory.DatabaseChatMemoryStore
@@ -79,9 +80,11 @@ class AdvisoryService(
         // the message-count backstop guards against a truly unbounded window.
         runCatching { compactor.compactNowIfOverHardLimit(conversation, modelResourceId) }
         advisorRuntime.run(
+            userId = userId,
             conversationId = conversation,
             parentUserMessageId = userMessageId,
             modelResourceId = modelResourceId,
+            invocationSource = AiCreditInvocationSource.CHAT,
             callbacks = object : AdvisorRunCallbacks {
                 override fun cancellation(): Boolean = cancellation()
 
@@ -146,9 +149,11 @@ class AdvisoryService(
         }
         chatMemoryStore.evict(conversationId)
         advisorRuntime.run(
+            userId = userId,
             conversationId = conversationId,
             parentUserMessageId = null,
             modelResourceId = modelResourceId,
+            invocationSource = AiCreditInvocationSource.ASK_USER,
             callbacks = object : AdvisorRunCallbacks {
                 override fun cancellation(): Boolean = cancellation()
 

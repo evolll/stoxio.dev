@@ -42,7 +42,7 @@ class AiModelProviderImpl(
     override fun resolve(resourceId: String): AiModelRuntimeConfiguration? =
         repository.findByResourceId(resourceId)
             .filter { it.enabled }
-            .map { AiModelRuntimeConfiguration(it.connection, it.execution) }
+            .map { AiModelRuntimeConfiguration(it.connection, it.execution, it.pricing) }
             .orElse(null)
 
     override fun list(): List<AiModelCatalogEntry> =
@@ -126,11 +126,12 @@ class AiModelProviderImpl(
         )
         entity.execution = AiModelExecution(
             contextWindow = configuration.execution.contextWindow,
+            maximumOutputTokens = configuration.execution.maximumOutputTokens,
             reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
         )
         entity.pricing = AiModelPricing(
-            inputCreditCostPer1k = configuration.pricing.inputCreditCostPer1k,
-            outputCreditCostPer1k = configuration.pricing.outputCreditCostPer1k,
+            inputCreditMicrosPer1k = configuration.pricing.inputCreditMicrosPer1k,
+            outputCreditMicrosPer1k = configuration.pricing.outputCreditMicrosPer1k,
         )
         entity.enabled = configuration.enabled
     }
@@ -151,7 +152,12 @@ class AiModelProviderImpl(
         if (configuration.execution.contextWindow <= 0) {
             throw IllegalArgumentException("AI model context window must be positive.")
         }
-        if (configuration.pricing.inputCreditCostPer1k < 0 || configuration.pricing.outputCreditCostPer1k < 0) {
+        if (configuration.execution.maximumOutputTokens <= 0 ||
+            configuration.execution.maximumOutputTokens >= configuration.execution.contextWindow) {
+            throw IllegalArgumentException("AI model maximum output tokens must be within its context window.")
+        }
+        if (configuration.pricing.inputCreditMicrosPer1k < 0 ||
+            configuration.pricing.outputCreditMicrosPer1k < 0) {
             throw IllegalArgumentException("AI model pricing cannot be negative.")
         }
     }

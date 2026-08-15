@@ -8,6 +8,7 @@ import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.request.ChatRequestParameters
 import dev.langchain4j.model.chat.response.ChatResponse
 import dev.langchain4j.model.openai.OpenAiChatModel
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * A [ChatModel] whose provider, endpoint, key and model name are resolved from the model catalog on
@@ -26,10 +27,11 @@ class DynamicChatModel(
         val baseUrl: String,
         val apiKey: String,
         val modelName: String,
+        val maximumOutputTokens: Int,
         val reasoningEffort: String?,
     )
 
-    private val lock = Any()
+    private val lock = ReentrantLock()
 
     @Volatile
     private var cachedKey: ModelKey? = null
@@ -51,12 +53,15 @@ class DynamicChatModel(
         if (current != null && key == cachedKey) {
             return current
         }
-        return synchronized(lock) {
+        lock.lock()
+        return try {
             if (delegate == null || key != cachedKey) {
                 delegate = build(key)
                 cachedKey = key
             }
             delegate!!
+        } finally {
+            lock.unlock()
         }
     }
 
@@ -73,6 +78,7 @@ class DynamicChatModel(
             baseUrl = conn.baseUrl.trim(),
             apiKey = apiKey,
             modelName = conn.modelName.trim(),
+            maximumOutputTokens = configuration.execution.maximumOutputTokens,
             reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
         )
     }
@@ -82,6 +88,7 @@ class DynamicChatModel(
             .baseUrl(key.baseUrl)
             .apiKey(key.apiKey)
             .modelName(key.modelName)
+            .maxTokens(key.maximumOutputTokens)
             .returnThinking(true)
             .sendThinking(true)
         if (key.reasoningEffort != null) {

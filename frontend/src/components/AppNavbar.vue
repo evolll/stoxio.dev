@@ -6,6 +6,7 @@ import {
     ArrowUpDown,
     ChartNoAxesCombined,
     Check,
+    Coins,
     Languages,
     Loader2,
     LogOut,
@@ -153,6 +154,21 @@ function logout() {
         <TooltipContent>{{ t('nav.recommendations') }}</TooltipContent>
       </Tooltip>
 
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="size-10 sm:size-8"
+            :aria-label="t('nav.credits')"
+            @click="router.push({name: 'credits'})"
+          >
+            <Coins class="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('nav.credits') }}</TooltipContent>
+      </Tooltip>
+
       <!-- Notification bell + center -->
       <NotificationBell />
 
@@ -211,6 +227,11 @@ function logout() {
           <DropdownMenuItem @select="router.push({ name: 'settings' })">
             <UserCog class="size-4" />
             {{ t('nav.settings') }}
+          </DropdownMenuItem>
+
+          <DropdownMenuItem @select="router.push({ name: 'credits' })">
+            <Coins class="size-4" />
+            {{ t('nav.credits') }}
           </DropdownMenuItem>
 
           <!-- Admin (conditional) -->

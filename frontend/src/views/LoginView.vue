@@ -7,6 +7,7 @@ import {AlertCircle, Check, Loader2, MailCheck, X} from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
+import PasswordInput from '@/components/auth/PasswordInput.vue'
 import {Card, CardContent, CardDescription, CardHeader, CardTitle,} from '@/components/ui/card'
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {ApiError} from '@/lib/api'
@@ -25,7 +26,13 @@ const errorMsg = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 
 const loginForm = ref({ username: '', password: '' })
-const registerForm = ref({ username: '', email: '', password: '', invitationCode: '' })
+const registerForm = ref({
+  username: '',
+  email: '',
+  password: '',
+  passwordConfirmation: '',
+  invitationCode: '',
+})
 const acceptedLegalDocuments = ref<string[]>([])
 const requiredLegalDocuments = ref<LegalDocumentVo[]>([])
 
@@ -112,7 +119,11 @@ async function submitLogin() {
 async function submitRegister() {
   fieldErrors.value = {}
   errorMsg.value = ''
-  status.value = 'loading'
+  if (!validatePasswordConfirmation()) {
+    status.value = 'error'
+    setTimeout(() => { status.value = 'idle' }, 2000)
+    return
+  }
   const invitationCode = registerForm.value.invitationCode.trim()
   const acceptedDocuments = new Set(acceptedLegalDocuments.value)
   if (requiredLegalDocuments.value.some((document) => !acceptedDocuments.has(document.key))) {
@@ -122,6 +133,7 @@ async function submitRegister() {
     setTimeout(() => { status.value = 'idle' }, 2000)
     return
   }
+  status.value = 'loading'
   try {
     // The account is created disabled and must be activated via the email link, so we do not log in
     // automatically; instead we show the "check your email" notice.
@@ -140,11 +152,17 @@ async function submitRegister() {
     if (e instanceof ApiError) {
       const lower = e.message.toLowerCase()
       if (lower.includes('username')) {
-          fieldErrors.value.username = e.message
+        fieldErrors.value.username = e.message
       }
-      else if (lower.includes('email')) fieldErrors.value.email = e.message
-      else if (lower.includes('password')) fieldErrors.value.password = e.message
-      else if (lower.includes('invitation')) fieldErrors.value.invitationCode = e.message
+      else if (lower.includes('email')) {
+        fieldErrors.value.email = e.message
+      }
+      else if (lower.includes('password')) {
+        fieldErrors.value.password = e.message
+      }
+      else if (lower.includes('invitation')) {
+        fieldErrors.value.invitationCode = e.message
+      }
     }
     if (Object.keys(fieldErrors.value).length === 0) {
       fieldErrors.value = { username: errorMsg.value }
@@ -152,6 +170,25 @@ async function submitRegister() {
     status.value = 'error'
     setTimeout(() => { status.value = 'idle' }, 2000)
   }
+}
+
+function validatePasswordConfirmation(): boolean {
+  if (!registerForm.value.passwordConfirmation) {
+    errorMsg.value = t('auth.fieldRequired')
+    fieldErrors.value = {passwordConfirmation: errorMsg.value}
+    return false
+  }
+  if (registerForm.value.password !== registerForm.value.passwordConfirmation) {
+    errorMsg.value = t('auth.passwordConfirmationMismatch')
+    fieldErrors.value = {passwordConfirmation: errorMsg.value}
+    return false
+  }
+  return true
+}
+
+function clearPasswordErrors() {
+  clearFieldError('password')
+  clearFieldError('passwordConfirmation')
 }
 
 function toggleLegalDocument(documentKey: string, checked: boolean | 'indeterminate') {
@@ -217,35 +254,9 @@ function backToLogin() {
                 </div>
                 <div class="space-y-1.5">
                   <label class="text-sm font-medium" for="login-pass">{{ t('auth.password') }}</label>
-                  <Input id="login-pass" v-model="loginForm.password" type="password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="current-password" :aria-invalid="!!fieldErrors.password" @focus="clearFieldError('password')" />
+                  <PasswordInput id="login-pass" v-model="loginForm.password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="current-password" :aria-invalid="!!fieldErrors.password" @focus="clearFieldError('password')" />
                   <p v-if="fieldErrors.password" class="flex items-center gap-1 text-xs text-destructive">
                     <AlertCircle class="size-3" />{{ fieldErrors.password }}
-                  </p>
-                </div>
-                <div v-if="requiredLegalDocuments.length > 0" class="space-y-2 rounded-lg border border-border/60 p-3">
-                  <label
-                    v-for="document in requiredLegalDocuments"
-                    :key="document.key"
-                    class="flex cursor-pointer items-start gap-2.5 text-sm leading-5"
-                  >
-                    <Checkbox
-                      class="mt-0.5"
-                      :model-value="acceptedLegalDocuments.includes(document.key)"
-                      @update:model-value="toggleLegalDocument(document.key, $event)"
-                    />
-                    <span>
-                      {{ t('auth.legalConsentPrefix') }}
-                      <RouterLink
-                        :to="{ name: 'legal-document', params: { documentKey: document.key } }"
-                        target="_blank"
-                        class="font-medium text-primary hover:underline"
-                      >
-                        {{ document.title }}
-                      </RouterLink>
-                    </span>
-                  </label>
-                  <p v-if="fieldErrors.legal" class="flex items-center gap-1 text-xs text-destructive">
-                    <AlertCircle class="size-3" />{{ fieldErrors.legal }}
                   </p>
                 </div>
                 <Button type="submit" class="w-full" :disabled="status !== 'idle'"
@@ -290,9 +301,16 @@ function backToLogin() {
                 </div>
                 <div class="space-y-1.5">
                   <label class="text-sm font-medium" for="reg-pass">{{ t('auth.password') }}</label>
-                  <Input id="reg-pass" v-model="registerForm.password" type="password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="new-password" :aria-invalid="!!fieldErrors.password" @focus="clearFieldError('password')" />
+                  <PasswordInput id="reg-pass" v-model="registerForm.password" :placeholder="t('auth.passwordPlaceholder')" autocomplete="new-password" :aria-invalid="!!fieldErrors.password" @update:model-value="clearPasswordErrors" @focus="clearPasswordErrors" />
                   <p v-if="fieldErrors.password" class="flex items-center gap-1 text-xs text-destructive">
                     <AlertCircle class="size-3" />{{ fieldErrors.password }}
+                  </p>
+                </div>
+                <div class="space-y-1.5">
+                  <label class="text-sm font-medium" for="reg-pass-confirmation">{{ t('auth.confirmPassword') }}</label>
+                  <PasswordInput id="reg-pass-confirmation" v-model="registerForm.passwordConfirmation" :placeholder="t('auth.confirmPasswordPlaceholder')" autocomplete="new-password" :aria-invalid="!!fieldErrors.passwordConfirmation" @update:model-value="clearPasswordErrors" @focus="clearPasswordErrors" />
+                  <p v-if="fieldErrors.passwordConfirmation" class="flex items-center gap-1 text-xs text-destructive">
+                    <AlertCircle class="size-3" />{{ fieldErrors.passwordConfirmation }}
                   </p>
                 </div>
                 <div class="space-y-1.5">
@@ -300,6 +318,32 @@ function backToLogin() {
                   <Input id="reg-invite" v-model="registerForm.invitationCode" :placeholder="t('auth.invitationCodePlaceholder')" :required="policy.invitationRequired" :aria-required="policy.invitationRequired" :aria-invalid="!!fieldErrors.invitationCode" autocomplete="off" @focus="clearFieldError('invitationCode')" />
                   <p v-if="fieldErrors.invitationCode" class="flex items-center gap-1 text-xs text-destructive">
                     <AlertCircle class="size-3" />{{ fieldErrors.invitationCode }}
+                  </p>
+                </div>
+                <div v-if="requiredLegalDocuments.length > 0" class="space-y-2 rounded-lg border border-border/60 p-3">
+                  <label
+                    v-for="document in requiredLegalDocuments"
+                    :key="document.key"
+                    class="flex cursor-pointer items-start gap-2.5 text-sm leading-5"
+                  >
+                    <Checkbox
+                      class="mt-0.5"
+                      :model-value="acceptedLegalDocuments.includes(document.key)"
+                      @update:model-value="toggleLegalDocument(document.key, $event)"
+                    />
+                    <span>
+                      {{ t('auth.legalConsentPrefix') }}
+                      <RouterLink
+                        :to="{ name: 'legal-document', params: { documentKey: document.key } }"
+                        target="_blank"
+                        class="font-medium text-primary hover:underline"
+                      >
+                        {{ document.title }}
+                      </RouterLink>
+                    </span>
+                  </label>
+                  <p v-if="fieldErrors.legal" class="flex items-center gap-1 text-xs text-destructive">
+                    <AlertCircle class="size-3" />{{ fieldErrors.legal }}
                   </p>
                 </div>
                 <Button type="submit" class="w-full" :disabled="status !== 'idle'"

@@ -8,6 +8,7 @@ import {
     ArrowUpDown,
     Bot,
     Check,
+    Coins,
     Database,
     FileText,
     Languages,
@@ -58,6 +59,7 @@ const navItems = [
   { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
   { name: 'admin-data', labelKey: 'admin.data', icon: Database },
   { name: 'admin-legal-documents', labelKey: 'admin.legal.title', icon: FileText },
+  { name: 'admin-credits', labelKey: 'admin.credit.title', icon: Coins },
 ]
 
 const pageTitle = computed(() => {

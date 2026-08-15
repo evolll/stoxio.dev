@@ -111,6 +111,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: 'route.settings' },
   },
   {
+    path: '/credits',
+    name: 'credits',
+    component: () => import('@/views/CreditsView.vue'),
+    meta: { titleKey: 'route.credits' },
+  },
+  {
     // Legacy routes - redirect to agent view.
     path: '/dashboard',
     redirect: '/',
@@ -209,6 +215,11 @@ const routes: RouteRecordRaw[] = [
         path: 'legal-documents',
         name: 'admin-legal-documents',
         component: () => import('@/views/admin/LegalDocumentsView.vue'),
+      },
+      {
+        path: 'credits',
+        name: 'admin-credits',
+        component: () => import('@/views/admin/CreditsView.vue'),
       },
     ],
   },

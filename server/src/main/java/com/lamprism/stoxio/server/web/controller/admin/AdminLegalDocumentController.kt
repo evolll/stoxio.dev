@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.web.controller.admin
 
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.server.legal.LegalDocumentStore
+import com.lamprism.stoxio.server.legal.model.LegalDocument
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.legal.model.LegalDocumentDetailView
 import com.lamprism.stoxio.server.web.controller.legal.model.LegalDocumentUpdateRequest
@@ -27,8 +28,8 @@ class AdminLegalDocumentController(
     fun list(
         @RequestParam(defaultValue = "zh-Hans") language: String,
     ): HttpResponse<List<LegalDocumentDetailView>> = try {
-        HttpResponse.success(legalDocumentStore.list(language).map { document ->
-            LegalDocumentDetailView.from(document, legalDocumentStore.content(document.document.key, language))
+        HttpResponse.success(legalDocumentStore.list(language).mapNotNull { document ->
+            legalDocumentStore.document(document.key, language)?.let(LegalDocumentDetailView::from)
         })
     } catch (cause: IllegalArgumentException) {
         HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
@@ -40,10 +41,19 @@ class AdminLegalDocumentController(
         @RequestParam(defaultValue = "zh-Hans") language: String,
         @Valid @RequestBody request: LegalDocumentUpdateRequest,
     ): HttpResponse<LegalDocumentDetailView> {
-        if (!legalDocumentStore.hasDocument(documentKey)) {
-            return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
-        }
-        val updated = legalDocumentStore.update(documentKey, language, request.toUpdate())
-        return HttpResponse.success(LegalDocumentDetailView.from(updated, legalDocumentStore.content(documentKey, language)))
+        val existing = legalDocumentStore.document(documentKey, language)
+            ?: return HttpResponse.of(CommonErrorCode.ERROR_NOT_FOUND)
+        val updated = legalDocumentStore.save(
+            LegalDocument(
+                key = existing.key,
+                language = existing.language,
+                title = request.title,
+                summary = request.summary,
+                content = request.content,
+                published = request.published,
+                requiredForRegistration = request.requiredForRegistration,
+            ),
+        )
+        return HttpResponse.success(LegalDocumentDetailView.from(updated))
     }
 }

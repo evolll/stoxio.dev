@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.agent.model.persistence
 
 import com.lamprism.stoxio.agent.model.AiModelPricing
+import com.lamprism.stoxio.agent.credit.AiCreditAmount
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
 import org.springframework.stereotype.Component
@@ -24,6 +25,21 @@ class AiModelPricingConverter(
         if (dbData.isNullOrBlank()) {
             return AiModelPricing()
         }
-        return objectMapper.readValue(dbData, AiModelPricing::class.java)
+        val pricing = objectMapper.readTree(dbData)
+        val inputMicros = pricing.get("inputCreditMicrosPer1k")
+        val outputMicros = pricing.get("outputCreditMicrosPer1k")
+        if (inputMicros != null && outputMicros != null) {
+            return AiModelPricing(inputMicros.asLong(), outputMicros.asLong())
+        }
+        return AiModelPricing(
+            inputCreditMicrosPer1k = Math.multiplyExact(
+                pricing.get("inputCreditCostPer1k")?.asLong() ?: 0L,
+                AiCreditAmount.MICROS_PER_CREDIT,
+            ),
+            outputCreditMicrosPer1k = Math.multiplyExact(
+                pricing.get("outputCreditCostPer1k")?.asLong() ?: 0L,
+                AiCreditAmount.MICROS_PER_CREDIT,
+            ),
+        )
     }
 }

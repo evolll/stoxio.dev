@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.server.web.controller.legal.model
 
-import com.lamprism.stoxio.server.legal.LegalDocumentStore
+import com.lamprism.stoxio.server.legal.model.LegalDocumentSummary
 
 /**
  * Public metadata for an operator-managed legal document.
@@ -14,11 +14,11 @@ data class LegalDocumentView(
     val requiredForRegistration: Boolean,
 ) {
     companion object {
-        fun from(document: LegalDocumentStore.LocalizedDocument): LegalDocumentView = LegalDocumentView(
-            key = document.document.key,
-            title = document.translation.title,
-            summary = document.translation.summary,
-            requiredForRegistration = document.document.requiredForRegistration,
+        fun from(document: LegalDocumentSummary): LegalDocumentView = LegalDocumentView(
+            key = document.key,
+            title = document.title,
+            summary = document.summary,
+            requiredForRegistration = document.requiredForRegistration,
         )
     }
 }
