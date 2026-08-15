@@ -112,6 +112,7 @@ object WebToolResultRenderer {
             WebFetchFailureKind.AUTHENTICATION_REQUIRED -> "Website authentication required"
             WebFetchFailureKind.HTTP_ERROR -> "Website returned an HTTP error"
             WebFetchFailureKind.SERVER_ERROR -> "Website server unavailable"
+            WebFetchFailureKind.BOT_CHALLENGE -> "Website bot challenge detected"
             WebFetchFailureKind.REDIRECT_LIMIT -> "Website redirect limit exceeded"
             WebFetchFailureKind.DISALLOWED_REDIRECT -> "Website redirected to a disallowed URL"
             WebFetchFailureKind.UNSUPPORTED_CONTENT -> "Unsupported website content type"
@@ -129,6 +130,7 @@ object WebToolResultRenderer {
 
         WebFetchFailureKind.ACCESS_RESTRICTED,
         WebFetchFailureKind.SOURCE_COOLDOWN,
+        WebFetchFailureKind.BOT_CHALLENGE,
             -> "Do not retry this URL immediately. Use another public source if the missing information matters."
 
         WebFetchFailureKind.RATE_LIMITED ->

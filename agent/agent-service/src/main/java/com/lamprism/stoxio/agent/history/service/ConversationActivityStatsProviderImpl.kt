@@ -22,8 +22,22 @@ class ConversationActivityStatsProviderImpl(
     private val chatMessageRepository: ChatMessageRepository,
 ) : ConversationActivityStatsProvider {
 
-    override fun listAllConversations(pageRequest: PageRequest): Page<ConversationSummary> {
-        val page = conversationRepository.findAllPaged(pageRequest)
+    override fun listAllConversations(keyword: String?, pageRequest: PageRequest): Page<ConversationSummary> {
+        val page = conversationRepository.findAllPaged(keyword, pageRequest)
+        return Page(
+            content = page.content.map { it.toSummary() },
+            page = page.page,
+            size = page.size,
+            total = page.total,
+        )
+    }
+
+    override fun listConversationsForUser(
+        userId: Long,
+        keyword: String?,
+        pageRequest: PageRequest,
+    ): Page<ConversationSummary> {
+        val page = conversationRepository.findByUser(userId, keyword, pageRequest)
         return Page(
             content = page.content.map { it.toSummary() },
             page = page.page,
@@ -51,7 +65,7 @@ class ConversationActivityStatsProviderImpl(
         while (true) {
             val conversationPage = conversationRepository.findByUser(
                 userId,
-                PageRequest(conversationPageNumber, CONVERSATION_BATCH_SIZE),
+                pageRequest = PageRequest(conversationPageNumber, CONVERSATION_BATCH_SIZE),
             )
             if (conversationPageNumber == 0) {
                 conversationCount = conversationPage.total

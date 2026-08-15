@@ -2,9 +2,12 @@ package com.lamprism.stoxio.agent.websearch.fetch
 
 import com.lamprism.stoxio.agent.websearch.cache.WebPageDocumentCache
 import com.lamprism.stoxio.common.content.ReadableContentExtractor
+import com.lamprism.stoxio.network.challenge.ChallengeDetectorChain
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
+import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
 import com.lamprism.stoxio.network.http.ExternalUrlPolicy
@@ -42,6 +45,8 @@ class WebPageFetcherImpl(
     private val pinnedDnsRouting: PinnedDnsRouting,
     private val documentCache: WebPageDocumentCache,
     private val healthMonitor: SourceHealthMonitor,
+    private val challengeDetectorChain: ChallengeDetectorChain,
+    private val sourceDefenseChain: SourceDefenseChain,
     @param:Qualifier("applicationTaskExecutor") private val executor: Executor,
 ) : WebPageFetcher {
     private val urlPolicy = ExternalUrlPolicy()
@@ -58,12 +63,13 @@ class WebPageFetcherImpl(
         }
 
         val healthKey = SourceHealthKey(HEALTH_SCOPE, initialTarget.uri.host.lowercase(Locale.ROOT))
-        val permit = healthMonitor.tryAcquire(healthKey)
+        val requestContext = SourceRequestContext.forKey(healthKey)
+        val permit = healthMonitor.tryAcquire(healthKey, requestContext)
             ?: throw WebFetchException(
                 WebFetchFailureKind.SOURCE_COOLDOWN,
                 "This website is temporarily in cooldown after recent access failures.",
             )
-        val future = CompletableFuture.supplyAsync({ fetchDocument(initialTarget) }, executor)
+        val future = CompletableFuture.supplyAsync({ fetchDocument(initialTarget, requestContext) }, executor)
         val document = try {
             future.get(FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
@@ -89,17 +95,27 @@ class WebPageFetcherImpl(
         healthMonitor.recordSuccess(permit)
 
         val page = slice(document, offset, maxChars)
-        if (page.truncated) {
-            documentCache.put(requestedUrl, document)
-            if (document.url != requestedUrl) {
-                documentCache.put(document.url, document)
-            }
+        documentCache.put(requestedUrl, document)
+        if (document.url != requestedUrl) {
+            documentCache.put(document.url, document)
         }
         return page
     }
 
-    private fun fetchDocument(initialTarget: ExternalUrlTarget): WebPageDocument {
-        val fetched = fetchFollowingRedirects(initialTarget, 0)
+    private fun fetchDocument(
+        initialTarget: ExternalUrlTarget,
+        requestContext: SourceRequestContext,
+    ): WebPageDocument {
+        val fetched = fetchFollowingRedirects(initialTarget, 0, requestContext)
+        val challenge = challengeDetectorChain.detectFirst(fetched.statusCode, fetched.body)
+        if (challenge != null) {
+            throw WebFetchException(
+                WebFetchFailureKind.BOT_CHALLENGE,
+                "The page presented a ${challenge.vendor.name.lowercase()} challenge.",
+                statusCode = fetched.statusCode,
+                challengeVendor = challenge.vendor.name,
+            )
+        }
         val content = contentExtractor.extract(fetched.body, fetched.uri.toString())
             ?: throw WebFetchException(
                 WebFetchFailureKind.NO_READABLE_CONTENT,
@@ -130,11 +146,16 @@ class WebPageFetcherImpl(
         )
     }
 
-    private fun fetchFollowingRedirects(target: ExternalUrlTarget, redirectCount: Int): PageResponse {
+    private fun fetchFollowingRedirects(
+        target: ExternalUrlTarget,
+        redirectCount: Int,
+        requestContext: SourceRequestContext,
+    ): PageResponse {
         val response = pinnedDnsRouting.withPinnedTarget(target) {
             restClient.get()
                 .uri(target.uri)
                 .attribute(ExternalHttpRequestAttributes.DISABLE_REDIRECTS, true)
+                .attribute(ExternalHttpRequestAttributes.SOURCE_REQUEST_CONTEXT, requestContext)
                 .exchange { _, clientResponse -> responseOf(clientResponse) }
         }
         if (response is RedirectResponse) {
@@ -149,9 +170,10 @@ class WebPageFetcherImpl(
                     WebFetchFailureKind.DISALLOWED_REDIRECT,
                     "The page redirected to a disallowed URL.",
                 )
-            return fetchFollowingRedirects(nextTarget, redirectCount + 1)
+            return fetchFollowingRedirects(nextTarget, redirectCount + 1, requestContext)
         }
-        return PageResponse(target.uri, (response as PageBodyResponse).body)
+        val body = response as PageBodyResponse
+        return PageResponse(target.uri, body.statusCode, body.body)
     }
 
     private fun responseOf(response: ClientHttpResponse): ExchangeResponse {
@@ -168,7 +190,7 @@ class WebPageFetcherImpl(
                 "The page does not provide readable HTML or text content.",
             )
         }
-        return PageBodyResponse(readBoundedBody(response))
+        return PageBodyResponse(status.value(), readBoundedBody(response))
     }
 
     private fun statusFailure(statusCode: Int, headers: HttpHeaders): WebFetchException {
@@ -213,7 +235,10 @@ class WebPageFetcherImpl(
 
     private fun fail(permit: SourceRequestPermit, cause: WebFetchException): Nothing {
         val sourceFailureKind = when (cause.kind) {
-            WebFetchFailureKind.ACCESS_RESTRICTED -> SourceFailureKind.ACCESS_DENIED
+            WebFetchFailureKind.ACCESS_RESTRICTED,
+            WebFetchFailureKind.BOT_CHALLENGE,
+                -> SourceFailureKind.ACCESS_DENIED
+
             WebFetchFailureKind.RATE_LIMITED -> SourceFailureKind.RATE_LIMITED
             WebFetchFailureKind.TIMEOUT,
             WebFetchFailureKind.SERVER_ERROR,
@@ -225,9 +250,30 @@ class WebPageFetcherImpl(
         if (sourceFailureKind == null) {
             healthMonitor.recordSuccess(permit)
         } else {
+            runDefenseChain(permit, cause, sourceFailureKind)
             healthMonitor.recordFailure(permit, sourceFailureKind, cause.retryAfter)
         }
         throw cause
+    }
+
+    private fun runDefenseChain(
+        permit: SourceRequestPermit,
+        cause: WebFetchException,
+        sourceFailureKind: SourceFailureKind,
+    ) {
+        if (sourceFailureKind != SourceFailureKind.ACCESS_DENIED) {
+            return
+        }
+        val channelId = permit.requestContext?.channelId
+            ?: permit.key.channelId
+            ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID
+        sourceDefenseChain.execute(
+            permit.key.name,
+            channelId,
+            sourceFailureKind,
+            cause.retryAfter,
+            cause.challengeVendor,
+        )
     }
 
     private fun decodeBody(bytes: ByteArray, contentType: MediaType?): String {
@@ -303,11 +349,13 @@ class WebPageFetcherImpl(
     ) : ExchangeResponse
 
     private data class PageBodyResponse(
+        val statusCode: Int,
         val body: String,
     ) : ExchangeResponse
 
     private data class PageResponse(
         val uri: URI,
+        val statusCode: Int,
         val body: String,
     )
 

@@ -26,5 +26,4 @@ Key memory files:
 - **API base**: `/api/v1`, controllers `*Controller`, admin `@AdminApi`
 - **Build**: `./gradlew compileKotlin`, `./gradlew test`
 - **Frontend**: `pnpm dev` (proxies to :6800)
-- **Postgres**: `docker run -d --name postgres -e POSTGRES_PASSWORD=stoxio -e POSTGRES_DB=stoxio -p 5432:5432 postgres:16`
 - **Reply in Chinese** (强制性指令)

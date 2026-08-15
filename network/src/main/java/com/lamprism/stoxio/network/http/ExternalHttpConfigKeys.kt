@@ -18,7 +18,7 @@ object ExternalHttpConfigKeys : ConfigSpecificationSupplier {
     const val DEFAULT_MAX_CHANNEL_ATTEMPTS = 3
     const val MAX_CHANNEL_ATTEMPTS_LIMIT = 8
     const val INSECURE_TLS_ALL_HOSTS = "*"
-    val DEFAULT_INSECURE_TLS_HOSTS = setOf("www.swsresearch.com")
+    val DEFAULT_INSECURE_TLS_HOSTS = setOf("www.swsresearch.com", "yield.chinabond.com.cn")
 
     @JvmField
     val PROXIES: AttributedConfigSpecification<Set<String>, String> =

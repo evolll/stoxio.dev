@@ -25,6 +25,7 @@ class CollectedNewsArticleBrowserImpl(
         return Page(
             content = page.content.map { entity ->
                 CollectedNewsArticle(
+                    id = entity.resourceId,
                     title = entity.title,
                     category = entity.category,
                     source = entity.source,

@@ -8,6 +8,7 @@ import com.lamprism.stoxio.network.health.SourceHealthStatus
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
+import java.time.Duration
 import org.springframework.stereotype.Component
 
 /**
@@ -35,8 +36,12 @@ class MarketSourceHealthImpl(
         monitor.recordSuccess(permit)
     }
 
-    override fun recordFailure(permit: SourceRequestPermit, failureKind: SourceFailureKind) {
-        monitor.recordFailure(permit, failureKind)
+    override fun recordFailure(
+        permit: SourceRequestPermit,
+        failureKind: SourceFailureKind,
+        retryAfter: Duration?,
+    ) {
+        monitor.recordFailure(permit, failureKind, retryAfter)
     }
 
     override fun isHealthy(sourceName: String): Boolean {
@@ -55,9 +60,13 @@ class MarketSourceHealthImpl(
         monitor.recordSuccess(keyOf(sourceName, channelId))
     }
 
-    override fun recordFailure(sourceName: String, failureKind: SourceFailureKind) {
+    override fun recordFailure(
+        sourceName: String,
+        failureKind: SourceFailureKind,
+        retryAfter: Duration?,
+    ) {
         for (channel in channelRegistry.selectionOrder()) {
-            monitor.recordFailure(keyOf(sourceName, channel.id), failureKind)
+            monitor.recordFailure(keyOf(sourceName, channel.id), failureKind, retryAfter)
         }
     }
 

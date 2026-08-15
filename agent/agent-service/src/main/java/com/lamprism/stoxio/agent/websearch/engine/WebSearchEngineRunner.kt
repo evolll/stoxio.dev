@@ -6,6 +6,9 @@ import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
+import com.lamprism.stoxio.network.http.SourceHttpException
 import com.lamprism.stoxio.network.throttle.SourceRequestGate
 import java.time.Clock
 import java.time.Duration
@@ -36,14 +39,15 @@ class WebSearchEngineRunner(
             sourceMetrics.record(engine.id, WebSearchSourceOutcome.SKIPPED_BY_INTERVAL, Duration.ZERO, 0)
             return emptyList()
         }
-        val permit = healthMonitor.tryAcquire(healthKey)
+        val requestContext = SourceRequestContext.forKey(healthKey)
+        val permit = healthMonitor.tryAcquire(healthKey, requestContext)
         if (permit == null) {
             sourceMetrics.record(engine.id, WebSearchSourceOutcome.SKIPPED_BY_HEALTH, Duration.ZERO, 0)
             return emptyList()
         }
         val startedAt = clock.instant()
         return try {
-            val response = execute(engine.createRequest(request))
+            val response = execute(engine.createRequest(request), requestContext)
             if (!HttpStatusCode.valueOf(response.statusCode).is2xxSuccessful) {
                 throw WebSearchSourceException(
                     failureKindFor(response.statusCode),
@@ -63,7 +67,7 @@ class WebSearchEngineRunner(
             logger.info("Web search source {} failed: {}", engine.id, cause.message)
             emptyList()
         } catch (cause: Exception) {
-            healthMonitor.recordFailure(permit, SourceFailureKind.TRANSIENT)
+            healthMonitor.recordFailure(permit, SourceFailureKind.from(cause))
             sourceMetrics.record(engine.id, WebSearchSourceOutcome.FAILURE, elapsedSince(startedAt), 0)
             logger.info("Web search source {} request failed: {}", engine.id, cause.message)
             emptyList()
@@ -72,9 +76,13 @@ class WebSearchEngineRunner(
 
     private fun elapsedSince(startedAt: Instant): Duration = Duration.between(startedAt, clock.instant())
 
-    private fun execute(request: WebSearchHttpRequest): WebSearchHttpResponse {
+    private fun execute(
+        request: WebSearchHttpRequest,
+        requestContext: SourceRequestContext,
+    ): WebSearchHttpResponse {
         var requestSpec = restClient.method(request.method)
             .uri(request.uri)
+            .attribute(ExternalHttpRequestAttributes.SOURCE_REQUEST_CONTEXT, requestContext)
             .headers { headers -> request.headers.forEach(headers::set) }
         if (request.body != null) {
             requestSpec = requestSpec.body(request.body)
@@ -88,12 +96,8 @@ class WebSearchEngineRunner(
         }
     }
 
-    private fun failureKindFor(statusCode: Int): SourceFailureKind = when (statusCode) {
-        401, 407 -> SourceFailureKind.AUTHENTICATION_ERROR
-        403 -> SourceFailureKind.ACCESS_DENIED
-        429 -> SourceFailureKind.RATE_LIMITED
-        else -> SourceFailureKind.TRANSIENT
-    }
+    private fun failureKindFor(statusCode: Int): SourceFailureKind =
+        SourceHttpException.failureKindFor(statusCode)
 
     private companion object {
         private const val HEALTH_SCOPE = "web-search"

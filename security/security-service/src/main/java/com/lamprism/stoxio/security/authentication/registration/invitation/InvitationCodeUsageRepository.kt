@@ -56,6 +56,16 @@ class InvitationCodeUsageRepository(
         )
     }
 
+    fun findByUserId(userId: Long, pageRequest: PageRequest): Page<InvitationCodeUsageEntity> {
+        val springPage = findAll(
+            { root, _, cb ->
+                cb.equal(root.get(InvitationCodeUsageEntity_.userId), userId)
+            },
+            SpringPageRequest.of(pageRequest.page, pageRequest.size, USAGE_SORT),
+        )
+        return Page(springPage.content, springPage.number, springPage.size, springPage.totalElements)
+    }
+
     fun countByUserId(userId: Long): Long {
         return count { root, _, cb ->
             cb.equal(root.get(InvitationCodeUsageEntity_.userId), userId)

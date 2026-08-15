@@ -7,4 +7,5 @@ class WebFetchException(
     message: String,
     val statusCode: Int? = null,
     val retryAfter: Duration? = null,
+    val challengeVendor: String? = null,
 ) : RuntimeException(message)

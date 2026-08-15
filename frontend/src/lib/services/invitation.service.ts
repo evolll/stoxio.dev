@@ -16,6 +16,11 @@ export const invitationApi = {
       `/admin/invitation-codes/${invitationCodeId}/usages`,
       { page, size },
     ),
+  usagesByUser: (userId: number, page = 0, size = 25) =>
+    apiGet<Page<InvitationCodeUsageVo>>(
+      '/admin/invitation-codes/usages',
+      { userId, page, size },
+    ),
   setEnabled: (invitationCodeId: number, enabled: boolean) =>
     apiPut<InvitationCodeVo>(
       `/admin/invitation-codes/${invitationCodeId}/enabled`,

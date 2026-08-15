@@ -27,6 +27,10 @@ class StartpageSearchTokenProvider(
     fun token(): String = tokens.get(TOKEN_CACHE_KEY) { fetchToken() }
         ?: throw WebSearchSourceException(SourceFailureKind.INVALID_RESPONSE, "Startpage returned no search token.")
 
+    fun invalidate() {
+        tokens.invalidate(TOKEN_CACHE_KEY)
+    }
+
     private fun fetchToken(): String {
         val response = restClient.get()
             .uri(HOME_URL)

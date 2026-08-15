@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.sina
 
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 
 /**
@@ -22,28 +23,34 @@ class SinaKlineClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     fun getKline(
         sinaSymbol: String,
         scale: Int,
         datalen: Int,
         context: SourceRequestContext? = null,
     ): String =
-        httpClient.get(context)
-            .uri(KLINE_URL) { builder ->
-                builder
-                    .queryParam("symbol", sinaSymbol)
-                    .queryParam("scale", scale)
-                    .queryParam("ma", "no")
-                    .queryParam("datalen", datalen)
-                    .build()
-            }
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(String::class.java) ?: ""
+        rateLimiter.throttled {
+            httpClient.get(context)
+                .uri(KLINE_URL) { builder ->
+                    builder
+                        .queryParam("symbol", sinaSymbol)
+                        .queryParam("scale", scale)
+                        .queryParam("ma", "no")
+                        .queryParam("datalen", datalen)
+                        .build()
+                }
+                .header("Referer", SINA_REFERER)
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
 
     companion object {
         private const val KLINE_URL =
             "https://quotes.sina.cn/cn/api/jsonp_v2.php/=/CN_MarketDataService.getKLineData"
         private const val SINA_REFERER = "https://finance.sina.com.cn"
+        private const val MIN_REQUEST_INTERVAL_MS = 500L
+        private const val REQUEST_JITTER_MS = 250L
     }
 }

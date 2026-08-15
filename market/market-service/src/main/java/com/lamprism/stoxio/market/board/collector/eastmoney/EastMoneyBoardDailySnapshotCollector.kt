@@ -45,7 +45,7 @@ class EastMoneyBoardDailySnapshotCollector(
             sourceHealth.recordSuccess(permit)
             canonicalSnapshots
         } catch (cause: RuntimeException) {
-            sourceHealth.recordFailure(permit)
+            sourceHealth.recordFailure(permit, SourceFailureKind.from(cause))
             throw cause
         }
     }

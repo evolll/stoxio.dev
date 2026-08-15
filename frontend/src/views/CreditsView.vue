@@ -65,6 +65,12 @@ function entryLabel(entry: AiCreditLedgerEntry): string {
   return translated === key ? entry.type : translated
 }
 
+function offerTypeLabel(type: string): string {
+  const key = `credits.offerTypes.${type}`
+  const translated = t(key)
+  return translated === key ? type : translated
+}
+
 onMounted(load)
 </script>
 
@@ -93,22 +99,22 @@ onMounted(load)
     </div>
 
     <template v-else-if="overview">
-      <section class="grid gap-3 sm:grid-cols-3">
-        <div class="rounded-lg border border-border/60 p-4">
+      <section class="grid gap-6 sm:grid-cols-3">
+        <div class="border-l-2 border-primary/40 pl-3">
           <p class="text-sm text-muted-foreground">{{ t('credits.available') }}</p>
           <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.availableCredits }}</p>
         </div>
-        <div class="rounded-lg border border-border/60 p-4">
+        <div class="border-l-2 border-primary/40 pl-3">
           <p class="text-sm text-muted-foreground">{{ t('credits.reserved') }}</p>
           <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.reservedCredits }}</p>
         </div>
-        <div class="rounded-lg border border-border/60 p-4">
+        <div class="border-l-2 border-primary/40 pl-3">
           <p class="text-sm text-muted-foreground">{{ t('credits.refundable') }}</p>
           <p class="mt-2 text-2xl font-semibold tabular-nums">{{ overview.balance.refundableCredits }}</p>
         </div>
       </section>
 
-      <section class="rounded-lg border border-border/60 p-4 sm:p-5">
+      <section class="space-y-3 border-t border-border/60 pt-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-semibold">{{ t('credits.offersTitle') }}</h2>
@@ -117,26 +123,27 @@ onMounted(load)
           <Badge v-if="overview.purchaseEnabled" variant="secondary">{{ t('credits.purchaseEnabled') }}</Badge>
           <Badge v-else variant="outline">{{ t('credits.purchaseUnavailable') }}</Badge>
         </div>
-        <div v-if="offers.length" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div v-for="offer in offers" :key="offer.resourceId" class="rounded-md border border-border/60 p-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-medium">{{ offer.resourceId }}</span>
-              <span class="text-sm tabular-nums">{{ offer.priceAmount }} {{ offer.priceCurrency }}</span>
-            </div>
-            <p class="mt-2 text-sm text-muted-foreground">
+        <div v-if="offers.length" class="divide-y divide-border/35">
+          <div v-for="offer in offers" :key="offer.resourceId" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+            <Badge variant="secondary" class="text-xs">{{ offerTypeLabel(offer.type) }}</Badge>
+            <span class="text-sm font-medium tabular-nums">{{ offer.priceAmount }} {{ offer.priceCurrency }}</span>
+            <span class="text-sm text-muted-foreground">
               {{ t('credits.offerCredits', {credits: offer.baseCredits}) }}
-            </p>
+            </span>
+            <span v-if="offer.validityDays != null" class="text-xs text-muted-foreground">
+              {{ t('credits.offerValidity', {days: offer.validityDays}) }}
+            </span>
           </div>
         </div>
-        <p v-else class="mt-4 text-sm text-muted-foreground">{{ t('credits.noOffers') }}</p>
+        <p v-else class="text-sm text-muted-foreground">{{ t('credits.noOffers') }}</p>
       </section>
 
-      <section class="rounded-lg border border-border/60 p-4 sm:p-5">
+      <section class="space-y-3 border-t border-border/60 pt-5">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-base font-semibold">{{ t('credits.ledgerTitle') }}</h2>
           <span class="text-sm text-muted-foreground">{{ t('credits.sixDecimals') }}</span>
         </div>
-        <div v-if="entries.length" class="mt-4 overflow-x-auto">
+        <div v-if="entries.length" class="overflow-x-auto">
           <table class="w-full min-w-[42rem] text-left text-sm">
             <thead class="border-b border-border/60 text-muted-foreground">
               <tr>
@@ -158,8 +165,8 @@ onMounted(load)
             </tbody>
           </table>
         </div>
-        <p v-else class="mt-4 text-sm text-muted-foreground">{{ t('credits.noLedger') }}</p>
-        <div v-if="nextCursor" class="mt-4 flex justify-center">
+        <p v-else class="text-sm text-muted-foreground">{{ t('credits.noLedger') }}</p>
+        <div v-if="nextCursor" class="flex justify-center">
           <Button variant="outline" size="sm" :disabled="loadingMore" @click="loadMore">
             <Loader2 v-if="loadingMore" class="size-3.5 animate-spin" />
             {{ t('credits.loadMore') }}

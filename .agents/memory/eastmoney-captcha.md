@@ -97,39 +97,51 @@ Code: `market/market-service/src/main/java/com/lamprism/stoxio/market/upstream/e
 - `TrajectoryBuilder.kt` — human-like drag track
 - `CaptchaHttpClient.kt` / `CaptchaConstants.kt` — transport + fixed values; `postValid()` does the
   final `/api/valid` POST, `VALID_URL` / `VALIDTY_CODE_OK` constants.
+- `EastMoneyPush2SiteDefense.kt` / `EastMoneyFundSiteDefense.kt` — network `SiteDefense` SPI
+  implementations (preflight/checkuser/unblock) with narrow source-name matching; push2 is the
+  verified captcha path, fund is the guarded reuse. `EastMoneyUnblocker.kt` and the former broad
+  `EastMoneySiteDefense` were removed when the shared chain landed.
 - `EastMoneyCaptchaSolver.kt` — orchestrates the whole flow; `submitValidate()` now finalizes via
   `finalizeUnblock()` (Titan RC:0 → take `Data.Result.validate` → POST /api/valid → PASSED only on
   `ReturnCode:0`+`Data.ValidtyCode:1`).
 
 
-> NOTE: the solver IS wired into the collector: `EastMoneyPriceCollector.recordFailure()` calls
-> `EastMoneyUnblocker.requestUnblock()` (fire-and-forget, executor-backed, cooldown-guarded). Source
-> fallback remains automatic and decoupled via `MarketSourceHealth` (EastMoney unhealthy → framework
-> routes to Tencent/Sina); the unblocker only flips health back to healthy on a confirmed pass, and
-> never runs on the quote/candle hot path.
+> NOTE: the solver is wired through per-subdomain defenses. `EastMoneyPush2SiteDefense` is the only
+> live-verified full captcha path (push2/push2his quote family). `EastMoneyFundSiteDefense` handles
+> fund.eastmoney.com/fundf10.eastmoney.com with two hard paths: IP blocked -> same Titan solve;
+> otherwise fund session recovery by re-fetching fundranking.html with Referer on the failed channel.
+> Live probe 2026-08-15: rankhandler `ErrCode=-999` is triggered by a missing `Referer`, not the
+> slider captcha (with Referer the same request returns rankData). News/datacenter/1234567 subdomains
+> use session reset plus warmup, not the slider. `SiteUnblockCoordinator` (network) runs every
+> matching defense in priority order on the failed channel.
 
 ## Endpoints (all JSONP/HTTP, no DOM needed)
 
 1. `GET  i.eastmoney.com/websitecaptcha/api/checkuser?callback=wsc_checkuser` → `{"block":true}` when this IP must verify.
 2. `POST i.eastmoney.com/websitecaptcha/api/getcontextid` → `{"contextid":"..."}`.
-3. `GET  smartvcode5.eastmoney.com/Titan/api/captcha/get?callback=cb&ctxid=..&request=<enc>&_=<ms>`
-   - First call returns `CaptchaType:init` (no images). A SECOND call on the SAME ctxid returns
-     `type:slide` with `CaptchaInfo` (a JSON STRING) carrying `fullbg`, `bg`, `slice`,
-     `static_servers[0]`, `ypos`, `height`. Image URL = `https://` + static_servers[0] + fullbg/bg/slice.
-4. `GET  smartvcode5.eastmoney.com/Titan/api/captcha/Validate?...&request=<enc>` → `ReturnCode`:
+3. `GET  smartvcode2.eastmoney.com/Titan/api/captcha/get?callback=cb&ctxid=..&request=<enc>&_=<ms>`
+   - Current widget returns `CaptchaType:slide` on the FIRST call for a fresh ctxid (2026-08 live
+     capture). `CaptchaInfo` is a JSON STRING carrying `fullbg`, `bg`, `slice`,
+     `static_servers[0]`, `ypos`, `height`, and `appid`. Image URL = `https://` + static_servers[0]
+     + fullbg/bg/slice.
+4. `GET  smartvcode2.eastmoney.com/Titan/api/captcha/Validate?...&request=<enc>` → `ReturnCode`:
    `0`=ok, `2`=fail, `4`=too many tries, `5`=upgrade, `10`=invalid/expired ctxid.
 
 Referer `https://i.eastmoney.com/` required. No cookies needed. Each ctxid allows ONE slide submit;
 a miss is consumed (must getcontextid again). Response bodies are JSONP `cb({...})` — strip wrapper.
+Calling `get` twice on the same ctxid now returns `ReturnCode:10` (invalid ctxid); the older
+init-then-slide two-call flow is obsolete.
 
 ## request encryption = XXTEA + Base64 (verified byte-exact, both directions)
 
 - Classic Ma Bingyao XXTEA, delta `0x9E3779B9`: UTF-8 encode → append original-length word →
   little-endian 32-bit word packing → key right-padded to 4 words → standard Base64.
 - Key (hard-coded in captcha `main.js`): `e98ae8878c264a7e`.
-- get plaintext:      `appid=202503141611|ctxid=<ctx>|a=quoteapi|p=|r=<rand>`
-- Validate plaintext: `appid=202503141611|ctxid=<ctx>|type=slide|u=<dist>|d=<track>|a=quoteapi|p=|t=<ms>|r=<rand>`
-- Fixed config: appid=`202503141611`, account=`quoteapi`, password empty, r=`0.<random>`.
+- get plaintext:      `appid=202504083785|ctxid=<ctx>|a=quoteapi|p=|r=<rand>`
+- Validate plaintext: `appid=202504083785|ctxid=<ctx>|type=slide|u=<dist>|d=<track>|a=quoteapi|p=|t=<ms>|r=<rand>`
+- Fixed config: appid=`202504083785`, account=`quoteapi`, password empty, r=`0.<random>`.
+- Live 2026-08 capture: `slidervalid.js` passes `appid=202504083785` to `EMCaptcha` and the
+  response `CaptchaInfo` echoes `appid:202504083785`; Titan host is `smartvcode2.eastmoney.com`.
 
 ## Image descramble (anti-scraping, MANDATORY before any diff/match)
 
@@ -190,6 +202,11 @@ context at all) also passes was NOT separately reconfirmed after the fix — see
 - Read get/Validate via `Network.responseReceived` + `Network.getResponseBody`.
 
 ## OPEN PROBLEM: accuracy on multi-slot challenges (~2/12 hit rate)
+
+Update 2026-08-15: `GapDetector` now keeps the strongest-masked-diff winner for unambiguous images and
+only ranks near-tie template peaks (within 5% of the best score) by signed darkness and original-vs-
+flipped orientation advantage. The `u = a*ox + b` recalibration still needs the labelled (bg, slice,
+ypos, ox, RC) set; current scale remains 0.813 with zero correction.
 
 Same bg → deterministic result (d59fbae1 always passes; 13f7651a always fails) ⇒ NOT ctxid pollution
 or behaviour. Successes have the notch on the right (ox≈208–214). Mid-range ox often fail even when

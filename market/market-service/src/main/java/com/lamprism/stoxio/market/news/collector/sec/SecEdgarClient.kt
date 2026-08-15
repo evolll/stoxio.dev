@@ -2,8 +2,11 @@ package com.lamprism.stoxio.market.news.collector.sec
 
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.http.SourceHttpException
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRequestBudget
 import java.net.URI
+import java.time.Duration
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Service
 @Service
 class SecEdgarClient(
     private val httpClient: ExternalHttpClient,
+    private val requestBudget: SourceRequestBudget,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
@@ -61,6 +65,9 @@ class SecEdgarClient(
     }
 
     private fun get(url: String, userAgent: String, context: SourceRequestContext?): String? {
+        if (!requestBudget.tryAcquire(BUDGET_KEY, Duration.ofMinutes(1), MINUTE_LIMIT)) {
+            throw SourceHttpException(429, "SEC EDGAR local request budget exhausted.", Duration.ofMinutes(1))
+        }
         return rateLimiter.throttled {
             runCatching {
                 httpClient.get(context)
@@ -77,6 +84,8 @@ class SecEdgarClient(
         private const val TICKER_TABLE_URL = "https://www.sec.gov/files/company_tickers.json"
         private const val BROWSE_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
         private const val SUBMISSIONS_URL = "https://data.sec.gov/submissions"
+        private const val BUDGET_KEY = "sec-edgar:minute"
+        private const val MINUTE_LIMIT = 500L
 
         // SEC caps at 10 req/s per IP; pace at 120ms (~8/s) with jitter to stay comfortably under.
         private const val MIN_REQUEST_INTERVAL_MS = 120L

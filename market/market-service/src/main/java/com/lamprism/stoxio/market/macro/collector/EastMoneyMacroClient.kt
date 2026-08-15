@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.macro.collector
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 
 /**
@@ -18,6 +19,8 @@ class EastMoneyMacroClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     /**
      * Fetches one page of macroeconomic data for the given report.
      *
@@ -32,21 +35,25 @@ class EastMoneyMacroClient(
         pageNumber: Int,
         context: SourceRequestContext? = null,
     ): String =
-        httpClient.get(context)
-            .uri(BASE_URL) { builder ->
-                builder
-                    .queryParam("reportName", reportName)
-                    .queryParam("columns", "ALL")
-                    .queryParam("pageSize", pageSize)
-                    .queryParam("pageNumber", pageNumber)
-                    .queryParam("sortColumns", "REPORT_DATE")
-                    .queryParam("sortTypes", "-1")
-                    .build()
-            }
-            .retrieve()
-            .body(String::class.java) ?: ""
+        rateLimiter.throttled {
+            httpClient.get(context)
+                .uri(BASE_URL) { builder ->
+                    builder
+                        .queryParam("reportName", reportName)
+                        .queryParam("columns", "ALL")
+                        .queryParam("pageSize", pageSize)
+                        .queryParam("pageNumber", pageNumber)
+                        .queryParam("sortColumns", "REPORT_DATE")
+                        .queryParam("sortTypes", "-1")
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
 
     companion object {
         private const val BASE_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+        private const val MIN_REQUEST_INTERVAL_MS = 500L
+        private const val REQUEST_JITTER_MS = 200L
     }
 }

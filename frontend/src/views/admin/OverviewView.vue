@@ -1,8 +1,20 @@
 <script setup lang="ts">
-// Admin overview: aggregate count cards from GET /admin/overview.
+// Admin overview: aggregate statistics plus quick entry points into the main backoffice modules.
 import {onMounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {LineChart, Loader2, MessageSquare, Newspaper, Users, Wallet} from 'lucide-vue-next'
+import {
+  Activity,
+  Bot,
+  Database,
+  LineChart,
+  Loader2,
+  MessageSquare,
+  Newspaper,
+  Settings,
+  Ticket,
+  Users,
+  Wallet,
+} from 'lucide-vue-next'
 import {adminApi} from '@/lib/services'
 import type {OverviewVo} from '@/lib/types'
 
@@ -24,6 +36,16 @@ async function load() {
   }
 }
 
+const quickActions = [
+  { name: 'admin-users', labelKey: 'admin.users', icon: Users },
+  { name: 'admin-invitation-codes', labelKey: 'admin.invitationCodes', icon: Ticket },
+  { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
+  { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
+  { name: 'admin-config', labelKey: 'admin.config', icon: Settings },
+  { name: 'admin-data', labelKey: 'admin.data', icon: Database },
+  { name: 'admin-source-health', labelKey: 'admin.sourceHealth', icon: Activity },
+] as const
+
 const statItems = [
   { key: 'userCount', labelKey: 'admin.counts.users', icon: Users },
   { key: 'holdingCount', labelKey: 'admin.counts.holdings', icon: Wallet },
@@ -36,27 +58,50 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <p v-if="error" class="mb-4 text-sm text-destructive">{{ error }}</p>
+  <div class="space-y-6">
+    <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
 
     <div v-if="loading" class="flex items-center justify-center py-16">
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
 
-    <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <div
-        v-for="c in statItems"
-        :key="c.key"
-        class="flex items-center justify-between rounded-lg border border-border/30 px-4 py-4 transition-colors hover:border-border/50"
-      >
-        <div>
-          <div class="text-sm text-muted-foreground">{{ t(c.labelKey) }}</div>
-          <div class="mt-1 text-2xl font-semibold tabular-nums">
-            {{ overview ? overview[c.key] : '--' }}
+    <template v-else>
+      <section class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">{{ t('admin.quickActions') }}</h2>
+          <span class="text-xs text-muted-foreground">{{ t('admin.quickActionsHint') }}</span>
+        </div>
+        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <RouterLink
+            v-for="action in quickActions"
+            :key="action.name"
+            :to="{ name: action.name }"
+            class="row-hover flex items-center gap-3 rounded-md border border-border/60 px-3 py-3 text-sm font-medium"
+          >
+            <component :is="action.icon" class="size-4 text-muted-foreground" />
+            <span>{{ t(action.labelKey) }}</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <section class="space-y-4 border-t border-border/60 pt-5">
+        <h2 class="text-base font-semibold">{{ t('admin.overviewStats') }}</h2>
+        <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="c in statItems"
+            :key="c.key"
+            class="flex items-center justify-between border-l-2 border-primary/40 pl-3"
+          >
+            <div>
+              <div class="text-sm text-muted-foreground">{{ t(c.labelKey) }}</div>
+              <div class="mt-1 text-2xl font-semibold tabular-nums">
+                {{ overview ? overview[c.key] : '--' }}
+              </div>
+            </div>
+            <component :is="c.icon" class="size-6 text-muted-foreground" />
           </div>
         </div>
-        <component :is="c.icon" class="size-7 text-muted-foreground" />
-      </div>
-    </div>
+      </section>
+    </template>
   </div>
 </template>

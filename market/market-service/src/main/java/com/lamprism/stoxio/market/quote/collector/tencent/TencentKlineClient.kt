@@ -3,6 +3,7 @@ package com.lamprism.stoxio.market.quote.collector.tencent
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 
 /**
@@ -27,6 +28,8 @@ class TencentKlineClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     /**
      * Fetches daily K-line data for the given symbol.
      *
@@ -41,14 +44,16 @@ class TencentKlineClient(
         limit: Int = 30,
         context: SourceRequestContext? = null,
     ): String =
-        httpClient.get(context)
-            .uri(KLINE_URL) { builder ->
-                builder
-                    .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")
-                    .build()
-            }
-            .retrieve()
-            .body(String::class.java) ?: ""
+        rateLimiter.throttled {
+            httpClient.get(context)
+                .uri(KLINE_URL) { builder ->
+                    builder
+                        .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
 
     private fun adjustmentParameter(adjustmentBasis: CandleAdjustmentBasis): String = when (adjustmentBasis) {
         CandleAdjustmentBasis.FORWARD_ADJUSTED -> "qfq"
@@ -58,5 +63,7 @@ class TencentKlineClient(
 
     companion object {
         private const val KLINE_URL = "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get"
+        private const val MIN_REQUEST_INTERVAL_MS = 300L
+        private const val REQUEST_JITTER_MS = 150L
     }
 }

@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.server.legal
 
 import com.lamprism.stoxio.server.legal.model.LegalDocument
+import com.lamprism.stoxio.server.legal.model.LegalDocumentBundle
 import com.lamprism.stoxio.server.legal.model.LegalDocumentSummary
 
 /**
@@ -16,7 +17,9 @@ interface LegalDocumentStore {
 
     fun publishedDocument(key: String, language: String): LegalDocument?
 
-    fun save(document: LegalDocument): LegalDocument
+    fun all(): List<LegalDocumentBundle>
 
-    fun requireAcceptedRegistrationDocuments(acceptedKeys: Set<String>)
+    fun save(key: String, requiredForRegistration: Boolean, translations: List<LegalDocument>): LegalDocumentBundle
+
+    fun requireAcceptedRegistrationDocuments(acceptedKeys: Set<String>, language: String)
 }

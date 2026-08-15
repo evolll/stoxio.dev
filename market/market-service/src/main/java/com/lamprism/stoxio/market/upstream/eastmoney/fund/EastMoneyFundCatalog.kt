@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -29,6 +30,7 @@ class EastMoneyFundCatalog(
 ) {
 
     private val log = LoggerFactory.getLogger(EastMoneyFundCatalog::class.java)
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     // A single cache slot holding the parsed list; the daily TTL refreshes it without a restart, and
     // a load failure is not cached so the next call retries rather than serving an empty catalog.
@@ -120,11 +122,13 @@ class EastMoneyFundCatalog(
     private fun fetchFromUpstream(): LoadedCatalog? {
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
         return try {
-            val body = httpClient.get(permit.requestContext)
-                .uri(FUND_LIST_URL)
-                .retrieve()
-                .body(String::class.java)
-                .orEmpty()
+            val body = rateLimiter.throttled {
+                httpClient.get(permit.requestContext)
+                    .uri(FUND_LIST_URL)
+                    .retrieve()
+                    .body(String::class.java)
+                    .orEmpty()
+            }
             val entries = parse(body)
             if (entries.size < MINIMUM_EXPECTED_ENTRY_COUNT) {
                 sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
@@ -189,6 +193,8 @@ class EastMoneyFundCatalog(
         const val SOURCE_NAME = "eastmoney-fund-catalog"
 
         private const val FUND_LIST_URL = "https://fund.eastmoney.com/js/fundcode_search.js"
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 300L
         private const val CACHE_KEY = "all"
         private const val CACHE_TTL_HOURS = 12L
         private const val MINIMUM_EXPECTED_ENTRY_COUNT = 1_000

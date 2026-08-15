@@ -6,6 +6,7 @@ import com.lamprism.stoxio.agent.credit.AiCreditProvider
 import com.lamprism.stoxio.agent.credit.AiCreditStrategy
 import com.lamprism.stoxio.agent.credit.AiCreditStrategyCatalog
 import com.lamprism.stoxio.common.http.HttpResponse
+import com.lamprism.stoxio.common.id.IdentifierGenerator
 import com.lamprism.stoxio.security.authorization.PrivilegedUser
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.credit.model.AiCreditBalanceView
@@ -36,6 +37,7 @@ class AdminCreditController(
     private val creditGrantor: AiCreditGrantor,
     private val strategyCatalog: AiCreditStrategyCatalog,
     private val objectMapper: ObjectMapper,
+    private val identifierGenerator: IdentifierGenerator,
 ) {
 
     @GetMapping("/credits/policy")
@@ -55,7 +57,23 @@ class AdminCreditController(
     fun replaceStrategy(
         @RequestBody request: AiCreditStrategyJsonRequest,
     ): HttpResponse<AiCreditStrategyJsonView> {
-        val strategy = objectMapper.readValue(request.json, AiCreditStrategy::class.java)
+        val parsed = objectMapper.readValue(request.json, AiCreditStrategy::class.java)
+        val strategy = parsed.copy(
+            offers = parsed.offers.map { offer ->
+                if (offer.resourceId.isBlank()) {
+                    offer.copy(resourceId = "offer-${identifierGenerator.nextId()}")
+                } else {
+                    offer
+                }
+            },
+            promotions = parsed.promotions.map { promotion ->
+                if (promotion.resourceId.isBlank()) {
+                    promotion.copy(resourceId = "promotion-${identifierGenerator.nextId()}")
+                } else {
+                    promotion
+                }
+            },
+        )
         val saved = strategyCatalog.replace(strategy)
         return HttpResponse.success(AiCreditStrategyJsonView(objectMapper.writeValueAsString(saved)))
     }

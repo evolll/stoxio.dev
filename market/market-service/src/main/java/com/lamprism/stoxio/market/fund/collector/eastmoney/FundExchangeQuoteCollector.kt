@@ -12,6 +12,8 @@ import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
+import com.lamprism.stoxio.network.health.SourceFailureDetails
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
@@ -75,12 +77,13 @@ class FundExchangeQuoteCollector(
     }
 
     private fun fail(permit: SourceRequestPermit): Nothing {
-        healthMonitor.recordFailure(permit)
+        healthMonitor.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
         return unavailable()
     }
 
     private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
-        healthMonitor.recordFailure(permit)
+        val details = SourceFailureDetails.from(cause)
+        healthMonitor.recordFailure(permit, details.kind, details.retryAfter)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
     }
 
@@ -89,7 +92,7 @@ class FundExchangeQuoteCollector(
     }
 
     companion object {
-        private const val SOURCE_NAME = "fund-exchange-quote"
+        private const val SOURCE_NAME = "eastmoney-fund-exchange-quote"
         private const val CNY = "CNY"
     }
 }

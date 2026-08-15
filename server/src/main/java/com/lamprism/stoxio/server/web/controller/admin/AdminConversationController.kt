@@ -31,10 +31,18 @@ class AdminConversationController(
 
     @GetMapping("/conversations")
     fun list(
+        @RequestParam(required = false) userId: Long?,
+        @RequestParam(required = false) keyword: String?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "25") size: Int,
     ): HttpResponse<Page<AdminConversationView>> {
-        val result = conversationActivityStats.listAllConversations(PageRequest(page, size))
+        val pageRequest = PageRequest(page, size)
+        val normalizedKeyword = keyword?.trim()?.takeIf { it.isNotEmpty() }
+        val result = if (userId == null) {
+            conversationActivityStats.listAllConversations(normalizedKeyword, pageRequest)
+        } else {
+            conversationActivityStats.listConversationsForUser(userId, normalizedKeyword, pageRequest)
+        }
         val views = Page(
             content = result.content.map { AdminConversationView.from(it) },
             page = result.page,

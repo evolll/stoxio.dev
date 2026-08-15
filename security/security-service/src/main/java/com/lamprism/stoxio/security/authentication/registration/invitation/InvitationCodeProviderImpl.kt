@@ -100,6 +100,10 @@ class InvitationCodeProviderImpl(
         invitationCodeUsageRepository.findByInvitationCodeId(invitationCodeId, pageRequest)
             .map { it.toInvitationCodeUsage() }
 
+    override fun listUsagesByUser(userId: Long, pageRequest: PageRequest): Page<InvitationCodeUsage> =
+        invitationCodeUsageRepository.findByUserId(userId, pageRequest)
+            .map { it.toInvitationCodeUsage() }
+
     override fun countUsagesByUser(userId: Long): Long {
         return invitationCodeUsageRepository.countByUserId(userId)
     }

@@ -24,14 +24,14 @@ object WebFetchConfigKeys : ConfigSpecificationSupplier {
     val CACHE_MAX_BYTES: AttributedConfigSpecification<Long, String> =
         ConfigSpecificationBuilder(ConfigKey.ofLong("agent.web-fetch.cache.max-bytes"))
             .defaultValue(DEFAULT_CACHE_MAX_BYTES)
-            .description("Maximum estimated bytes retained for truncated readable web pages; zero disables caching")
+            .description("Maximum estimated bytes retained for readable web pages; zero disables caching")
             .build()
 
     @JvmField
     val CACHE_TTL_SECONDS: AttributedConfigSpecification<Long, String> =
         ConfigSpecificationBuilder(ConfigKey.ofLong("agent.web-fetch.cache.ttl-seconds"))
             .defaultValue(DEFAULT_CACHE_TTL_SECONDS)
-            .description("Seconds a cached readable web page remains available after its last access")
+            .description("Seconds a cached readable web page remains available after its last access; successful fetches are cached to survive upstream or proxy instability")
             .build()
 
     private val SPECIFICATIONS: List<AttributedConfigSpecification<*, *>> = listOf(

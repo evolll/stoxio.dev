@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.news.collector.eastmoney
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -23,6 +24,8 @@ class EastMoneyNewsClient(
     private val httpClient: ExternalHttpClient,
     private val objectMapper: ObjectMapper,
 ) {
+
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches a page of news items matching [keyword].
@@ -62,10 +65,12 @@ class EastMoneyNewsClient(
                     "&param=" + URLEncoder.encode(paramJson, Charsets.UTF_8) +
                     "&_=" + System.currentTimeMillis()
         )
-        val raw = httpClient.get(context)
-            .uri(uri)
-            .retrieve()
-            .body(String::class.java) ?: ""
+        val raw = rateLimiter.throttled {
+            httpClient.get(context)
+                .uri(uri)
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
         // Strip jQuery callback wrapper: jQuery123(...) -> {...}
         return unwrapJsonp(raw)
     }
@@ -82,5 +87,7 @@ class EastMoneyNewsClient(
     companion object {
         private const val SEARCH_URL = "https://search-api-web.eastmoney.com/search/jsonp"
         private const val CALLBACK = "jQuery123"
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 300L
     }
 }

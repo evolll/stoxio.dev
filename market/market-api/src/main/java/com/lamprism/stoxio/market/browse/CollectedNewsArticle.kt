@@ -9,6 +9,7 @@ import java.time.Instant
  * @author RollW
  */
 data class CollectedNewsArticle(
+    val id: String,
     val title: String,
     val category: NewsCategory,
     val source: String,

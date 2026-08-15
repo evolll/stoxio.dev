@@ -1,4 +1,4 @@
-import type {UserRole} from './common'
+import type {UserRole, UserStatus} from './common'
 
 export type ConfigSource =
   | 'NONE'
@@ -22,6 +22,16 @@ export interface CollectionStatusVo {
   lastMacroTime: string | null
 }
 
+export interface AdminSourceHealthVo {
+  scope: string
+  name: string
+  channelId: string | null
+  state: 'ACTIVE' | 'SUSPENDED' | 'PROBING' | 'DISABLED'
+  consecutiveFailures: number
+  lastFailureKind: string | null
+  suspendedUntil: string | null
+}
+
 export interface ConfigItemVo {
   key: string
   description: string
@@ -42,6 +52,21 @@ export interface EnabledRequest {
 
 export interface RoleRequest {
   role: UserRole
+}
+
+export interface AdminCreateUserRequest {
+  username: string
+  email: string
+  password: string
+  role: UserRole
+}
+
+export interface AdminUpdateUserRequest {
+  username?: string
+  email?: string
+  password?: string
+  role?: UserRole
+  status?: UserStatus
 }
 
 export interface InvitationCodeMetadataVo {

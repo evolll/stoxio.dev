@@ -2,9 +2,12 @@ package com.lamprism.stoxio.market.macro.collector
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.SourceHttpException
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRequestBudget
 import java.net.URI
 import java.net.URLEncoder
+import java.time.Duration
 import org.springframework.stereotype.Service
 import org.springframework.web.client.body
 
@@ -21,6 +24,7 @@ import org.springframework.web.client.body
 @Service
 class FredClient(
     private val httpClient: ExternalHttpClient,
+    private val requestBudget: SourceRequestBudget,
 ) {
 
     private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
@@ -34,6 +38,9 @@ class FredClient(
         apiKey: String,
         context: SourceRequestContext? = null,
     ): String? {
+        if (!requestBudget.tryAcquire(BUDGET_KEY, Duration.ofMinutes(1), MINUTE_LIMIT)) {
+            throw SourceHttpException(429, "FRED local request budget exhausted.", Duration.ofMinutes(1))
+        }
         val uri = URI(
             "$OBSERVATIONS_URL?series_id=${encode(seriesId)}" +
                     "&api_key=${encode(apiKey)}" +
@@ -54,6 +61,8 @@ class FredClient(
     companion object {
         private const val OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
         private const val LIMIT = 500
+        private const val BUDGET_KEY = "fred:minute"
+        private const val MINUTE_LIMIT = 100L
         private const val MIN_REQUEST_INTERVAL_MS = 600L
     }
 }

@@ -40,4 +40,22 @@ public class UserProfileService {
         operator.update();
         return userProvider.getUser(userId);
     }
+
+    public AttributedUser updateUsername(long userId, String username) {
+        var user = userProvider.getUser(userId);
+        var operator = operatorFactory.createResourceOperator(user, true)
+                .cast(UserOperator.class);
+        operator.rename(username);
+        operator.update();
+        return userProvider.getUser(userId);
+    }
+
+    public AttributedUser resetPassword(long userId, String password) {
+        var user = userProvider.getUser(userId);
+        var operator = operatorFactory.createResourceOperator(user, true)
+                .cast(UserOperator.class);
+        operator.setPassword(password);
+        operator.update();
+        return userProvider.getUser(userId);
+    }
 }

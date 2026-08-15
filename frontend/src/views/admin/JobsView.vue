@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {computed} from 'vue'
 import {ChevronLeft, ChevronRight, Loader2, RefreshCw} from 'lucide-vue-next'
 import {toast} from 'vue-sonner'
 import {useI18n} from 'vue-i18n'
@@ -33,6 +34,11 @@ const {
 } = useAdminJobs()
 
 const PAGE_SIZE = 25
+
+const userSchedules = computed(() => schedules.value.filter((schedule) => schedule.jobKey.startsWith('agent.')))
+const systemSchedules = computed(() => schedules.value.filter((schedule) => !schedule.jobKey.startsWith('agent.')))
+const userExecutions = computed(() => executions.value.filter((execution) => execution.jobKey.startsWith('agent.')))
+const systemExecutions = computed(() => executions.value.filter((execution) => !execution.jobKey.startsWith('agent.')))
 
 async function runSchedule(scheduleId: string) {
   try {
@@ -77,16 +83,29 @@ async function retryExecution(executionId: string) {
     </div>
 
     <template v-else>
-      <section>
-        <h2 class="mb-3 text-base font-semibold">{{ t('admin.jobs.schedules') }}</h2>
-        <JobScheduleList
-          :schedules="schedules"
-          :launching-ids="launchingIds"
-          :updating-ids="updatingIds"
-          @run="runSchedule"
-          @set-enabled="updateEnabled"
-        />
-        <div v-if="scheduleTotalPages > 1" class="mt-3 flex items-center justify-between">
+      <section class="space-y-4">
+        <h2 class="text-base font-semibold">{{ t('admin.jobs.schedules') }}</h2>
+        <div>
+          <h3 class="mb-2 text-sm font-medium text-muted-foreground">{{ t('admin.jobs.userSchedules') }}</h3>
+          <JobScheduleList
+            :schedules="userSchedules"
+            :launching-ids="launchingIds"
+            :updating-ids="updatingIds"
+            @run="runSchedule"
+            @set-enabled="updateEnabled"
+          />
+        </div>
+        <div>
+          <h3 class="mb-2 text-sm font-medium text-muted-foreground">{{ t('admin.jobs.systemSchedules') }}</h3>
+          <JobScheduleList
+            :schedules="systemSchedules"
+            :launching-ids="launchingIds"
+            :updating-ids="updatingIds"
+            @run="runSchedule"
+            @set-enabled="updateEnabled"
+          />
+        </div>
+        <div v-if="scheduleTotalPages > 1" class="flex items-center justify-between">
           <span class="text-xs tabular-nums text-muted-foreground">
             {{ schedulePage * PAGE_SIZE + 1 }}-{{ Math.min((schedulePage + 1) * PAGE_SIZE, scheduleTotal) }} / {{ scheduleTotal }}
           </span>
@@ -115,14 +134,17 @@ async function retryExecution(executionId: string) {
         </div>
       </section>
 
-      <section>
-        <h2 class="mb-3 text-base font-semibold">{{ t('admin.jobs.executions') }}</h2>
-        <JobExecutionList
-          :executions="executions"
-          :retrying-ids="retryingIds"
-          @retry="retryExecution"
-        />
-        <div v-if="executionTotalPages > 1" class="mt-3 flex items-center justify-between">
+      <section class="space-y-4">
+        <h2 class="text-base font-semibold">{{ t('admin.jobs.executions') }}</h2>
+        <div>
+          <h3 class="mb-2 text-sm font-medium text-muted-foreground">{{ t('admin.jobs.userExecutions') }}</h3>
+          <JobExecutionList :executions="userExecutions" :retrying-ids="retryingIds" @retry="retryExecution" />
+        </div>
+        <div>
+          <h3 class="mb-2 text-sm font-medium text-muted-foreground">{{ t('admin.jobs.systemExecutions') }}</h3>
+          <JobExecutionList :executions="systemExecutions" :retrying-ids="retryingIds" @retry="retryExecution" />
+        </div>
+        <div v-if="executionTotalPages > 1" class="flex items-center justify-between">
           <span class="text-xs tabular-nums text-muted-foreground">
             {{ executionPage * PAGE_SIZE + 1 }}-{{ Math.min((executionPage + 1) * PAGE_SIZE, executionTotal) }} / {{ executionTotal }}
           </span>

@@ -25,6 +25,9 @@ metadata:
   Market `SourceHealth` is channel-bound: proxy/direct fallback updates the effective channel and closes the original
   probe state, so one blocked proxy cannot poison or strand the whole source.
 - EastMoney Fund (`fund.eastmoney.com`): fund NAV quotes and candle history (@Order 10).
+  Update 2026-08-15: the desktop fund page no longer requests the fundgz estimate endpoint and sources
+  from `pingzhongdata/{code}.js` (`Data_netWorthTrend` latest point). Stoxio now uses pingzhongdata as
+  the primary fund quote path; fundgz remains only as a fallback in `EastMoneyFundNavReader`.
   Note: the estimate host (`fundgz.1234567.com.cn`) sometimes sends a malformed `Content-Type`; this is
   neutralized centrally — see [[market-http-client]].
 - Fund exchange quote (`collector/fund/FundExchangeQuoteCollector`, @Order 30): listed FUND/ETF market price

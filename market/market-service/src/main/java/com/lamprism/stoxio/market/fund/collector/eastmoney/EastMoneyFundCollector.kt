@@ -11,6 +11,8 @@ import com.lamprism.stoxio.market.candle.CandlePeriod
 import com.lamprism.stoxio.market.config.MarketSourceHealth
 import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
+import com.lamprism.stoxio.network.health.SourceFailureDetails
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
 import org.springframework.core.annotation.Order
@@ -27,8 +29,9 @@ import tools.jackson.databind.ObjectMapper
  *
  * This collector advertises FUND only, and is the single collector that does so once the general
  * EastMoney collector dropped FUND, so [com.lamprism.stoxio.market.quote.PriceDataCollectorRegistry]
- * routes every FUND quote and candle here. NAV history is exposed as candles where every OHLC field
- * equals the NAV and volume is zero, so the existing chart renders a fund as a NAV line.
+ * routes every FUND quote and candle here. The pingzhongdata history is the primary quote source;
+ * NAV history is exposed as candles where every OHLC field equals the NAV and volume is zero, so the
+ * existing chart renders a fund as a NAV line.
  *
  * @author RollW
  */
@@ -57,14 +60,10 @@ class EastMoneyFundCollector(
 
     override fun fetchQuote(id: InstrumentId): Quote {
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
-        val estimate = runCatching {
-            parser.parseQuote(id.code, client.getEstimate(id.code, permit.requestContext))
-        }.getOrNull()
-        if (estimate != null && estimate.last.amount.signum() != 0) {
-            healthMonitor.recordSuccess(permit)
-            return estimate
-        }
 
+        // The desktop fund page now sources its data from pingzhongdata and no longer requests the
+        // fundgz estimate endpoint, so pingzhongdata is the primary quote path here too. The
+        // constituent-weighted intraday estimate is computed later by FundQueryImpl.
         val historyBody = runCatching { client.getNavHistory(id.code, permit.requestContext) }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -105,12 +104,13 @@ class EastMoneyFundCollector(
     }
 
     private fun fail(permit: SourceRequestPermit): Nothing {
-        healthMonitor.recordFailure(permit)
+        healthMonitor.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
         return unavailable()
     }
 
     private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
-        healthMonitor.recordFailure(permit)
+        val details = SourceFailureDetails.from(cause)
+        healthMonitor.recordFailure(permit, details.kind, details.retryAfter)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
     }
 

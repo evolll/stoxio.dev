@@ -60,6 +60,11 @@ interface InvitationCodeProvider {
     fun listUsages(invitationCodeId: Long, pageRequest: PageRequest): Page<InvitationCodeUsage>
 
     /**
+     * Lists the redemption records of the user identified by [userId].
+     */
+    fun listUsagesByUser(userId: Long, pageRequest: PageRequest): Page<InvitationCodeUsage>
+
+    /**
      * Counts how many invitation codes the user identified by [userId] has redeemed.
      */
     fun countUsagesByUser(userId: Long): Long

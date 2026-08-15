@@ -143,6 +143,7 @@ async function submitRegister() {
       password: registerForm.value.password,
       invitationCode: invitationCode || undefined,
       acceptedLegalDocuments: [...acceptedDocuments],
+      language: locale.value,
     })
     status.value = 'idle'
     registered.value = true
@@ -191,15 +192,16 @@ function clearPasswordErrors() {
   clearFieldError('passwordConfirmation')
 }
 
-function toggleLegalDocument(documentKey: string, checked: boolean | 'indeterminate') {
-  if (checked === true) {
-    if (!acceptedLegalDocuments.value.includes(documentKey)) {
-      acceptedLegalDocuments.value = [...acceptedLegalDocuments.value, documentKey]
-    }
-    clearFieldError('legal')
-    return
-  }
-  acceptedLegalDocuments.value = acceptedLegalDocuments.value.filter((key) => key !== documentKey)
+const allLegalAccepted = computed(() =>
+  requiredLegalDocuments.value.length > 0 &&
+  requiredLegalDocuments.value.every((document) => acceptedLegalDocuments.value.includes(document.key)),
+)
+
+function toggleAllLegalDocuments(checked: boolean | 'indeterminate') {
+  acceptedLegalDocuments.value = checked === true
+    ? requiredLegalDocuments.value.map((document) => document.key)
+    : []
+  clearFieldError('legal')
 }
 
 async function resendVerification() {
@@ -320,26 +322,26 @@ function backToLogin() {
                     <AlertCircle class="size-3" />{{ fieldErrors.invitationCode }}
                   </p>
                 </div>
-                <div v-if="requiredLegalDocuments.length > 0" class="space-y-2 rounded-lg border border-border/60 p-3">
-                  <label
-                    v-for="document in requiredLegalDocuments"
-                    :key="document.key"
-                    class="flex cursor-pointer items-start gap-2.5 text-sm leading-5"
-                  >
+                <div v-if="requiredLegalDocuments.length > 0" class="space-y-2">
+                  <label class="flex cursor-pointer items-start gap-2.5 text-sm leading-5">
                     <Checkbox
                       class="mt-0.5"
-                      :model-value="acceptedLegalDocuments.includes(document.key)"
-                      @update:model-value="toggleLegalDocument(document.key, $event)"
+                      :model-value="allLegalAccepted"
+                      @update:model-value="toggleAllLegalDocuments"
                     />
                     <span>
                       {{ t('auth.legalConsentPrefix') }}
-                      <RouterLink
-                        :to="{ name: 'legal-document', params: { documentKey: document.key } }"
-                        target="_blank"
-                        class="font-medium text-primary hover:underline"
-                      >
-                        {{ document.title }}
-                      </RouterLink>
+                      <template v-for="(document, index) in requiredLegalDocuments" :key="document.key">
+                        <RouterLink
+                          :to="{ name: 'legal-document', params: { documentKey: document.key } }"
+                          target="_blank"
+                          class="font-medium text-primary hover:underline"
+                        >
+                          {{ t('auth.legalTitleQuoted', { title: document.title }) }}
+                        </RouterLink>
+                        <span v-if="index < requiredLegalDocuments.length - 2">{{ t('auth.legalListSeparator') }}</span>
+                        <span v-else-if="index === requiredLegalDocuments.length - 2">{{ t('auth.legalAnd') }}</span>
+                      </template>
                     </span>
                   </label>
                   <p v-if="fieldErrors.legal" class="flex items-center gap-1 text-xs text-destructive">

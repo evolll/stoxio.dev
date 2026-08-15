@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.legal
 
 import com.lamprism.stoxio.config.ConfigReader
 import com.lamprism.stoxio.server.legal.model.LegalDocument
+import com.lamprism.stoxio.server.legal.model.LegalDocumentBundle
 import com.lamprism.stoxio.server.legal.model.LegalDocumentSummary
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
@@ -36,19 +37,16 @@ class FileLegalDocumentStore(
     }
 
     override fun list(language: String): List<LegalDocumentSummary> = lock.read {
-        requireSupportedLanguage(language)
         catalog().documents.mapNotNull { document -> documentView(document, language) }
     }
 
     override fun document(key: String, language: String): LegalDocument? = lock.read {
-        requireSupportedLanguage(language)
         val document = catalog().documents.firstOrNull { it.key == key } ?: return@read null
         val translation = translationOf(document, language) ?: return@read null
         legalDocument(document, translation)
     }
 
     override fun publishedDocument(key: String, language: String): LegalDocument? = lock.read {
-        requireSupportedLanguage(language)
         val document = catalog().documents.firstOrNull { it.key == key } ?: return@read null
         val translation = translationOf(document, language) ?: return@read null
         if (!translation.published) {
@@ -57,37 +55,86 @@ class FileLegalDocumentStore(
         legalDocument(document, translation)
     }
 
-    override fun save(document: LegalDocument): LegalDocument = lock.write {
-        requireSupportedLanguage(document.language)
-        val currentCatalog = catalog()
-        val storedDocument = currentCatalog.documents.firstOrNull { it.key == document.key }
-            ?: throw IllegalArgumentException("Unknown legal document: ${document.key}")
-        val translation = requireTranslation(storedDocument, document.language)
-        val updatedTranslation = translation.copy(
-            title = document.title.trim(),
-            summary = document.summary.trim(),
-            published = document.published,
-        )
-        require(updatedTranslation.title.isNotBlank()) { "Legal document title must not be blank." }
-        require(document.content.isNotBlank()) { "Legal document content must not be blank." }
-        writeAtomically(documentPath(updatedTranslation), document.content)
-        val updatedDocument = storedDocument.copy(
-            translations = storedDocument.translations.map {
-                if (it.language == document.language) updatedTranslation else it
-            },
-            requiredForRegistration = document.requiredForRegistration,
-        )
-        writeCatalog(currentCatalog.copy(documents = currentCatalog.documents.map {
-            if (it.key == document.key) updatedDocument else it
-        }))
-        legalDocument(updatedDocument, updatedTranslation)
+    override fun all(): List<LegalDocumentBundle> = lock.read {
+        catalog().documents.map { document ->
+            LegalDocumentBundle(
+                key = document.key,
+                requiredForRegistration = document.requiredForRegistration,
+                translations = document.translations.map { translation ->
+                    legalDocument(document, translation)
+                },
+            )
+        }
     }
 
-    override fun requireAcceptedRegistrationDocuments(acceptedKeys: Set<String>) {
+    override fun save(
+        key: String,
+        requiredForRegistration: Boolean,
+        translations: List<LegalDocument>,
+    ): LegalDocumentBundle = lock.write {
+        val currentCatalog = catalog()
+        val storedDocument = currentCatalog.documents.firstOrNull { it.key == key }
+            ?: throw IllegalArgumentException("Unknown legal document: $key")
+        val requestedByLanguage = translations.associateBy { translation -> translation.language }
+        require(requestedByLanguage.size == translations.size) {
+            "Legal document translations must use unique language codes."
+        }
+        val configuredLanguages = storedDocument.translations.map { translation -> translation.language }.toSet()
+        require(configuredLanguages.all { language -> language in requestedByLanguage }) {
+            "Legal document translations must include every configured language: ${configuredLanguages.sorted()}"
+        }
+        val updatedTranslations = storedDocument.translations.map { translation ->
+            val replacement = requestedByLanguage.getValue(translation.language)
+            validateReplacement(translation.language, replacement)
+            translation.copy(
+                title = replacement.title.trim(),
+                summary = replacement.summary.trim(),
+                published = replacement.published,
+            ) to replacement.content
+        }.toMutableList()
+        for (replacement in translations) {
+            if (replacement.language !in configuredLanguages) {
+                val language = replacement.language.trim()
+                validateReplacement(language, replacement)
+                updatedTranslations += StoredTranslation(
+                    language = language,
+                    title = replacement.title.trim(),
+                    summary = replacement.summary.trim(),
+                    fileName = "$language/$key.md",
+                    template = "",
+                    published = replacement.published,
+                ) to replacement.content
+            }
+        }
+        for ((translation, content) in updatedTranslations) {
+            writeAtomically(documentPath(translation), content)
+        }
+        val updatedDocument = storedDocument.copy(
+            translations = updatedTranslations.map { (translation, _) -> translation },
+            requiredForRegistration = requiredForRegistration,
+        )
+        writeCatalog(currentCatalog.copy(documents = currentCatalog.documents.map {
+            if (it.key == updatedDocument.key) updatedDocument else it
+        }))
+        LegalDocumentBundle(
+            key = updatedDocument.key,
+            requiredForRegistration = updatedDocument.requiredForRegistration,
+            translations = updatedDocument.translations.map { translation ->
+                legalDocument(updatedDocument, translation)
+            },
+        )
+    }
+
+    override fun requireAcceptedRegistrationDocuments(acceptedKeys: Set<String>, language: String) {
         lock.read {
-            val missing = catalog().documents.filter {
-                it.requiredForRegistration && it.translations.all { translation -> translation.published } &&
-                    it.key !in acceptedKeys
+            val currentCatalog = catalog()
+            val configuredLanguages = currentCatalog.documents
+                .flatMap { document -> document.translations.map { translation -> translation.language } }
+                .toSet()
+            require(language in configuredLanguages) { "Unsupported legal document language: $language" }
+            val missing = currentCatalog.documents.filter { document ->
+                val translation = translationOf(document, language) ?: return@filter false
+                document.requiredForRegistration && translation.published && document.key !in acceptedKeys
             }
             require(missing.isEmpty()) { "Required legal documents were not accepted." }
         }
@@ -156,13 +203,11 @@ class FileLegalDocumentStore(
     private fun translationOf(document: StoredDocument, language: String): StoredTranslation? =
         document.translations.firstOrNull { it.language == language }
 
-    private fun requireSupportedLanguage(language: String) {
-        require(language in SUPPORTED_LANGUAGES) { "Unsupported legal document language: $language" }
+    private fun validateReplacement(language: String, replacement: LegalDocument) {
+        require(language.isNotBlank()) { "Legal document language must not be blank." }
+        require(replacement.title.isNotBlank()) { "Legal document title must not be blank for $language." }
+        require(replacement.content.isNotBlank()) { "Legal document content must not be blank for $language." }
     }
-
-    private fun requireTranslation(document: StoredDocument, language: String): StoredTranslation =
-        translationOf(document, language)
-            ?: throw IllegalArgumentException("Unsupported legal document language: $language")
 
     private fun contentOf(translation: StoredTranslation): String =
         Files.readString(documentPath(translation), StandardCharsets.UTF_8)
@@ -214,6 +259,5 @@ class FileLegalDocumentStore(
     companion object {
         private const val CATALOG_FILE_NAME = "catalog.json"
         private const val DEFAULT_CATALOG_RESOURCE = "legal/catalog.json"
-        private val SUPPORTED_LANGUAGES = setOf("zh-Hans", "en")
     }
 }

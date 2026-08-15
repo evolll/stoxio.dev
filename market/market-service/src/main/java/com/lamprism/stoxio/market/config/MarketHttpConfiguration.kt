@@ -3,7 +3,11 @@ package com.lamprism.stoxio.market.config
 import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.http.SourceHttpException
+import com.lamprism.stoxio.network.profile.BrowserRequestProfileInterceptor
+import com.lamprism.stoxio.network.profile.BrowserRequestProfileResolver
 import java.io.InputStream
+import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -31,9 +35,14 @@ class MarketHttpConfiguration {
     @Primary
     fun restClient(
         channelRegistry: ExternalHttpChannelRegistry,
+        browserRequestProfileResolver: BrowserRequestProfileResolver,
     ): RestClient {
         return RestClient.builder()
             .requestFactory(ExternalHttpRequestFactory(channelRegistry))
+            .defaultStatusHandler({ status -> status.isError }) { _, response ->
+                throw sourceHttpException(response)
+            }
+            .requestInterceptor(BrowserRequestProfileInterceptor(browserRequestProfileResolver))
             .requestInterceptor { request, body, execution ->
                 sanitizeContentType(execution.execute(request, body))
             }
@@ -68,6 +77,33 @@ class MarketHttpConfiguration {
     fun externalHttpClient(restClient: RestClient): ExternalHttpClient {
         return ExternalHttpClient(restClient)
     }
+
+    private fun sourceHttpException(response: ClientHttpResponse): SourceHttpException {
+        val statusCode = response.statusCode.value()
+        val bodyText = runCatching {
+            String(response.body.readNBytes(MAX_ERROR_BODY_BYTES), Charsets.UTF_8)
+        }.getOrDefault("")
+        val message = buildString {
+            append("Upstream returned HTTP ")
+            append(statusCode)
+            if (bodyText.isNotBlank()) {
+                append(": ")
+                append(bodyText.trim().take(MAX_ERROR_MESSAGE_LENGTH))
+            }
+        }
+        return SourceHttpException(
+            statusCode,
+            message,
+            retryAfter(response.headers),
+        )
+    }
+
+    private fun retryAfter(headers: HttpHeaders): Duration? =
+        headers.getFirst(HttpHeaders.RETRY_AFTER)
+            ?.trim()
+            ?.toLongOrNull()
+            ?.takeIf { seconds -> seconds >= 0 }
+            ?.let(Duration::ofSeconds)
 
     /**
      * Guards against upstreams that emit a malformed `Content-Type`. Some EastMoney fund hosts return
@@ -117,5 +153,7 @@ class MarketHttpConfiguration {
         private const val USER_AGENT =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
                     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+        private const val MAX_ERROR_BODY_BYTES = 4096
+        private const val MAX_ERROR_MESSAGE_LENGTH = 200
     }
 }

@@ -2,17 +2,7 @@ import type {UserVo} from './user'
 
 export interface UserDetailVo {
   user: UserVo
-  counts: UserDataCountsVo
   tokenUsage: TokenUsageVo
-}
-
-export interface UserDataCountsVo {
-  conversations: number
-  messages: number
-  holdings: number
-  watchlist: number
-  memory: number
-  invitationUsages: number
 }
 
 export interface TokenUsageVo {

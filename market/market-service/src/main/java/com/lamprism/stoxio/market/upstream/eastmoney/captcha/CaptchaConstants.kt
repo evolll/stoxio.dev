@@ -24,16 +24,16 @@ object CaptchaConstants {
     const val CONTEXT_ID_URL = "https://i.eastmoney.com/websitecaptcha/api/getcontextid"
 
     /**
-     * Titan captcha challenge endpoint. The first call returns `type=init` (no image); a second call
-     * on the same context id returns `type=slide` with the image references.
+     * Titan captcha challenge endpoint. The current widget returns `CaptchaType=slide` on the first
+     * call for a fresh context id; the older two-call init-then-slide flow is no longer used.
      */
-    const val CAPTCHA_GET_URL = "https://smartvcode5.eastmoney.com/Titan/api/captcha/get"
+    const val CAPTCHA_GET_URL = "https://smartvcode2.eastmoney.com/Titan/api/captcha/get"
 
     /**
      * Titan captcha verification endpoint. The slide submission carries the gap distance and the
      * drag trajectory.
      */
-    const val CAPTCHA_VALIDATE_URL = "https://smartvcode5.eastmoney.com/Titan/api/captcha/Validate"
+    const val CAPTCHA_VALIDATE_URL = "https://smartvcode2.eastmoney.com/Titan/api/captcha/Validate"
 
     /**
      * Final unblock endpoint on the EastMoney site (NOT Titan). After Titan `Validate` returns
@@ -56,9 +56,10 @@ object CaptchaConstants {
     const val KEY = "e98ae8878c264a7e"
 
     /**
-     * Captcha application id for the quote-API gate.
+     * Captcha application id for the quote-API gate, captured from the live `slidervalid.js` widget
+     * configuration (2026-08).
      */
-    const val APP_ID = "202503141611"
+    const val APP_ID = "202504083785"
 
     /**
      * Captcha account for the quote-API gate.

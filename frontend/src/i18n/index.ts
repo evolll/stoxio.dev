@@ -4,9 +4,11 @@ import zhHans from './locales/zh-Hans'
 
 export type AppLocale = 'en' | 'zh-Hans'
 
+export const APP_LOCALES: AppLocale[] = ['en', 'zh-Hans']
+
 export const LOCALE_KEY = 'stoxio_locale'
 
-const SUPPORTED: AppLocale[] = ['en', 'zh-Hans']
+const SUPPORTED: AppLocale[] = APP_LOCALES
 
 // Resolve the initial locale: persisted choice first, else navigator language.
 function resolveLocale(): AppLocale {

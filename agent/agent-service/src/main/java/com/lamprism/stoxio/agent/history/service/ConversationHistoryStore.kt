@@ -194,7 +194,7 @@ class ConversationHistoryStore(
     }
 
     override fun listConversations(userId: Long, pageRequest: PageRequest): Page<ConversationSummary> {
-        val page = conversationRepository.findByUser(userId, pageRequest)
+        val page = conversationRepository.findByUser(userId, pageRequest = pageRequest)
         return Page(page.content.map { it.toSummary() }, page.page, page.size, page.total)
     }
 

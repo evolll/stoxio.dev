@@ -85,6 +85,28 @@ class AdminInvitationCodeController(
     }
 
     /**
+     * Lists redemption records across all codes, filtered by the user who redeemed them.
+     */
+    @GetMapping("/invitation-codes/usages")
+    fun usagesByUser(
+        @RequestParam userId: Long,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+    ): HttpResponse<Page<InvitationCodeUsageView>> {
+        val usages = invitationCodeProvider.listUsagesByUser(userId, PageRequest(page, size))
+        return HttpResponse.success(usages.map { usage ->
+            InvitationCodeUsageView.from(
+                usage,
+                try {
+                    userProvider.getUser(usage.userId)
+                } catch (e: UserViewException) {
+                    null
+                },
+            )
+        })
+    }
+
+    /**
      * Lists the redemption records of a code, each joined to the user it registered.
      */
     @GetMapping("/invitation-codes/{invitationCodeId}/usages")
@@ -95,12 +117,14 @@ class AdminInvitationCodeController(
     ): HttpResponse<Page<InvitationCodeUsageView>> {
         val usages = invitationCodeProvider.listUsages(invitationCodeId, PageRequest(page, size))
         return HttpResponse.success(usages.map { usage ->
-            val user = try {
-                userProvider.getUser(usage.userId)
-            } catch (e: UserViewException) {
-                null
-            }
-            InvitationCodeUsageView.from(usage, user)
+            InvitationCodeUsageView.from(
+                usage,
+                try {
+                    userProvider.getUser(usage.userId)
+                } catch (e: UserViewException) {
+                    null
+                },
+            )
         })
     }
 

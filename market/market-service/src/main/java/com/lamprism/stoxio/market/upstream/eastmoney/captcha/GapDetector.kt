@@ -59,35 +59,62 @@ class GapDetector {
         // the native image height so the mask is sampled at the slider's true vertical band.
         val nativeYTop = Math.round(ypos.toDouble() * height / DISPLAY_HEIGHT).toInt()
 
+        val candidates = ArrayList<CandidateScore>()
         var bestScore = -1.0
-        var bestX = -1
         for (ox in 0..(width - sliceWidth)) {
-            var sum = 0L
+            var diffSum = 0L
+            var mirroredDiffSum = 0L
+            var darknessSum = 0L
             var count = 0
             for (point in maskPoints) {
                 val bx = ox + point[0]
                 val by = nativeYTop + point[1]
-                if (bx in 0 until width && by in 0 until height) {
-                    sum += pixelDistance(full.getRGB(bx, by), gap.getRGB(bx, by))
-                    count++
+                if (by in 0 until height) {
+                    if (bx in 0 until width) {
+                        val fullRgb = full.getRGB(bx, by)
+                        val gapRgb = gap.getRGB(bx, by)
+                        diffSum += pixelDistance(fullRgb, gapRgb)
+                        darknessSum += luminance(fullRgb) - luminance(gapRgb)
+                        count++
+                    }
+                    val mirroredBx = ox + (sliceWidth - 1 - point[0])
+                    if (mirroredBx in 0 until width) {
+                        mirroredDiffSum += pixelDistance(full.getRGB(mirroredBx, by), gap.getRGB(mirroredBx, by))
+                    }
                 }
             }
             if (count > 0) {
-                val score = sum.toDouble() / count
+                val score = diffSum.toDouble() / count
+                val mirroredScore = mirroredDiffSum.toDouble() / count
+                val darkness = darknessSum.toDouble() / count
+                candidates.add(CandidateScore(ox, score, mirroredScore, darkness))
                 if (score > bestScore) {
                     bestScore = score
-                    bestX = ox
                 }
             }
         }
-        if (bestX < 0) {
+        if (candidates.isEmpty() || bestScore <= 0.0) {
             return -1
         }
-        val distance = toDisplayDistance(bestX, width)
+
+        // The real notch is measurably darker than the complete background and the decoys are often
+        // mirrored slots. Apply those signals only when several template peaks are nearly tied, so
+        // the previously verified strongest-masked-diff behavior stays unchanged for unambiguous
+        // images.
+        val nearTies = candidates.filter { candidate ->
+            candidate.diffScore >= bestScore * NEAR_TIE_RATIO &&
+                    candidate.orientationAdvantage() >= MIN_ORIENTATION_ADVANTAGE
+        }
+        val selected = nearTies.maxWithOrNull(
+            compareBy<CandidateScore>({ candidate -> candidate.darkness }, { candidate -> candidate.diffScore })
+        ) ?: candidates.maxBy { candidate -> candidate.diffScore }
+        val distance = toDisplayDistance(selected.sliceLeftNative, width)
         logger.debug(
-            "Gap match: sliceLeftNative={} score={} ypos={} -> distance={} (image {}x{}, slice {}x{})",
-            bestX,
-            String.format("%.1f", bestScore),
+            "Gap match: sliceLeftNative={} score={} darkness={} orientationAdvantage={} ypos={} -> distance={} (image {}x{}, slice {}x{})",
+            selected.sliceLeftNative,
+            String.format("%.1f", selected.diffScore),
+            String.format("%.1f", selected.darkness),
+            String.format("%.1f", selected.orientationAdvantage()),
             ypos,
             distance,
             width,
@@ -127,6 +154,23 @@ class GapDetector {
         return Math.abs(rA - rB) + Math.abs(gA - gB) + Math.abs(bA - bB)
     }
 
+    private fun luminance(rgb: Int): Int {
+        val r = (rgb ushr 16) and 0xff
+        val g = (rgb ushr 8) and 0xff
+        val b = rgb and 0xff
+        return (r * RED_LUMA_WEIGHT + g * GREEN_LUMA_WEIGHT + b * BLUE_LUMA_WEIGHT) / LUMA_DIVISOR
+    }
+
+    private data class CandidateScore(
+        val sliceLeftNative: Int,
+        val diffScore: Double,
+        val mirroredDiffScore: Double,
+        val darkness: Double,
+    ) {
+
+        fun orientationAdvantage(): Double = diffScore - mirroredDiffScore
+    }
+
     companion object {
 
         private val logger = LoggerFactory.getLogger(GapDetector::class.java)
@@ -153,5 +197,22 @@ class GapDetector {
          * Small constant pixel correction applied after scaling, calibrated alongside [DISPLAY_SCALE].
          */
         private const val EDGE_CORRECTION = 0
+
+        /**
+         * Template peaks at least this close to the global best are treated as near ties and ranked
+         * by the secondary darkness and orientation signals.
+         */
+        private const val NEAR_TIE_RATIO = 0.95
+
+        /**
+         * A candidate is only eligible for secondary ranking when its original orientation scores at
+         * least as well as its horizontally flipped orientation.
+         */
+        private const val MIN_ORIENTATION_ADVANTAGE = 0.0
+
+        private const val RED_LUMA_WEIGHT = 299
+        private const val GREEN_LUMA_WEIGHT = 587
+        private const val BLUE_LUMA_WEIGHT = 114
+        private const val LUMA_DIVISOR = 1_000
     }
 }

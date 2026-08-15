@@ -201,7 +201,7 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="mb-4 flex items-center gap-3">
+    <div class="sticky top-14 z-20 -mx-4 mb-4 flex items-center gap-3 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-sm sm:-mx-6 sm:px-6">
       <div class="relative max-w-xs flex-1">
         <Search class="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input v-model="keyword" :placeholder="t('admin.configSearch')" class="pl-8" />

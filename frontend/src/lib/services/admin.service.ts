@@ -1,19 +1,24 @@
 import {apiDelete, apiGet, apiPost, apiPut} from '../api'
 import type {ChatMessageView} from '../types'
 import type {
-  AdminAiModelRequest, AdminAiModelVo, AdminConversationVo,
+  AdminAiModelRequest, AdminAiModelVo, AdminConversationVo, AdminCreateUserRequest, AdminUpdateUserRequest, AdminSourceHealthVo,
   AdminJobExecutionVo, AdminJobScheduleVo,
   CollectionStatusVo, ConfigItemVo, HoldingLotVo, OverviewVo,
   Page, UserDetailVo, UserMemoryVo, UserPreferenceVo,
   UserRole, UserStatus, UserVo, WatchlistItemVo,
   DataInstrumentVo, DataQuoteVo, DataNewsVo, DataMacroVo,
-  LegalDocumentDetailVo, LegalDocumentUpdateRequest,
+  LegalDocumentBundleVo, LegalDocumentUpdateRequest,
   AdminAiCreditPolicy, AdminAiCreditStrategyJson, AiCreditBalance, AiCreditLedgerPage,
+  AiCreditStrategy,
 } from '../types'
 
 export const adminApi = {
   overview: () => apiGet<OverviewVo>('/admin/overview'),
-  users: (page = 0, size = 25) => apiGet<Page<UserVo>>('/admin/users', {page, size}),
+  users: (page = 0, size = 25, keyword?: string) =>
+    apiGet<Page<UserVo>>('/admin/users', {page, size, keyword}),
+  createUser: (body: AdminCreateUserRequest) => apiPost<UserVo>('/admin/users', body),
+  updateUser: (userId: number, body: AdminUpdateUserRequest) =>
+    apiPut<UserVo>(`/admin/users/${userId}`, body),
   setUserStatus: (userId: number, status: UserStatus) =>
     apiPut<UserVo>(`/admin/users/${userId}/status`, {status}),
   setUserRole: (userId: number, role: UserRole) =>
@@ -30,8 +35,8 @@ export const adminApi = {
   setConfig: (key: string, value: string) =>
     apiPut<void>(`/admin/config/${key}`, { value }),
   resetConfig: (key: string) => apiDelete<void>(`/admin/config/${key}`),
-  conversations: (page = 0, size = 25) =>
-    apiGet<Page<AdminConversationVo>>('/admin/conversations', {page, size}),
+  conversations: (page = 0, size = 25, userId?: number, keyword?: string) =>
+    apiGet<Page<AdminConversationVo>>('/admin/conversations', {page, size, userId, keyword}),
   conversationMessages: (conversationId: string) =>
     apiGet<ChatMessageView[]>(`/admin/conversations/${conversationId}/messages`),
   dataInstruments: (page = 0, size = 25) =>
@@ -43,6 +48,11 @@ export const adminApi = {
   dataMacro: (page = 0, size = 25) =>
     apiGet<Page<DataMacroVo>>('/admin/data/macro', {page, size}),
   collectionStatus: () => apiGet<CollectionStatusVo>('/admin/collection/status'),
+  sourceHealth: () => apiGet<AdminSourceHealthVo[]>('/admin/collection/source-health'),
+  resetSourceHealth: (scope: string, name: string, channelId: string) =>
+    apiPut<void>(`/admin/collection/source-health/${encodeURIComponent(scope)}/${encodeURIComponent(name)}/channels/${encodeURIComponent(channelId)}/reset`),
+  unblockSourceHealth: (scope: string, name: string, channelId: string) =>
+    apiPost<boolean>(`/admin/collection/source-health/${encodeURIComponent(scope)}/${encodeURIComponent(name)}/channels/${encodeURIComponent(channelId)}/unblock`),
   triggerCollection: () => apiPost<void>('/admin/collection/trigger'),
   jobSchedules: (page = 0, size = 100) =>
     apiGet<Page<AdminJobScheduleVo>>('/admin/jobs/schedules', {page, size}),
@@ -67,14 +77,22 @@ export const adminApi = {
     apiPut<AdminAiModelVo[]>('/admin/models/order', {resourceIds}),
   disableModel: (modelResourceId: string) =>
     apiDelete<AdminAiModelVo>(`/admin/models/${modelResourceId}`),
-  legalDocuments: (language: string) => apiGet<LegalDocumentDetailVo[]>('/admin/legal-documents', {language}),
-  updateLegalDocument: (documentKey: string, language: string, body: LegalDocumentUpdateRequest) =>
-    apiPut<LegalDocumentDetailVo>(`/admin/legal-documents/${encodeURIComponent(documentKey)}`, body, {params: {language}}),
+  legalDocuments: () => apiGet<LegalDocumentBundleVo[]>('/admin/legal-documents'),
+  updateLegalDocument: (documentKey: string, body: LegalDocumentUpdateRequest) =>
+    apiPut<LegalDocumentBundleVo>(`/admin/legal-documents/${encodeURIComponent(documentKey)}`, body),
   creditPolicy: () => apiGet<AdminAiCreditPolicy>('/admin/credits/policy'),
   updateCreditPolicy: (body: AdminAiCreditPolicy) => apiPut<AdminAiCreditPolicy>('/admin/credits/policy', body),
-  creditStrategy: () => apiGet<AdminAiCreditStrategyJson>('/admin/credits/strategy'),
-  updateCreditStrategy: (json: string) =>
-    apiPut<AdminAiCreditStrategyJson>('/admin/credits/strategy', {json}),
+  creditStrategy: async (): Promise<AiCreditStrategy> => {
+    const response = await apiGet<AdminAiCreditStrategyJson>('/admin/credits/strategy')
+    return JSON.parse(response.json) as AiCreditStrategy
+  },
+  updateCreditStrategy: async (strategy: AiCreditStrategy): Promise<AiCreditStrategy> => {
+    const response = await apiPut<AdminAiCreditStrategyJson>(
+      '/admin/credits/strategy',
+      {json: JSON.stringify(strategy)},
+    )
+    return JSON.parse(response.json) as AiCreditStrategy
+  },
   creditUserBalance: (userId: number) => apiGet<AiCreditBalance>(`/admin/credits/users/${userId}`),
   creditUserLedger: (userId: number, cursor?: string | null, limit = 25) =>
     apiGet<AiCreditLedgerPage>(`/admin/credits/users/${userId}/ledger`, {cursor, limit}),

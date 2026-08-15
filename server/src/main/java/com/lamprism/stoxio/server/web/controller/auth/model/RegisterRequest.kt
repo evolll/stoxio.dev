@@ -21,4 +21,5 @@ data class RegisterRequest(
     val password: String,
     val invitationCode: String? = null,
     val acceptedLegalDocuments: Set<String> = emptySet(),
+    val language: String = "en",
 )

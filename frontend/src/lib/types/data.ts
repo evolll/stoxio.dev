@@ -15,6 +15,7 @@ export interface DataQuoteVo {
 }
 
 export interface DataNewsVo {
+  id: string
   title: string
   category: string
   source: string

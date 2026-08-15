@@ -28,6 +28,7 @@ class BrowserRequestProfileResolverImpl(
         private const val SAFARI = "Safari/537.36"
         private const val ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
         private const val ACCEPT_LANGUAGE = "en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7"
+        private const val ACCEPT_LANGUAGE_ZH = "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7"
         private const val SEC_CH_UA = "\"Chromium\";v=\"148\", \"Google Chrome\";v=\"148\", \"Not_A Brand\";v=\"99\""
 
         private val PROFILES = listOf(
@@ -37,6 +38,9 @@ class BrowserRequestProfileResolverImpl(
                         WEBKIT +
                         "Chrome/$CHROME_VERSION.0.0.0 $SAFARI",
                 platform = "Windows",
+                architecture = "x86",
+                bitness = "64",
+                platformVersion = "10.0.0",
             ),
             profile(
                 userAgent = USER_AGENT_PREFIX +
@@ -44,6 +48,9 @@ class BrowserRequestProfileResolverImpl(
                         WEBKIT +
                         "Chrome/$CHROME_VERSION.0.0.0 $SAFARI",
                 platform = "macOS",
+                architecture = "x86",
+                bitness = "64",
+                platformVersion = "10.15.7",
             ),
             profile(
                 userAgent = USER_AGENT_PREFIX +
@@ -51,28 +58,53 @@ class BrowserRequestProfileResolverImpl(
                         WEBKIT +
                         "Chrome/$CHROME_VERSION.0.0.0 $SAFARI",
                 platform = "Linux",
+                architecture = "x86",
+                bitness = "64",
+                platformVersion = null,
+            ),
+            profile(
+                userAgent = USER_AGENT_PREFIX +
+                        "(Windows NT 10.0; Win64; x64) " +
+                        WEBKIT +
+                        "Chrome/$CHROME_VERSION.0.0.0 $SAFARI",
+                platform = "Windows",
+                acceptLanguage = ACCEPT_LANGUAGE_ZH,
+                architecture = "x86",
+                bitness = "64",
+                platformVersion = "10.0.0",
             ),
         )
 
-        private fun profile(userAgent: String, platform: String): BrowserRequestProfile =
-            BrowserRequestProfile(
-                mapOf(
-                    "User-Agent" to userAgent,
-                    "Accept" to ACCEPT,
-                    "Accept-Language" to ACCEPT_LANGUAGE,
-                    "Cache-Control" to "no-cache",
-                    "Pragma" to "no-cache",
-                    "DNT" to "1",
-                    "sec-ch-ua" to SEC_CH_UA,
-                    "sec-ch-ua-mobile" to "?0",
-                    "sec-ch-ua-platform" to "\"$platform\"",
-                    "Sec-Fetch-Dest" to "document",
-                    "Sec-Fetch-Mode" to "navigate",
-                    "Sec-Fetch-Site" to "none",
-                    "Sec-Fetch-User" to "?1",
-                    "Upgrade-Insecure-Requests" to "1",
-                    "Connection" to "keep-alive",
-                ),
-            )
+        private fun profile(
+            userAgent: String,
+            platform: String,
+            acceptLanguage: String = ACCEPT_LANGUAGE,
+            architecture: String,
+            bitness: String,
+            platformVersion: String?,
+        ): BrowserRequestProfile {
+            val headers = LinkedHashMap<String, String>()
+            headers["User-Agent"] = userAgent
+            headers["Accept"] = ACCEPT
+            headers["Accept-Language"] = acceptLanguage
+            headers["Cache-Control"] = "no-cache"
+            headers["Pragma"] = "no-cache"
+            headers["DNT"] = "1"
+            headers["sec-ch-ua"] = SEC_CH_UA
+            headers["sec-ch-ua-arch"] = "\"$architecture\""
+            headers["sec-ch-ua-bitness"] = "\"$bitness\""
+            headers["sec-ch-ua-mobile"] = "?0"
+            headers["sec-ch-ua-platform"] = "\"$platform\""
+            if (platformVersion != null) {
+                headers["sec-ch-ua-platform-version"] = "\"$platformVersion\""
+            }
+            headers["Sec-Fetch-Dest"] = "document"
+            headers["Sec-Fetch-Mode"] = "navigate"
+            headers["Sec-Fetch-Site"] = "none"
+            headers["Sec-Fetch-User"] = "?1"
+            headers["Upgrade-Insecure-Requests"] = "1"
+            headers["Connection"] = "keep-alive"
+            return BrowserRequestProfile(headers)
+        }
     }
 }

@@ -43,6 +43,7 @@
 | Trade fee and instrument profile | `.workflow/active/2026-06-30-trade-fee-and-instrument-profile/` |
 | Web search and page fetch (implementation complete; qualification gaps remain) | `.workflow/active/2026-07-03-web-search-tool/` |
 | Investment plan (workspace implementation in progress) | `.workflow/active/2026-07-18-investment-plan/` |
+| Anti-scraping resilience (survey + design, pending review) | `.workflow/active/2026-08-15-anti-scraping-resilience/` |
 
 ## Reference checkouts
 

@@ -13,9 +13,15 @@ import com.lamprism.stoxio.common.data.PageRequest
 interface ConversationActivityStatsProvider {
 
     /**
-     * Lists conversations across all users, newest first.
+     * Lists conversations across all users, newest first, optionally filtered by title text.
      */
-    fun listAllConversations(pageRequest: PageRequest): Page<ConversationSummary>
+    fun listAllConversations(keyword: String?, pageRequest: PageRequest): Page<ConversationSummary>
+
+    /**
+     * Lists non-deleted conversations owned by [userId], newest activity first, optionally
+     * filtered by title text.
+     */
+    fun listConversationsForUser(userId: Long, keyword: String?, pageRequest: PageRequest): Page<ConversationSummary>
 
     /**
      * Returns the number of stored conversations across all users.

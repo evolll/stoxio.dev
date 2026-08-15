@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.sina
 
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
 
@@ -28,18 +29,23 @@ class SinaStockClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
-    fun getQuote(sinaSymbol: String, context: SourceRequestContext? = null): String {
-        val bytes = httpClient.get(context)
-            .uri("$QUOTE_URL$sinaSymbol")
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(ByteArray::class.java) ?: return ""
-        return String(bytes, GBK)
-    }
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
+    fun getQuote(sinaSymbol: String, context: SourceRequestContext? = null): String =
+        rateLimiter.throttled {
+            val bytes = httpClient.get(context)
+                .uri("$QUOTE_URL$sinaSymbol")
+                .header("Referer", SINA_REFERER)
+                .retrieve()
+                .body(ByteArray::class.java) ?: return@throttled ""
+            String(bytes, GBK)
+        }
 
     companion object {
         private const val QUOTE_URL = "https://hq.sinajs.cn/?list="
         private const val SINA_REFERER = "https://finance.sina.com.cn"
+        private const val MIN_REQUEST_INTERVAL_MS = 500L
+        private const val REQUEST_JITTER_MS = 250L
         private val GBK: Charset = Charset.forName("GBK")
     }
 }

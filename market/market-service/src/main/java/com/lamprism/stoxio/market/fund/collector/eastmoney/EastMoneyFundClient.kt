@@ -42,7 +42,8 @@ class EastMoneyFundClient(
     fun getEstimate(code: String, context: SourceRequestContext? = null): ByteArray =
         rateLimiter.throttled {
             httpClient.get(context)
-                .uri("$ESTIMATE_URL$code.js")
+                .uri("$ESTIMATE_URL$code.js?rt=${System.currentTimeMillis()}")
+                .header("Referer", FUND_REFERER)
                 .retrieve()
                 .body<ByteArray>() ?: ByteArray(0)
         }
@@ -74,6 +75,7 @@ class EastMoneyFundClient(
 
     companion object {
         private const val ESTIMATE_URL = "https://fundgz.1234567.com.cn/js/"
+        private const val FUND_REFERER = "https://fund.eastmoney.com/"
         private const val HISTORY_URL = "https://fund.eastmoney.com/pingzhongdata/"
         private const val DAILY_NAV_URL = "https://fundf10.eastmoney.com/F10DataApi.aspx"
         private const val MIN_REQUEST_INTERVAL_MS = 200L

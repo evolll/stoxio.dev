@@ -84,14 +84,14 @@ class BoardClassificationSeeder(
         region: Region,
         mappings: Map<ProviderCodeKey, BoardMappingEntity>,
     ): BoardMappingEntity? {
-        val regional = mappings[ProviderCodeKey(
+        val regional = mappings[providerCodeKey(
             BoardClassificationCatalog.CANONICAL_PROVIDER,
             regionalCode(region, code),
         )]
         if (regional != null || region != Region.GLOBAL) {
             return regional
         }
-        return mappings[ProviderCodeKey(BoardClassificationCatalog.CANONICAL_PROVIDER, code)]
+        return mappings[providerCodeKey(BoardClassificationCatalog.CANONICAL_PROVIDER, code)]
     }
 
     private fun ensureRegionalMappings(
@@ -142,13 +142,17 @@ class BoardClassificationSeeder(
     private fun regionalCode(region: Region, code: String): String =
         "${region.name}:$code"
 
+    // Board mapping columns use case-insensitive collation, so keys must match that semantics.
+    private fun providerCodeKey(provider: String, code: String): ProviderCodeKey =
+        ProviderCodeKey(provider.lowercase(), code.lowercase())
+
     private fun ensureMapping(
         boardResourceId: String,
         provider: String,
         code: String,
         state: SeedState,
     ) {
-        val key = ProviderCodeKey(provider, code)
+        val key = providerCodeKey(provider, code)
         val mapping = state.mappings.getOrPut(key) { BoardMappingEntity() }
         mapping.boardResourceId = boardResourceId
         mapping.provider = provider
@@ -179,7 +183,7 @@ class BoardClassificationSeeder(
             }
         }
         val mappings = boardMappingRepository.findByProvidersAndCodes(providers, codes)
-            .associateBy { mapping -> ProviderCodeKey(mapping.provider, mapping.code) }
+            .associateBy { mapping -> providerCodeKey(mapping.provider, mapping.code) }
             .toMutableMap()
         val boards = boardRepository.findByBoardIds(mappings.values.map { mapping -> mapping.boardResourceId })
             .associateBy(BoardEntity::resourceId)

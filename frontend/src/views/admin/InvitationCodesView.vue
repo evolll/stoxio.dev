@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Admin invitation code management: batch-generate codes, list them, toggle/delete, and trace the
 // users each code registered.
-import {onMounted, ref} from 'vue'
+import {computed, onMounted, ref} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
-import {ChevronLeft, ChevronRight, Loader2, Ticket, Trash2, Users} from 'lucide-vue-next'
+import {ArrowLeft, ChevronLeft, ChevronRight, Loader2, Ticket, Trash2, Users, X} from 'lucide-vue-next'
 import {invitationApi} from '@/lib/services'
 import type {InvitationCodeUsageVo, InvitationCodeVo} from '@/lib/types'
 import {Button} from '@/components/ui/button'
@@ -19,9 +20,18 @@ import {
 } from '@/components/ui/dialog'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const PAGE_SIZE = 25
 
+const userIdFilter = computed(() => {
+  const raw = route.query.userId
+  const parsed = typeof raw === 'string' ? Number(raw) : Number.NaN
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+})
+
 const codes = ref<InvitationCodeVo[]>([])
+const userUsages = ref<InvitationCodeUsageVo[]>([])
 const loading = ref(false)
 const error = ref('')
 const page = ref(0)
@@ -44,10 +54,19 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
+    if (userIdFilter.value != null) {
+      const result = await invitationApi.usagesByUser(userIdFilter.value, page.value, PAGE_SIZE)
+      userUsages.value = result?.content ?? []
+      codes.value = []
+      total.value = result?.total ?? 0
+      totalPages.value = result?.totalPages ?? Math.ceil((result?.total ?? 0) / PAGE_SIZE)
+      return
+    }
     const result = await invitationApi.list(page.value, PAGE_SIZE)
     codes.value = result?.content ?? []
+    userUsages.value = []
     total.value = result?.total ?? 0
-    totalPages.value = result?.totalPages ?? 0
+    totalPages.value = result?.totalPages ?? Math.ceil((result?.total ?? 0) / PAGE_SIZE)
   } catch (e) {
     error.value = e instanceof Error ? e.message : t('admin.loadFailed')
   } finally {
@@ -183,15 +202,39 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString()
 }
 
+function backToUserDetail() {
+  if (userIdFilter.value != null) {
+    router.push({ name: 'admin-user-detail', params: { userId: userIdFilter.value } })
+  }
+}
+
+async function clearUserFilter() {
+  page.value = 0
+  await router.replace({ name: 'admin-invitation-codes' })
+  load()
+}
+
 onMounted(load)
 </script>
 
 <template>
-  <div>
-    <p v-if="error" class="mb-4 text-destructive">{{ error }}</p>
+  <div class="space-y-5">
+    <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+
+    <div v-if="userIdFilter != null" class="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3 text-sm">
+      <Button variant="ghost" size="sm" @click="backToUserDetail">
+        <ArrowLeft class="size-3.5" />
+        {{ t('admin.backToUserDetail') }}
+      </Button>
+      <span class="text-muted-foreground">{{ t('admin.invitation.userFilter', { userId: userIdFilter }) }}</span>
+      <Button variant="ghost" size="sm" @click="clearUserFilter">
+        <X class="size-3.5" />
+        {{ t('admin.clearFilter') }}
+      </Button>
+    </div>
 
     <!-- Generate form -->
-    <section class="mb-6 space-y-3">
+    <section v-if="userIdFilter == null" class="space-y-3 border-b border-border/60 pb-5">
       <div class="flex items-center gap-2 text-base font-medium">
         <Ticket class="size-4" />{{ t('admin.invitation.generate') }}
       </div>
@@ -223,11 +266,44 @@ onMounted(load)
       <Loader2 class="size-5 animate-spin text-muted-foreground" />
     </div>
 
-    <div v-else class="space-y-2">
+    <div v-else-if="userIdFilter != null" class="space-y-1">
+      <div
+        v-for="usage in userUsages"
+        :key="usage.id"
+        class="border-b border-border/40 py-3 first:border-t"
+      >
+        <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <span class="font-medium">{{ usage.username ?? `#${usage.userId}` }}</span>
+          <span class="text-xs text-muted-foreground">{{ formatDate(usage.registeredAt) }}</span>
+        </div>
+        <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span class="font-mono text-xs">{{ usage.code }}</span>
+          <span>{{ usage.email ?? '--' }}</span>
+        </div>
+      </div>
+      <p v-if="!userUsages.length" class="py-8 text-center text-sm text-muted-foreground">
+        {{ t('admin.invitation.noUsages') }}
+      </p>
+      <div v-if="total > PAGE_SIZE" class="flex items-center justify-between pt-2">
+        <span class="text-xs text-muted-foreground">
+          {{ page * PAGE_SIZE + 1 }}-{{ Math.min((page + 1) * PAGE_SIZE, total) }} / {{ total }}
+        </span>
+        <div class="flex gap-1">
+          <Button size="icon-sm" variant="outline" :disabled="page <= 0" @click="previousPage">
+            <ChevronLeft class="size-3.5" />
+          </Button>
+          <Button size="icon-sm" variant="outline" :disabled="page >= totalPages - 1" @click="nextPage">
+            <ChevronRight class="size-3.5" />
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="space-y-1">
       <div
         v-for="code in codes"
         :key="code.id"
-        class="flex flex-col gap-3 px-3 py-3 transition-colors hover:bg-accent/50 sm:flex-row sm:items-center sm:gap-4 sm:px-4"
+        class="flex flex-col gap-3 border-b border-border/40 py-3 first:border-t sm:flex-row sm:items-center sm:gap-4"
       >
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">

@@ -6,14 +6,26 @@ export interface LegalDocumentVo {
 }
 
 export interface LegalDocumentDetailVo extends LegalDocumentVo {
+  language: string
+  content: string
+  published: boolean
+}
+
+export interface LegalDocumentBundleVo {
+  key: string
+  requiredForRegistration: boolean
+  translations: LegalDocumentDetailVo[]
+}
+
+export interface LegalDocumentTranslationUpdateRequest {
+  language: string
+  title: string
+  summary: string
   content: string
   published: boolean
 }
 
 export interface LegalDocumentUpdateRequest {
-  title: string
-  summary: string
-  content: string
-  published: boolean
   requiredForRegistration: boolean
+  translations: LegalDocumentTranslationUpdateRequest[]
 }

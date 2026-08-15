@@ -167,6 +167,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/UserMemoryView.vue'),
       },
       {
+        path: 'users/:userId/conversations',
+        name: 'admin-user-conversations',
+        component: () => import('@/views/admin/ConversationsView.vue'),
+      },
+      {
+        path: 'users/:userId/preferences',
+        name: 'admin-user-preferences',
+        component: () => import('@/views/admin/UserPreferencesView.vue'),
+      },
+      {
         path: 'config',
         name: 'admin-config',
         component: () => import('@/views/admin/ConfigView.vue'),
@@ -197,9 +207,9 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/ConversationMessagesView.vue'),
       },
       {
-        path: 'collection',
-        name: 'admin-collection',
-        component: () => import('@/views/admin/CollectionView.vue'),
+        path: 'source-health',
+        name: 'admin-source-health',
+        component: () => import('@/views/admin/SourceHealthView.vue'),
       },
       {
         path: 'jobs',

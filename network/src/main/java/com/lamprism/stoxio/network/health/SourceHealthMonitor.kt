@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component
 class SourceHealthMonitor(
     private val clock: Clock,
     private val runtimeStateStore: RuntimeStateStore,
+    private val failureListeners: List<SourceFailureListener> = emptyList(),
 ) {
     private val records = ConcurrentHashMap<SourceHealthKey, SourceHealthRecord>()
 
@@ -81,6 +82,16 @@ class SourceHealthMonitor(
         removeSnapshot(key)
     }
 
+    fun listAll(): List<SourceHealthEntry> =
+        records.entries.map { (key, record) -> SourceHealthEntry(key, record.status()) }
+
+    fun status(scope: String, name: String, channelId: String?): SourceHealthStatus =
+        status(SourceHealthKey(scope, name, channelId))
+
+    fun reset(scope: String, name: String, channelId: String?) {
+        reset(SourceHealthKey(scope, name, channelId))
+    }
+
     // Compatibility methods for existing sources. New integrations should use request permits.
     fun isHealthy(sourceName: String): Boolean = isAvailable(legacyKey(sourceName))
 
@@ -99,7 +110,7 @@ class SourceHealthMonitor(
             SourceHealthRecord(readSnapshot(sourceKey))
         }
 
-    private fun recordFailure(
+    fun recordFailure(
         key: SourceHealthKey,
         failureKind: SourceFailureKind,
         retryAfter: Duration?,
@@ -111,6 +122,26 @@ class SourceHealthMonitor(
             }
         }
         logSuspension(key, status)
+        notifySuspended(key, status)
+    }
+
+    private fun notifySuspended(key: SourceHealthKey, status: SourceHealthStatus) {
+        if (status.state != SourceHealthState.SUSPENDED) {
+            return
+        }
+        for (listener in failureListeners) {
+            runCatching {
+                listener.onSuspended(key, status)
+            }.onFailure { cause ->
+                logger.warn(
+                    "Source failure listener failed: scope={}, name={}, channel={}",
+                    key.scope,
+                    key.name,
+                    key.channelId,
+                    cause,
+                )
+            }
+        }
     }
 
     private fun readSnapshot(key: SourceHealthKey): SourceHealthSnapshot? = runCatching {

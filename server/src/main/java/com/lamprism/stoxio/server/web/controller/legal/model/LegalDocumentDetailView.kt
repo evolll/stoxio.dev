@@ -9,6 +9,7 @@ import com.lamprism.stoxio.server.legal.model.LegalDocument
  */
 data class LegalDocumentDetailView(
     val key: String,
+    val language: String,
     val title: String,
     val summary: String,
     val content: String,
@@ -19,6 +20,7 @@ data class LegalDocumentDetailView(
         fun from(document: LegalDocument): LegalDocumentDetailView =
             LegalDocumentDetailView(
                 key = document.key,
+                language = document.language,
                 title = document.title,
                 summary = document.summary,
                 content = document.content,

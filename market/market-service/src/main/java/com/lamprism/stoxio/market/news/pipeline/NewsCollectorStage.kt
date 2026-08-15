@@ -6,6 +6,7 @@ import com.lamprism.stoxio.market.news.MarketNews
 import com.lamprism.stoxio.market.news.NewsCategory
 import com.lamprism.stoxio.market.news.NewsCollector
 import com.lamprism.stoxio.market.news.collector.NewsCollectorRegistry
+import com.lamprism.stoxio.network.health.SourceFailureDetails
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -66,7 +67,8 @@ class NewsCollectorStage(
         return runCatching { action(permit.requestContext) }
             .onSuccess { healthMonitor.recordSuccess(permit) }
             .onFailure { e ->
-                healthMonitor.recordFailure(permit)
+                val details = SourceFailureDetails.from(e)
+                healthMonitor.recordFailure(permit, details.kind, details.retryAfter)
                 logger.warn("News source {} failed for {}: {}", collector.sourceName, target, e.message)
             }
             .getOrDefault(emptyList())

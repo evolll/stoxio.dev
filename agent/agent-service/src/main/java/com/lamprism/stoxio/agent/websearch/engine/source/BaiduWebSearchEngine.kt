@@ -35,9 +35,16 @@ class BaiduWebSearchEngine(
             .build()
             .encode()
             .toUri(),
+        headers = mapOf(
+            "Referer" to "https://www.baidu.com/",
+            "Accept-Language" to "zh-CN,zh;q=0.9",
+        ),
     )
 
     override fun parse(response: WebSearchHttpResponse): List<WebSearchEngineResult> {
+        if (containsBaiduCaptcha(response.body)) {
+            throw WebSearchSourceException(SourceFailureKind.CAPTCHA, "Baidu presented a CAPTCHA.")
+        }
         val payload = runCatching { objectMapper.readTree(response.body) }
             .getOrElse { throw WebSearchSourceException(SourceFailureKind.INVALID_RESPONSE, "Invalid Baidu response.") }
         if (payload.path("antiFlag").asInt() == 1) {
@@ -58,8 +65,13 @@ class BaiduWebSearchEngine(
         }
     }
 
+    private fun containsBaiduCaptcha(body: String): Boolean =
+        body.contains(WAPPASS_HOST, ignoreCase = true) || body.contains(TUXING_MARKER, ignoreCase = true)
+
     private companion object {
         private const val SEARCH_URL = "https://www.baidu.com/s"
         private const val RESULTS_PER_PAGE = 10
+        private const val WAPPASS_HOST = "wappass.baidu.com"
+        private const val TUXING_MARKER = "tuxing_v2"
     }
 }

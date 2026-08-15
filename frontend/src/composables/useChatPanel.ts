@@ -5,6 +5,7 @@ import {toast} from 'vue-sonner'
 import {advisorApi} from '@/lib/services'
 import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from '@/lib/services/advisor.service'
 import {useChatStore} from '@/stores/chat'
+import {buildTurnsFromHistory} from '@/lib/chatHistoryModel'
 import type {ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot} from '@/lib/types'
 import type ConversationList from '@/components/chat/ConversationList.vue'
 
@@ -62,7 +63,6 @@ interface UseChatPanelOptions {
 const TITLE_HINT_MAX_LENGTH = 36
 const TITLE_REFRESH_DELAYS = [800, 1800, 3500, 6500, 10000, 15000]
 const CONTEXT_USAGE_REFRESH_DELAYS = [1200, 3000, 7000]
-const ROOT_HISTORY_KEY = '__root__'
 
 const turns = ref<Turn[]>([])
 const directiveSnapshots = ref<Map<string, Map<number, DirectiveSnapshot>>>(new Map())
@@ -200,7 +200,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       if (loadToken !== conversationLoadToken) {
         return
       }
-      turns.value = mapHistoryToTurns(history)
+      turns.value = buildTurnsFromHistory(history)
       selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       if (loadToken !== conversationLoadToken) {
@@ -304,33 +304,6 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     chat.clearStopHandler()
   }
 
-  function mapHistoryToTurns(history: ChatMessageView[]): Turn[] {
-    const groups = new Map<string, ChatMessageView[]>()
-    for (const message of history) {
-      if (message.role !== 'user') {
-        continue
-      }
-      const key = groupKey(message)
-      const list = groups.get(key) ?? []
-      list.push(message)
-      groups.set(key, list)
-    }
-    for (const list of groups.values()) {
-      list.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
-    }
-
-    const result: Turn[] = []
-    let current = history.find((message) => message.role === 'user' && message.parentId == null && message.onActivePath)
-    const visited = new Set<string>()
-    while (current && !visited.has(current.id)) {
-      visited.add(current.id)
-      result.push(turnFor(current, groups, history))
-      const assistant = activeAssistantOf(current, history)
-      current = assistant ? nextActiveUser(assistant, history) : undefined
-    }
-    return result
-  }
-
   function selectModelFromHistory(history: ChatMessageView[]) {
     let latest: ChatMessageView | undefined
     for (const message of history) {
@@ -342,154 +315,6 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       }
     }
     chat.setModelResourceId(latest?.usage?.modelResourceId ?? chat.defaultModelResourceId())
-  }
-
-  function groupKey(message: ChatMessageView): string {
-    return message.parentId ?? ROOT_HISTORY_KEY
-  }
-
-  function activeAssistantOf(userMessage: ChatMessageView, history: ChatMessageView[]): ChatMessageView | undefined {
-    return history.find((message) => message.role === 'assistant' && message.parentId === userMessage.id && message.onActivePath)
-  }
-
-  function nextActiveUser(assistant: ChatMessageView, history: ChatMessageView[]): ChatMessageView | undefined {
-    return history.find((message) => message.role === 'user' && message.parentId === assistant.id && message.onActivePath)
-  }
-
-  function turnFor(activeUser: ChatMessageView, groups: Map<string, ChatMessageView[]>, history: ChatMessageView[]): Turn {
-    const group = groups.get(groupKey(activeUser)) ?? [activeUser]
-    const versions = group.map((userMessage) => {
-      const assistant = history.find((message) => message.role === 'assistant' && message.parentId === userMessage.id)
-      return {
-        userText: userTextOf(userMessage),
-        response: assistant ? mapAssistantBlocks(assistant) : [],
-        messageId: userMessage.id,
-        parentId: userMessage.parentId,
-      }
-    })
-    const active = Math.max(0, group.findIndex((userMessage) => userMessage.id === activeUser.id))
-    return { versions, active }
-  }
-
-  function userTextOf(message: ChatMessageView): string {
-    return message.content.blocks
-      .filter((block) => block.type === 'text' && block.text)
-      .map((block) => block.text)
-      .join('')
-  }
-
-  function mapAssistantBlocks(message: ChatMessageView): ResponseMessage[] {
-    const result: ResponseMessage[] = []
-    const blocks = message.content.blocks
-    let index = 0
-    while (index < blocks.length) {
-      const block = blocks[index]
-      switch (block.type) {
-        case 'thinking':
-          if (block.text) {
-            result.push({ type: 'thinking', text: block.text })
-          }
-          break
-        case 'tool_call': {
-          const next = blocks[index + 1]
-          const preview = next?.type === 'tool_result' ? next.toolResult : undefined
-          if (isAskToolName(block.toolName)) {
-            const ask = parseAskMessage(block.toolArgs, next?.type === 'tool_result' ? next.toolResult : undefined)
-            if (ask) {
-              result.push(ask)
-              if (next?.type === 'tool_result') {
-                index += 1
-              }
-              break
-            }
-          }
-          result.push({
-            type: 'tool',
-            name: block.toolName ?? '',
-            phase: 'end',
-            args: block.toolArgs,
-            resultPreview: preview,
-          })
-          if (next?.type === 'tool_result') {
-            index += 1
-          }
-          break
-        }
-        case 'tool_result':
-          break
-        case 'text':
-          if (block.text) {
-            result.push({ type: 'text', role: 'assistant', text: block.text, messageId: message.id })
-          }
-          break
-      }
-      index += 1
-    }
-    return result
-  }
-
-  function parseAskMessage(args: string | undefined, result: string | undefined): AskMessage | null {
-    if (!args) {
-      return null
-    }
-    try {
-      const parsed = JSON.parse(args) as { askId?: unknown; questions?: unknown }
-      if (!Array.isArray(parsed.questions)) {
-        return null
-      }
-      return {
-        type: 'ask',
-        askId: typeof parsed.askId === 'string' ? parsed.askId : '',
-        questions: parseQuestions(parsed.questions),
-        answers: parseAnswers(result),
-      }
-    } catch {
-      return null
-    }
-  }
-
-  function isAskToolName(name: string | undefined): boolean {
-    return name === 'user_ask' || name === 'askUser'
-  }
-
-  function parseQuestions(rawQuestions: unknown[]): AskQuestion[] {
-    return rawQuestions
-      .filter(isQuestionLike)
-      .map((question, index) => ({
-        id: typeof question.id === 'string' && question.id.length > 0 ? question.id : `question-${index + 1}`,
-        question: question.question,
-        inputType: question.inputType ?? 'SINGLE',
-        options: Array.isArray(question.options) ? question.options : [],
-        allowCustom: question.allowCustom === true,
-        placeholder: question.placeholder,
-      }))
-  }
-
-  function isQuestionLike(question: unknown): question is AskQuestion {
-    return Boolean(question) && typeof (question as { question?: unknown }).question === 'string'
-  }
-
-  function parseAnswers(result: string | undefined): AskAnswer[] | undefined {
-    if (!result) {
-      return undefined
-    }
-    try {
-      const parsed = JSON.parse(result) as { answers?: unknown }
-      if (!Array.isArray(parsed.answers)) {
-        return []
-      }
-      return parsed.answers.filter(isAnswerLike).map((answer) => ({
-        questionId: answer.questionId,
-        selectedLabels: Array.isArray(answer.selectedLabels) ? answer.selectedLabels : [],
-        text: answer.text,
-      }))
-    } catch {
-      return undefined
-    }
-  }
-
-  function isAnswerLike(answer: unknown): answer is AskAnswer {
-    return Boolean(answer) && typeof (answer as { questionId?: unknown }).questionId === 'string'
   }
 
   async function continueLast() {
@@ -593,7 +418,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     if (targetId && conversationId) {
       try {
         const tree = await advisorApi.switchBranch(conversationId, targetId)
-        turns.value = mapHistoryToTurns(tree)
+        turns.value = buildTurnsFromHistory(tree)
         selectModelFromHistory(tree)
         await refreshDirectiveSnapshots(conversationId)
         await refreshContextUsage(conversationId)
@@ -612,7 +437,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     }
     try {
       const history = await advisorApi.messages(id)
-      turns.value = mapHistoryToTurns(history)
+      turns.value = buildTurnsFromHistory(history)
       selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       await refreshContextUsage(id)
@@ -815,7 +640,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
     }
     try {
       const history = await advisorApi.messages(id)
-      turns.value = mapHistoryToTurns(history)
+      turns.value = buildTurnsFromHistory(history)
       selectModelFromHistory(history)
       await refreshDirectiveSnapshots(id)
       chat.conversationId = id
@@ -856,7 +681,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
       if (result === 'no-active-stream') {
         try {
           const history = await advisorApi.messages(id)
-          turns.value = mapHistoryToTurns(history)
+          turns.value = buildTurnsFromHistory(history)
           selectModelFromHistory(history)
           await refreshDirectiveSnapshots(id)
           await scrollToBottom(true)

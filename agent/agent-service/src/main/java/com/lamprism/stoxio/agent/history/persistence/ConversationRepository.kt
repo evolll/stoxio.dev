@@ -3,6 +3,7 @@ package com.lamprism.stoxio.agent.history.persistence
 import com.lamprism.stoxio.common.data.CommonRepository
 import com.lamprism.stoxio.common.data.Page
 import com.lamprism.stoxio.common.data.PageRequest
+import jakarta.persistence.criteria.Predicate
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Repository
 
@@ -16,10 +17,10 @@ class ConversationRepository(
     conversationDao: ConversationDao,
 ) : CommonRepository<ConversationEntity, Long>(conversationDao) {
 
-    fun findByUser(userId: Long, pageRequest: PageRequest): Page<ConversationEntity> {
+    fun findByUser(userId: Long, keyword: String? = null, pageRequest: PageRequest): Page<ConversationEntity> {
         val spec =
             { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
-                activeOfUser(root, cb, userId)
+                activeOfUser(root, cb, userId, keyword)
             }
         val springPage = findAll(
             spec,
@@ -33,25 +34,31 @@ class ConversationRepository(
         )
     }
 
-    /** Non-deleted conversations of [userId]. Deleted rows are soft-removed and never listed. */
+    /** Non-deleted conversations of [userId], optionally filtered by title. */
     private fun activeOfUser(
         root: jakarta.persistence.criteria.Root<ConversationEntity>,
         cb: jakarta.persistence.criteria.CriteriaBuilder,
         userId: Long,
-    ): jakarta.persistence.criteria.Predicate =
-        cb.and(
+        keyword: String?,
+    ): Predicate {
+        val predicates = mutableListOf(
             cb.equal(root.get(ConversationEntity_.userId), userId),
             cb.isFalse(root.get(ConversationEntity_.deleted)),
         )
+        addTitlePredicate(root, cb, keyword, predicates)
+        return cb.and(*predicates.toTypedArray())
+    }
 
     /**
      * Lists conversations across all users, newest first. Soft-deleted rows
      * are excluded the same way the per-user listing excludes them.
      */
-    fun findAllPaged(pageRequest: PageRequest): Page<ConversationEntity> {
+    fun findAllPaged(keyword: String? = null, pageRequest: PageRequest): Page<ConversationEntity> {
         val spec =
             { root: jakarta.persistence.criteria.Root<ConversationEntity>, _: jakarta.persistence.criteria.CriteriaQuery<*>, cb: jakarta.persistence.criteria.CriteriaBuilder ->
-                cb.isFalse(root.get(ConversationEntity_.deleted))
+                val predicates = mutableListOf(cb.isFalse(root.get(ConversationEntity_.deleted)))
+                addTitlePredicate(root, cb, keyword, predicates)
+                cb.and(*predicates.toTypedArray())
             }
         val springPage = findAll(
             spec,
@@ -64,6 +71,18 @@ class ConversationRepository(
             size = springPage.size,
             total = springPage.totalElements,
         )
+    }
+
+    private fun addTitlePredicate(
+        root: jakarta.persistence.criteria.Root<ConversationEntity>,
+        cb: jakarta.persistence.criteria.CriteriaBuilder,
+        keyword: String?,
+        predicates: MutableList<Predicate>,
+    ) {
+        if (!keyword.isNullOrBlank()) {
+            val pattern = "%${keyword.lowercase()}%"
+            predicates.add(cb.like(cb.lower(root.get(ConversationEntity_.title)), pattern))
+        }
     }
 
     /**

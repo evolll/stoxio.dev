@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.macro.collector
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import java.time.Duration
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component
 class ChinaBondTreasuryYieldClient(
     private val httpClient: ExternalHttpClient,
 ) {
+
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     private val cache: Cache<DateRange, String> = Caffeine.newBuilder()
         .maximumSize(MAXIMUM_CACHED_RANGES)
@@ -49,19 +52,21 @@ class ChinaBondTreasuryYieldClient(
     }
 
     private fun fetch(range: DateRange, context: SourceRequestContext?): String {
-        return httpClient.get(context)
-            .uri(HISTORY_URL) { builder ->
-                builder
-                    .queryParam("startDate", range.startDate)
-                    .queryParam("endDate", range.endDate)
-                    .queryParam("gjqx", ALL_TENORS)
-                    .queryParam("qxId", GOVERNMENT_CURVE_ID)
-                    .queryParam("locale", LOCALE)
-                    .build()
-            }
-            .retrieve()
-            .body(String::class.java)
-            .orEmpty()
+        return rateLimiter.throttled {
+            httpClient.get(context)
+                .uri(HISTORY_URL) { builder ->
+                    builder
+                        .queryParam("startDate", range.startDate)
+                        .queryParam("endDate", range.endDate)
+                        .queryParam("gjqx", ALL_TENORS)
+                        .queryParam("qxId", GOVERNMENT_CURVE_ID)
+                        .queryParam("locale", LOCALE)
+                        .build()
+                }
+                .retrieve()
+                .body(String::class.java)
+                .orEmpty()
+        }
     }
 
     private data class DateRange(
@@ -75,6 +80,8 @@ class ChinaBondTreasuryYieldClient(
         private const val GOVERNMENT_CURVE_ID = "hzsylqx"
         private const val ALL_TENORS = "0"
         private const val LOCALE = "cn_ZH"
+        private const val MIN_REQUEST_INTERVAL_MS = 1_000L
+        private const val REQUEST_JITTER_MS = 300L
         private const val MAXIMUM_CACHED_RANGES = 8L
         private const val CACHE_HOURS = 12L
     }

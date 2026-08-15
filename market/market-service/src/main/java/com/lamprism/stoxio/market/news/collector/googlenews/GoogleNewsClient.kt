@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.news.collector.googlenews
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import java.net.URI
 import java.net.URLEncoder
 import org.jsoup.Jsoup
@@ -25,6 +26,8 @@ class GoogleNewsClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     /**
      * Fetches the RSS feed for [query] as a parsed XML [Document], or null when the request fails or
      * the body is not parseable.
@@ -36,12 +39,14 @@ class GoogleNewsClient(
             "$SEARCH_URL?q=${encode(query)}" +
                     "&hl=$LANG&gl=$COUNTRY&ceid=$COUNTRY:${LANG.substringBefore('-')}",
         )
-        val xml = runCatching {
-            httpClient.get(context)
-                .uri(uri)
-                .retrieve()
-                .body(String::class.java)
-        }.getOrNull() ?: return null
+        val xml = rateLimiter.throttled {
+            runCatching {
+                httpClient.get(context)
+                    .uri(uri)
+                    .retrieve()
+                    .body(String::class.java)
+            }.getOrNull()
+        } ?: return null
         return runCatching { Jsoup.parse(xml, SEARCH_URL, Parser.xmlParser()) }.getOrNull()
     }
 
@@ -51,5 +56,7 @@ class GoogleNewsClient(
         private const val SEARCH_URL = "https://news.google.com/rss/search"
         private const val LANG = "en-US"
         private const val COUNTRY = "US"
+        private const val MIN_REQUEST_INTERVAL_MS = 2_000L
+        private const val REQUEST_JITTER_MS = 500L
     }
 }

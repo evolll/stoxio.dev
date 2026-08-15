@@ -2,9 +2,12 @@ package com.lamprism.stoxio.market.news.collector.gdelt
 
 import com.lamprism.stoxio.network.http.ExternalHttpClient
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.SourceHttpException
 import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.throttle.SourceRequestBudget
 import java.net.URI
 import java.net.URLEncoder
+import java.time.Duration
 import org.springframework.stereotype.Service
 
 /**
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Service
 @Service
 class GdeltClient(
     private val httpClient: ExternalHttpClient,
+    private val requestBudget: SourceRequestBudget,
 ) {
 
     // GDELT explicitly asks for no more than one request every 5 seconds per IP; the throttle plus
@@ -33,6 +37,9 @@ class GdeltClient(
      * the raw JSON body, or null when the request fails.
      */
     fun searchArticles(query: String, context: SourceRequestContext? = null): String? {
+        if (!requestBudget.tryAcquire(BUDGET_KEY, Duration.ofMinutes(1), MINUTE_LIMIT)) {
+            throw SourceHttpException(429, "GDELT local request budget exhausted.", Duration.ofMinutes(1))
+        }
         val uri = URI(
             "$DOC_URL?query=${encode("$query $LANGUAGE_FILTER")}" +
                     "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
@@ -55,6 +62,8 @@ class GdeltClient(
         private const val TIMESPAN = "1d"
         private const val SEARCH_INTERVAL_MS = 5_000L
         private const val SEARCH_JITTER_MS = 500L
+        private const val BUDGET_KEY = "gdelt:minute"
+        private const val MINUTE_LIMIT = 10L
 
         private const val LANGUAGE_FILTER = "(sourcelang:english OR sourcelang:chinese)"
     }

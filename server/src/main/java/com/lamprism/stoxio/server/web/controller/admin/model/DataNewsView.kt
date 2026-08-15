@@ -4,6 +4,7 @@ import com.lamprism.stoxio.market.browse.CollectedNewsArticle
 import java.time.Instant
 
 data class DataNewsView(
+    val id: String,
     val title: String,
     val category: String,
     val source: String,
@@ -12,6 +13,7 @@ data class DataNewsView(
     companion object {
         @JvmStatic
         fun from(article: CollectedNewsArticle): DataNewsView = DataNewsView(
+            id = article.id,
             title = article.title,
             category = article.category.name,
             source = article.source,

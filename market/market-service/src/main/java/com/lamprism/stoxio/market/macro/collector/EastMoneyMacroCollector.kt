@@ -35,7 +35,7 @@ class EastMoneyMacroCollector(
 
     private val parser = EastMoneyMacroParser(objectMapper)
 
-    override val sourceName: String get() = "eastmoney"
+    override val sourceName: String get() = "eastmoney-macro"
 
     override fun indicators(region: MacroRegion): Set<MacroIndicator> {
         return if (region == MacroRegion.CN) REPORTS.keys else emptySet()

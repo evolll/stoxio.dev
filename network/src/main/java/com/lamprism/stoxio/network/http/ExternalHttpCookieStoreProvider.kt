@@ -10,4 +10,6 @@ import org.apache.hc.client5.http.cookie.BasicCookieStore
 interface ExternalHttpCookieStoreProvider {
 
     fun cookieStore(channelId: String): BasicCookieStore
+
+    fun removeCookies(channelId: String, host: String)
 }

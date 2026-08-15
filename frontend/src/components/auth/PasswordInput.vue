@@ -2,7 +2,6 @@
 import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Eye, EyeOff} from 'lucide-vue-next'
-import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 
 defineOptions({inheritAttrs: false})
@@ -23,18 +22,16 @@ function toggleVisibility() {
 
 <template>
   <div class="relative">
-    <Input v-bind="$attrs" v-model="model" :type="inputType" class="pr-10" />
-    <Button
+    <Input v-bind="$attrs" v-model="model" :type="inputType" class="pr-9" />
+    <button
       type="button"
-      variant="ghost"
-      size="icon-sm"
-      class="absolute right-0 top-0 size-9"
+      class="hover-surface absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground"
       :aria-label="visibilityLabel"
       :title="visibilityLabel"
       @click="toggleVisibility"
     >
-      <EyeOff v-if="visible" class="size-4" />
-      <Eye v-else class="size-4" />
-    </Button>
+      <EyeOff v-if="visible" class="size-3.5" />
+      <Eye v-else class="size-3.5" />
+    </button>
   </div>
 </template>

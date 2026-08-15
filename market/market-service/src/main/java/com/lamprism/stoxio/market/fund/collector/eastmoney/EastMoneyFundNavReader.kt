@@ -21,16 +21,18 @@ class EastMoneyFundNavReader(
 
     override fun latest(id: InstrumentId): FundNavSnapshot? {
         val fundCode = id.code
-        val estimate = runCatching { parser.parseNav(fundCode, client.getEstimate(fundCode)) }
-            .getOrNull()
-        if (estimate != null) {
-            return estimate
-        }
+        // The desktop fund page sources from pingzhongdata and no longer calls fundgz, so history
+        // is primary; the estimate endpoint remains only as a fallback for intraday estimates.
         val history = runCatching {
             parser.parseLatestNav(fundCode, client.getNavHistory(fundCode))
         }.getOrNull()
         if (history != null) {
             return history
+        }
+        val estimate = runCatching { parser.parseNav(fundCode, client.getEstimate(fundCode)) }
+            .getOrNull()
+        if (estimate != null) {
+            return estimate
         }
         val body = runCatching { client.getDailyNav(fundCode, DAILY_NAV_ROWS) }.getOrNull()
             ?: return null

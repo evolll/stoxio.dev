@@ -15,13 +15,12 @@ import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyConstants
-import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyHttpException
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import com.lamprism.stoxio.market.upstream.eastmoney.ExchangeResolver
 import com.lamprism.stoxio.market.upstream.eastmoney.SecidResolver
-import com.lamprism.stoxio.market.upstream.eastmoney.captcha.EastMoneyUnblocker
+import com.lamprism.stoxio.network.health.SourceFailureDetails
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceRequestPermit
-import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -45,7 +44,6 @@ class EastMoneyPriceCollector(
     objectMapper: ObjectMapper,
     exchangeResolver: ExchangeResolver,
     private val healthMonitor: MarketSourceHealth,
-    private val unblocker: EastMoneyUnblocker,
 ) : PriceDataCollector {
 
     private val secidResolver = SecidResolver(exchangeResolver)
@@ -70,15 +68,15 @@ class EastMoneyPriceCollector(
         val response = runCatching {
             client.getQuote(secid, EastMoneyConstants.QUOTE_FIELDS, permit.requestContext)
         }.getOrElse { cause ->
-            fail(permit, channelIdOf(cause), cause)
+            fail(permit, cause)
         }
         val result = runCatching {
             parser.parseQuote(id.code, response.body, currency)
         }.getOrElse { cause ->
-            fail(permit, response.channelId, cause)
+            fail(permit, cause)
         }
         if (result.last.amount.signum() == 0) {
-            fail(permit, response.channelId)
+            fail(permit)
         }
         healthMonitor.recordSuccess(permit)
         return result
@@ -104,7 +102,7 @@ class EastMoneyPriceCollector(
                 permit.requestContext,
             )
         }.getOrElse { cause ->
-            fail(permit, channelIdOf(cause), cause)
+            fail(permit, cause)
         }
         val bySecid = runCatching {
             parser.parseBatchQuotes(response.body) { secid ->
@@ -116,7 +114,7 @@ class EastMoneyPriceCollector(
                 }
             }
         }.getOrElse { cause ->
-            fail(permit, response.channelId, cause)
+            fail(permit, cause)
         }
         val result = LinkedHashMap<String, Quote>()
         for ((secid, collected) in bySecid) {
@@ -161,7 +159,7 @@ class EastMoneyPriceCollector(
                 )
             }
         }.getOrElse { cause ->
-            fail(permit, channelIdOf(cause), cause)
+            fail(permit, cause)
         }
         val candles = runCatching {
             if (period == CandlePeriod.MIN_1) {
@@ -180,33 +178,25 @@ class EastMoneyPriceCollector(
                 )
             }
         }.getOrElse { cause ->
-            fail(permit, response.channelId, cause)
+            fail(permit, cause)
         }
         healthMonitor.recordSuccess(permit)
         return candles
     }
 
-    private fun fail(permit: SourceRequestPermit, channelId: String): Nothing {
-        healthMonitor.recordFailure(permit)
-        unblocker.requestUnblock(SOURCE_NAME, channelId)
+    private fun fail(permit: SourceRequestPermit): Nothing {
+        healthMonitor.recordFailure(permit, SourceFailureKind.CAPTCHA)
         return unavailable()
     }
 
-    private fun fail(permit: SourceRequestPermit, channelId: String, cause: Throwable): Nothing {
-        healthMonitor.recordFailure(permit)
-        unblocker.requestUnblock(SOURCE_NAME, channelId)
+    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+        val details = SourceFailureDetails.from(cause)
+        healthMonitor.recordFailure(permit, details.kind, details.retryAfter)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
     }
 
     private fun unavailable(): Nothing {
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
-    }
-
-    private fun channelIdOf(cause: Throwable): String {
-        if (cause is EastMoneyHttpException) {
-            return cause.channelId
-        }
-        return ExternalHttpChannelSpec.DIRECT_ID
     }
 
     companion object {

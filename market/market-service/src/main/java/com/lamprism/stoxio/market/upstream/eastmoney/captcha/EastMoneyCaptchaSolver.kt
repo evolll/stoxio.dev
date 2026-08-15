@@ -14,8 +14,8 @@ import tools.jackson.databind.ObjectMapper
  * Flow (all endpoints are plain HTTP/JSONP, no DOM needed):
  *  1. checkuser reports whether this IP is blocked.
  *  2. getContextId issues a context id.
- *  3. get is called once to advance from the init challenge, then again to receive the slide
- *     challenge with its three image references.
+ *  3. get is called once for the fresh context and returns the slide challenge with its three image
+ *     references (the current widget no longer serves an init challenge first).
  *  4. fullbg and bg are downloaded and reassembled by [CaptchaImageDescrambler].
  *  5. [GapDetector] finds the notch and converts it to the slider travel distance.
  *  6. [TrajectoryBuilder] synthesizes a human-like drag track.
@@ -109,12 +109,11 @@ class EastMoneyCaptchaSolver(
         }
         logger.debug("Captcha context id obtained: {}", contextId)
 
-        // The first get advances past the init challenge; the second returns the slide images.
-        val init = requestChallenge(channelId, contextId)
-        logger.debug("Captcha first get returned type={}", init?.type)
+        // The current widget returns type=slide on the first get for a fresh context. Calling get a
+        // second time consumes the context and the server then answers ReturnCode 10 (invalid ctxid).
         val slide = requestChallenge(channelId, contextId)
         if (slide == null || slide.type != TYPE_SLIDE) {
-            logger.warn("Captcha step failed: second get did not return a slide challenge (type={})", slide?.type)
+            logger.warn("Captcha step failed: get did not return a slide challenge (type={})", slide?.type)
             return AttemptResult.FAILED
         }
         logger.debug(

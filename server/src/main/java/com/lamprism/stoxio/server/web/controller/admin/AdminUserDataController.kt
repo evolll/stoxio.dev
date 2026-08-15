@@ -5,11 +5,9 @@ import com.lamprism.stoxio.agent.memory.UserMemoryProvider
 import com.lamprism.stoxio.common.http.HttpResponse
 import com.lamprism.stoxio.portfolio.holding.HoldingLotProvider
 import com.lamprism.stoxio.portfolio.watchlist.PortfolioWatchlistProvider
-import com.lamprism.stoxio.security.authentication.registration.invitation.InvitationCodeProvider
 import com.lamprism.stoxio.server.web.controller.AdminApi
 import com.lamprism.stoxio.server.web.controller.admin.model.HoldingLotView
 import com.lamprism.stoxio.server.web.controller.admin.model.TokenUsageView
-import com.lamprism.stoxio.server.web.controller.admin.model.UserDataCountsView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserDetailView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserMemoryView
 import com.lamprism.stoxio.server.web.controller.admin.model.UserPreferenceView
@@ -34,11 +32,10 @@ class AdminUserDataController(
     private val userMemoryProvider: UserMemoryProvider,
     private val userPreferenceProvider: UserPreferenceProvider,
     private val conversationActivityStats: ConversationActivityStatsProvider,
-    private val invitationCodeProvider: InvitationCodeProvider,
 ) {
 
     /**
-     * User profile plus aggregate counts and token usage.
+     * User profile plus token usage.
      */
     @GetMapping("/users/{userId}")
     fun detail(
@@ -48,18 +45,6 @@ class AdminUserDataController(
         val agentStats = conversationActivityStats.userAgentStats(userId)
         val view = UserDetailView(
             user = UserView.from(user),
-            counts = UserDataCountsView(
-                conversations = agentStats.conversationCount,
-                messages = agentStats.messageCount,
-                holdings = holdingLotProvider.listLots(userId)
-                    .map { it.instrumentId.canonical }
-                    .distinct()
-                    .size
-                    .toLong(),
-                watchlist = watchlistProvider.list(userId).size.toLong(),
-                memory = userMemoryProvider.listForUser(userId).size.toLong(),
-                invitationUsages = invitationCodeProvider.countUsagesByUser(userId),
-            ),
             tokenUsage = TokenUsageView(
                 inputTokens = agentStats.tokenUsage.inputTokens,
                 outputTokens = agentStats.tokenUsage.outputTokens,

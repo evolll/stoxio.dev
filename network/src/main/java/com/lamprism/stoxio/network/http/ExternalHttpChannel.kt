@@ -67,10 +67,15 @@ class ExternalHttpChannel internal constructor(
     fun recordFailure(elapsedMillis: Long) {
         inFlight.decrementAndGet()
         updateLatency(elapsedMillis.coerceAtLeast(1))
-        val failures = consecutiveFailures.incrementAndGet()
-        val cooldownMillis = (BASE_COOLDOWN_MILLIS shl (failures - 1).coerceAtMost(MAX_COOLDOWN_SHIFT))
-            .coerceAtMost(MAX_COOLDOWN_MILLIS)
-        unavailableUntilMillis.set(System.currentTimeMillis() + cooldownMillis)
+        applyCooldown(consecutiveFailures.incrementAndGet())
+    }
+
+    /**
+     * Records an anti-bot response without changing latency. The transport completed successfully, so
+     * only the channel cooldown should react.
+     */
+    fun recordBlocked() {
+        applyCooldown(consecutiveFailures.incrementAndGet())
     }
 
     fun isAvailable(nowMillis: Long): Boolean {
@@ -80,6 +85,12 @@ class ExternalHttpChannel internal constructor(
     fun score(nowMillis: Long): Long {
         val cooldownPenalty = if (isAvailable(nowMillis)) 0L else COOLDOWN_PENALTY
         return ewmaLatencyMillis.get() + inFlight.get().coerceAtLeast(0) * IN_FLIGHT_PENALTY + cooldownPenalty
+    }
+
+    private fun applyCooldown(failures: Int) {
+        val cooldownMillis = (BASE_COOLDOWN_MILLIS shl (failures - 1).coerceAtMost(MAX_COOLDOWN_SHIFT))
+            .coerceAtMost(MAX_COOLDOWN_MILLIS)
+        unavailableUntilMillis.set(System.currentTimeMillis() + cooldownMillis)
     }
 
     private fun updateLatency(elapsedMillis: Long) {

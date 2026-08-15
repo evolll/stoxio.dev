@@ -2,17 +2,16 @@
 import {computed, reactive, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {toast} from 'vue-sonner'
-import {Languages} from 'lucide-vue-next'
+import {Languages, Plus, X} from 'lucide-vue-next'
+import {APP_LOCALES} from '@/i18n'
 import type {AdminAiModelRequest, AdminAiModelVo} from '@/lib/types'
 import {Button} from '@/components/ui/button'
 import {Checkbox} from '@/components/ui/checkbox'
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 import {Input} from '@/components/ui/input'
 
-type LabelLocale = 'zh-Hans' | 'en'
-
 interface LabelEntry {
-  locale: LabelLocale
+  locale: string
   value: string
 }
 
@@ -49,10 +48,7 @@ const title = computed(() => isEditing.value ? t('admin.edit') : t('admin.models
 
 function emptyForm(): ModelProfileForm {
   return {
-    labels: [
-      {locale: 'zh-Hans', value: ''},
-      {locale: 'en', value: ''},
-    ],
+    labels: APP_LOCALES.map((locale) => ({locale, value: ''})),
     provider: 'openai',
     baseUrl: '',
     apiKey: '',
@@ -81,12 +77,20 @@ function resetForm(model: AdminAiModelVo | null) {
   form.enabled = next.enabled
 }
 
+function labelEntriesFor(labels: Record<string, string>): LabelEntry[] {
+  const entries = new Map<string, string>()
+  for (const locale of APP_LOCALES) {
+    entries.set(locale, labels[locale] ?? '')
+  }
+  for (const [locale, value] of Object.entries(labels)) {
+    entries.set(locale, value)
+  }
+  return Array.from(entries, ([locale, value]) => ({locale, value}))
+}
+
 function formFor(model: AdminAiModelVo): ModelProfileForm {
   return {
-    labels: [
-      {locale: 'zh-Hans', value: model.labels['zh-Hans'] ?? ''},
-      {locale: 'en', value: model.labels.en ?? ''},
-    ],
+    labels: labelEntriesFor(model.labels),
     provider: model.connection.provider,
     baseUrl: model.connection.baseUrl,
     apiKey: '',
@@ -118,8 +122,20 @@ function close() {
   }
 }
 
-function localeLabel(locale: LabelLocale): string {
-  return locale === 'zh-Hans' ? t('admin.modelsLocaleZhHans') : t('admin.modelsLocaleEn')
+function localeLabel(locale: string): string {
+  const labels: Record<string, string> = {
+    'zh-Hans': t('admin.modelsLocaleZhHans'),
+    en: t('admin.modelsLocaleEn'),
+  }
+  return labels[locale] ?? locale
+}
+
+function addLabel() {
+  form.labels.push({locale: '', value: ''})
+}
+
+function removeLabel(entry: LabelEntry) {
+  form.labels = form.labels.filter((candidate) => candidate !== entry)
 }
 
 function submit() {
@@ -152,16 +168,14 @@ function submit() {
 function labelsForRequest(): Record<string, string> | null {
   const labels: Record<string, string> = {}
   for (const entry of form.labels) {
+    const locale = entry.locale.trim()
     const value = entry.value.trim()
-    if (!value || labels[entry.locale]) {
+    if (!locale || !value || Object.hasOwn(labels, locale)) {
       return null
     }
-    labels[entry.locale] = value
+    labels[locale] = value
   }
-  if (!labels['zh-Hans'] || !labels.en) {
-    return null
-  }
-  return labels
+  return Object.keys(labels).length > 0 ? labels : null
 }
 
 function isValid(): boolean {
@@ -211,14 +225,29 @@ function isNonNegativeCredit(value: string): boolean {
             <div class="text-sm font-medium text-foreground">{{ t('admin.modelsDisplayName') }}</div>
             <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.modelsDisplayNameHint') }}</p>
           </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div v-for="label in form.labels" :key="label.locale" class="grid gap-2">
+          <div class="space-y-3">
+            <div v-for="(label, index) in form.labels" :key="index" class="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center">
               <div class="flex h-9 items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 text-sm text-muted-foreground">
                 <Languages class="size-4 shrink-0" />
-                <span>{{ localeLabel(label.locale) }}</span>
+                <Input v-model="label.locale" class="h-7 border-0 bg-transparent px-0 focus-visible:ring-0" :aria-label="t('admin.modelsLocaleCode')" />
               </div>
-              <Input v-model="label.value" :aria-label="localeLabel(label.locale)" />
+              <Input v-model="label.value" :aria-label="localeLabel(label.locale)" :placeholder="t('admin.modelsDisplayNamePlaceholder')" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="size-9"
+                :aria-label="t('admin.modelsRemoveLocale')"
+                :disabled="form.labels.length <= 1"
+                @click="removeLabel(label)"
+              >
+                <X class="size-3.5" />
+              </Button>
             </div>
+            <Button type="button" variant="outline" size="sm" @click="addLabel">
+              <Plus class="size-3.5" />
+              {{ t('admin.modelsAddLocale') }}
+            </Button>
           </div>
         </section>
 

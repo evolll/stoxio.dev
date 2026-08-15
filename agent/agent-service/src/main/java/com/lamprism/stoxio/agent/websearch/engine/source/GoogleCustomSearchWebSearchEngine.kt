@@ -8,6 +8,9 @@ import com.lamprism.stoxio.agent.websearch.engine.WebSearchHttpResponse
 import com.lamprism.stoxio.agent.websearch.model.WebSearchFreshness
 import com.lamprism.stoxio.agent.websearch.model.WebSearchRequest
 import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.network.http.SourceHttpException
+import com.lamprism.stoxio.network.throttle.SourceRequestBudget
+import java.time.Duration
 import org.jsoup.parser.Parser
 import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Component
@@ -23,13 +26,19 @@ import tools.jackson.databind.ObjectMapper
 class GoogleCustomSearchWebSearchEngine(
     private val configProvider: ConfigProvider,
     private val objectMapper: ObjectMapper,
+    private val requestBudget: SourceRequestBudget,
 ) : WebSearchEngine {
     override val id: String = "google-custom-search"
     override val qualityWeight: Int = 100
+    override val minimumRequestInterval: Duration = Duration.ofSeconds(2)
 
     override fun supports(request: WebSearchRequest): Boolean = apiKey().isNotBlank() && searchEngineId().isNotBlank()
 
-    override fun createRequest(request: WebSearchRequest): WebSearchHttpRequest = WebSearchHttpRequest(
+    override fun createRequest(request: WebSearchRequest): WebSearchHttpRequest {
+        if (!requestBudget.tryAcquire(DAY_BUDGET_KEY, Duration.ofDays(1), DAY_LIMIT)) {
+            throw SourceHttpException(429, "Google CSE local request budget exhausted.", Duration.ofHours(1))
+        }
+        return WebSearchHttpRequest(
         HttpMethod.GET,
         UriComponentsBuilder.fromUriString(SEARCH_URL)
             .queryParam("q", request.query)
@@ -40,7 +49,8 @@ class GoogleCustomSearchWebSearchEngine(
             .build()
             .encode()
             .toUri(),
-    )
+        )
+    }
 
     override fun parse(response: WebSearchHttpResponse): List<WebSearchEngineResult> {
         val payload = objectMapper.readTree(response.body)
@@ -69,5 +79,7 @@ class GoogleCustomSearchWebSearchEngine(
 
     private companion object {
         private const val SEARCH_URL = "https://customsearch.googleapis.com/customsearch/v1"
+        private const val DAY_BUDGET_KEY = "google-cse:day"
+        private const val DAY_LIMIT = 100L
     }
 }

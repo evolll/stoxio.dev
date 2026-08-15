@@ -4,6 +4,7 @@ import {computed, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router'
 import {
+    Activity,
     ArrowLeft,
     ArrowUpDown,
     Bot,
@@ -47,24 +48,59 @@ const prefs = usePrefsStore()
 const auth = useAuthStore()
 const mobileNavigationOpen = shallowRef(false)
 
-const navItems = [
-  { name: 'admin-overview', labelKey: 'admin.overview', icon: LayoutGrid },
-  { name: 'admin-users', labelKey: 'admin.users', icon: Users },
-  { name: 'admin-config', labelKey: 'admin.config', icon: Settings },
-  { name: 'admin-invitation-codes', labelKey: 'admin.invitationCodes', icon: Ticket },
-  { name: 'admin-announcements', labelKey: 'admin.announcements', icon: Megaphone },
-  { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
-  { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
-  { name: 'admin-collection', labelKey: 'admin.collection', icon: Database },
-  { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
-  { name: 'admin-data', labelKey: 'admin.data', icon: Database },
-  { name: 'admin-legal-documents', labelKey: 'admin.legal.title', icon: FileText },
-  { name: 'admin-credits', labelKey: 'admin.credit.title', icon: Coins },
+const navSections = [
+  {
+    labelKey: 'admin.sectionOverview',
+    items: [
+      { name: 'admin-overview', labelKey: 'admin.overview', icon: LayoutGrid },
+    ],
+  },
+  {
+    labelKey: 'admin.sectionOperations',
+    items: [
+      { name: 'admin-users', labelKey: 'admin.users', icon: Users },
+      { name: 'admin-invitation-codes', labelKey: 'admin.invitationCodes', icon: Ticket },
+      { name: 'admin-announcements', labelKey: 'admin.announcements', icon: Megaphone },
+      { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
+      { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
+    ],
+  },
+  {
+    labelKey: 'admin.sectionSystem',
+    items: [
+      { name: 'admin-config', labelKey: 'admin.config', icon: Settings },
+      { name: 'admin-source-health', labelKey: 'admin.sourceHealth', icon: Activity },
+      { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
+      { name: 'admin-data', labelKey: 'admin.data', icon: Database },
+    ],
+  },
+  {
+    labelKey: 'admin.sectionCommercial',
+    items: [
+      { name: 'admin-credits', labelKey: 'admin.credit.title', icon: Coins },
+      { name: 'admin-legal-documents', labelKey: 'admin.legal.title', icon: FileText },
+    ],
+  },
 ]
 
+const allNavItems = computed(() => navSections.flatMap((section) => section.items))
+
+const detailTitleKeys: Record<string, string> = {
+  'admin-user-detail': 'admin.userDetailTitle',
+  'admin-user-conversations': 'admin.userConversationsTitle',
+  'admin-user-holdings': 'admin.userHoldingsTitle',
+  'admin-user-watchlist': 'admin.userWatchlistTitle',
+  'admin-user-memory': 'admin.userMemoryTitle',
+  'admin-user-preferences': 'admin.userPreferencesTitle',
+}
+
 const pageTitle = computed(() => {
-  const current = navItems.find((item) => item.name === route.name)
-  return current ? t(current.labelKey) : t('admin.title')
+  const current = allNavItems.value.find((item) => item.name === route.name)
+  if (current) {
+    return t(current.labelKey)
+  }
+  const detailKey = detailTitleKeys[String(route.name)]
+  return detailKey ? t(detailKey) : t('admin.title')
 })
 
 const localeOptions: { value: AppLocale; label: string }[] = [
@@ -91,17 +127,22 @@ function logout() {
       </div>
 
       <!-- Nav items -->
-      <nav class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.name"
-          :to="{ name: item.name }"
-          class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          active-class="bg-sidebar-accent text-sidebar-accent-foreground"
-        >
-          <component :is="item.icon" class="size-4" />
-          <span>{{ t(item.labelKey) }}</span>
-        </RouterLink>
+      <nav class="min-h-0 flex-1 overflow-y-auto p-2">
+        <section v-for="section in navSections" :key="section.labelKey" class="mt-2 first:mt-0">
+          <p class="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-sidebar-foreground/40">
+            {{ t(section.labelKey) }}
+          </p>
+          <RouterLink
+            v-for="item in section.items"
+            :key="item.name"
+            :to="{ name: item.name }"
+            class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            active-class="bg-sidebar-accent text-sidebar-accent-foreground"
+          >
+            <component :is="item.icon" class="size-4" />
+            <span>{{ t(item.labelKey) }}</span>
+          </RouterLink>
+        </section>
       </nav>
 
       <!-- Sidebar footer -->
@@ -216,18 +257,23 @@ function logout() {
           </button>
         </div>
 
-        <nav class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-          <RouterLink
-            v-for="item in navItems"
-            :key="item.name"
-            :to="{ name: item.name }"
-            class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            active-class="bg-sidebar-accent text-sidebar-accent-foreground"
-            @click="mobileNavigationOpen = false"
-          >
-            <component :is="item.icon" class="size-4" />
-            <span>{{ t(item.labelKey) }}</span>
-          </RouterLink>
+        <nav class="min-h-0 flex-1 overflow-y-auto p-2">
+          <section v-for="section in navSections" :key="section.labelKey" class="mt-2 first:mt-0">
+            <p class="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-sidebar-foreground/40">
+              {{ t(section.labelKey) }}
+            </p>
+            <RouterLink
+              v-for="item in section.items"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              active-class="bg-sidebar-accent text-sidebar-accent-foreground"
+              @click="mobileNavigationOpen = false"
+            >
+              <component :is="item.icon" class="size-4" />
+              <span>{{ t(item.labelKey) }}</span>
+            </RouterLink>
+          </section>
         </nav>
 
         <div class="border-t border-border/50 p-2">

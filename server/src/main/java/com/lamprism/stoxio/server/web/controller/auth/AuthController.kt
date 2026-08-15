@@ -79,7 +79,7 @@ class AuthController(
      */
     @PostMapping("/auth/register")
     fun register(@Valid @RequestBody request: RegisterRequest): HttpResponse<UserView> {
-        legalDocumentStore.requireAcceptedRegistrationDocuments(request.acceptedLegalDocuments)
+        legalDocumentStore.requireAcceptedRegistrationDocuments(request.acceptedLegalDocuments, request.language)
         val attributedUser = registerProvider.register(
             SimpleRegistration(
                 request.username,

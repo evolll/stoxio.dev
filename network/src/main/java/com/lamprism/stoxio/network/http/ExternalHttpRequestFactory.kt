@@ -14,23 +14,25 @@ import org.springframework.http.client.ClientHttpRequestFactory
 import org.springframework.http.client.ClientHttpResponse
 
 /**
- * Selects an outbound channel per request and retries transport failures through the remaining
- * eligible channels.
+ * Selects an outbound channel per request and retries transport failures and anti-bot HTTP statuses
+ * through the remaining eligible channels.
  *
  * @author RollW
  */
 class ExternalHttpRequestFactory(
     private val registry: ExternalHttpChannelRegistry,
+    private val channelFailoverPolicy: ExternalChannelFailoverPolicy = ExternalChannelFailoverPolicy(),
 ) : ClientHttpRequestFactory {
 
     override fun createRequest(uri: URI, httpMethod: HttpMethod): ClientHttpRequest {
-        return Request(uri, httpMethod, registry)
+        return Request(uri, httpMethod, registry, channelFailoverPolicy)
     }
 
     private class Request(
         private val uri: URI,
         private val method: HttpMethod,
         private val registry: ExternalHttpChannelRegistry,
+        private val channelFailoverPolicy: ExternalChannelFailoverPolicy,
     ) : ClientHttpRequest {
 
         private val headers = HttpHeaders()
@@ -63,7 +65,22 @@ class ExternalHttpRequestFactory(
             for (index in channels.indices) {
                 val channel = channels[index]
                 try {
-                    return execute(channel, bytes)
+                    val response = execute(channel, bytes)
+                    if (!channelFailoverPolicy.shouldFailover(method, response.statusCode.value())) {
+                        return response
+                    }
+                    if (index == channels.lastIndex) {
+                        return response
+                    }
+                    runCatching { response.close() }
+                    channel.recordBlocked()
+                    logger.debug(
+                        "Outbound HTTP {} for {} on channel '{}' returned an anti-bot status; retrying via channel '{}'",
+                        method,
+                        uri,
+                        channel.id,
+                        channels[index + 1].id,
+                    )
                 } catch (e: IOException) {
                     if (index == channels.lastIndex) {
                         logger.warn(
@@ -88,6 +105,10 @@ class ExternalHttpRequestFactory(
         }
 
         private fun requestChannels(): List<ExternalHttpChannel> {
+            val strictChannel = attributes[STRICT_CHANNEL_ATTRIBUTE]
+            if (strictChannel is String) {
+                return listOf(registry.select(strictChannel))
+            }
             val configuredChannel = attributes[CHANNEL_ATTRIBUTE]
             if (configuredChannel is String) {
                 return listOf(registry.select(configuredChannel))
@@ -156,6 +177,7 @@ class ExternalHttpRequestFactory(
 
     companion object {
         const val CHANNEL_ATTRIBUTE = ExternalHttpRequestAttributes.CHANNEL
+        const val STRICT_CHANNEL_ATTRIBUTE = ExternalHttpRequestAttributes.STRICT_CHANNEL
         const val SOURCE_REQUEST_CONTEXT_ATTRIBUTE = ExternalHttpRequestAttributes.SOURCE_REQUEST_CONTEXT
         const val DISABLE_REDIRECTS_ATTRIBUTE = ExternalHttpRequestAttributes.DISABLE_REDIRECTS
 

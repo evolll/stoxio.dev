@@ -2,6 +2,7 @@ package com.lamprism.stoxio.market.quote.collector.sina
 
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import org.springframework.stereotype.Service
 
 /**
@@ -22,6 +23,8 @@ class SinaFuturesClient(
     private val httpClient: ExternalHttpClient,
 ) {
 
+    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
+
     /**
      * Fetches the raw realtime quote line for the futures [contract], for example "RB2510".
      *
@@ -29,15 +32,19 @@ class SinaFuturesClient(
      * @return the raw response body (a JavaScript assignment), or an empty string on no content
      */
     fun getRealtimeQuote(contract: String, context: SourceRequestContext? = null): String =
-        httpClient.get(context)
-            .uri("$QUOTE_URL$NF_PREFIX${contract.uppercase()}")
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(String::class.java) ?: ""
+        rateLimiter.throttled {
+            httpClient.get(context)
+                .uri("$QUOTE_URL$NF_PREFIX${contract.uppercase()}")
+                .header("Referer", SINA_REFERER)
+                .retrieve()
+                .body(String::class.java) ?: ""
+        }
 
     companion object {
         private const val QUOTE_URL = "https://hq.sinajs.cn/?list="
         private const val NF_PREFIX = "nf_"
         private const val SINA_REFERER = "https://vip.stock.finance.sina.com.cn/"
+        private const val MIN_REQUEST_INTERVAL_MS = 500L
+        private const val REQUEST_JITTER_MS = 250L
     }
 }
