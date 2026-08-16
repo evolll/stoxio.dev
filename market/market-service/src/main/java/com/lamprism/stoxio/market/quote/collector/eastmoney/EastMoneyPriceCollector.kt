@@ -15,12 +15,15 @@ import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyClient
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyConstants
+import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyHttpException
 import com.lamprism.stoxio.market.upstream.eastmoney.EastMoneyResponseParser
 import com.lamprism.stoxio.market.upstream.eastmoney.ExchangeResolver
 import com.lamprism.stoxio.market.upstream.eastmoney.SecidResolver
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceFailureDetails
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceRequestPermit
+import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
@@ -35,15 +38,19 @@ import tools.jackson.databind.ObjectMapper
  * open-ended funds (FUND) are served by dedicated collectors because their secid schemes and
  * endpoints differ.
  *
+ * Transport, pacing, channel rotation, and captcha recovery are owned by [SourceDefenseChain]; this
+ * collector only consumes the returned response and maps parsing failures back to source health.
+ *
  * @author RollW
  */
 @Service
 @Order(20)
 class EastMoneyPriceCollector(
     private val client: EastMoneyClient,
-    objectMapper: ObjectMapper,
+    private val objectMapper: ObjectMapper,
     exchangeResolver: ExchangeResolver,
     private val healthMonitor: MarketSourceHealth,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) : PriceDataCollector {
 
     private val secidResolver = SecidResolver(exchangeResolver)
@@ -70,13 +77,16 @@ class EastMoneyPriceCollector(
         }.getOrElse { cause ->
             fail(permit, cause)
         }
+        if (response.body.isEmpty() || hasMissingData(response.body)) {
+            fail(permit, SourceFailureKind.INVALID_RESPONSE)
+        }
         val result = runCatching {
             parser.parseQuote(id.code, response.body, currency)
         }.getOrElse { cause ->
-            fail(permit, cause)
+            fail(permit, cause, SourceFailureKind.INVALID_RESPONSE)
         }
         if (result.last.amount.signum() == 0) {
-            fail(permit)
+            fail(permit, SourceFailureKind.CAPTCHA)
         }
         healthMonitor.recordSuccess(permit)
         return result
@@ -104,6 +114,9 @@ class EastMoneyPriceCollector(
         }.getOrElse { cause ->
             fail(permit, cause)
         }
+        if (response.body.isEmpty() || hasMissingData(response.body)) {
+            fail(permit, SourceFailureKind.INVALID_RESPONSE)
+        }
         val bySecid = runCatching {
             parser.parseBatchQuotes(response.body) { secid ->
                 val resolved = secidToId[secid]
@@ -114,7 +127,7 @@ class EastMoneyPriceCollector(
                 }
             }
         }.getOrElse { cause ->
-            fail(permit, cause)
+            fail(permit, cause, SourceFailureKind.INVALID_RESPONSE)
         }
         val result = LinkedHashMap<String, Quote>()
         for ((secid, collected) in bySecid) {
@@ -161,6 +174,9 @@ class EastMoneyPriceCollector(
         }.getOrElse { cause ->
             fail(permit, cause)
         }
+        if (response.body.isEmpty() || hasMissingData(response.body)) {
+            fail(permit, SourceFailureKind.INVALID_RESPONSE)
+        }
         val candles = runCatching {
             if (period == CandlePeriod.MIN_1) {
                 parser.parseIntradayCandles(
@@ -178,21 +194,48 @@ class EastMoneyPriceCollector(
                 )
             }
         }.getOrElse { cause ->
-            fail(permit, cause)
+            fail(permit, cause, SourceFailureKind.INVALID_RESPONSE)
         }
         healthMonitor.recordSuccess(permit)
         return candles
     }
 
-    private fun fail(permit: SourceRequestPermit): Nothing {
-        healthMonitor.recordFailure(permit, SourceFailureKind.CAPTCHA)
+    private fun fail(permit: SourceRequestPermit, failureKind: SourceFailureKind): Nothing {
+        runRecoveryChain(permit, failureKind)
+        healthMonitor.recordFailure(permit, failureKind)
         return unavailable()
     }
 
-    private fun fail(permit: SourceRequestPermit, cause: Throwable): Nothing {
+    private fun fail(
+        permit: SourceRequestPermit,
+        cause: Throwable,
+        recoveryKind: SourceFailureKind? = null,
+    ): Nothing {
         val details = SourceFailureDetails.from(cause)
-        healthMonitor.recordFailure(permit, details.kind, details.retryAfter)
+        val failureKind = recoveryKind ?: details.kind
+        if (cause !is EastMoneyHttpException) {
+            runRecoveryChain(permit, failureKind)
+        }
+        healthMonitor.recordFailure(permit, failureKind, details.retryAfter)
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE, cause)
+    }
+
+    private fun hasMissingData(body: ByteArray): Boolean {
+        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return true
+        val data = root.path("data")
+        return data.isMissingNode || data.isNull
+    }
+
+    /**
+     * Runs the recovery route on the channel that actually failed. EastMoneyHttpException is skipped
+     * because its request-path chain already ran rotation and dedicated recovery.
+     */
+    private fun runRecoveryChain(permit: SourceRequestPermit, failureKind: SourceFailureKind) {
+        val channelId = permit.requestContext?.channelId
+            ?: permit.key.channelId
+            ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID
+        logger.debug("Running EastMoney recovery chain for channel={} kind={}", channelId, failureKind)
+        sourceDefenseChain.execute(PUSH2_HOST, channelId, failureKind)
     }
 
     private fun unavailable(): Nothing {
@@ -201,6 +244,7 @@ class EastMoneyPriceCollector(
 
     companion object {
         private const val SOURCE_NAME = "eastmoney"
+        private const val PUSH2_HOST = "push2.eastmoney.com"
         private val logger = LoggerFactory.getLogger(EastMoneyPriceCollector::class.java)
 
         // EastMoney serves every exchange-traded asset class across all regions through push2 (the

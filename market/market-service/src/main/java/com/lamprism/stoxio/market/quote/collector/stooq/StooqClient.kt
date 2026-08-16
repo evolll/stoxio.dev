@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.quote.collector.stooq
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -18,10 +18,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class StooqClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the daily CSV history for [stooqSymbol] (for example "aapl.us"), returning the raw CSV
@@ -29,14 +27,11 @@ class StooqClient(
      */
     fun getDailyCsv(stooqSymbol: String, context: SourceRequestContext? = null): String? {
         val uri = URI("$CSV_URL?s=${encode(stooqSymbol)}&i=d")
-        val body = rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        val body = runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(uri, context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
         // Stooq answers an unknown symbol or an exceeded quota with a one-line body and no header,
         // so a body without the expected header carries no usable rows.
         if (body.isNullOrBlank() || !body.startsWith(CSV_HEADER_PREFIX, ignoreCase = true)) {

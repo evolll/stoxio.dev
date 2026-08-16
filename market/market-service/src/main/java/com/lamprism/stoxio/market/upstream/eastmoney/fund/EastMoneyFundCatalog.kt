@@ -3,9 +3,10 @@ package com.lamprism.stoxio.market.upstream.eastmoney.fund
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.config.MarketSourceHealth
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceFailureKind
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -24,13 +25,12 @@ import org.springframework.stereotype.Component
  */
 @Component
 class EastMoneyFundCatalog(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val fileCache: FundCatalogFileCache,
     private val sourceHealth: MarketSourceHealth,
 ) {
 
     private val log = LoggerFactory.getLogger(EastMoneyFundCatalog::class.java)
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     // A single cache slot holding the parsed list; the daily TTL refreshes it without a restart, and
     // a load failure is not cached so the next call retries rather than serving an empty catalog.
@@ -122,13 +122,12 @@ class EastMoneyFundCatalog(
     private fun fetchFromUpstream(): LoadedCatalog? {
         val permit = sourceHealth.tryAcquire(SOURCE_NAME) ?: return null
         return try {
-            val body = rateLimiter.throttled {
-                httpClient.get(permit.requestContext)
-                    .uri(FUND_LIST_URL)
-                    .retrieve()
-                    .body(String::class.java)
-                    .orEmpty()
-            }
+            val body = sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    URI.create(FUND_LIST_URL),
+                    permit.requestContext,
+                ),
+            ).requireResponse().bodyAsString()
             val entries = parse(body)
             if (entries.size < MINIMUM_EXPECTED_ENTRY_COUNT) {
                 sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)

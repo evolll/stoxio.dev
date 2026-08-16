@@ -1,12 +1,12 @@
 package com.lamprism.stoxio.market.forex.collector.frankfurter
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
-import java.net.URLEncoder
 import java.time.LocalDate
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Frankfurter daily exchange rates.
@@ -15,13 +15,16 @@ import org.springframework.stereotype.Service
  */
 @Service
 class FrankfurterForexClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     fun getLatest(base: String, quote: String, context: SourceRequestContext? = null): String? {
-        val uri = URI("$BASE_URL/latest?from=${encode(base)}&to=${encode(quote)}")
+        val uri = UriComponentsBuilder.fromUriString(BASE_URL)
+            .pathSegment("latest")
+            .queryParam("from", base)
+            .queryParam("to", quote)
+            .build(true)
+            .toUri()
         return get(uri, context)
     }
 
@@ -33,22 +36,25 @@ class FrankfurterForexClient(
         context: SourceRequestContext? = null,
     ): String? {
         val path = "${startDate}..${endDate}"
-        val uri = URI("$BASE_URL/$path?from=${encode(base)}&to=${encode(quote)}")
+        val uri = UriComponentsBuilder.fromUriString(BASE_URL)
+            .pathSegment(path)
+            .queryParam("from", base)
+            .queryParam("to", quote)
+            .build(true)
+            .toUri()
         return get(uri, context)
     }
 
     private fun get(uri: URI, context: SourceRequestContext?): String? {
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    uri = uri,
+                    context = context,
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
-
-    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
 
     companion object {
         private const val BASE_URL = "https://api.frankfurter.app"

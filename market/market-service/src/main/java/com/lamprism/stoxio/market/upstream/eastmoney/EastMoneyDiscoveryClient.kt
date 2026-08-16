@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.upstream.eastmoney
 
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the EastMoney search suggest API (searchapi.eastmoney.com).
@@ -15,10 +16,8 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyDiscoveryClient(
-    private val restClient: RestClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Search for instruments matching the given keyword.
@@ -27,20 +26,18 @@ class EastMoneyDiscoveryClient(
      * @param count max number of results
      * @return raw JSON response body
      */
-    fun search(keyword: String, count: Int = 20): String =
-        rateLimiter.throttled {
-            restClient.get()
-                .uri(SEARCH_URL) { builder ->
-                    builder
-                        .queryParam("input", keyword)
-                        .queryParam("type", "14")
-                        .queryParam("token", SEARCH_TOKEN)
-                        .queryParam("count", count)
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    fun search(keyword: String, count: Int = 20): String {
+        val uri = UriComponentsBuilder.fromUriString(SEARCH_URL)
+            .queryParam("input", keyword)
+            .queryParam("type", "14")
+            .queryParam("token", SEARCH_TOKEN)
+            .queryParam("count", count)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val SEARCH_URL = "https://searchapi.eastmoney.com/api/suggest/get"

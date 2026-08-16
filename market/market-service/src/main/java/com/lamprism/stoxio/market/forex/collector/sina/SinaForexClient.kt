@@ -1,9 +1,12 @@
 package com.lamprism.stoxio.market.forex.collector.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Sina Finance's forex quote and minute K-line endpoints.
@@ -12,16 +15,18 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaForexClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
     fun getQuote(symbol: String, context: SourceRequestContext? = null): String {
-        val bytes = httpClient.get(context)
-            .uri("$QUOTE_URL$symbol")
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(ByteArray::class.java) ?: return ""
-        return String(bytes, GBK)
+        val response = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI("$QUOTE_URL$symbol"),
+                context,
+                mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse()
+        return String(response.body, GBK)
     }
 
     fun getMinuteKline(
@@ -29,18 +34,17 @@ class SinaForexClient(
         scale: Int,
         datalen: Int,
         context: SourceRequestContext? = null,
-    ): String =
-        httpClient.get(context)
-            .uri(KLINE_URL) { builder ->
-                builder
-                    .queryParam("symbol", symbol)
-                    .queryParam("scale", scale)
-                    .queryParam("datalen", datalen)
-                    .build()
-            }
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(String::class.java) ?: ""
+    ): String {
+        val uri = UriComponentsBuilder.fromUriString(KLINE_URL)
+            .queryParam("symbol", symbol)
+            .queryParam("scale", scale)
+            .queryParam("datalen", datalen)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri, context, mapOf("Referer" to SINA_REFERER)),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val QUOTE_URL = "https://hq.sinajs.cn/?list="

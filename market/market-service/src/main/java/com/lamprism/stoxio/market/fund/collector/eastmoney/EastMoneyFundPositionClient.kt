@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for EastMoney mobile fund position disclosures.
@@ -13,29 +14,30 @@ import org.springframework.stereotype.Service
  */
 @Service
 class EastMoneyFundPositionClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
-    fun getPositions(code: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(POSITION_URL) { builder ->
-                    builder
-                        .queryParam("FCODE", code)
-                        .queryParam("deviceid", "web")
-                        .queryParam("plat", "Iphone")
-                        .queryParam("product", "EFund")
-                        .queryParam("version", "6.8.0")
-                        .build()
-                }
-                .header(HttpHeaders.USER_AGENT, MOBILE_USER_AGENT)
-                .header(HttpHeaders.REFERER, "https://h5.1234567.com.cn/app/fund-details/?fCode=$code")
-                .header(HttpHeaders.ORIGIN, "https://h5.1234567.com.cn")
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    fun getPositions(code: String, context: SourceRequestContext? = null): String {
+        val uri = UriComponentsBuilder.fromUriString(POSITION_URL)
+            .queryParam("FCODE", code)
+            .queryParam("deviceid", "web")
+            .queryParam("plat", "Iphone")
+            .queryParam("product", "EFund")
+            .queryParam("version", "6.8.0")
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf(
+                    HttpHeaders.USER_AGENT to MOBILE_USER_AGENT,
+                    HttpHeaders.REFERER to "https://h5.1234567.com.cn/app/fund-details/?fCode=$code",
+                    HttpHeaders.ORIGIN to "https://h5.1234567.com.cn",
+                ),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val POSITION_URL = "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNInverstPositionNew"

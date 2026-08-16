@@ -1,14 +1,16 @@
 package com.lamprism.stoxio.market.macro.collector
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequest
+import java.net.URI
 import java.time.YearMonth
 import java.util.Locale
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Reads monthly national urban surveyed unemployment data from China's National Bureau of Statistics.
@@ -17,10 +19,9 @@ import org.springframework.web.client.body
  */
 @Service
 class NbsUrbanUnemploymentClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
+    private val objectMapper: ObjectMapper,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     fun getObservations(
         start: YearMonth,
@@ -36,18 +37,22 @@ class NbsUrbanUnemploymentClient(
             showType = "1",
             rootId = ROOT_ID,
         )
-        return rateLimiter.throttled {
-            httpClient.post(context)
-                .uri(BASE_URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
-                .header(HttpHeaders.ORIGIN, ORIGIN)
-                .header(HttpHeaders.REFERER, REFERER)
-                .body(request)
-                .retrieve()
-                .body<String>()
-                .orEmpty()
+        val headers = HttpHeaders().apply {
+            contentType = MediaType.APPLICATION_JSON
+            set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+            set(HttpHeaders.ORIGIN, ORIGIN)
+            set(HttpHeaders.REFERER, REFERER)
         }
+        return sourceDefenseChain.execute(
+            OutboundHttpRequest(
+                uri = URI.create(BASE_URL),
+                method = HttpMethod.POST,
+                headers = headers,
+                body = objectMapper.writeValueAsBytes(request),
+                sourceRequestContext = context,
+                preferredChannelId = context?.channelId,
+            ),
+        ).requireResponse().bodyAsString()
     }
 
     private fun periodCode(month: YearMonth): String =

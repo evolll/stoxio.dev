@@ -1,14 +1,12 @@
 package com.lamprism.stoxio.market.news.collector.cninfo
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.time.LocalDate
-import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.body
 
 /**
  * REST client for CNINFO disclosure search.
@@ -17,10 +15,8 @@ import org.springframework.web.client.body
  */
 @Service
 class CninfoAnnouncementClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun searchStockAnnouncements(
         stockParameter: String,
@@ -44,18 +40,19 @@ class CninfoAnnouncementClient(
         form: LinkedMultiValueMap<String, String>,
         context: SourceRequestContext?,
     ): String? {
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.post(context)
-                    .uri(URI.create(SEARCH_URL))
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .header("Referer", REFERER)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .body(form)
-                    .retrieve()
-                    .body<String>()
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.postForm(
+                    uri = URI.create(SEARCH_URL),
+                    form = form.toSingleValueMap(),
+                    context = context,
+                    headers = mapOf(
+                        "Referer" to REFERER,
+                        "X-Requested-With" to "XMLHttpRequest",
+                    ),
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     companion object {

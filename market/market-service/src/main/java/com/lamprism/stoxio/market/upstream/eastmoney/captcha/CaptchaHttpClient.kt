@@ -1,22 +1,22 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.http.OutboundHttpRequest
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestClient
-import org.springframework.web.client.body
 
 /**
  * Thin HTTP client for the EastMoney captcha endpoints.
  *
  * It owns only transport: issuing the four captcha calls and downloading challenge images, returning
  * raw response bodies and bytes. Encryption, JSONP unwrapping, image processing, and orchestration
- * live in [EastMoneyCaptchaSolver]. The shared [RestClient] already carries the browser-like headers
- * the endpoints expect.
+ * live in [EastMoneyCaptchaSolver].
  *
  * The XXTEA `request` parameter is Base64 and therefore contains `+`, `/` and `=`. A plain
  * `queryParam` would leave `+` unescaped (the server then reads it as a space and the ciphertext is
@@ -27,18 +27,20 @@ import org.springframework.web.client.body
  */
 @Service
 class CaptchaHttpClient(
-    private val restClient: RestClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
     /**
      * Calls `checkuser` and returns its raw JSONP body, e.g. `wsc_checkuser({"block":true})`.
      */
-    fun checkUser(channelId: String): String =
-        restClient.get()
-            .uri(URI.create("${CaptchaConstants.CHECK_USER_URL}?callback=wsc_checkuser"))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .retrieve()
-            .body<String>() ?: ""
+    fun checkUser(channelId: String): String {
+        val request = OutboundHttpRequest(
+            uri = URI.create("${CaptchaConstants.CHECK_USER_URL}?callback=wsc_checkuser"),
+            method = HttpMethod.GET,
+            strictChannelId = channelId,
+        )
+        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
+    }
 
     /**
      * Requests a fresh captcha context id. The real browser posts `browserid=<qgqp_b_id>`, tying the
@@ -48,15 +50,19 @@ class CaptchaHttpClient(
     fun getContextId(channelId: String, browserId: String): String {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("browserid", browserId)
+        }.toSingleValueMap()
+        val headers = HttpHeaders().apply {
+            contentType = MediaType.APPLICATION_FORM_URLENCODED
+            set(HttpHeaders.REFERER, CONTEXT_REFERER)
         }
-        return restClient.post()
-            .uri(URI.create(CaptchaConstants.CONTEXT_ID_URL))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
-            .body(form)
-            .retrieve()
-            .body<String>() ?: ""
+        val request = OutboundHttpRequest(
+            uri = URI.create(CaptchaConstants.CONTEXT_ID_URL),
+            method = HttpMethod.POST,
+            headers = headers,
+            body = formBody(form),
+            strictChannelId = channelId,
+        )
+        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
     }
 
     /**
@@ -67,13 +73,18 @@ class CaptchaHttpClient(
      * @param nonce a cache-busting value for the `_` query param
      * @return the raw JSONP body
      */
-    fun get(channelId: String, contextId: String, request: String, nonce: Long): String =
-        restClient.get()
-            .uri(challengeUri(CaptchaConstants.CAPTCHA_GET_URL, contextId, request, nonce))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .header("Referer", CaptchaConstants.REFERER)
-            .retrieve()
-            .body<String>() ?: ""
+    fun get(channelId: String, contextId: String, request: String, nonce: Long): String {
+        val headers = HttpHeaders().apply {
+            set(HttpHeaders.REFERER, CaptchaConstants.REFERER)
+        }
+        val httpRequest = OutboundHttpRequest(
+            uri = challengeUri(CaptchaConstants.CAPTCHA_GET_URL, contextId, request, nonce),
+            method = HttpMethod.GET,
+            headers = headers,
+            strictChannelId = channelId,
+        )
+        return sourceDefenseChain.execute(httpRequest).requireResponse().bodyAsString()
+    }
 
     /**
      * Calls the Titan `Validate` endpoint with an already-encrypted [request] parameter.
@@ -83,13 +94,18 @@ class CaptchaHttpClient(
      * @param nonce a cache-busting value for the `_` query param
      * @return the raw JSONP body
      */
-    fun validate(channelId: String, contextId: String, request: String, nonce: Long): String =
-        restClient.get()
-            .uri(challengeUri(CaptchaConstants.CAPTCHA_VALIDATE_URL, contextId, request, nonce))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .header("Referer", CaptchaConstants.REFERER)
-            .retrieve()
-            .body<String>() ?: ""
+    fun validate(channelId: String, contextId: String, request: String, nonce: Long): String {
+        val headers = HttpHeaders().apply {
+            set(HttpHeaders.REFERER, CaptchaConstants.REFERER)
+        }
+        val httpRequest = OutboundHttpRequest(
+            uri = challengeUri(CaptchaConstants.CAPTCHA_VALIDATE_URL, contextId, request, nonce),
+            method = HttpMethod.GET,
+            headers = headers,
+            strictChannelId = channelId,
+        )
+        return sourceDefenseChain.execute(httpRequest).requireResponse().bodyAsString()
+    }
 
     /**
      * Posts the final unblock request to the EastMoney site `/api/valid` endpoint with the token taken
@@ -104,15 +120,19 @@ class CaptchaHttpClient(
         val form = LinkedMultiValueMap<String, String>().apply {
             add("contextid", contextId)
             add("validateresult", validateResult)
+        }.toSingleValueMap()
+        val headers = HttpHeaders().apply {
+            contentType = MediaType.APPLICATION_FORM_URLENCODED
+            set(HttpHeaders.REFERER, CONTEXT_REFERER)
         }
-        return restClient.post()
-            .uri(URI.create(CaptchaConstants.VALID_URL))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .header("Referer", "https://i.eastmoney.com/websitecaptcha/slidervalid")
-            .body(form)
-            .retrieve()
-            .body<String>() ?: ""
+        val request = OutboundHttpRequest(
+            uri = URI.create(CaptchaConstants.VALID_URL),
+            method = HttpMethod.POST,
+            headers = headers,
+            body = formBody(form),
+            strictChannelId = channelId,
+        )
+        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
     }
 
     /**
@@ -121,14 +141,20 @@ class CaptchaHttpClient(
      * @param url the absolute image URL
      * @return the image bytes, or null if the body was empty
      */
-    fun downloadImage(channelId: String, url: String): ByteArray? =
-        restClient.get()
-            .uri(URI.create(url))
-            .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channelId)
-            .accept(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG)
-            .header("Referer", CaptchaConstants.REFERER)
-            .retrieve()
-            .body<ByteArray>()
+    fun downloadImage(channelId: String, url: String): ByteArray? {
+        val headers = HttpHeaders().apply {
+            accept = listOf(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG)
+            set(HttpHeaders.REFERER, CaptchaConstants.REFERER)
+        }
+        val request = OutboundHttpRequest(
+            uri = URI.create(url),
+            method = HttpMethod.GET,
+            headers = headers,
+            strictChannelId = channelId,
+        )
+        val body = sourceDefenseChain.execute(request).requireResponse().body
+        return body.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * Builds the get/Validate URI with the Base64 [request] fully percent-encoded so the client does
@@ -137,5 +163,17 @@ class CaptchaHttpClient(
     private fun challengeUri(base: String, contextId: String, request: String, nonce: Long): URI {
         val encodedRequest = URLEncoder.encode(request, StandardCharsets.UTF_8.name())
         return URI.create("$base?callback=cb&ctxid=$contextId&request=$encodedRequest&_=$nonce")
+    }
+
+    private fun formBody(form: Map<String, String>): ByteArray =
+        form.entries.joinToString("&") { entry ->
+            "${encode(entry.key)}=${encode(entry.value)}"
+        }.toByteArray(StandardCharsets.UTF_8)
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    companion object {
+        private const val CONTEXT_REFERER = "https://i.eastmoney.com/websitecaptcha/slidervalid"
     }
 }

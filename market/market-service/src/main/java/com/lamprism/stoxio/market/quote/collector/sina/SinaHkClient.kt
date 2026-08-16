@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import org.springframework.stereotype.Service
 
 /**
@@ -21,10 +22,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaHkClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the raw realtime quote line for the Hong Kong listing [code], for example "00700".
@@ -33,13 +32,13 @@ class SinaHkClient(
      * @return the raw response body (a JavaScript assignment), or an empty string on no content
      */
     fun getRealtimeQuote(code: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$QUOTE_URL$RT_HK_PREFIX$code")
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$QUOTE_URL$RT_HK_PREFIX$code"),
+                context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString()
 
     companion object {
         private const val QUOTE_URL = "https://hq.sinajs.cn/?list="

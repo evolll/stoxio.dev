@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.news.collector.eastmoney
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -21,11 +21,9 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class EastMoneyNewsClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches a page of news items matching [keyword].
@@ -65,12 +63,9 @@ class EastMoneyNewsClient(
                     "&param=" + URLEncoder.encode(paramJson, Charsets.UTF_8) +
                     "&_=" + System.currentTimeMillis()
         )
-        val raw = rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(uri)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        val raw = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri = uri, context = context),
+        ).requireResponse().bodyAsString()
         // Strip jQuery callback wrapper: jQuery123(...) -> {...}
         return unwrapJsonp(raw)
     }

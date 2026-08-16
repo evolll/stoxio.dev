@@ -1,14 +1,14 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
 import com.lamprism.stoxio.market.news.pipeline.NewsArticleRedirectResolver
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
-import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
+import com.lamprism.stoxio.network.http.OutboundHttpRequest
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import org.jsoup.Jsoup
-import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestClient
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class GoogleNewsArticleRedirectResolverImpl(
-    private val restClient: RestClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
 ) : NewsArticleRedirectResolver {
 
@@ -59,13 +59,19 @@ class GoogleNewsArticleRedirectResolverImpl(
             add("f.req", objectMapper.writeValueAsString(request))
         }
         val body = runCatching {
-            restClient.post()
-                .uri(DECODE_URL)
-                .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, ExternalHttpChannelSpec.DIRECT_ID)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(form)
-                .retrieve()
-                .body(String::class.java)
+            val baseRequest = OutboundHttpRequests.postForm(
+                uri = URI.create(DECODE_URL),
+                form = form.toSingleValueMap(),
+            )
+            val directRequest = OutboundHttpRequest(
+                uri = baseRequest.uri,
+                method = baseRequest.method,
+                headers = baseRequest.headers,
+                body = baseRequest.body,
+                preferredChannelId = ExternalHttpChannelSpec.DIRECT_ID,
+                strictChannelId = ExternalHttpChannelSpec.DIRECT_ID,
+            )
+            sourceDefenseChain.execute(directRequest).requireResponse().bodyAsString()
         }.getOrNull() ?: return null
         return articleUrlFrom(body)
     }

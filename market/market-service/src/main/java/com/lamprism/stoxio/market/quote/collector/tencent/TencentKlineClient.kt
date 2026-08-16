@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
 import com.lamprism.stoxio.market.candle.CandleAdjustmentBasis
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Tencent Finance K-line API (proxy.finance.qq.com).
@@ -25,10 +26,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class TencentKlineClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches daily K-line data for the given symbol.
@@ -43,17 +42,15 @@ class TencentKlineClient(
         adjustmentBasis: CandleAdjustmentBasis,
         limit: Int = 30,
         context: SourceRequestContext? = null,
-    ): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(KLINE_URL) { builder ->
-                    builder
-                        .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    ): String {
+        val uri = UriComponentsBuilder.fromUriString(KLINE_URL)
+            .queryParam("param", "$symbol,day,,,$limit,${adjustmentParameter(adjustmentBasis)}")
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri, context),
+        ).requireResponse().bodyAsString()
+    }
 
     private fun adjustmentParameter(adjustmentBasis: CandleAdjustmentBasis): String = when (adjustmentBasis) {
         CandleAdjustmentBasis.FORWARD_ADJUSTED -> "qfq"

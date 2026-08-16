@@ -122,10 +122,8 @@ class EastMoneyNewsCollector(
      * URL built from the article "code".
      *
      * The detail URL must be https: EastMoney serves the http article path as a 302 to the https
-     * one, and the shared RestClient (JDK HttpClient, redirect policy NEVER) does not follow that
-     * cross-scheme redirect, so an http URL yields an empty body and the body fetch silently falls
-     * back to the summary. Forcing https avoids the redirect entirely and is what made content equal
-     * summary before this fix.
+     * one. Forcing https avoids the cross-scheme redirect entirely so the body fetch never depends
+     * on redirect handling.
      */
     private fun resolveUrl(node: JsonNode): String? {
         val raw = node.path("url").asString("").trim()

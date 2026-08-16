@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.quote.collector.yahoo
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
@@ -19,11 +19,9 @@ import org.springframework.stereotype.Service
  */
 @Service
 class YahooMarketClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val crumbProvider: YahooCrumbProvider,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the chart payload for [yahooSymbol] over [range] at [interval], returning the raw JSON
@@ -48,14 +46,11 @@ class YahooMarketClient(
                     "&includePrePost=false" +
                     crumbQuery,
         )
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(uri, context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)

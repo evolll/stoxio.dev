@@ -3,14 +3,15 @@ package com.lamprism.stoxio.market.instrument.recall.eastmoney
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.market.calendar.MarketRegion
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
+import org.springframework.web.util.UriComponentsBuilder
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -20,7 +21,7 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class EastMoneyFundAvailabilityClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -29,7 +30,6 @@ class EastMoneyFundAvailabilityClient(
         .maximumSize(1)
         .expireAfterWrite(Duration.ofMinutes(CACHE_MINUTES))
         .build()
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun saleableCodes(context: SourceRequestContext? = null): Set<String> {
         val codes = cache.get(CACHE_KEY) { fetch(context) }
@@ -42,28 +42,29 @@ class EastMoneyFundAvailabilityClient(
 
     private fun fetch(context: SourceRequestContext?): Set<String> {
         val marketDate = LocalDate.now(clock.withZone(MarketRegion.CN.zoneId))
-        val body = rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(AVAILABILITY_URL) { builder ->
-                    builder
-                        .queryParam("t", "1")
-                        .queryParam("lx", "1")
-                        .queryParam("letter", "")
-                        .queryParam("gsid", "")
-                        .queryParam("text", "")
-                        .queryParam("sort", "zdf,desc")
-                        .queryParam("page", "1,$MAXIMUM_PAGE_SIZE")
-                        .queryParam("dt", marketDate)
-                        .queryParam("atfc", "")
-                        .queryParam("onlySale", "1")
-                        .build()
-                }
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .header(HttpHeaders.REFERER, REFERER)
-                .retrieve()
-                .body(String::class.java)
-                .orEmpty()
-        }
+        val uri = UriComponentsBuilder.fromUriString(AVAILABILITY_URL)
+            .queryParam("t", "1")
+            .queryParam("lx", "1")
+            .queryParam("letter", "")
+            .queryParam("gsid", "")
+            .queryParam("text", "")
+            .queryParam("sort", "zdf,desc")
+            .queryParam("page", "1,$MAXIMUM_PAGE_SIZE")
+            .queryParam("dt", marketDate)
+            .queryParam("atfc", "")
+            .queryParam("onlySale", "1")
+            .build(true)
+            .toUri()
+        val body = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf(
+                    HttpHeaders.USER_AGENT to USER_AGENT,
+                    HttpHeaders.REFERER to REFERER,
+                ),
+            ),
+        ).requireResponse().bodyAsString()
         return parseCodes(body)
     }
 

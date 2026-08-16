@@ -37,6 +37,8 @@ class EastMoneyFundSiteDefense(
 
     override fun cooldownMillis(): Long = FUND_COOLDOWN_MILLIS
 
+    override fun warmupUrls(): List<String> = listOf("https://fund.eastmoney.com/")
+
     override fun preflight(channelId: String, host: String): SiteDefensePreflightResult {
         cookieIdentity.ensureInitialized(channelId)
         return if (solver.isBlocked(channelId)) {

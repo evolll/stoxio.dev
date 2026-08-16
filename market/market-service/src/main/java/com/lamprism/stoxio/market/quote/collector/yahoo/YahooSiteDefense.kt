@@ -25,6 +25,8 @@ class YahooSiteDefense(
 
     override fun cooldownMillis(): Long = YAHOO_COOLDOWN_MILLIS
 
+    override fun warmupUrls(): List<String> = listOf("https://finance.yahoo.com/")
+
     override fun preflight(channelId: String, host: String): SiteDefensePreflightResult {
         return if (crumbProvider.crumb(channelId).isNullOrBlank()) {
             SiteDefensePreflightResult.BLOCKED

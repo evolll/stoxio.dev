@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.profile.collector.fund.eastmoney
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
 
 /**
  * REST client for EastMoney F10 fund profile pages.
@@ -13,18 +13,16 @@ import org.springframework.web.client.body
  */
 @Service
 class EastMoneyFundProfileClientImpl(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) : EastMoneyFundProfileClient {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     override fun getFeePage(code: String, context: SourceRequestContext?): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$FEE_PAGE_URL$code.html")
-                .retrieve()
-                .body<String>() ?: ""
-        }
+        sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = URI("$FEE_PAGE_URL$code.html"),
+                context = context,
+            ),
+        ).requireResponse().bodyAsString()
 
     companion object {
         private const val FEE_PAGE_URL = "https://fundf10.eastmoney.com/jjfl_"

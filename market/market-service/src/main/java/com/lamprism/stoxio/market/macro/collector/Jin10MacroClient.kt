@@ -1,14 +1,13 @@
 package com.lamprism.stoxio.market.macro.collector
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
 
 /**
  * Reads the paged economic-report feed used by AKShare's Jin10 macro adapters.
@@ -20,11 +19,9 @@ import org.springframework.web.client.body
  */
 @Service
 class Jin10MacroClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val clock: Clock,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     fun getPage(
         attributeId: String,
@@ -35,17 +32,18 @@ class Jin10MacroClient(
             "$BASE_URL?max_date=${maxDate ?: ""}" +
                     "&category=ec&attr_id=$attributeId&_=${Instant.now(clock).toEpochMilli()}",
         )
-        return rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(uri)
-                .header("User-Agent", USER_AGENT)
-                .header("x-app-id", APP_ID)
-                .header("x-csrf-token", CSRF_TOKEN)
-                .header("x-version", VERSION)
-                .retrieve()
-                .body<String>()
-                .orEmpty()
-        }
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf(
+                    "User-Agent" to USER_AGENT,
+                    "x-app-id" to APP_ID,
+                    "x-csrf-token" to CSRF_TOKEN,
+                    "x-version" to VERSION,
+                ),
+            ),
+        ).requireResponse().bodyAsString()
     }
 
     companion object {

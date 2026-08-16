@@ -18,14 +18,14 @@ import org.springframework.context.annotation.Configuration
  */
 @Configuration
 class MarketSiteDefenseConfiguration(
-    private val channelBoundHttpSupport: ChannelBoundHttpClient,
+    private val channelBoundHttpClient: ChannelBoundHttpClient,
     private val cookieStoreProvider: ExternalHttpCookieStoreProvider,
 ) {
 
     @Bean
     fun eastMoney1234567SiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf("fundgz.1234567.com.cn", "h5.1234567.com.cn", "*.1234567.com.cn"),
             sourceMarkers = listOf("eastmoney-fund", "1234567"),
@@ -37,7 +37,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun eastMoneyFundWarmupSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf("fund.eastmoney.com", "fundf10.eastmoney.com"),
             sourceMarkers = listOf("eastmoney-fund", "instrument-recall:eastmoney-fund"),
@@ -49,7 +49,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun eastMoneyNewsSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf(
                 "search-api-web.eastmoney.com",
@@ -65,7 +65,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun eastMoneyDatacenterSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf(
                 "datacenter-web.eastmoney.com",
@@ -81,7 +81,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun tencentSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf("qt.gtimg.cn", "proxy.finance.qq.com", "gu.qq.com"),
             sourceMarkers = listOf("tencent"),
             warmupUrls = listOf("https://gu.qq.com/"),
@@ -92,7 +92,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun sinaSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf(
                 "hq.sinajs.cn",
                 "quotes.sina.cn",
@@ -110,7 +110,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun baiduSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf("www.baidu.com", "gushitong.baidu.com", "finance.baidu.com"),
             sourceMarkers = listOf("baidu"),
@@ -122,7 +122,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun googleNewsSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf("news.google.com"),
             sourceMarkers = listOf("googlenews"),
@@ -134,7 +134,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun cninfoSiteDefense(): SiteDefense =
         CaptchaRecoverySiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             cookieStoreProvider,
             hostPatterns = listOf("www.cninfo.com.cn", "static.cninfo.com.cn"),
             sourceMarkers = listOf("cninfo"),
@@ -146,7 +146,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun xinhuaSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf("www.news.cn", "www.xinhuanet.com"),
             sourceMarkers = listOf("xinhua"),
             warmupUrls = listOf("https://www.news.cn/"),
@@ -157,7 +157,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun swsSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf("www.swsresearch.com"),
             sourceMarkers = listOf("sws"),
             warmupUrls = listOf("https://www.swsresearch.com"),
@@ -168,7 +168,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun chinaBondSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf("yield.chinabond.com.cn"),
             sourceMarkers = listOf("chinabond"),
             warmupUrls = listOf("https://yield.chinabond.com.cn/"),
@@ -179,7 +179,7 @@ class MarketSiteDefenseConfiguration(
     @Bean
     fun nbsSiteDefense(): SiteDefense =
         WarmupSiteDefense(
-            channelBoundHttpSupport,
+            channelBoundHttpClient,
             hostPatterns = listOf("data.stats.gov.cn"),
             sourceMarkers = listOf("nbs"),
             warmupUrls = listOf("https://data.stats.gov.cn"),

@@ -2,11 +2,12 @@ package com.lamprism.stoxio.market.corporate.collector.eastmoney
 
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.time.Duration
 import java.time.Year
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for EastMoney fund distribution and split pages.
@@ -15,22 +16,19 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyFundCorporateActionClient(
-    private val restClient: RestClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val indexCache: Cache<String, String> = Caffeine.newBuilder()
         .maximumSize(MAXIMUM_INDEX_CACHE_SIZE)
         .expireAfterWrite(Duration.ofHours(INDEX_CACHE_HOURS))
         .build()
 
     fun getFundActionPage(code: String): String {
-        return rateLimiter.throttled {
-            restClient.get()
-                .uri("$FUND_ACTION_DETAIL_URL$code.html")
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        val uri = UriComponentsBuilder.fromUriString("$FUND_ACTION_DETAIL_URL$code.html")
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().bodyAsString()
     }
 
     fun getFundDividendIndex(year: Year): String {
@@ -49,22 +47,17 @@ class EastMoneyFundCorporateActionClient(
     }
 
     private fun fetchFundActionIndex(year: Year, type: String): String {
-        return rateLimiter.throttled {
-            restClient.get()
-                .uri(FUND_ACTION_INDEX_URL) { builder ->
-                    builder
-                        .queryParam("dt", type)
-                        .queryParam("page", "1")
-                        .queryParam("rank", "FSRQ")
-                        .queryParam("sort", "desc")
-                        .queryParam("gs", "")
-                        .queryParam("ftype", "")
-                        .queryParam("year", year.value.toString())
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        val uri = UriComponentsBuilder.fromUriString(FUND_ACTION_INDEX_URL)
+            .queryParam("dt", type)
+            .queryParam("page", "1")
+            .queryParam("rank", "FSRQ")
+            .queryParam("sort", "desc")
+            .queryParam("gs", "")
+            .queryParam("ftype", "")
+            .queryParam("year", year.value.toString())
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().bodyAsString()
     }
 
     companion object {

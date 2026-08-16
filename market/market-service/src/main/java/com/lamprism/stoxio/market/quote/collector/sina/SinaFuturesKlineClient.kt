@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import org.springframework.stereotype.Service
 
 /**
@@ -12,28 +13,26 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaFuturesKlineClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     fun getDailyKline(contract: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$BASE_URL$CALLBACK/$DAILY_METHOD?symbol=${contract.uppercase()}")
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$BASE_URL$CALLBACK/$DAILY_METHOD?symbol=${contract.uppercase()}"),
+                context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString()
 
     fun getMinuteKline(contract: String, scale: Int, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$BASE_URL$CALLBACK/$MINUTE_METHOD?symbol=${contract.uppercase()}&type=$scale")
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+        sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$BASE_URL$CALLBACK/$MINUTE_METHOD?symbol=${contract.uppercase()}&type=$scale"),
+                context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString()
 
     companion object {
         private const val BASE_URL = "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/"

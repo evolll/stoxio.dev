@@ -29,6 +29,8 @@ class WarmupSiteDefense(
 
     override fun cooldownMillis(): Long = defenseCooldownMillis
 
+    override fun warmupUrls(): List<String> = warmupUrls
+
     override fun unblock(channelId: String, host: String): SiteDefenseUnblockResult =
         if (SiteWarmupRecovery.warmup(channelBoundHttpSupport, channelId, warmupUrls)) {
             SiteDefenseUnblockResult.PASSED

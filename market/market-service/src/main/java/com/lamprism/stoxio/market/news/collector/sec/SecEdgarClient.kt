@@ -1,12 +1,9 @@
 package com.lamprism.stoxio.market.news.collector.sec
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.http.SourceHttpException
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
-import com.lamprism.stoxio.network.throttle.SourceRequestBudget
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
-import java.time.Duration
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
@@ -17,8 +14,9 @@ import org.springframework.stereotype.Service
  *
  * Two endpoints are used, both free and keyless but both requiring a descriptive `User-Agent`
  * header identifying the caller — the SEC blocks requests without one. SEC also enforces a hard 10
- * requests/second per IP, so a shared throttle paces every call. The per-company filings feed is a
- * standard Atom document parsed with jsoup's XML parser (the same approach as the RSS collectors).
+ * requests/second per IP, so the unified host rate-limit policy paces every call. The per-company
+ * filings feed is a standard Atom document parsed with jsoup's XML parser (the same approach as the
+ * RSS collectors).
  *
  * @param userAgent supplied by the caller from config so an operator sets a real contact string
  *
@@ -26,11 +24,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SecEdgarClient(
-    private val httpClient: ExternalHttpClient,
-    private val requestBudget: SourceRequestBudget,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the full ticker-to-CIK mapping table as raw JSON, or null on failure. The table is
@@ -65,27 +60,24 @@ class SecEdgarClient(
     }
 
     private fun get(url: String, userAgent: String, context: SourceRequestContext?): String? {
-        if (!requestBudget.tryAcquire(BUDGET_KEY, Duration.ofMinutes(1), MINUTE_LIMIT)) {
-            throw SourceHttpException(429, "SEC EDGAR local request budget exhausted.", Duration.ofMinutes(1))
-        }
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(URI(url))
-                    .header("User-Agent", userAgent)
-                    .header("Accept-Encoding", "gzip, deflate")
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    uri = URI(url),
+                    context = context,
+                    headers = mapOf(
+                        "User-Agent" to userAgent,
+                        "Accept-Encoding" to "gzip, deflate",
+                    ),
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     companion object {
         private const val TICKER_TABLE_URL = "https://www.sec.gov/files/company_tickers.json"
         private const val BROWSE_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
         private const val SUBMISSIONS_URL = "https://data.sec.gov/submissions"
-        private const val BUDGET_KEY = "sec-edgar:minute"
-        private const val MINUTE_LIMIT = 500L
 
         // SEC caps at 10 req/s per IP; pace at 120ms (~8/s) with jitter to stay comfortably under.
         private const val MIN_REQUEST_INTERVAL_MS = 120L

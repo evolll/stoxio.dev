@@ -1,13 +1,10 @@
 package com.lamprism.stoxio.market.upstream.finnhub
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.http.SourceHttpException
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
-import com.lamprism.stoxio.network.throttle.SourceRequestBudget
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
-import java.time.Duration
 import org.springframework.stereotype.Service
 
 /**
@@ -21,11 +18,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class FinnHubClient(
-    private val httpClient: ExternalHttpClient,
-    private val requestBudget: SourceRequestBudget,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the realtime quote for [symbol] (a US ticker such as "AAPL"), returning the raw JSON
@@ -69,25 +63,17 @@ class FinnHubClient(
     }
 
     private fun get(url: String, context: SourceRequestContext?): String? {
-        if (!requestBudget.tryAcquire(BUDGET_KEY, Duration.ofMinutes(1), MINUTE_LIMIT)) {
-            throw SourceHttpException(429, "FinnHub local request budget exhausted.", Duration.ofMinutes(1))
-        }
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(URI(url))
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(URI(url), context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
 
     companion object {
         private const val BASE_URL = "https://finnhub.io/api/v1"
-        private const val BUDGET_KEY = "finnhub:minute"
-        private const val MINUTE_LIMIT = 60L
         private const val MIN_REQUEST_INTERVAL_MS = 1_000L
         private const val REQUEST_JITTER_MS = 150L
     }

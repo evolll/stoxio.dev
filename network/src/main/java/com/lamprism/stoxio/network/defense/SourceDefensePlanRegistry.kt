@@ -17,7 +17,9 @@ class SourceDefensePlanRegistry(
 ) {
 
     private val orderedRoutes = routes.sortedByDescending { route -> route.specificity() }
-    private val universalRoute = SourceDefensePlan.universal(defaultSteps)
+    private val universalRoute = SourceDefensePlan.universal(
+        defaultSteps.sortedBy { step -> step.order() },
+    )
 
     fun find(host: String): SourceDefensePlan =
         orderedRoutes.firstOrNull { route -> route.matches(host) } ?: universalRoute

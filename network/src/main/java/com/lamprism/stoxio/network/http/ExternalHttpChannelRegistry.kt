@@ -1,6 +1,8 @@
 package com.lamprism.stoxio.network.http
 
 import com.lamprism.stoxio.config.ConfigProvider
+import com.lamprism.stoxio.network.tls.BrowserTlsSocketStrategy
+import com.lamprism.stoxio.network.tls.ChromeTlsProfile
 import java.util.concurrent.ConcurrentHashMap
 import org.apache.hc.client5.http.auth.AuthScope
 import org.apache.hc.client5.http.config.RequestConfig
@@ -8,12 +10,8 @@ import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider
 import org.apache.hc.client5.http.impl.classic.HttpClients
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
 import org.apache.hc.client5.http.io.HttpClientConnectionManager
-import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder
-import org.apache.hc.client5.http.ssl.NoopHostnameVerifier
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy
-import org.apache.hc.client5.http.ssl.TrustAllStrategy
 import org.apache.hc.core5.http.io.SocketConfig
-import org.apache.hc.core5.ssl.SSLContexts
 import org.apache.hc.core5.util.Timeout
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
@@ -31,7 +29,6 @@ class ExternalHttpChannelRegistry(
     private val cookieStoreProvider: ExternalHttpCookieStoreProvider,
     private val channelInitializers: List<ExternalHttpChannelInitializer>,
     private val pinnedDnsRouting: PinnedDnsRoutingImpl,
-    private val tlsProfileFactory: TlsProfileFactory,
 ) : DisposableBean {
 
     private val channels = ConcurrentHashMap<String, ExternalHttpChannel>()
@@ -142,10 +139,9 @@ class ExternalHttpChannelRegistry(
         for (initializer in channelInitializers) {
             initializer.initialize(spec.id)
         }
-        val tlsProfile = tlsProfileFactory.create()
         val connectionManagers = listOf(
-            buildConnectionManager(spec, tlsProfile, insecureTls = false),
-            buildConnectionManager(spec, tlsProfile, insecureTls = true),
+            buildConnectionManager(spec, insecureTls = false),
+            buildConnectionManager(spec, insecureTls = true),
         )
         val requestFactory = HttpComponentsClientHttpRequestFactory(
             buildHttpClient(spec, connectionManagers[0], redirectsEnabled = true),
@@ -196,7 +192,6 @@ class ExternalHttpChannelRegistry(
 
     private fun buildConnectionManager(
         spec: ExternalHttpChannelSpec,
-        tlsProfile: TlsProfile,
         insecureTls: Boolean,
     ) = PoolingHttpClientConnectionManagerBuilder.create()
         .apply {
@@ -204,7 +199,7 @@ class ExternalHttpChannelRegistry(
                 setDnsResolver(pinnedDnsRouting)
             }
         }
-        .setTlsSocketStrategy(tlsSocketStrategy(tlsProfile, insecureTls))
+        .setTlsSocketStrategy(tlsSocketStrategy(insecureTls))
         .apply {
             val proxy = spec.proxy
             if (proxy != null && proxy.isSocks) {
@@ -247,20 +242,8 @@ class ExternalHttpChannelRegistry(
         return hosts
     }
 
-    private fun tlsSocketStrategy(tlsProfile: TlsProfile, insecureTls: Boolean): TlsSocketStrategy =
-        ClientTlsStrategyBuilder.create()
-            .apply {
-                if (insecureTls) {
-                    setSslContext(
-                        SSLContexts.custom()
-                            .loadTrustMaterial(null, TrustAllStrategy.INSTANCE)
-                            .build(),
-                    )
-                    setHostnameVerifier(NoopHostnameVerifier.INSTANCE)
-                }
-            }
-            .setCiphers(*tlsProfile.cipherSuites())
-            .buildClassic()
+    private fun tlsSocketStrategy(insecureTls: Boolean): TlsSocketStrategy =
+        BrowserTlsSocketStrategy(ChromeTlsProfile(), insecureTls)
 
     companion object {
         private val logger = LoggerFactory.getLogger(ExternalHttpChannelRegistry::class.java)

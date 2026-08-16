@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.profile.collector.futures.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
 
@@ -13,21 +14,19 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaFuturesContractSpecClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
-    fun getContractPage(contract: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            val bytes = httpClient.get(context)
-                .uri("$PAGE_URL${contract.uppercase()}$PAGE_SUFFIX")
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(ByteArray::class.java)
-                ?: return@throttled ""
-            String(bytes, PAGE_CHARSET)
-        }
+    fun getContractPage(contract: String, context: SourceRequestContext? = null): String {
+        val bytes = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = URI("$PAGE_URL${contract.uppercase()}$PAGE_SUFFIX"),
+                context = context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().body
+        return String(bytes, PAGE_CHARSET)
+    }
 
     companion object {
         private const val PAGE_URL = "https://finance.sina.com.cn/futures/quotes/"

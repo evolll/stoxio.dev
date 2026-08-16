@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.board.collector.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Sina Finance's board node and board member endpoints.
@@ -13,41 +14,41 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaBoardClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     fun getNodes(context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            getGbk(NODE_URL, context)
-        }
+        getGbk(NODE_URL, context)
 
-    fun getNodeData(node: String, page: Int, num: Int, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            val bytes = httpClient.get(context)
-                .uri(NODE_DATA_URL) { builder ->
-                    builder
-                        .queryParam("page", page)
-                        .queryParam("num", num)
-                        .queryParam("sort", "symbol")
-                        .queryParam("asc", 1)
-                        .queryParam("node", node)
-                        .build()
-                }
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(ByteArray::class.java) ?: return@throttled ""
-            String(bytes, GBK)
-        }
+    fun getNodeData(node: String, page: Int, num: Int, context: SourceRequestContext? = null): String {
+        val uri = UriComponentsBuilder.fromUriString(NODE_DATA_URL)
+            .queryParam("page", page)
+            .queryParam("num", num)
+            .queryParam("sort", "symbol")
+            .queryParam("asc", 1)
+            .queryParam("node", node)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString(GBK)
+    }
 
     private fun getGbk(url: String, context: SourceRequestContext?): String {
-        val bytes = httpClient.get(context)
-            .uri(url)
-            .header("Referer", SINA_REFERER)
-            .retrieve()
-            .body(ByteArray::class.java) ?: return ""
-        return String(bytes, GBK)
+        val uri = UriComponentsBuilder.fromUriString(url)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString(GBK)
     }
 
     companion object {

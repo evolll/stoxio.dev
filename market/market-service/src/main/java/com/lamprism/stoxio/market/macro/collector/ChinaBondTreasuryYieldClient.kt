@@ -1,13 +1,14 @@
 package com.lamprism.stoxio.market.macro.collector
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.time.Duration
 import java.time.LocalDate
 import org.springframework.stereotype.Component
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * Reads bounded one-year history pages from the official ChinaBond yield-curve site.
@@ -16,10 +17,8 @@ import org.springframework.stereotype.Component
  */
 @Component
 class ChinaBondTreasuryYieldClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     private val cache: Cache<DateRange, String> = Caffeine.newBuilder()
         .maximumSize(MAXIMUM_CACHED_RANGES)
@@ -52,21 +51,17 @@ class ChinaBondTreasuryYieldClient(
     }
 
     private fun fetch(range: DateRange, context: SourceRequestContext?): String {
-        return rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(HISTORY_URL) { builder ->
-                    builder
-                        .queryParam("startDate", range.startDate)
-                        .queryParam("endDate", range.endDate)
-                        .queryParam("gjqx", ALL_TENORS)
-                        .queryParam("qxId", GOVERNMENT_CURVE_ID)
-                        .queryParam("locale", LOCALE)
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java)
-                .orEmpty()
-        }
+        val uri = UriComponentsBuilder.fromUriString(HISTORY_URL)
+            .queryParam("startDate", range.startDate)
+            .queryParam("endDate", range.endDate)
+            .queryParam("gjqx", ALL_TENORS)
+            .queryParam("qxId", GOVERNMENT_CURVE_ID)
+            .queryParam("locale", LOCALE)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri = uri, context = context),
+        ).requireResponse().bodyAsString()
     }
 
     private data class DateRange(

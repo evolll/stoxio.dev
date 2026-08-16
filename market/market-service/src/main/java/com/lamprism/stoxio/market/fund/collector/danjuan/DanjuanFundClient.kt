@@ -1,11 +1,10 @@
 package com.lamprism.stoxio.market.fund.collector.danjuan
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
 
 /**
  * REST client for Danjuan fund detail.
@@ -14,20 +13,15 @@ import org.springframework.web.client.body
  */
 @Service
 class DanjuanFundClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     fun getDetail(code: String, context: SourceRequestContext? = null): String? {
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(URI.create("$DETAIL_URL$code"))
-                    .retrieve()
-                    .body<String>()
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(URI.create("$DETAIL_URL$code"), context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     companion object {

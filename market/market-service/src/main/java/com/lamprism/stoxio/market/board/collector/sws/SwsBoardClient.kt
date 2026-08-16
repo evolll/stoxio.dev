@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.board.collector.sws
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * Client for SWS Research index component endpoints.
@@ -12,29 +13,28 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SwsBoardClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
-    fun getComponents(indexCode: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(COMPONENT_URL) { builder ->
-                    builder
-                        .queryParam("swindexcode", indexCode)
-                        .queryParam("page", 1)
-                        .queryParam("page_size", PAGE_SIZE)
-                        .build()
-                }
-                .headers { headers ->
-                    headers.set("Accept", "application/json")
-                }
-                .header("Referer", "$DETAIL_REFERER_PREFIX$indexCode")
-                .header("Origin", ORIGIN)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    fun getComponents(indexCode: String, context: SourceRequestContext? = null): String {
+        val uri = UriComponentsBuilder.fromUriString(COMPONENT_URL)
+            .queryParam("swindexcode", indexCode)
+            .queryParam("page", 1)
+            .queryParam("page_size", PAGE_SIZE)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf(
+                    "Accept" to "application/json",
+                    "Referer" to "$DETAIL_REFERER_PREFIX$indexCode",
+                    "Origin" to ORIGIN,
+                ),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val COMPONENT_URL =

@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.quote.collector.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Sina Finance's K-line data API.
@@ -20,31 +21,30 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaKlineClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getKline(
         sinaSymbol: String,
         scale: Int,
         datalen: Int,
         context: SourceRequestContext? = null,
-    ): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(KLINE_URL) { builder ->
-                    builder
-                        .queryParam("symbol", sinaSymbol)
-                        .queryParam("scale", scale)
-                        .queryParam("ma", "no")
-                        .queryParam("datalen", datalen)
-                        .build()
-                }
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    ): String {
+        val uri = UriComponentsBuilder.fromUriString(KLINE_URL)
+            .queryParam("symbol", sinaSymbol)
+            .queryParam("scale", scale)
+            .queryParam("ma", "no")
+            .queryParam("datalen", datalen)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri,
+                context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val KLINE_URL =

@@ -34,7 +34,8 @@ class DedicatedSiteDefenseStep(
         if (!defense.supports(context.host)) {
             return DefenseStepResult.CONTINUE
         }
-        return when (defense.preflight(context.channelId, context.host)) {
+        val failedChannelId = context.failedChannelId ?: context.channelId
+        return when (defense.preflight(failedChannelId, context.host)) {
             SiteDefensePreflightResult.READY -> DefenseStepResult.CONTINUE
             SiteDefensePreflightResult.UNBLOCKING -> {
                 context.markDeferred()
@@ -76,8 +77,11 @@ class DedicatedSiteDefenseStep(
     private fun guardKeyOf(host: String, channelId: String): String =
         "$host:$channelId"
 
+    override fun order(): Int = ORDER
+
     companion object {
         private val logger = LoggerFactory.getLogger(DedicatedSiteDefenseStep::class.java)
+        private const val ORDER = 70
 
         private val TRIGGER_KINDS = setOf(
             SourceFailureKind.ACCESS_DENIED,

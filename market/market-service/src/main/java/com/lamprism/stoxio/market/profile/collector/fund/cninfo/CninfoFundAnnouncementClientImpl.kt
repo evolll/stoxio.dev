@@ -1,14 +1,15 @@
 package com.lamprism.stoxio.market.profile.collector.fund.cninfo
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequest
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.time.LocalDate
-import org.springframework.http.MediaType
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Service
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -19,11 +20,9 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class CninfoFundAnnouncementClientImpl(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
 ) : CninfoFundAnnouncementClient {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     override fun searchFundAnnouncements(
         keyword: String,
@@ -64,28 +63,31 @@ class CninfoFundAnnouncementClientImpl(
         if (adjunctUrl.isBlank()) {
             return null
         }
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(URI.create(urlOf(adjunctUrl)))
-                    .header("Referer", REFERER)
-                    .retrieve()
-                    .body<ByteArray>()
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    uri = URI.create(urlOf(adjunctUrl)),
+                    context = context,
+                    headers = mapOf("Referer" to REFERER),
+                ),
+            ).requireResponse().body
+        }.getOrNull()
     }
 
     private fun preciseFundStock(code: String, context: SourceRequestContext?): String? {
-        val body = rateLimiter.throttled {
-            runCatching {
-                httpClient.post(context)
-                    .uri(URI.create("$TOP_SEARCH_URL?keyWord=$code&maxNum=$TOP_SEARCH_LIMIT"))
-                    .header("Referer", REFERER)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .retrieve()
-                    .body<String>()
-            }.getOrNull()
-        } ?: return null
+        val request = OutboundHttpRequest(
+            uri = URI.create("$TOP_SEARCH_URL?keyWord=$code&maxNum=$TOP_SEARCH_LIMIT"),
+            method = HttpMethod.POST,
+            headers = HttpHeaders().apply {
+                set("Referer", REFERER)
+                set("X-Requested-With", "XMLHttpRequest")
+            },
+            preferredChannelId = context?.channelId,
+            sourceRequestContext = context,
+        )
+        val body = runCatching {
+            sourceDefenseChain.execute(request).requireResponse().bodyAsString()
+        }.getOrNull() ?: return null
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         if (!root.isArray) {
             return null
@@ -130,18 +132,19 @@ class CninfoFundAnnouncementClientImpl(
             }
             add("seDate", "$startDate~$endDate")
         }
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.post(context)
-                    .uri(URI.create(SEARCH_URL))
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .header("Referer", REFERER)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .body(form)
-                    .retrieve()
-                    .body<String>()
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.postForm(
+                    uri = URI.create(SEARCH_URL),
+                    form = form.toSingleValueMap(),
+                    context = context,
+                    headers = mapOf(
+                        "Referer" to REFERER,
+                        "X-Requested-With" to "XMLHttpRequest",
+                    ),
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     private fun hasAnnouncements(body: String?): Boolean {

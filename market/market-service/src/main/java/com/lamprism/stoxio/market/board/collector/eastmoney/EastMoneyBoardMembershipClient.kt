@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.board.collector.eastmoney
 
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestClient
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the EastMoney F10 "core conception" page data, which lists the boards a single
@@ -17,11 +18,8 @@ import org.springframework.web.client.RestClient
  */
 @Service
 class EastMoneyBoardMembershipClient(
-    private val restClient: RestClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    // F10 shares the EastMoney host family; give it its own throttle independent of push2.
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the boards the stock with exchange-prefixed [exchangeCode] (for example "SH600519")
@@ -29,19 +27,22 @@ class EastMoneyBoardMembershipClient(
      *
      * @return the raw JSON response body, or an empty string when absent
      */
-    fun getBoards(exchangeCode: String): String =
-        rateLimiter.throttled {
-            restClient.get()
-                .uri(BASE_URL) { builder ->
-                    builder.queryParam("code", exchangeCode).build()
-                }
-                .header("Referer", "https://emweb.securities.eastmoney.com/")
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    fun getBoards(exchangeCode: String): String {
+        val uri = UriComponentsBuilder.fromUriString(BASE_URL)
+            .queryParam("code", exchangeCode)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                headers = mapOf("Referer" to REFERER),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val BASE_URL = "https://emweb.securities.eastmoney.com/PC_HSF10/CoreConception/PageAjax"
+        private const val REFERER = "https://emweb.securities.eastmoney.com/"
         private const val MIN_REQUEST_INTERVAL_MS = 200L
         private const val REQUEST_JITTER_MS = 150L
     }

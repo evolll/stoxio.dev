@@ -1,12 +1,11 @@
 package com.lamprism.stoxio.market.macro.collector.worldbank
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
 
 /**
  * REST client for the World Bank Indicators API.
@@ -15,10 +14,8 @@ import org.springframework.web.client.body
  */
 @Service
 class WorldBankClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     fun getIndicator(
         countryCode: String,
@@ -31,14 +28,11 @@ class WorldBankClient(
             "$BASE_URL/country/${encode(countryCode)}/indicator/${encode(indicatorCode)}" +
                     "?format=json&date=$startYear:$endYear&per_page=$PER_PAGE",
         )
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body<String>()
-            }.getOrNull()
-        }
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(uri, context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)

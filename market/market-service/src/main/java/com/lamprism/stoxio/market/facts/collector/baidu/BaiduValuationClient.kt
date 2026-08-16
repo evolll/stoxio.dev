@@ -1,13 +1,13 @@
 package com.lamprism.stoxio.market.facts.collector.baidu
 
 import com.lamprism.stoxio.market.Region
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.time.LocalDate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
+import org.springframework.web.util.UriComponentsBuilder
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
@@ -18,10 +18,9 @@ import tools.jackson.databind.ObjectMapper
  */
 @Service
 class BaiduValuationClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
 ) {
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val logger = LoggerFactory.getLogger(BaiduValuationClient::class.java)
 
     fun latest(
@@ -30,30 +29,29 @@ class BaiduValuationClient(
         metric: BaiduValuationMetric,
         context: SourceRequestContext? = null,
     ): BaiduValuationPoint? {
-        val response = rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(urlOf(region)) { builder ->
-                    builder
-                        .queryParam("openapi", 1)
-                        .queryParam("dspName", "iphone")
-                        .queryParam("tn", "tangram")
-                        .queryParam("client", "app")
-                        .queryParam("query", metric.query)
-                        .queryParam("code", code)
-                        .queryParam("word", "")
-                        .queryParam("resource_id", RESOURCE_ID)
-                        .queryParam("market", marketOf(region))
-                        .queryParam("tag", metric.query)
-                        .queryParam("chart_select", CHART_PERIOD)
-                        .queryParam("industry_select", "")
-                        .queryParam("skip_industry", 1)
-                        .queryParam("finClientType", "pc")
-                        .build()
-                }
-                .retrieve()
-                .body<String>()
-                .orEmpty()
-        }
+        val uri = UriComponentsBuilder.fromUriString(urlOf(region))
+            .queryParam("openapi", 1)
+            .queryParam("dspName", "iphone")
+            .queryParam("tn", "tangram")
+            .queryParam("client", "app")
+            .queryParam("query", metric.query)
+            .queryParam("code", code)
+            .queryParam("word", "")
+            .queryParam("resource_id", RESOURCE_ID)
+            .queryParam("market", marketOf(region))
+            .queryParam("tag", metric.query)
+            .queryParam("chart_select", CHART_PERIOD)
+            .queryParam("industry_select", "")
+            .queryParam("skip_industry", 1)
+            .queryParam("finClientType", "pc")
+            .build(true)
+            .toUri()
+        val response = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+            ),
+        ).requireResponse().bodyAsString()
         val payload = response.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
         if (payload.isEmpty()) {
             return null

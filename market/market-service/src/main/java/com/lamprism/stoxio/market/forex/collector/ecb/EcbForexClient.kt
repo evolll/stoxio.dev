@@ -1,11 +1,10 @@
 package com.lamprism.stoxio.market.forex.collector.ecb
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
-import java.net.URI
-import java.net.URLEncoder
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the ECB Data Portal SDMX API.
@@ -14,10 +13,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class EcbForexClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS)
 
     fun getCsv(
         flow: String,
@@ -25,21 +22,21 @@ class EcbForexClient(
         observations: Int,
         context: SourceRequestContext? = null,
     ): String? {
-        val uri = URI(
-            "$BASE_URL/${encode(flow)}/${encode(key)}" +
-                    "?lastNObservations=$observations&format=csvdata",
-        )
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        val uri = UriComponentsBuilder.fromUriString(BASE_URL)
+            .pathSegment(flow, key)
+            .queryParam("lastNObservations", observations)
+            .queryParam("format", "csvdata")
+            .build(true)
+            .toUri()
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    uri = uri,
+                    context = context,
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
     }
-
-    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)
 
     companion object {
         private const val BASE_URL = "https://data-api.ecb.europa.eu/service/data"

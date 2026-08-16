@@ -1,8 +1,9 @@
 package com.lamprism.stoxio.market.quote.collector.tencent
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import java.nio.charset.Charset
 import org.springframework.stereotype.Service
 
@@ -29,10 +30,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class TencentQuoteClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the raw quote line for the given Tencent-format symbol.
@@ -40,16 +39,17 @@ class TencentQuoteClient(
      * @param tencentSymbol e.g. "sh600519", "hk00700"
      * @return the GBK-decoded response line, or an empty string when the body is absent
      */
-    fun getQuote(tencentSymbol: String, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            // The symbol is the literal value of the "q" query parameter (qt.gtimg.cn/q=sh600519), so
-            // it is appended directly rather than added via queryParam, which would re-escape the "=".
-            val bytes = httpClient.get(context)
-                .uri("$QUOTE_URL$tencentSymbol")
-                .retrieve()
-                .body(ByteArray::class.java) ?: return@throttled ""
-            String(bytes, GBK)
-        }
+    fun getQuote(tencentSymbol: String, context: SourceRequestContext? = null): String {
+        // The symbol is the literal value of the "q" query parameter (qt.gtimg.cn/q=sh600519), so
+        // it is appended directly rather than added via queryParam, which would re-escape the "=".
+        val response = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$QUOTE_URL$tencentSymbol"),
+                context,
+            ),
+        ).requireResponse()
+        return String(response.body, GBK)
+    }
 
     companion object {
         private const val QUOTE_URL = "https://qt.gtimg.cn/q="

@@ -1,56 +1,51 @@
 package com.lamprism.stoxio.market.upstream.eastmoney
 
-import com.lamprism.stoxio.network.http.ExternalHttpChannel
-import com.lamprism.stoxio.network.http.ExternalHttpChannelRegistry
-import com.lamprism.stoxio.network.http.ExternalHttpChannelSpec
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.http.ExternalHttpRequestFactory
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.defense.DefenseCleared
+import com.lamprism.stoxio.network.defense.DefenseDeferred
+import com.lamprism.stoxio.network.defense.DefenseFailed
+import com.lamprism.stoxio.network.defense.DefenseOutcome
+import com.lamprism.stoxio.network.defense.DefenseRecovered
+import com.lamprism.stoxio.network.defense.DefenseSucceeded
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.health.SourceRequestContext
+import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
+import com.lamprism.stoxio.network.http.OutboundHttpRequest
+import java.net.URI
+import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the EastMoney push2 quote and candle endpoints.
+ *
+ * Every request runs through the shared [SourceDefenseChain], which owns host pacing, transport,
+ * status classification, channel rotation, and captcha recovery. This client no longer builds
+ * RestClient requests or selects channels itself.
  *
  * @author RollW
  */
 @Service
 class EastMoneyClient(
-    private val httpClient: ExternalHttpClient,
-    private val channelRegistry: ExternalHttpChannelRegistry,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    // Per-host throttle for push2/push2his. EastMoney blocks an IP on request-rate triggers, so the
-    // cadence is paced with jitter rather than at a fixed interval (which is easy to fingerprint).
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     fun getQuote(
         secid: String,
         fields: String,
         context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
-        rateLimiter.throttled {
-            val channel = channelRegistry.select(context?.channelId)
-            runCatching {
-                httpClient.get(context)
-                    .uri(QUOTE_URL) { builder ->
-                        builder
-                            .queryParam("secid", secid)
-                            .queryParam("fields", fields)
-                            .queryParam("ut", UT_TOKEN)
-                            .queryParam("fltt", "2")
-                            .queryParam("invt", "2")
-                            .build()
-                    }
-                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
-                    .exchange { request, response ->
-                        EastMoneyHttpResponse(
-                            response.body.readAllBytes(),
-                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
-                        )
-                    }
-            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
-        }
+        execute(
+            uri(QUOTE_URL) { builder ->
+                builder
+                    .queryParam("secid", secid)
+                    .queryParam("fields", fields)
+                    .queryParam("ut", UT_TOKEN)
+                    .queryParam("fltt", "2")
+                    .queryParam("invt", "2")
+            },
+            context,
+        )
 
     /**
      * Fetches one batch quote for many instruments via the push2 `ulist.np` endpoint, which returns a
@@ -66,28 +61,17 @@ class EastMoneyClient(
         fields: String,
         context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
-        rateLimiter.throttled {
-            val channel = channelRegistry.select(context?.channelId)
-            runCatching {
-                httpClient.get(context)
-                    .uri(ULIST_URL) { builder ->
-                        builder
-                            .queryParam("secids", secids.joinToString(","))
-                            .queryParam("fields", fields)
-                            .queryParam("ut", UT_TOKEN)
-                            .queryParam("fltt", "2")
-                            .queryParam("invt", "2")
-                            .build()
-                    }
-                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
-                    .exchange { request, response ->
-                        EastMoneyHttpResponse(
-                            response.body.readAllBytes(),
-                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
-                        )
-                    }
-            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
-        }
+        execute(
+            uri(ULIST_URL) { builder ->
+                builder
+                    .queryParam("secids", secids.joinToString(","))
+                    .queryParam("fields", fields)
+                    .queryParam("ut", UT_TOKEN)
+                    .queryParam("fltt", "2")
+                    .queryParam("invt", "2")
+            },
+            context,
+        )
 
     fun getCandles(
         secid: String,
@@ -99,31 +83,20 @@ class EastMoneyClient(
         end: String,
         context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
-        rateLimiter.throttled {
-            val channel = channelRegistry.select(context?.channelId)
-            runCatching {
-                httpClient.get(context)
-                    .uri(KLINE_URL) { builder ->
-                        builder
-                            .queryParam("secid", secid)
-                            .queryParam("fields1", fields1)
-                            .queryParam("fields2", fields2)
-                            .queryParam("klt", klt)
-                            .queryParam("fqt", fqt)
-                            .queryParam("beg", beg)
-                            .queryParam("end", end)
-                            .queryParam("ut", UT_TOKEN)
-                            .build()
-                    }
-                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
-                    .exchange { request, response ->
-                        EastMoneyHttpResponse(
-                            response.body.readAllBytes(),
-                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
-                        )
-                    }
-            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
-        }
+        execute(
+            uri(KLINE_URL) { builder ->
+                builder
+                    .queryParam("secid", secid)
+                    .queryParam("fields1", fields1)
+                    .queryParam("fields2", fields2)
+                    .queryParam("klt", klt)
+                    .queryParam("fqt", fqt)
+                    .queryParam("beg", beg)
+                    .queryParam("end", end)
+                    .queryParam("ut", UT_TOKEN)
+            },
+            context,
+        )
 
     /**
      * Fetches recent one-minute bars from EastMoney's `trends2` endpoint. This is the endpoint used
@@ -135,39 +108,64 @@ class EastMoneyClient(
         days: Int = INTRADAY_DAYS,
         context: SourceRequestContext? = null,
     ): EastMoneyHttpResponse =
-        rateLimiter.throttled {
-            val channel = channelRegistry.select(context?.channelId)
-            runCatching {
-                httpClient.get(context)
-                    .uri(TRENDS_URL) { builder ->
-                        builder
-                            .queryParam("fields1", EastMoneyConstants.INTRADAY_FIELDS_META)
-                            .queryParam("fields2", EastMoneyConstants.INTRADAY_FIELDS_BARS)
-                            .queryParam("ut", UT_TOKEN)
-                            .queryParam("ndays", days)
-                            .queryParam("iscr", "0")
-                            .queryParam("secid", secid)
-                            .build()
-                    }
-                    .attribute(ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE, channel)
-                    .exchange { request, response ->
-                        EastMoneyHttpResponse(
-                            response.body.readAllBytes(),
-                            responseChannelId(request.attributes[ExternalHttpRequestFactory.CHANNEL_ATTRIBUTE]),
-                        )
-                    }
-            }.getOrElse { cause -> throw EastMoneyHttpException(channel.id, cause) }
-        }
+        execute(
+            uri(TRENDS_URL) { builder ->
+                builder
+                    .queryParam("fields1", EastMoneyConstants.INTRADAY_FIELDS_META)
+                    .queryParam("fields2", EastMoneyConstants.INTRADAY_FIELDS_BARS)
+                    .queryParam("ut", UT_TOKEN)
+                    .queryParam("ndays", days)
+                    .queryParam("iscr", "0")
+                    .queryParam("secid", secid)
+            },
+            context,
+        )
 
-    private fun responseChannelId(value: Any?): String {
-        if (value is ExternalHttpChannel) {
-            return value.id
+    private fun execute(
+        requestUri: URI,
+        context: SourceRequestContext?,
+    ): EastMoneyHttpResponse {
+        val outcome = sourceDefenseChain.execute(
+            OutboundHttpRequest(
+                uri = requestUri,
+                method = HttpMethod.GET,
+                sourceRequestContext = context,
+                preferredChannelId = context?.channelId,
+            ),
+        )
+        return when (outcome) {
+            is DefenseSucceeded -> EastMoneyHttpResponse(
+                outcome.response.body,
+                outcome.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID,
+            )
+
+            is DefenseRecovered -> EastMoneyHttpResponse(
+                outcome.response.body,
+                outcome.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID,
+            )
+
+            is DefenseDeferred -> throw EastMoneyHttpException(
+                outcome.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID,
+                SourceFailureKind.CAPTCHA,
+            )
+
+            is DefenseCleared -> throw EastMoneyHttpException(
+                outcome.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID,
+                SourceFailureKind.INVALID_RESPONSE,
+            )
+
+            is DefenseFailed -> throw EastMoneyHttpException(
+                outcome.channelId ?: ExternalHttpRequestAttributes.DIRECT_CHANNEL_ID,
+                outcome.failureKind,
+                outcome.retryAfter,
+            )
         }
-        if (value is String) {
-            return value
-        }
-        return ExternalHttpChannelSpec.DIRECT_ID
     }
+
+    private fun uri(baseUrl: String, configure: (UriComponentsBuilder) -> UriComponentsBuilder): URI =
+        configure(UriComponentsBuilder.fromUriString(baseUrl))
+            .build(true)
+            .toUri()
 
     companion object {
         private const val QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
@@ -175,8 +173,6 @@ class EastMoneyClient(
         private const val KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
         private const val TRENDS_URL = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
         private const val UT_TOKEN = "7eea3edcaed734bea9cbfc24409ed989"
-        private const val MIN_REQUEST_INTERVAL_MS = 200L
-        private const val REQUEST_JITTER_MS = 150L
         private const val INTRADAY_DAYS = 5
     }
 }

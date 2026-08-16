@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.news.collector.xinhua
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import org.jsoup.Jsoup
 import org.springframework.stereotype.Service
@@ -17,20 +17,15 @@ import org.springframework.stereotype.Service
  */
 @Service
 class XinhuaNewsClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     fun fetchChannelPage(channelUrl: String, context: SourceRequestContext? = null): String? =
-        rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(URI(channelUrl))
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        }
+        runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(uri = URI(channelUrl), context = context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull()
 
     /**
      * Parses a channel listing page and returns all article links (absolute URL + title pairs).

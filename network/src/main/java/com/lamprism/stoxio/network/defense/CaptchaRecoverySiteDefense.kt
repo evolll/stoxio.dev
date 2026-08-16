@@ -1,6 +1,7 @@
 package com.lamprism.stoxio.network.defense
 
 import com.lamprism.stoxio.network.http.ExternalHttpCookieStoreProvider
+
 /**
  * Active recovery for sites that present CAPTCHA or challenge pages without a known solver.
  *
@@ -30,6 +31,8 @@ class CaptchaRecoverySiteDefense(
     override fun priority(): Int = defensePriority
 
     override fun cooldownMillis(): Long = defenseCooldownMillis
+
+    override fun warmupUrls(): List<String> = warmupUrls
 
     override fun unblock(channelId: String, host: String): SiteDefenseUnblockResult {
         cookieStoreProvider.removeCookies(channelId, host)

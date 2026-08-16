@@ -12,6 +12,15 @@ sealed interface DefenseOutcome {
 
     val channelId: String?
 
+    /**
+     * Returns the successful transport response or throws [DefenseFailureException].
+     */
+    fun requireResponse(): DefenseResponse = when (this) {
+        is DefenseSucceeded -> response
+        is DefenseRecovered -> response
+        else -> throw DefenseFailureException(this)
+    }
+
     companion object {
 
         @JvmStatic

@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.news.collector.sina
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import org.springframework.stereotype.Service
 
@@ -13,10 +13,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class SinaNewsClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches a page of finance roll news, returning the raw JSON body or an empty string on no
@@ -31,15 +29,15 @@ class SinaNewsClient(
                     "&page=1" +
                     "&_=" + System.currentTimeMillis(),
         )
-        return rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .header("Referer", SINA_REFERER)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        } ?: ""
+        return runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(
+                    uri = uri,
+                    context = context,
+                    headers = mapOf("Referer" to SINA_REFERER),
+                ),
+            ).requireResponse().bodyAsString()
+        }.getOrNull() ?: ""
     }
 
     companion object {

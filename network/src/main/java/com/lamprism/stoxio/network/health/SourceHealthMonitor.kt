@@ -34,6 +34,9 @@ class SourceHealthMonitor(
 
     fun recordSuccess(permit: SourceRequestPermit) {
         if (permit.completed.compareAndSet(false, true)) {
+            if (permit.requestContext?.transportOutcome == SourceRequestContext.TransportOutcome.FAILURE) {
+                return
+            }
             val effectiveKey = permit.effectiveKey()
             if (effectiveKey != permit.key) {
                 // A proxy probe may have fallen back to direct access. Close the original probe so
@@ -50,12 +53,43 @@ class SourceHealthMonitor(
         retryAfter: Duration? = null,
     ) {
         if (permit.completed.compareAndSet(false, true)) {
+            if (permit.requestContext?.transportOutcome == SourceRequestContext.TransportOutcome.FAILURE) {
+                return
+            }
             val effectiveKey = permit.effectiveKey()
             if (effectiveKey != permit.key) {
                 recordFailure(permit.key, failureKind, retryAfter)
             }
             recordFailure(effectiveKey, failureKind, retryAfter)
         }
+    }
+
+    /**
+     * Records a transport success for the channel-bound context without completing its permit.
+     */
+    fun recordTransportSuccess(context: SourceRequestContext) {
+        context.markTransportSuccess()
+        val effectiveKey = context.effectiveKey()
+        if (effectiveKey != context.healthKey()) {
+            recordFailure(context.healthKey(), SourceFailureKind.TRANSIENT)
+        }
+        recordSuccess(effectiveKey)
+    }
+
+    /**
+     * Records a transport failure for the channel-bound context without completing its permit.
+     */
+    fun recordTransportFailure(
+        context: SourceRequestContext,
+        failureKind: SourceFailureKind,
+        retryAfter: Duration?,
+    ) {
+        context.markTransportFailure(failureKind, retryAfter)
+        val effectiveKey = context.effectiveKey()
+        if (effectiveKey != context.healthKey()) {
+            recordFailure(context.healthKey(), failureKind, retryAfter)
+        }
+        recordFailure(effectiveKey, failureKind, retryAfter)
     }
 
     fun status(key: SourceHealthKey): SourceHealthStatus =

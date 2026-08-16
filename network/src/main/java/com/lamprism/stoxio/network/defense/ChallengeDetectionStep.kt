@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component
  * Chain step that runs the shared challenge detectors over the current response.
  *
  * A detected vendor is recorded on the context as a failure signal so later steps in the same chain
- * (channel rotation, session renewal, dedicated site defense) can react to it.
+ * (channel rotation, session renewal, dedicated site defense) can react to it. Analysis-only runs
+ * complete here with the classified failure; request-path runs continue to the recovery steps.
  *
  * @author RollW
  */
@@ -30,6 +31,16 @@ class ChallengeDetectionStep(
             SourceFailureKind.CAPTCHA
         }
         context.markFailure(failureKind, challengeVendor = signal.vendor.name)
-        return DefenseStepResult.COMPLETED
+        return if (context.request == null) {
+            DefenseStepResult.COMPLETED
+        } else {
+            DefenseStepResult.CONTINUE
+        }
+    }
+
+    override fun order(): Int = ORDER
+
+    companion object {
+        private const val ORDER = 50
     }
 }

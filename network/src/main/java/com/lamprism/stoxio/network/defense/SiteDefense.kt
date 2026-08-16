@@ -43,6 +43,11 @@ interface SiteDefense {
     fun isBlocked(channelId: String, host: String): Boolean = false
 
     /**
+     * Low-risk landing pages used by [WarmupStep] to rebuild a fresh session identity.
+     */
+    fun warmupUrls(): List<String> = emptyList()
+
+    /**
      * Runs the site-specific unblock or recovery flow on the pinned channel.
      */
     fun unblock(channelId: String, host: String): SiteDefenseUnblockResult =

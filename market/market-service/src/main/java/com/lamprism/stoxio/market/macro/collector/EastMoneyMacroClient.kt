@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.macro.collector
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the EastMoney datacenter macroeconomic data API.
@@ -16,10 +17,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class EastMoneyMacroClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches one page of macroeconomic data for the given report.
@@ -34,22 +33,20 @@ class EastMoneyMacroClient(
         pageSize: Int,
         pageNumber: Int,
         context: SourceRequestContext? = null,
-    ): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(BASE_URL) { builder ->
-                    builder
-                        .queryParam("reportName", reportName)
-                        .queryParam("columns", "ALL")
-                        .queryParam("pageSize", pageSize)
-                        .queryParam("pageNumber", pageNumber)
-                        .queryParam("sortColumns", "REPORT_DATE")
-                        .queryParam("sortTypes", "-1")
-                        .build()
-                }
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    ): String {
+        val uri = UriComponentsBuilder.fromUriString(BASE_URL)
+            .queryParam("reportName", reportName)
+            .queryParam("columns", "ALL")
+            .queryParam("pageSize", pageSize)
+            .queryParam("pageNumber", pageNumber)
+            .queryParam("sortColumns", "REPORT_DATE")
+            .queryParam("sortTypes", "-1")
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(uri = uri, context = context),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val BASE_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"

@@ -1,13 +1,14 @@
 package com.lamprism.stoxio.market.instrument.recall.eastmoney
 
 import com.lamprism.stoxio.market.instrument.InstrumentRecallCriterion
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.time.Clock
 import java.time.LocalDate
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
+import org.springframework.web.util.UriComponentsBuilder
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -17,12 +18,11 @@ import tools.jackson.databind.ObjectMapper
  */
 @Component
 class EastMoneyFundRankClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
     private val parser = EastMoneyFundRankParser(objectMapper)
 
     fun openEndedFunds(
@@ -72,37 +72,38 @@ class EastMoneyFundRankClient(
         openEnded: Boolean,
         context: SourceRequestContext?,
     ): String {
-        return rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(RANKING_URL) { builder ->
-                    builder
-                        .queryParam("op", "ph")
-                        .queryParam("dt", dataType)
-                        .queryParam("ft", fundType)
-                        .queryParam("rs", "")
-                        .queryParam("gs", "0")
-                        .queryParam("sc", sortCode(criterion))
-                        .queryParam("st", "desc")
-                        .queryParam("pi", "1")
-                        .queryParam("pn", limit)
-                        .queryParam("v", "1")
-                        .apply {
-                            if (openEnded) {
-                                queryParam("sd", requireNotNull(startDate))
-                                queryParam("ed", requireNotNull(endDate))
-                                queryParam("qdii", "")
-                                queryParam("tabSubtype", ",,,,,")
-                                queryParam("dx", "1")
-                            }
-                        }
-                        .build()
+        val uri = UriComponentsBuilder.fromUriString(RANKING_URL)
+            .queryParam("op", "ph")
+            .queryParam("dt", dataType)
+            .queryParam("ft", fundType)
+            .queryParam("rs", "")
+            .queryParam("gs", "0")
+            .queryParam("sc", sortCode(criterion))
+            .queryParam("st", "desc")
+            .queryParam("pi", "1")
+            .queryParam("pn", limit)
+            .queryParam("v", "1")
+            .apply {
+                if (openEnded) {
+                    queryParam("sd", requireNotNull(startDate))
+                    queryParam("ed", requireNotNull(endDate))
+                    queryParam("qdii", "")
+                    queryParam("tabSubtype", ",,,,,")
+                    queryParam("dx", "1")
                 }
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .header(HttpHeaders.REFERER, REFERER)
-                .retrieve()
-                .body(String::class.java)
-                .orEmpty()
-        }
+            }
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf(
+                    HttpHeaders.USER_AGENT to USER_AGENT,
+                    HttpHeaders.REFERER to REFERER,
+                ),
+            ),
+        ).requireResponse().bodyAsString()
     }
 
     private fun sortCode(criterion: InstrumentRecallCriterion): String = when (criterion) {

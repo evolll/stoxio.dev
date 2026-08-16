@@ -1,8 +1,8 @@
 package com.lamprism.stoxio.market.news.collector.googlenews
 
-import com.lamprism.stoxio.network.http.ExternalHttpClient
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import java.net.URI
 import java.net.URLEncoder
 import org.jsoup.Jsoup
@@ -23,10 +23,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class GoogleNewsClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the RSS feed for [query] as a parsed XML [Document], or null when the request fails or
@@ -39,14 +37,11 @@ class GoogleNewsClient(
             "$SEARCH_URL?q=${encode(query)}" +
                     "&hl=$LANG&gl=$COUNTRY&ceid=$COUNTRY:${LANG.substringBefore('-')}",
         )
-        val xml = rateLimiter.throttled {
-            runCatching {
-                httpClient.get(context)
-                    .uri(uri)
-                    .retrieve()
-                    .body(String::class.java)
-            }.getOrNull()
-        } ?: return null
+        val xml = runCatching {
+            sourceDefenseChain.execute(
+                OutboundHttpRequests.get(uri = uri, context = context),
+            ).requireResponse().bodyAsString()
+        }.getOrNull() ?: return null
         return runCatching { Jsoup.parse(xml, SEARCH_URL, Parser.xmlParser()) }.getOrNull()
     }
 

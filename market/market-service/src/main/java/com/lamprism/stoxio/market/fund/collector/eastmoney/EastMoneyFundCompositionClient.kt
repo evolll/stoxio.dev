@@ -1,9 +1,10 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
 import org.springframework.stereotype.Service
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for the EastMoney fund archive composition endpoint
@@ -17,11 +18,8 @@ import org.springframework.stereotype.Service
  */
 @Service
 class EastMoneyFundCompositionClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    // Shares the fund hosts, so it gets its own throttle independent of the push2 limiter.
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the disclosed-composition document for [code].
@@ -39,22 +37,23 @@ class EastMoneyFundCompositionClient(
         year: Int? = null,
         topline: Int = DEFAULT_TOPLINE,
         context: SourceRequestContext? = null,
-    ): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(COMPOSITION_URL) { builder ->
-                    builder
-                        .queryParam("type", "jjcc")
-                        .queryParam("code", code)
-                        .queryParam("topline", topline)
-                        .queryParam("year", year?.toString() ?: "")
-                        .queryParam("month", "")
-                        .build()
-                }
-                .header("Referer", "https://fundf10.eastmoney.com/ccmx_$code.html")
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    ): String {
+        val uri = UriComponentsBuilder.fromUriString(COMPOSITION_URL)
+            .queryParam("type", "jjcc")
+            .queryParam("code", code)
+            .queryParam("topline", topline)
+            .queryParam("year", year?.toString() ?: "")
+            .queryParam("month", "")
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf("Referer" to "https://fundf10.eastmoney.com/ccmx_$code.html"),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val COMPOSITION_URL = "https://fundf10.eastmoney.com/FundArchivesDatas.aspx"

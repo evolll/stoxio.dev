@@ -1,10 +1,11 @@
 package com.lamprism.stoxio.market.profile.collector.fund.sina
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
+import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * REST client for Sina Finance fund profile pages.
@@ -13,33 +14,32 @@ import org.springframework.web.client.body
  */
 @Service
 class SinaFundProfileClientImpl(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) : SinaFundProfileClient {
 
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
-
     override fun getProfilePage(code: String, context: SourceRequestContext?): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$PROFILE_PAGE_PREFIX$code$PROFILE_PAGE_SUFFIX")
-                .header("Referer", SINA_REFERER)
-                .retrieve()
-                .body<String>() ?: ""
-        }
+        sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = URI("$PROFILE_PAGE_PREFIX$code$PROFILE_PAGE_SUFFIX"),
+                context = context,
+                headers = mapOf("Referer" to SINA_REFERER),
+            ),
+        ).requireResponse().bodyAsString()
 
-    override fun getDealRule(code: String, context: SourceRequestContext?): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri(DEAL_RULE_URL) { builder ->
-                    builder
-                        .queryParam("symbol", code)
-                        .queryParam("format", JSON_FORMAT)
-                        .build()
-                }
-                .header("Referer", "$PROFILE_PAGE_PREFIX$code$PROFILE_PAGE_SUFFIX")
-                .retrieve()
-                .body<String>() ?: ""
-        }
+    override fun getDealRule(code: String, context: SourceRequestContext?): String {
+        val uri = UriComponentsBuilder.fromUriString(DEAL_RULE_URL)
+            .queryParam("symbol", code)
+            .queryParam("format", JSON_FORMAT)
+            .build(true)
+            .toUri()
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                uri = uri,
+                context = context,
+                headers = mapOf("Referer" to "$PROFILE_PAGE_PREFIX$code$PROFILE_PAGE_SUFFIX"),
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val DEAL_RULE_URL =

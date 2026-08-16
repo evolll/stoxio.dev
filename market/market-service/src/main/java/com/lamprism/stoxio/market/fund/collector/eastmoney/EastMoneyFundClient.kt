@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.market.fund.collector.eastmoney
 
+import com.lamprism.stoxio.network.defense.SourceDefenseChain
 import com.lamprism.stoxio.network.health.SourceRequestContext
-import com.lamprism.stoxio.network.http.ExternalHttpClient
-import com.lamprism.stoxio.network.throttle.SourceRateLimiter
+import com.lamprism.stoxio.network.http.OutboundHttpRequests
+import java.net.URI
 import org.springframework.stereotype.Service
-import org.springframework.web.client.body
 
 /**
  * REST client for the EastMoney open-ended fund endpoints.
@@ -26,12 +26,8 @@ import org.springframework.web.client.body
  */
 @Service
 class EastMoneyFundClient(
-    private val httpClient: ExternalHttpClient,
+    private val sourceDefenseChain: SourceDefenseChain,
 ) {
-
-    // Funds use their own hosts (fundgz / fund.eastmoney.com), so they get a dedicated throttle that
-    // paces this upstream independently of the push2 limiter rather than running unthrottled.
-    private val rateLimiter = SourceRateLimiter.ofInterval(MIN_REQUEST_INTERVAL_MS, REQUEST_JITTER_MS)
 
     /**
      * Fetches the JSONP estimate line for [code], for example "jsonpgz({...});".
@@ -39,14 +35,16 @@ class EastMoneyFundClient(
      * @param code the six-digit fund code, for example "161725"
      * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getEstimate(code: String, context: SourceRequestContext? = null): ByteArray =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$ESTIMATE_URL$code.js?rt=${System.currentTimeMillis()}")
-                .header("Referer", FUND_REFERER)
-                .retrieve()
-                .body<ByteArray>() ?: ByteArray(0)
-        }
+    fun getEstimate(code: String, context: SourceRequestContext? = null): ByteArray {
+        val response = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$ESTIMATE_URL$code.js?rt=${System.currentTimeMillis()}"),
+                context,
+                headers = mapOf("Referer" to FUND_REFERER),
+            ),
+        ).requireResponse()
+        return response.body
+    }
 
     /**
      * Fetches the pingzhongdata JavaScript file for [code], which carries the NAV history array.
@@ -54,24 +52,24 @@ class EastMoneyFundClient(
      * @param code the six-digit fund code, for example "161725"
      * @return the raw response body, or an empty byte array when the body is absent
      */
-    fun getNavHistory(code: String, context: SourceRequestContext? = null): ByteArray =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$HISTORY_URL$code.js")
-                .retrieve()
-                .body<ByteArray>() ?: ByteArray(0)
-        }
+    fun getNavHistory(code: String, context: SourceRequestContext? = null): ByteArray {
+        val response = sourceDefenseChain.execute(
+            OutboundHttpRequests.get(URI.create("$HISTORY_URL$code.js"), context),
+        ).requireResponse()
+        return response.body
+    }
 
     /**
      * Fetches the latest rows from EastMoney's public daily NAV table.
      */
-    fun getDailyNav(code: String, rows: Int, context: SourceRequestContext? = null): String =
-        rateLimiter.throttled {
-            httpClient.get(context)
-                .uri("$DAILY_NAV_URL?type=lsjz&code=$code&page=1&per=$rows")
-                .retrieve()
-                .body(String::class.java) ?: ""
-        }
+    fun getDailyNav(code: String, rows: Int, context: SourceRequestContext? = null): String {
+        return sourceDefenseChain.execute(
+            OutboundHttpRequests.get(
+                URI.create("$DAILY_NAV_URL?type=lsjz&code=$code&page=1&per=$rows"),
+                context,
+            ),
+        ).requireResponse().bodyAsString()
+    }
 
     companion object {
         private const val ESTIMATE_URL = "https://fundgz.1234567.com.cn/js/"

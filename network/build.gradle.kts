@@ -9,5 +9,7 @@ dependencies {
     api("org.springframework:spring-context")
     api("org.springframework:spring-web")
     implementation(libs.guava)
+    implementation(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.tls)
     implementation("org.apache.httpcomponents.client5:httpclient5")
 }
