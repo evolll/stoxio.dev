@@ -22,6 +22,10 @@ class EastMoneyFundPositionParser(
 ) {
 
     fun parse(body: String): List<DisclosedFundConstituent> {
+        return parse(body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parse(body: ByteArray): List<DisclosedFundConstituent> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         if (!root.path("Success").asBoolean(false)) {
             return emptyList()

@@ -16,7 +16,7 @@ class EastMoneyBoardSnapshotClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getIndustryBoards(context: SourceRequestContext? = null): String {
+    fun getIndustryBoards(context: SourceRequestContext? = null): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("pn", FIRST_PAGE)
             .queryParam("pz", PAGE_SIZE)
@@ -35,7 +35,7 @@ class EastMoneyBoardSnapshotClient(
                 context = context,
                 headers = mapOf("Referer" to REFERER),
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

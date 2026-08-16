@@ -15,15 +15,15 @@ class AlphaVantageCorporateActionClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getDividends(symbol: String, apiKey: String): String? {
+    fun getDividends(symbol: String, apiKey: String): ByteArray? {
         return get("DIVIDENDS", symbol, apiKey)
     }
 
-    fun getSplits(symbol: String, apiKey: String): String? {
+    fun getSplits(symbol: String, apiKey: String): ByteArray? {
         return get("SPLITS", symbol, apiKey)
     }
 
-    private fun get(function: String, symbol: String, apiKey: String): String? {
+    private fun get(function: String, symbol: String, apiKey: String): ByteArray? {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("function", function)
             .queryParam("symbol", symbol)
@@ -31,7 +31,7 @@ class AlphaVantageCorporateActionClient(
             .build(true)
             .toUri()
         return runCatching {
-            sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().bodyAsString()
+            sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().body
         }.getOrNull()
     }
 

@@ -17,10 +17,10 @@ class WarmupSiteDefense(
     private val defenseCooldownMillis: Long = SiteDefense.DEFAULT_COOLDOWN_MILLIS,
 ) : SiteDefense {
 
-    private val hostRoute = SourceDefensePlan(hostPatterns, emptyList())
+    private val hostMatcher = HostPatternMatcher(hostPatterns)
 
     override fun supports(host: String): Boolean =
-        hostRoute.matches(host)
+        hostMatcher.matches(host)
 
     override fun supportsSource(sourceName: String): Boolean =
         sourceMarkers.any { marker -> sourceName.contains(marker, ignoreCase = true) }

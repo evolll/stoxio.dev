@@ -23,6 +23,10 @@ class EastMoneyBoardMembershipParser(
      * Parses [body] into the stock's board memberships. Empty when the payload has no boards.
      */
     fun parse(body: String): List<RawBoardMembership> {
+        return parse(body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parse(body: ByteArray): List<RawBoardMembership> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val boards = root.path("ssbk")
         if (!boards.isArray) {

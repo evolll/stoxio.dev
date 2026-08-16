@@ -18,6 +18,10 @@ class EastMoneyBoardSnapshotParser(
 ) {
 
     fun parse(body: String): List<BoardDailySnapshot> {
+        return parse(body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parse(body: ByteArray): List<BoardDailySnapshot> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val rows = root.path("data").path("diff")
         if (!rows.isArray) {

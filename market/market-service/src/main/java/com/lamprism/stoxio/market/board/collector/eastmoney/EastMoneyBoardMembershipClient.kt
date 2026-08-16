@@ -27,7 +27,7 @@ class EastMoneyBoardMembershipClient(
      *
      * @return the raw JSON response body, or an empty string when absent
      */
-    fun getBoards(exchangeCode: String): String {
+    fun getBoards(exchangeCode: String): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("code", exchangeCode)
             .build(true)
@@ -37,7 +37,7 @@ class EastMoneyBoardMembershipClient(
                 uri = uri,
                 headers = mapOf("Referer" to REFERER),
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

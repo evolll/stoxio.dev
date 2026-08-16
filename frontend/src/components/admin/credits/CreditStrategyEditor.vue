@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {Pencil, Plus, Trash2} from 'lucide-vue-next'
+import {Loader2, Pencil, Plus, Save, Trash2} from 'lucide-vue-next'
 import type {AiCreditStrategy, AiCreditStrategyOffer, AiCreditStrategyPromotion} from '@/lib/types'
 import CreditOfferEditorDialog from './CreditOfferEditorDialog.vue'
 import CreditPromotionEditorDialog from './CreditPromotionEditorDialog.vue'
@@ -18,14 +18,14 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const draft = ref<AiCreditStrategy>(structuredClone(props.strategy))
+const draft = ref<AiCreditStrategy>(JSON.parse(JSON.stringify(props.strategy)))
 const offerDialogOpen = ref(false)
 const promotionDialogOpen = ref(false)
 const editingOffer = ref<AiCreditStrategyOffer | null>(null)
 const editingPromotion = ref<AiCreditStrategyPromotion | null>(null)
 
 watch(() => props.strategy, (strategy) => {
-  draft.value = structuredClone(strategy)
+  draft.value = JSON.parse(JSON.stringify(strategy))
 }, { deep: true })
 
 function openOfferEditor(offer: AiCreditStrategyOffer | null) {
@@ -67,7 +67,7 @@ function removePromotion(promotion: AiCreditStrategyPromotion) {
 }
 
 function save() {
-  emit('save', structuredClone(draft.value))
+  emit('save', JSON.parse(JSON.stringify(draft.value)))
 }
 
 function formatMicros(micros: number): string {
@@ -85,13 +85,20 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
 </script>
 
 <template>
-  <div class="space-y-5">
-    <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
-      <Checkbox v-model="draft.enabled" />
-      {{ t('admin.credit.strategyEnabled') }}
-    </label>
+  <div class="space-y-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
+        <Checkbox v-model="draft.enabled" />
+        {{ t('admin.credit.strategyEnabled') }}
+      </label>
+      <Button size="sm" :disabled="saving" @click="save">
+        <Loader2 v-if="saving" class="size-3.5 animate-spin" />
+        <Save v-else class="size-3.5" />
+        {{ t('common.save') }}
+      </Button>
+    </div>
 
-    <section class="space-y-3 border-t border-border/60 pt-4">
+    <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-base font-semibold">{{ t('admin.credit.offers.title') }}</h3>
@@ -103,22 +110,22 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
         </Button>
       </div>
 
-      <div v-if="draft.offers.length" class="mt-3 divide-y divide-border/35">
+      <div v-if="draft.offers.length" class="space-y-1">
         <div
           v-for="offer in draft.offers"
           :key="offer.resourceId"
-          class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-3"
+          class="flex flex-col gap-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3"
         >
           <Checkbox v-model="offer.enabled" :aria-label="t('admin.credit.offers.enabled')" />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium">{{ offer.resourceId }}</span>
               <span class="text-xs text-muted-foreground">{{ offerTypeLabel(offer.type) }}</span>
+              <span class="text-xs text-muted-foreground">#{{ offer.displayOrder }}</span>
             </div>
             <p class="mt-1 text-sm text-muted-foreground">
               {{ offer.price.amount }} {{ offer.price.currency }} ·
-              {{ formatMicros(offer.baseCreditsMicros) }} Credit ·
-              {{ t('admin.credit.offers.displayOrder') }} {{ offer.displayOrder }}
+              {{ formatMicros(offer.baseCreditsMicros) }} Credit
             </p>
           </div>
           <div class="flex items-center gap-1">
@@ -131,10 +138,10 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
           </div>
         </div>
       </div>
-      <p v-else class="mt-3 text-sm text-muted-foreground">{{ t('admin.credit.offers.empty') }}</p>
+      <p v-else class="text-sm text-muted-foreground">{{ t('admin.credit.offers.empty') }}</p>
     </section>
 
-    <section class="space-y-3 border-t border-border/60 pt-4">
+    <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-base font-semibold">{{ t('admin.credit.promotions.title') }}</h3>
@@ -146,11 +153,11 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
         </Button>
       </div>
 
-      <div v-if="draft.promotions.length" class="mt-3 divide-y divide-border/35">
+      <div v-if="draft.promotions.length" class="space-y-1">
         <div
           v-for="promotion in draft.promotions"
           :key="promotion.resourceId"
-          class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-3"
+          class="flex flex-col gap-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3"
         >
           <Checkbox v-model="promotion.enabled" :aria-label="t('admin.credit.promotions.enabled')" />
           <div class="min-w-0 flex-1">
@@ -174,14 +181,8 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
           </div>
         </div>
       </div>
-      <p v-else class="mt-3 text-sm text-muted-foreground">{{ t('admin.credit.promotions.empty') }}</p>
+      <p v-else class="text-sm text-muted-foreground">{{ t('admin.credit.promotions.empty') }}</p>
     </section>
-
-    <div class="flex justify-end">
-      <Button size="sm" :disabled="saving" @click="save">
-        {{ t('common.save') }}
-      </Button>
-    </div>
 
     <CreditOfferEditorDialog
       :open="offerDialogOpen"

@@ -27,7 +27,7 @@ class NbsUrbanUnemploymentClient(
         start: YearMonth,
         end: YearMonth,
         context: SourceRequestContext? = null,
-    ): String {
+    ): ByteArray {
         val request = RequestPayload(
             cid = CATALOG_ID,
             indicatorIds = listOf(INDICATOR_ID),
@@ -52,7 +52,7 @@ class NbsUrbanUnemploymentClient(
                 sourceRequestContext = context,
                 preferredChannelId = context?.channelId,
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     private fun periodCode(month: YearMonth): String =

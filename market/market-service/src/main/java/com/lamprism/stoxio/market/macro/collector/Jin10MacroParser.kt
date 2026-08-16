@@ -20,6 +20,10 @@ class Jin10MacroParser(
     private val valueNormalizer = MacroValueNormalizer()
 
     fun parse(body: String, sourceUnit: String, targetUnit: String): Page {
+        return parse(body.toByteArray(Charsets.UTF_8), sourceUnit, targetUnit)
+    }
+
+    fun parse(body: ByteArray, sourceUnit: String, targetUnit: String): Page {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return Page.invalid()
         if (root.path("status").asInt(-1) != SUCCESS_STATUS) {
             return Page.invalid()

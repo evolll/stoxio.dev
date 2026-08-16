@@ -22,6 +22,10 @@ class EastMoneyCorporateActionParser(
 ) {
 
     fun parse(id: InstrumentId, body: String): List<CorporateAction> {
+        return parse(id, body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parse(id: InstrumentId, body: ByteArray): List<CorporateAction> {
         val rows = readRows(body)
         if (rows.isEmpty()) {
             return emptyList()
@@ -78,7 +82,7 @@ class EastMoneyCorporateActionParser(
         return result
     }
 
-    private fun readRows(body: String): List<JsonNode> {
+    private fun readRows(body: ByteArray): List<JsonNode> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val data = root.path("result").path("data").takeIf { it.isArray }
             ?: root.path("data").takeIf { it.isArray }

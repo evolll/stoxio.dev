@@ -8,6 +8,8 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
 import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * REST client for SEC EDGAR (sec.gov), the authoritative source for US company filings.
@@ -25,14 +27,15 @@ import org.springframework.stereotype.Service
 @Service
 class SecEdgarClient(
     private val sourceDefenseChain: SourceDefenseChain,
+    private val objectMapper: ObjectMapper,
 ) {
 
     /**
      * Fetches the full ticker-to-CIK mapping table as raw JSON, or null on failure. The table is
      * small and changes rarely, so callers cache it rather than refetch per lookup.
      */
-    fun fetchTickerTable(userAgent: String, context: SourceRequestContext? = null): String? {
-        return get(TICKER_TABLE_URL, userAgent, context)
+    fun fetchTickerTable(userAgent: String, context: SourceRequestContext? = null): JsonNode? {
+        return fetchJson(TICKER_TABLE_URL, userAgent, context)
     }
 
     /**
@@ -47,21 +50,8 @@ class SecEdgarClient(
         context: SourceRequestContext? = null,
     ): Document? {
         val url = "$BROWSE_URL?action=getcompany&CIK=$cik10&type=$formType&count=$count&output=atom"
-        val xml = get(url, userAgent, context) ?: return null
-        return runCatching { Jsoup.parse(xml, url, Parser.xmlParser()) }.getOrNull()
-    }
-
-    /**
-     * Fetches the company submissions JSON for [cik10]. The document carries profile metadata such
-     * as SIC and SIC description in addition to filing accessions.
-     */
-    fun fetchSubmission(cik10: String, userAgent: String, context: SourceRequestContext? = null): String? {
-        return get("$SUBMISSIONS_URL/CIK$cik10.json", userAgent, context)
-    }
-
-    private fun get(url: String, userAgent: String, context: SourceRequestContext?): String? {
         return runCatching {
-            sourceDefenseChain.execute(
+            sourceDefenseChain.executeStreaming(
                 OutboundHttpRequests.get(
                     uri = URI(url),
                     context = context,
@@ -70,7 +60,33 @@ class SecEdgarClient(
                         "Accept-Encoding" to "gzip, deflate",
                     ),
                 ),
-            ).requireResponse().bodyAsString()
+            ) { stream ->
+                val charset = stream.headers.contentType?.charset?.name() ?: "UTF-8"
+                Jsoup.parse(stream.body, charset, url, Parser.xmlParser())
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Fetches the company submissions JSON for [cik10]. The document carries profile metadata such
+     * as SIC and SIC description in addition to filing accessions.
+     */
+    fun fetchSubmission(cik10: String, userAgent: String, context: SourceRequestContext? = null): JsonNode? {
+        return fetchJson("$SUBMISSIONS_URL/CIK$cik10.json", userAgent, context)
+    }
+
+    private fun fetchJson(url: String, userAgent: String, context: SourceRequestContext?): JsonNode? {
+        return runCatching {
+            sourceDefenseChain.executeStreaming(
+                OutboundHttpRequests.get(
+                    uri = URI(url),
+                    context = context,
+                    headers = mapOf(
+                        "User-Agent" to userAgent,
+                        "Accept-Encoding" to "gzip, deflate",
+                    ),
+                ),
+            ) { stream -> objectMapper.readTree(stream.body) }
         }.getOrNull()
     }
 

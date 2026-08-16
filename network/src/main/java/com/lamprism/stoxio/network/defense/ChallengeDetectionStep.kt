@@ -20,6 +20,9 @@ class ChallengeDetectionStep(
 ) : DefenseStep {
 
     override fun execute(context: DefenseContext): DefenseStepResult {
+        if (context.succeeded) {
+            return DefenseStepResult.CONTINUE
+        }
         val body = context.body ?: return DefenseStepResult.CONTINUE
         if (body.isBlank()) {
             return DefenseStepResult.CONTINUE

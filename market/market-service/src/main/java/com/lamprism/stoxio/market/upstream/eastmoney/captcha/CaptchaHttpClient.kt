@@ -1,6 +1,6 @@
 package com.lamprism.stoxio.market.upstream.eastmoney.captcha
 
-import com.lamprism.stoxio.network.defense.SourceDefenseChain
+import com.lamprism.stoxio.network.http.OutboundHttpClient
 import com.lamprism.stoxio.network.http.OutboundHttpRequest
 import java.net.URI
 import java.net.URLEncoder
@@ -23,11 +23,15 @@ import org.springframework.util.LinkedMultiValueMap
  * corrupted), so the full URL is built with the request value percent-encoded by hand and passed as a
  * pre-formed [URI] so the client does not re-encode it.
  *
+ * This client deliberately bypasses [com.lamprism.stoxio.network.defense.SourceDefenseChain]: it is
+ * itself part of the recovery path and must stay pinned to the exact channel being unblocked, without
+ * re-entering preflight, rotation, or dedicated site defense.
+ *
  * @author RollW
  */
 @Service
 class CaptchaHttpClient(
-    private val sourceDefenseChain: SourceDefenseChain,
+    private val outboundHttpClient: OutboundHttpClient,
 ) {
 
     /**
@@ -39,7 +43,7 @@ class CaptchaHttpClient(
             method = HttpMethod.GET,
             strictChannelId = channelId,
         )
-        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
+        return executeText(request)
     }
 
     /**
@@ -62,7 +66,7 @@ class CaptchaHttpClient(
             body = formBody(form),
             strictChannelId = channelId,
         )
-        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
+        return executeText(request)
     }
 
     /**
@@ -83,7 +87,7 @@ class CaptchaHttpClient(
             headers = headers,
             strictChannelId = channelId,
         )
-        return sourceDefenseChain.execute(httpRequest).requireResponse().bodyAsString()
+        return executeText(httpRequest)
     }
 
     /**
@@ -104,7 +108,7 @@ class CaptchaHttpClient(
             headers = headers,
             strictChannelId = channelId,
         )
-        return sourceDefenseChain.execute(httpRequest).requireResponse().bodyAsString()
+        return executeText(httpRequest)
     }
 
     /**
@@ -132,7 +136,7 @@ class CaptchaHttpClient(
             body = formBody(form),
             strictChannelId = channelId,
         )
-        return sourceDefenseChain.execute(request).requireResponse().bodyAsString()
+        return executeText(request)
     }
 
     /**
@@ -152,9 +156,12 @@ class CaptchaHttpClient(
             headers = headers,
             strictChannelId = channelId,
         )
-        val body = sourceDefenseChain.execute(request).requireResponse().body
+        val body = outboundHttpClient.execute(request).body
         return body.takeIf { it.isNotEmpty() }
     }
+
+    private fun executeText(request: OutboundHttpRequest): String =
+        String(outboundHttpClient.execute(request).body, StandardCharsets.UTF_8)
 
     /**
      * Builds the get/Validate URI with the Base64 [request] fully percent-encoded so the client does

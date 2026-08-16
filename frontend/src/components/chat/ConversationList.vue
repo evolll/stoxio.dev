@@ -2,8 +2,9 @@
 import {computed, nextTick, onMounted, ref, shallowRef} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Loader2, MessageSquarePlus, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Trash2, X} from 'lucide-vue-next'
-import {advisorApi} from '@/lib/services'
-import type {ConversationView, Page} from '@/lib/types'
+import {advisorApi, creditApi} from '@/lib/services'
+import type {AiCreditUserOverview, ConversationView, Page} from '@/lib/types'
+import CreditBalanceIndicator from '@/components/chat/CreditBalanceIndicator.vue'
 import {useInfiniteScroll} from '@/lib/useInfiniteScroll'
 import {
   DropdownMenu,
@@ -42,6 +43,8 @@ const nextPage = shallowRef(0)
 const hasMore = shallowRef(false)
 const listScroll = shallowRef<HTMLElement | null>(null)
 const listSentinel = shallowRef<HTMLElement | null>(null)
+const creditOverview = shallowRef<AiCreditUserOverview | null>(null)
+const creditLoading = shallowRef(false)
 
 // Newest by activity (the list is already sorted pinned-first then updatedAt-desc by the server);
 // used by the empty-state "continue last conversation" prompt, which wants the most recent one.
@@ -295,7 +298,21 @@ async function confirmDelete() {
   }
 }
 
-onMounted(load)
+async function loadCreditOverview() {
+  creditLoading.value = true
+  try {
+    creditOverview.value = await creditApi.overview()
+  } catch {
+    creditOverview.value = null
+  } finally {
+    creditLoading.value = false
+  }
+}
+
+onMounted(() => {
+  load()
+  loadCreditOverview()
+})
 
 defineExpose({ load, applyTitleHint, lastConversation })
 </script>
@@ -436,6 +453,16 @@ defineExpose({ load, applyTitleHint, lastConversation })
         <div v-if="hasMore" ref="listSentinel" class="flex justify-center py-3">
           <Loader2 v-if="loadingMore" class="size-4 animate-spin text-muted-foreground" />
         </div>
+      </div>
+
+      <!-- Credit status (ChatGPT-style sidebar footer) -->
+      <div class="shrink-0 border-t border-border/40 p-2">
+        <RouterLink
+          :to="{ name: 'credits' }"
+          class="block rounded-lg px-2 py-2 transition-colors hover:bg-accent/50"
+        >
+          <CreditBalanceIndicator :balance="creditOverview?.balance ?? null" :loading="creditLoading" />
+        </RouterLink>
       </div>
     </div>
     </Transition>

@@ -3,7 +3,7 @@ package com.lamprism.stoxio.market.upstream.eastmoney
 import com.lamprism.stoxio.network.defense.DefenseStep
 import com.lamprism.stoxio.network.defense.ExecuteTransportStep
 import com.lamprism.stoxio.network.defense.SourceDefenseChain
-import com.lamprism.stoxio.network.defense.SourceDefensePlanRegistry
+import com.lamprism.stoxio.network.defense.SourceDefenseChainImpl
 import com.lamprism.stoxio.network.defense.StatusClassificationStep
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.http.OutboundHttpClient
@@ -61,7 +61,7 @@ class EastMoneyClientDefenseTest {
             ExecuteTransportStep(transport),
             StatusClassificationStep(),
         )
-        return SourceDefenseChain(SourceDefensePlanRegistry(emptyList(), steps))
+        return SourceDefenseChainImpl(steps)
     }
 
     private class RecordingTransport(

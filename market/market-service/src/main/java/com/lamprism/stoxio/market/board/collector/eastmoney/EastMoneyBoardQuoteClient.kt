@@ -23,7 +23,7 @@ class EastMoneyBoardQuoteClient(
      *
      * @return the raw JSON response body, or an empty string when absent
      */
-    fun getQuote(code: String, context: SourceRequestContext? = null): String {
+    fun getQuote(code: String, context: SourceRequestContext? = null): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("secid", "$BOARD_MARKET.$code")
             // fltt=2 returns price and change percent as plain floats (no /100 scaling).
@@ -37,7 +37,7 @@ class EastMoneyBoardQuoteClient(
                 context = context,
                 headers = mapOf("Referer" to REFERER),
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

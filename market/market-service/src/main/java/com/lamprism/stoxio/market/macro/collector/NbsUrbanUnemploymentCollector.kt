@@ -56,7 +56,7 @@ class NbsUrbanUnemploymentCollector(
         return MacroRecentWindow.filter(parse(body), indicator)
     }
 
-    private fun parse(body: String): List<MacroDataPoint> {
+    private fun parse(body: ByteArray): List<MacroDataPoint> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: unavailable()
         if (!root.path("success").asBoolean(false)) {
             unavailable()

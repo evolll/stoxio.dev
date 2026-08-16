@@ -4,10 +4,13 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.lamprism.stoxio.agent.websearch.engine.WebSearchSourceException
 import com.lamprism.stoxio.network.health.SourceFailureKind
+import com.lamprism.stoxio.network.http.ResponseBodyTooLargeException
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import org.jsoup.Jsoup
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpStatusCode
+import org.springframework.http.client.ClientHttpResponse
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 
@@ -38,7 +41,7 @@ class StartpageSearchTokenProvider(
             .exchange { _, clientResponse ->
                 StartpageTokenResponse(
                     clientResponse.statusCode,
-                    clientResponse.bodyTo(String::class.java) ?: "",
+                    readBoundedText(clientResponse),
                 )
             }
         if (!response.statusCode.is2xxSuccessful) {
@@ -54,6 +57,19 @@ class StartpageSearchTokenProvider(
         return document.selectFirst("form#search input[name=sc]")?.attr("value")?.trim()
             ?.takeIf { value -> value.isNotBlank() }
             ?: throw WebSearchSourceException(SourceFailureKind.INVALID_RESPONSE, "Startpage search token is missing.")
+    }
+
+    private fun readBoundedText(response: ClientHttpResponse): String {
+        if (response.headers.contentLength > MAX_RESPONSE_BYTES) {
+            throw ResponseBodyTooLargeException(MAX_RESPONSE_BYTES)
+        }
+        val bytes = response.body.readNBytes(MAX_RESPONSE_BYTES + 1)
+        if (bytes.size > MAX_RESPONSE_BYTES) {
+            throw ResponseBodyTooLargeException(MAX_RESPONSE_BYTES)
+        }
+        val charset = runCatching { response.headers.contentType?.charset }.getOrNull()
+            ?: StandardCharsets.UTF_8
+        return String(bytes, charset)
     }
 
     private fun failureKindFor(statusCode: HttpStatusCode): SourceFailureKind = when (statusCode.value()) {
@@ -74,6 +90,7 @@ class StartpageSearchTokenProvider(
         private const val ACCEPT_LANGUAGE = "Accept-Language"
         private const val DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.5"
         private const val CAPTCHA_PATH = "/sp/captcha"
+        private const val MAX_RESPONSE_BYTES = 1_000_000
         private val TOKEN_TTL = Duration.ofHours(1)
     }
 }

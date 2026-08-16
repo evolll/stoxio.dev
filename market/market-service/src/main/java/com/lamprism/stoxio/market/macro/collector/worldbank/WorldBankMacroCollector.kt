@@ -61,7 +61,7 @@ class WorldBankMacroCollector(
     }
 
     private fun parse(
-        body: String,
+        body: ByteArray,
         region: MacroRegion,
         indicator: MacroIndicator,
         series: Series,

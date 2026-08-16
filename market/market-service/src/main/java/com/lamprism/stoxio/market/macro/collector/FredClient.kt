@@ -29,7 +29,7 @@ class FredClient(
         seriesId: String,
         apiKey: String,
         context: SourceRequestContext? = null,
-    ): String? {
+    ): ByteArray? {
         val uri = URI(
             "$OBSERVATIONS_URL?series_id=${encode(seriesId)}" +
                     "&api_key=${encode(apiKey)}" +
@@ -38,7 +38,7 @@ class FredClient(
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(uri, context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

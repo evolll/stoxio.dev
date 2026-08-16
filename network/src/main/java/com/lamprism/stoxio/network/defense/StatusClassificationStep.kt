@@ -9,9 +9,9 @@ import org.springframework.stereotype.Component
 /**
  * Classifies the raw transport status before challenge detection and recovery steps run.
  *
- * A 2xx status completes the run with the transport response. Other statuses are mapped to a
- * [SourceFailureKind] so the remaining route can rotate channels, renew the session, or run dedicated
- * site defenses.
+ * A 2xx status marks the run succeeded and lets later steps no-op so the final health step can still
+ * run. Other statuses are mapped to a [SourceFailureKind] so the remaining route can rotate channels,
+ * renew the session, or run dedicated site defenses.
  *
  * @author RollW
  */
@@ -25,7 +25,7 @@ class StatusClassificationStep : DefenseStep {
         val response = context.response ?: return DefenseStepResult.CONTINUE
         if (response.statusCode in SUCCESS_STATUS_RANGE) {
             context.markSucceeded()
-            return DefenseStepResult.COMPLETED
+            return DefenseStepResult.CONTINUE
         }
         context.markFailure(
             SourceHttpException.failureKindFor(response.statusCode),

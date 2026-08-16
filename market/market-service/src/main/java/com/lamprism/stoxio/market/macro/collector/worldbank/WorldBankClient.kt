@@ -23,7 +23,7 @@ class WorldBankClient(
         startYear: Int,
         endYear: Int,
         context: SourceRequestContext? = null,
-    ): String? {
+    ): ByteArray? {
         val uri = URI(
             "$BASE_URL/country/${encode(countryCode)}/indicator/${encode(indicatorCode)}" +
                     "?format=json&date=$startYear:$endYear&per_page=$PER_PAGE",
@@ -31,7 +31,7 @@ class WorldBankClient(
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(uri, context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

@@ -171,7 +171,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl space-y-5">
+  <div class="mx-auto max-w-6xl space-y-8">
     <div v-if="loading" class="flex justify-center py-10">
       <Loader2 class="size-6 animate-spin text-muted-foreground" />
     </div>
@@ -234,7 +234,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="space-y-4 border-t border-border/60 pt-5">
+      <section class="mt-10 space-y-4">
         <div>
           <h2 class="text-base font-semibold">{{ t('admin.credit.strategyTitle') }}</h2>
           <p class="mt-1 text-sm text-muted-foreground">{{ t('admin.credit.strategyHint') }}</p>
@@ -242,7 +242,7 @@ onMounted(async () => {
         <CreditStrategyEditor :strategy="strategy" :saving="savingStrategy" @save="saveStrategy" />
       </section>
 
-      <section class="space-y-4 border-t border-border/60 pt-5">
+      <section class="mt-10 space-y-4">
         <div>
           <h2 class="text-base font-semibold">{{ t('admin.credit.userTitle') }}</h2>
           <p class="mt-1 text-sm text-muted-foreground">{{ t('admin.credit.userHint') }}</p>
@@ -257,16 +257,16 @@ onMounted(async () => {
           </Button>
         </div>
 
-        <div v-if="userBalance" class="grid gap-4 sm:grid-cols-3">
-          <div class="border-l-2 border-primary/40 pl-3">
+        <div v-if="userBalance" class="grid gap-6 sm:grid-cols-3">
+          <div>
             <p class="text-sm text-muted-foreground">{{ t('credits.available') }}</p>
             <p class="mt-1 text-lg font-semibold tabular-nums">{{ userBalance.availableCredits }}</p>
           </div>
-          <div class="border-l-2 border-primary/40 pl-3">
+          <div>
             <p class="text-sm text-muted-foreground">{{ t('credits.reserved') }}</p>
             <p class="mt-1 text-lg font-semibold tabular-nums">{{ userBalance.reservedCredits }}</p>
           </div>
-          <div class="border-l-2 border-primary/40 pl-3">
+          <div>
             <p class="text-sm text-muted-foreground">{{ t('credits.refundable') }}</p>
             <p class="mt-1 text-lg font-semibold tabular-nums">{{ userBalance.refundableCredits }}</p>
           </div>
@@ -288,7 +288,7 @@ onMounted(async () => {
 
         <div v-if="userLedger.length" class="overflow-x-auto">
           <table class="w-full min-w-[38rem] text-left text-sm">
-            <thead class="border-b border-border/60 text-muted-foreground">
+            <thead class="text-muted-foreground">
               <tr>
                 <th class="px-2 py-2 font-medium">{{ t('credits.entryType') }}</th>
                 <th class="px-2 py-2 font-medium">{{ t('credits.amount') }}</th>

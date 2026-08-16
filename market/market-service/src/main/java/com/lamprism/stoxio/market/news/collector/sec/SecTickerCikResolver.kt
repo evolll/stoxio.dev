@@ -6,7 +6,6 @@ import com.lamprism.stoxio.network.health.SourceRequestContext
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 
 /**
  * Resolves a US stock ticker to its zero-padded 10-digit SEC CIK and registered company title.
@@ -21,7 +20,6 @@ import tools.jackson.databind.ObjectMapper
 @Component
 class SecTickerCikResolver(
     private val client: SecEdgarClient,
-    private val objectMapper: ObjectMapper,
 ) {
 
     private val tableCache: Cache<String, Map<String, Company>> = Caffeine.newBuilder()
@@ -43,12 +41,11 @@ class SecTickerCikResolver(
     }
 
     private fun loadTable(userAgent: String, context: SourceRequestContext?): Map<String, Company> {
-        val body = client.fetchTickerTable(userAgent, context)
-        if (body == null) {
+        val root = client.fetchTickerTable(userAgent, context)
+        if (root == null) {
             logger.warn("SEC ticker table fetch failed")
             return emptyMap()
         }
-        val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyMap()
         val table = HashMap<String, Company>()
         // The document is a JSON object keyed by row index; each value carries cik_str/ticker/title.
         for (node in root) {

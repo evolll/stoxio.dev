@@ -10,7 +10,7 @@ import org.springframework.http.HttpMethod
  *
  * The request carries the identity-sensitive attributes the shared transport needs: the preferred
  * initial channel, the source request context used for channel-bound health recording, the optional
- * strict channel pin used by recovery flows, and redirect handling.
+ * strict channel pin used by recovery flows, redirect handling, and the response size bound.
  *
  * @author RollW
  */
@@ -24,6 +24,7 @@ class OutboundHttpRequest(
     val strictChannelId: String? = null,
     val disableRedirects: Boolean = false,
     val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
+    val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
 ) {
 
     private val requestHeaders = HttpHeaders()
@@ -38,6 +39,9 @@ class OutboundHttpRequest(
         }
         require(maxAttempts > 0) {
             "maxAttempts must be positive"
+        }
+        require(maxResponseBytes > 0) {
+            "maxResponseBytes must be positive"
         }
         requestHeaders.putAll(headers)
     }
@@ -62,6 +66,7 @@ class OutboundHttpRequest(
             strictChannelId = strictChannelId,
             disableRedirects = disableRedirects,
             maxAttempts = maxAttempts,
+            maxResponseBytes = maxResponseBytes,
         )
 
     /**
@@ -78,9 +83,11 @@ class OutboundHttpRequest(
             strictChannelId = strictChannelId,
             disableRedirects = disableRedirects,
             maxAttempts = maxAttempts,
+            maxResponseBytes = maxResponseBytes,
         )
 
     companion object {
         const val DEFAULT_MAX_ATTEMPTS = 3
+        const val DEFAULT_MAX_RESPONSE_BYTES = 4 * 1024 * 1024
     }
 }

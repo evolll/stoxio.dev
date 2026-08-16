@@ -45,7 +45,7 @@ class CreditController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(defaultValue = "25") limit: Int,
     ): HttpResponse<AiCreditLedgerPageView> = HttpResponse.success(
-        AiCreditLedgerPageView.from(creditProvider.ledger(user.userId, cursor, limit)),
+        AiCreditLedgerPageView.from(creditProvider.ledger(user.userId, cursor, limit), true),
     )
 
     @GetMapping("/user/credits/offers")

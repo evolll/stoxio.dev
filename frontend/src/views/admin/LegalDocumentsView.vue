@@ -197,12 +197,12 @@ onMounted(load)
       </div>
     </aside>
 
-    <section class="min-w-0 rounded-lg border border-border/60 p-4 sm:p-5">
+    <section class="min-w-0 space-y-4">
       <div v-if="loading" class="flex justify-center py-16">
         <Loader2 class="size-5 animate-spin text-muted-foreground" />
       </div>
       <div v-else-if="selectedDocument" class="space-y-4">
-        <div class="flex flex-wrap items-center gap-3 border-b border-border/60 pb-4">
+        <div class="flex flex-wrap items-center gap-3">
           <div class="min-w-0 flex-1">
             <h2 class="text-lg font-semibold tracking-tight">{{ t('admin.legal.editorTitle') }}</h2>
             <p class="mt-1 text-sm text-muted-foreground">{{ t('admin.legal.fileHint') }}</p>

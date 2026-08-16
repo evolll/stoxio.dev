@@ -28,7 +28,7 @@ class GdeltClient(
      * Searches GDELT for [query] over the recent window, filtered to English + Chinese, returning
      * the raw JSON body, or null when the request fails.
      */
-    fun searchArticles(query: String, context: SourceRequestContext? = null): String? {
+    fun searchArticles(query: String, context: SourceRequestContext? = null): ByteArray? {
         val uri = URI(
             "$DOC_URL?query=${encode("$query $LANGUAGE_FILTER")}" +
                     "&mode=ArtList&format=json&maxrecords=$MAX_RECORDS&timespan=$TIMESPAN&sort=DateDesc",
@@ -36,7 +36,7 @@ class GdeltClient(
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(uri = uri, context = context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

@@ -18,7 +18,7 @@ class FrankfurterForexClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getLatest(base: String, quote: String, context: SourceRequestContext? = null): String? {
+    fun getLatest(base: String, quote: String, context: SourceRequestContext? = null): ByteArray? {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .pathSegment("latest")
             .queryParam("from", base)
@@ -34,7 +34,7 @@ class FrankfurterForexClient(
         startDate: LocalDate,
         endDate: LocalDate,
         context: SourceRequestContext? = null,
-    ): String? {
+    ): ByteArray? {
         val path = "${startDate}..${endDate}"
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .pathSegment(path)
@@ -45,14 +45,14 @@ class FrankfurterForexClient(
         return get(uri, context)
     }
 
-    private fun get(uri: URI, context: SourceRequestContext?): String? {
+    private fun get(uri: URI, context: SourceRequestContext?): ByteArray? {
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(
                     uri = uri,
                     context = context,
                 ),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

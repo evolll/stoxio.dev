@@ -17,7 +17,6 @@ import com.lamprism.stoxio.network.health.SourceFailureKind
 import java.time.Duration
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 
 /**
  * Maps SEC SIC classifications to Stoxio's cross-market sector taxonomy.
@@ -32,7 +31,6 @@ class SecSicBoardMembershipCollector(
     private val classificationCatalog: BoardClassificationCatalog,
     private val configProvider: ConfigProvider,
     private val sourceHealth: MarketSourceHealth,
-    private val objectMapper: ObjectMapper,
 ) : BoardMembershipCollector {
 
     private val profileCache: Cache<String, SicProfile> = Caffeine.newBuilder()
@@ -84,16 +82,11 @@ class SecSicBoardMembershipCollector(
             sourceHealth.recordSuccess(permit)
             return null
         }
-        val body = client.fetchSubmission(company.cik10, userAgent, permit.requestContext)
-        if (body == null) {
+        val root = client.fetchSubmission(company.cik10, userAgent, permit.requestContext)
+        if (root == null) {
             sourceHealth.recordFailure(permit)
             return null
         }
-        val root = runCatching { objectMapper.readTree(body) }
-            .getOrElse {
-                sourceHealth.recordFailure(permit, SourceFailureKind.INVALID_RESPONSE)
-                return null
-            }
         val sic = root.path("sic").asString("").trim()
         sourceHealth.recordSuccess(permit)
         if (sic.isEmpty()) {

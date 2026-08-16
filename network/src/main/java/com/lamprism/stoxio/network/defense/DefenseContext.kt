@@ -2,6 +2,7 @@ package com.lamprism.stoxio.network.defense
 
 import com.lamprism.stoxio.network.health.SourceFailureKind
 import com.lamprism.stoxio.network.http.OutboundHttpRequest
+import com.lamprism.stoxio.network.http.OutboundHttpStream
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 
@@ -38,8 +39,14 @@ class DefenseContext(
     var statusCode: Int = 0
         private set
 
-    var body: String? = null
-        private set
+    private var bodyValue: String? = null
+
+    /**
+     * Response text used by challenge detection. When a raw [DefenseResponse] is available this is
+     * decoded lazily so a successful request never pays for a second full-size character buffer.
+     */
+    val body: String?
+        get() = bodyValue ?: response?.bodyAsString()
 
     var request: OutboundHttpRequest? = null
         private set
@@ -74,10 +81,33 @@ class DefenseContext(
     var healthRecorded: Boolean = false
         private set
 
+    var streamingResult: Any? = null
+        private set
+
+    var streamingCompleted: Boolean = false
+        private set
+
+    private var streamingHandler: ((OutboundHttpStream) -> Any?)? = null
+
     private val attemptedChannelIds = linkedSetOf<String>()
 
     fun attachRequest(request: OutboundHttpRequest) {
         this.request = request
+    }
+
+    fun attachStreaming(handler: (OutboundHttpStream) -> Any?) {
+        streamingHandler = handler
+    }
+
+    fun setStatusCode(statusCode: Int) {
+        this.statusCode = statusCode
+    }
+
+    fun streamingHandler(): ((OutboundHttpStream) -> Any?)? = streamingHandler
+
+    fun setStreamingResult(result: Any?) {
+        streamingResult = result
+        streamingCompleted = true
     }
 
     fun updateRequest(request: OutboundHttpRequest) {
@@ -92,7 +122,7 @@ class DefenseContext(
             retryAfter = null
             challengeVendor = null
             statusCode = 0
-            body = null
+            bodyValue = null
             response = null
         }
     }
@@ -152,13 +182,12 @@ class DefenseContext(
 
     fun setResponse(statusCode: Int, body: String) {
         this.statusCode = statusCode
-        this.body = body
+        this.bodyValue = body
     }
 
     fun setResponse(response: DefenseResponse) {
         this.response = response
         this.statusCode = response.statusCode
-        this.body = String(response.body, StandardCharsets.UTF_8)
     }
 
     companion object {

@@ -20,10 +20,18 @@ class AlphaVantageCorporateActionParser(
 ) {
 
     fun parseDividends(id: InstrumentId, body: String): List<CorporateAction> {
+        return parseDividends(id, body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parseDividends(id: InstrumentId, body: ByteArray): List<CorporateAction> {
         return readData(body).mapNotNull { node -> parseDividend(id, node) }
     }
 
     fun parseSplits(id: InstrumentId, body: String): List<CorporateAction> {
+        return parseSplits(id, body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parseSplits(id: InstrumentId, body: ByteArray): List<CorporateAction> {
         return readData(body).mapNotNull { node -> parseSplit(id, node) }
     }
 
@@ -64,7 +72,7 @@ class AlphaVantageCorporateActionParser(
         )
     }
 
-    private fun readData(body: String): List<JsonNode> {
+    private fun readData(body: ByteArray): List<JsonNode> {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return emptyList()
         val data = root.path("data")
         if (!data.isArray) {

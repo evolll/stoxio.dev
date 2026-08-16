@@ -17,7 +17,7 @@ class EastMoneyFundPositionClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getPositions(code: String, context: SourceRequestContext? = null): String {
+    fun getPositions(code: String, context: SourceRequestContext? = null): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(POSITION_URL)
             .queryParam("FCODE", code)
             .queryParam("deviceid", "web")
@@ -36,7 +36,7 @@ class EastMoneyFundPositionClient(
                     HttpHeaders.ORIGIN to "https://h5.1234567.com.cn",
                 ),
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

@@ -20,7 +20,7 @@ object SiteWarmupRecovery {
     ): Boolean =
         warmupUrls.any { url ->
             runCatching {
-                val response = channelBoundHttpClient.get(channelId, URI.create(url))
+                val response = channelBoundHttpClient.getStatus(channelId, URI.create(url))
                 response.statusCode in RECOVERED_STATUS_RANGE
             }.getOrDefault(false)
         }

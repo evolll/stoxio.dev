@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component
  * Opens the next request attempt on a different outbound channel after a transport-level failure.
  *
  * The rotation only happens for channel-sensitive failure kinds; authentication failures stay on the
- * current channel because they are unrelated to the exit identity. When the request carries a source
+ * current channel because they are unrelated to the exit identity. Strictly pinned requests never
+ * rotate because the transport is forced to a single channel. When the request carries a source
  * health context, candidate channels suspended for that source are skipped too. The first failed
  * channel stays pinned on the context for dedicated recovery work.
  *
@@ -24,6 +25,9 @@ class RotateChannelStep(
 
     override fun execute(context: DefenseContext): DefenseStepResult {
         if (context.request == null) {
+            return DefenseStepResult.CONTINUE
+        }
+        if (context.request?.strictChannelId != null) {
             return DefenseStepResult.CONTINUE
         }
         val failureKind = context.failureKind ?: return DefenseStepResult.CONTINUE

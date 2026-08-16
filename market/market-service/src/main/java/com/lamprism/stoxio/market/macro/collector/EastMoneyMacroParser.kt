@@ -39,6 +39,16 @@ class EastMoneyMacroParser(
         sourceUnit: String,
         targetUnit: String,
     ): List<MacroDataPoint> {
+        return parse(body.toByteArray(Charsets.UTF_8), indicator, valueColumn, sourceUnit, targetUnit)
+    }
+
+    fun parse(
+        body: ByteArray,
+        indicator: MacroIndicator,
+        valueColumn: String,
+        sourceUnit: String,
+        targetUnit: String,
+    ): List<MacroDataPoint> {
         val data = readDataArray(body) ?: return emptyList()
         return data.mapNotNull { node -> parseNode(node, indicator, valueColumn, sourceUnit, targetUnit) }
     }
@@ -87,7 +97,7 @@ class EastMoneyMacroParser(
         return null
     }
 
-    private fun readDataArray(body: String): List<JsonNode>? {
+    private fun readDataArray(body: ByteArray): List<JsonNode>? {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         val result = root.path("result").takeUnless { it.isMissingNode } ?: return null
         val data = result.path("data").takeUnless { it.isMissingNode } ?: return null

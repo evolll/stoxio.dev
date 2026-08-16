@@ -27,7 +27,7 @@ class Jin10MacroClient(
         attributeId: String,
         maxDate: LocalDate?,
         context: SourceRequestContext? = null,
-    ): String {
+    ): ByteArray {
         val uri = URI(
             "$BASE_URL?max_date=${maxDate ?: ""}" +
                     "&category=ec&attr_id=$attributeId&_=${Instant.now(clock).toEpochMilli()}",
@@ -43,7 +43,7 @@ class Jin10MacroClient(
                     "x-version" to VERSION,
                 ),
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

@@ -24,12 +24,12 @@ class DexScreenerClient(
     /**
      * Searches decentralized-exchange pairs matching [query].
      */
-    fun searchPairs(query: String, context: SourceRequestContext? = null): String? {
+    fun searchPairs(query: String, context: SourceRequestContext? = null): ByteArray? {
         val uri = URI("$BASE_URL?q=${encode(query)}")
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(uri, context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

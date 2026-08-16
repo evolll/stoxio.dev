@@ -28,4 +28,14 @@ interface ChannelBoundHttpClient {
         form: Map<String, String>,
         headers: Map<String, String> = emptyMap(),
     ): ChannelBoundHttpResponse
+
+    /**
+     * Performs a GET strictly on [channelId] and returns only status and headers without reading the
+     * response body, so recovery warmups do not download or retain a full page.
+     */
+    fun getStatus(
+        channelId: String,
+        uri: URI,
+        headers: Map<String, String> = emptyMap(),
+    ): ChannelBoundHttpStatus
 }

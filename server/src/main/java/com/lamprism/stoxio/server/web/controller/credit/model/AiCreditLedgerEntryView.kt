@@ -2,6 +2,7 @@ package com.lamprism.stoxio.server.web.controller.credit.model
 
 import com.lamprism.stoxio.agent.credit.AiCreditAmount
 import com.lamprism.stoxio.agent.credit.AiCreditLedgerEntry
+import com.lamprism.stoxio.agent.credit.AiCreditLedgerEntryType
 import java.time.Instant
 
 /**
@@ -22,15 +23,24 @@ data class AiCreditLedgerEntryView(
 
     companion object {
 
-        fun from(entry: AiCreditLedgerEntry): AiCreditLedgerEntryView = AiCreditLedgerEntryView(
-            resourceId = entry.resourceId,
-            type = entry.type.name,
-            amountCredits = AiCreditAmount.format(entry.amountMicros),
-            description = entry.description,
-            modelResourceId = entry.modelResourceId,
-            inputTokens = entry.inputTokens,
-            outputTokens = entry.outputTokens,
-            createdAt = entry.createdAt,
-        )
+        fun from(entry: AiCreditLedgerEntry): AiCreditLedgerEntryView = from(entry, false)
+
+        fun from(entry: AiCreditLedgerEntry, redactManualGrantReason: Boolean): AiCreditLedgerEntryView {
+            val description = if (redactManualGrantReason && entry.type == AiCreditLedgerEntryType.MANUAL_GRANT) {
+                "Manual credit grant"
+            } else {
+                entry.description
+            }
+            return AiCreditLedgerEntryView(
+                resourceId = entry.resourceId,
+                type = entry.type.name,
+                amountCredits = AiCreditAmount.format(entry.amountMicros),
+                description = description,
+                modelResourceId = entry.modelResourceId,
+                inputTokens = entry.inputTokens,
+                outputTokens = entry.outputTokens,
+                createdAt = entry.createdAt,
+            )
+        }
     }
 }

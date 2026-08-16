@@ -31,7 +31,7 @@ class SinaIndexConstituentClient(
             .toUri()
         val body = sourceDefenseChain.execute(
             OutboundHttpRequests.get(uri = uri, context = context),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
         val root = objectMapper.readTree(body)
         if (!root.isArray) {
             return emptyList()

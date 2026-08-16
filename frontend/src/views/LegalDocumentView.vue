@@ -2,14 +2,36 @@
 import {onMounted, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {useI18n} from 'vue-i18n'
-import {ArrowLeft, Loader2} from 'lucide-vue-next'
+import {ArrowLeft, Languages, Loader2} from 'lucide-vue-next'
+import type {AcceptableValue} from 'reka-ui'
 import {legalApi} from '@/lib/services'
 import type {LegalDocumentDetailVo} from '@/lib/types'
+import {usePrefsStore} from '@/stores/prefs'
 import MarkdownText from '@/components/MarkdownText.vue'
 import {Button} from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const route = useRoute()
 const { t, locale } = useI18n()
+const prefs = usePrefsStore()
+
+const languageOptions = [
+  { value: 'zh-Hans', labelKey: 'legal.languages.zhHans' },
+  { value: 'en', labelKey: 'legal.languages.en' },
+] as const
+
+function switchLanguage(value: AcceptableValue) {
+  const language = typeof value === 'string' ? value : ''
+  if (language === 'zh-Hans' || language === 'en') {
+    prefs.setLocale(language)
+  }
+}
 const document = shallowRef<LegalDocumentDetailVo | null>(null)
 const loading = shallowRef(false)
 const missing = shallowRef(false)
@@ -50,10 +72,23 @@ onMounted(load)
         <img src="/logo-icon.svg" alt="Stoxio" class="size-7" />
         <span>Stoxio</span>
       </RouterLink>
-      <Button variant="ghost" size="sm" @click="goBack">
-        <ArrowLeft class="size-4" />
-        {{ t('legal.back') }}
-      </Button>
+      <div class="flex items-center gap-2">
+        <Select :model-value="locale" @update:model-value="switchLanguage">
+          <SelectTrigger class="h-8 w-36 gap-1.5 text-xs">
+            <Languages class="size-3.5 shrink-0 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="option in languageOptions" :key="option.value" :value="option.value">
+              {{ t(option.labelKey) }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <Button variant="ghost" size="sm" @click="goBack">
+          <ArrowLeft class="size-4" />
+          {{ t('legal.back') }}
+        </Button>
+      </div>
     </div>
 
     <div v-if="loading" class="flex justify-center py-16">

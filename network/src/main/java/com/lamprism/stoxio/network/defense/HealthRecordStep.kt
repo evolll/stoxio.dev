@@ -5,7 +5,7 @@ import com.lamprism.stoxio.network.health.SourceHealthMonitor
 import org.springframework.stereotype.Component
 
 /**
- * Finalizes transport-level source health for request-path chain runs.
+ * Final step that records transport-level source health for request-path chain runs.
  *
  * Parser-level failures are still finalized by the caller through its permit, so this step records
  * the transport outcome without completing the permit.

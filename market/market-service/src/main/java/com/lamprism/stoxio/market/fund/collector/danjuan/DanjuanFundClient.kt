@@ -16,11 +16,11 @@ class DanjuanFundClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getDetail(code: String, context: SourceRequestContext? = null): String? {
+    fun getDetail(code: String, context: SourceRequestContext? = null): ByteArray? {
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(URI.create("$DETAIL_URL$code"), context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

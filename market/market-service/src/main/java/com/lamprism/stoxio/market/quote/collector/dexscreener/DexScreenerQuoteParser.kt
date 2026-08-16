@@ -20,6 +20,10 @@ class DexScreenerQuoteParser(
 ) {
 
     fun parseQuote(instrumentCode: String, body: String): Quote? {
+        return parseQuote(instrumentCode, body.toByteArray(Charsets.UTF_8))
+    }
+
+    fun parseQuote(instrumentCode: String, body: ByteArray): Quote? {
         val root = runCatching { objectMapper.readTree(body) }.getOrNull() ?: return null
         val pairs = root.path("pairs")
         if (!pairs.isArray) {

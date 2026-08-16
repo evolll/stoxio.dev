@@ -15,7 +15,7 @@ class EastMoneyCorporateActionClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getShareBonusDetail(code: String): String {
+    fun getShareBonusDetail(code: String): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("sortColumns", "REPORT_DATE")
             .queryParam("sortTypes", "-1")
@@ -29,7 +29,7 @@ class EastMoneyCorporateActionClient(
             .queryParam("filter", "(SECURITY_CODE=\"$code\")")
             .build(true)
             .toUri()
-        return sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().bodyAsString()
+        return sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().body
     }
 
     companion object {

@@ -61,7 +61,7 @@ class EastMoneyFundSiteDefense(
 
     private fun recoverFundSession(channelId: String): SiteDefenseUnblockResult {
         val recovered = runCatching {
-            val response = channelBoundHttpSupport.get(
+            val response = channelBoundHttpSupport.getStatus(
                 channelId,
                 URI.create(FUND_RANKING_PAGE_URL),
                 headers = mapOf("Referer" to FUND_RANKING_PAGE_URL),

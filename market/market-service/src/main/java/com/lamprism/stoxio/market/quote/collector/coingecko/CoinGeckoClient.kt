@@ -17,21 +17,21 @@ class CoinGeckoClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getSimplePrice(coinId: String, context: SourceRequestContext? = null): String? {
+    fun getSimplePrice(coinId: String, context: SourceRequestContext? = null): ByteArray? {
         val uri = URI("$BASE_URL/simple/price?ids=${encode(coinId)}&vs_currencies=usd&include_24hr_change=true")
         return get(uri, context)
     }
 
-    fun getOhlc(coinId: String, days: Int, context: SourceRequestContext? = null): String? {
+    fun getOhlc(coinId: String, days: Int, context: SourceRequestContext? = null): ByteArray? {
         val uri = URI("$BASE_URL/coins/${encode(coinId)}/ohlc?vs_currency=usd&days=$days")
         return get(uri, context)
     }
 
-    private fun get(uri: URI, context: SourceRequestContext?): String? =
+    private fun get(uri: URI, context: SourceRequestContext?): ByteArray? =
         runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.get(uri, context),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8)

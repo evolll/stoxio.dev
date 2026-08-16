@@ -8,14 +8,17 @@ import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
 import com.lamprism.stoxio.network.health.SourceRequestContext
 import com.lamprism.stoxio.network.http.ExternalHttpRequestAttributes
+import com.lamprism.stoxio.network.http.ResponseBodyTooLargeException
 import com.lamprism.stoxio.network.http.SourceHttpException
 import com.lamprism.stoxio.network.throttle.SourceRequestGate
+import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpStatusCode
+import org.springframework.http.client.ClientHttpResponse
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 
@@ -90,10 +93,23 @@ class WebSearchEngineRunner(
         return requestSpec.exchange { _, response ->
             WebSearchHttpResponse(
                 response.statusCode.value(),
-                response.bodyTo(String::class.java) ?: "",
+                readBoundedText(response),
                 response.headers.getFirst(RETRY_AFTER)?.toLongOrNull(),
             )
         }
+    }
+
+    private fun readBoundedText(response: ClientHttpResponse): String {
+        if (response.headers.contentLength > MAX_RESPONSE_BYTES) {
+            throw ResponseBodyTooLargeException(MAX_RESPONSE_BYTES)
+        }
+        val bytes = response.body.readNBytes(MAX_RESPONSE_BYTES + 1)
+        if (bytes.size > MAX_RESPONSE_BYTES) {
+            throw ResponseBodyTooLargeException(MAX_RESPONSE_BYTES)
+        }
+        val charset = runCatching { response.headers.contentType?.charset }.getOrNull()
+            ?: StandardCharsets.UTF_8
+        return String(bytes, charset)
     }
 
     private fun failureKindFor(statusCode: Int): SourceFailureKind =
@@ -102,6 +118,7 @@ class WebSearchEngineRunner(
     private companion object {
         private const val HEALTH_SCOPE = "web-search"
         private const val RETRY_AFTER = "Retry-After"
+        private const val MAX_RESPONSE_BYTES = 1_000_000
         private val logger = LoggerFactory.getLogger(WebSearchEngineRunner::class.java)
     }
 }

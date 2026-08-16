@@ -16,7 +16,7 @@ class ErApiForexClient(
     private val sourceDefenseChain: SourceDefenseChain,
 ) {
 
-    fun getLatest(base: String, context: SourceRequestContext? = null): String? {
+    fun getLatest(base: String, context: SourceRequestContext? = null): ByteArray? {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .pathSegment(base)
             .build(true)
@@ -27,7 +27,7 @@ class ErApiForexClient(
                     uri = uri,
                     context = context,
                 ),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

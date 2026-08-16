@@ -49,6 +49,33 @@ class SourceDefenseChainTest {
     }
 
     @Test
+    fun `strict request pins the initial channel even when a preferred channel is present`() {
+        val transport = FakeOutboundHttpClient(
+            statusCode = 200,
+            body = "pinned payload",
+            channelId = "proxy-a",
+        )
+        val chain = chainOf(
+            ExecuteTransportStep(transport),
+            StatusClassificationStep(),
+        )
+
+        val outcome = chain.execute(
+            OutboundHttpRequest(
+                uri = URI.create("https://i.eastmoney.com/websitecaptcha/api/checkuser"),
+                method = HttpMethod.GET,
+                preferredChannelId = "proxy-b",
+                strictChannelId = "proxy-a",
+            ),
+        )
+
+        val succeeded = assertIs<DefenseSucceeded>(outcome)
+        assertEquals("proxy-a", succeeded.channelId)
+        assertEquals("proxy-a", transport.requests.single().preferredChannelId)
+        assertEquals("proxy-a", transport.requests.single().strictChannelId)
+    }
+
+    @Test
     fun `non-success status is classified with retry-after`() {
         val context = DefenseContext("push2.eastmoney.com", "proxy-a")
         context.attachRequest(request())
@@ -68,12 +95,12 @@ class SourceDefenseChainTest {
     }
 
     @Test
-    fun `success status completes the request run`() {
+    fun `success status marks the run succeeded and continues`() {
         val context = DefenseContext("push2.eastmoney.com", "proxy-a")
         context.attachRequest(request())
         context.setResponse(DefenseResponse(200, HttpHeaders(), ByteArray(0)))
 
-        assertEquals(DefenseStepResult.COMPLETED, StatusClassificationStep().execute(context))
+        assertEquals(DefenseStepResult.CONTINUE, StatusClassificationStep().execute(context))
         assertTrue(context.succeeded)
     }
 
@@ -88,19 +115,6 @@ class SourceDefenseChainTest {
         assertEquals("raw body", context.body)
         assertEquals("proxy-b", context.channelId)
         assertTrue(context.isChannelAttempted("proxy-b"))
-    }
-
-    @Test
-    fun `registry orders universal steps by step order`() {
-        val registry = SourceDefensePlanRegistry(
-            routes = emptyList(),
-            defaultSteps = listOf(
-                RecordingStep("later", 2),
-                RecordingStep("earlier", 1),
-            ),
-        )
-
-        assertEquals(listOf("earlier", "later"), registry.find("any.host").steps.map { step -> (step as RecordingStep).name })
     }
 
     @Test
@@ -123,12 +137,7 @@ class SourceDefenseChainTest {
     }
 
     private fun chainOf(vararg steps: DefenseStep): SourceDefenseChain =
-        SourceDefenseChain(
-            SourceDefensePlanRegistry(
-                routes = emptyList(),
-                defaultSteps = steps.toList(),
-            ),
-        )
+        SourceDefenseChainImpl(steps.toList())
 
     private fun request(): OutboundHttpRequest =
         OutboundHttpRequest(
@@ -142,13 +151,17 @@ class SourceDefenseChainTest {
         private val channelId: String,
     ) : OutboundHttpClient {
 
-        override fun execute(request: OutboundHttpRequest): OutboundHttpResponse =
-            OutboundHttpResponse(
+        val requests = mutableListOf<OutboundHttpRequest>()
+
+        override fun execute(request: OutboundHttpRequest): OutboundHttpResponse {
+            requests += request
+            return OutboundHttpResponse(
                 statusCode = statusCode,
                 headers = HttpHeaders(),
                 body = body.toByteArray(),
                 channelId = channelId,
             )
+        }
     }
 
     private class RecordingStep(

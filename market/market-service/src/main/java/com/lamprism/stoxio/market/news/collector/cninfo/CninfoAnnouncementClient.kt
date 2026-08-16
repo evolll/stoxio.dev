@@ -24,7 +24,7 @@ class CninfoAnnouncementClient(
         endDate: LocalDate,
         limit: Int,
         context: SourceRequestContext? = null,
-    ): String? {
+    ): ByteArray? {
         val form = LinkedMultiValueMap<String, String>().apply {
             add("pageNum", "1")
             add("pageSize", limit.coerceIn(1, MAX_PAGE_SIZE).toString())
@@ -39,7 +39,7 @@ class CninfoAnnouncementClient(
     private fun post(
         form: LinkedMultiValueMap<String, String>,
         context: SourceRequestContext?,
-    ): String? {
+    ): ByteArray? {
         return runCatching {
             sourceDefenseChain.execute(
                 OutboundHttpRequests.postForm(
@@ -51,7 +51,7 @@ class CninfoAnnouncementClient(
                         "X-Requested-With" to "XMLHttpRequest",
                     ),
                 ),
-            ).requireResponse().bodyAsString()
+            ).requireResponse().body
         }.getOrNull()
     }
 

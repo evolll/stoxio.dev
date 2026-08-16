@@ -58,7 +58,7 @@ class YahooCrumbProviderImpl(
 
     private fun warmup(channelId: String) {
         runCatching {
-            channelBoundHttpClient.get(channelId, URI.create(WARMUP_URL))
+            channelBoundHttpClient.getStatus(channelId, URI.create(WARMUP_URL))
         }
     }
 

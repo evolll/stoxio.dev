@@ -33,7 +33,7 @@ class EastMoneyMacroClient(
         pageSize: Int,
         pageNumber: Int,
         context: SourceRequestContext? = null,
-    ): String {
+    ): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(BASE_URL)
             .queryParam("reportName", reportName)
             .queryParam("columns", "ALL")
@@ -45,7 +45,7 @@ class EastMoneyMacroClient(
             .toUri()
         return sourceDefenseChain.execute(
             OutboundHttpRequests.get(uri = uri, context = context),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     companion object {

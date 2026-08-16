@@ -131,7 +131,7 @@ class FrankfurterForexCollector(
         return candles.sortedBy { it.date }
     }
 
-    private fun parseRoot(body: String, permit: SourceRequestPermit): JsonNode {
+    private fun parseRoot(body: ByteArray, permit: SourceRequestPermit): JsonNode {
         return runCatching { objectMapper.readTree(body) }.getOrNull() ?: fail(permit)
     }
 

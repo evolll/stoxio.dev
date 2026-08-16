@@ -22,7 +22,7 @@ class EastMoneyFinancialReportClient(
         limit: Int,
         sortColumn: String = "NOTICE_DATE",
         context: SourceRequestContext? = null,
-    ): String {
+    ): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(URL)
             .queryParam("reportName", reportName)
             .queryParam("columns", "ALL")
@@ -40,10 +40,10 @@ class EastMoneyFinancialReportClient(
                 uri = uri,
                 context = context,
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
-    fun organizationProfile(ticker: String, context: SourceRequestContext? = null): String {
+    fun organizationProfile(ticker: String, context: SourceRequestContext? = null): ByteArray {
         val uri = UriComponentsBuilder.fromUriString(URL)
             .queryParam("reportName", US_PROFILE_REPORT_NAME)
             .queryParam("columns", "SECUCODE,SECURITY_CODE")
@@ -59,7 +59,7 @@ class EastMoneyFinancialReportClient(
                 uri = uri,
                 context = context,
             ),
-        ).requireResponse().bodyAsString()
+        ).requireResponse().body
     }
 
     private companion object {

@@ -22,7 +22,7 @@ class DanjuanFundCompositionParser(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun parse(body: String): List<DisclosedFundConstituent> {
+    fun parse(body: ByteArray): List<DisclosedFundConstituent> {
         val data = runCatching { objectMapper.readTree(body) }.getOrNull()?.path("data") ?: return emptyList()
         val position = data.path("fund_position")
         val reportDate = reportDate(position) ?: return emptyList()
