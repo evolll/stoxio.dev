@@ -53,16 +53,16 @@ class EastMoneyCaptchaSolver(
     fun isBlocked(channelId: String): Boolean {
         val body = runCatching { client.checkUser(channelId) }.getOrNull()
         if (body == null) {
-            logger.debug("checkuser request failed; treating as not blocked")
+            logger.debug("checkuser request failed; treating as not blocked; channel={}", channelId)
             return false
         }
         val json = parseJsonp(body)
         if (json == null) {
-            logger.debug("checkuser returned unparseable body: {}", body.take(120))
+            logger.debug("checkuser returned unparseable body: {}; channel={}", body.take(120), channelId)
             return false
         }
         val blocked = json.path("block").asBoolean(false)
-        logger.info("checkuser: block={}", blocked)
+        logger.info("checkuser: block={}; channel={}", blocked, channelId)
         return blocked
     }
 
@@ -80,31 +80,31 @@ class EastMoneyCaptchaSolver(
     fun solve(channelId: String, maxAttempts: Int = DEFAULT_MAX_ATTEMPTS): Boolean {
         logger.info("Captcha solve started for channel {} (maxAttempts={})", channelId, maxAttempts)
         for (attempt in 1..maxAttempts) {
-            logger.info("Captcha attempt {}/{}", attempt, maxAttempts)
+            logger.info("Captcha attempt {}/{}; channel={}", attempt, maxAttempts, channelId)
             val result = runCatching { attemptOnce(channelId) }
-                .onFailure { error -> logger.warn("Captcha attempt {} threw", attempt, error) }
+                .onFailure { error -> logger.warn("Captcha attempt {} threw; channel={}", attempt, channelId, error) }
                 .getOrDefault(AttemptResult.FAILED)
             if (result == AttemptResult.PASSED) {
-                logger.info("Captcha passed on attempt {}/{}", attempt, maxAttempts)
+                logger.info("Captcha passed on attempt {}/{}; channel={}", attempt, maxAttempts, channelId)
                 return true
             }
             if (result == AttemptResult.RATE_LIMITED) {
                 // Hammering further only deepens the lockout; back off entirely.
-                logger.warn("Captcha hit rate limit (too many tries); aborting to avoid deeper lockout")
+                logger.warn("Captcha hit rate limit (too many tries); aborting to avoid deeper lockout; channel={}", channelId)
                 return false
             }
             if (attempt < maxAttempts) {
                 pauseBeforeRetry()
             }
         }
-        logger.warn("Captcha not passed after {} attempts", maxAttempts)
+        logger.warn("Captcha not passed after {} attempts; channel={}", maxAttempts, channelId)
         return false
     }
 
     private fun attemptOnce(channelId: String): AttemptResult {
         val contextId = fetchContextId(channelId)
         if (contextId == null) {
-            logger.warn("Captcha step failed: could not obtain a context id")
+            logger.warn("Captcha step failed: could not obtain a context id; channel={}", channelId)
             return AttemptResult.FAILED
         }
         logger.debug("Captcha context id obtained: {}", contextId)

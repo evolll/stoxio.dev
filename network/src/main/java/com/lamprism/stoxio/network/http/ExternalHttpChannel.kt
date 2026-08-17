@@ -2,21 +2,19 @@ package com.lamprism.stoxio.network.http
 
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 
 /**
- * Materialized outbound HTTP channel with its own connection pool and health metrics.
+ * Materialized outbound HTTP channel with its own connection pools and health metrics.
+ *
+ * Request factories are created lazily because redirect and TLS trust modes are independent and most
+ * channels only need one mode during their lifetime.
  *
  * @author RollW
  */
 class ExternalHttpChannel internal constructor(
     internal val spec: ExternalHttpChannelSpec,
-    internal val requestFactory: HttpComponentsClientHttpRequestFactory,
-    internal val noRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
-    internal val insecureRequestFactory: HttpComponentsClientHttpRequestFactory,
-    internal val insecureNoRedirectRequestFactory: HttpComponentsClientHttpRequestFactory,
-    private val connectionManagers: List<HttpClientConnectionManager>,
+    private val clientPool: ExternalHttpChannelClientPool,
 ) {
 
     private val inFlight = AtomicInteger()
@@ -30,27 +28,12 @@ class ExternalHttpChannel internal constructor(
     val isDirect: Boolean
         get() = spec.isDirect
 
-    fun requestFactory(redirectsEnabled: Boolean, insecureTls: Boolean): HttpComponentsClientHttpRequestFactory {
-        if (insecureTls) {
-            return if (redirectsEnabled) {
-                insecureRequestFactory
-            } else {
-                insecureNoRedirectRequestFactory
-            }
-        }
-        return if (redirectsEnabled) {
-            requestFactory
-        } else {
-            noRedirectRequestFactory
-        }
+    fun requestFactory(mode: ChannelRequestMode): HttpComponentsClientHttpRequestFactory {
+        return clientPool.requestFactory(mode)
     }
 
     fun close() {
-        requestFactory.destroy()
-        noRedirectRequestFactory.destroy()
-        insecureRequestFactory.destroy()
-        insecureNoRedirectRequestFactory.destroy()
-        connectionManagers.forEach(HttpClientConnectionManager::close)
+        clientPool.close()
     }
 
     fun beginRequest() {

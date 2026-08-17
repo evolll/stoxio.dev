@@ -83,6 +83,7 @@ class ExternalHttpRequestFactory(
                     )
                 } catch (e: IOException) {
                     if (index == channels.lastIndex) {
+                        logDirectFallbackHint(channel, channels.size > 1)
                         logger.warn(
                             "Outbound HTTP request failed after {} channel attempt(s) for {}; last channel='{}', reason={}",
                             channels.size,
@@ -102,6 +103,16 @@ class ExternalHttpRequestFactory(
                 }
             }
             throw IOException("No outbound HTTP channel is available for $uri")
+        }
+
+        private fun logDirectFallbackHint(channel: ExternalHttpChannel, failoverWasEnabled: Boolean) {
+            if (failoverWasEnabled && !channel.isDirect && !registry.fallbackToDirect()) {
+                logger.warn(
+                    "Outbound HTTP direct fallback is disabled after proxy channel failure; " +
+                            "enable '{}' to try direct access",
+                    ExternalHttpConfigKeys.PROXY_FALLBACK_TO_DIRECT.key.name,
+                )
+            }
         }
 
         private fun requestChannels(): List<ExternalHttpChannel> {
@@ -135,10 +146,11 @@ class ExternalHttpRequestFactory(
             requestContext()?.bindChannel(channel.id)
             channel.beginRequest()
             attributes[CHANNEL_ATTRIBUTE] = channel
-            val requestFactory = channel.requestFactory(
+            val requestMode = ChannelRequestMode.of(
                 redirectsEnabled = !redirectsDisabled(),
                 insecureTls = registry.isInsecureTlsHost(uri.host),
             )
+            val requestFactory = channel.requestFactory(requestMode)
             val request = requestFactory.createRequest(uri, method)
             request.headers.putAll(headers)
             request.body.write(bytes)

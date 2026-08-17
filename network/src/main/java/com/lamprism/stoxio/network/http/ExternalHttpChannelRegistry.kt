@@ -1,21 +1,9 @@
 package com.lamprism.stoxio.network.http
 
 import com.lamprism.stoxio.config.ConfigProvider
-import com.lamprism.stoxio.network.tls.BrowserTlsSocketStrategy
-import com.lamprism.stoxio.network.tls.ChromeTlsProfile
 import java.util.concurrent.ConcurrentHashMap
-import org.apache.hc.client5.http.auth.AuthScope
-import org.apache.hc.client5.http.config.RequestConfig
-import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider
-import org.apache.hc.client5.http.impl.classic.HttpClients
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
-import org.apache.hc.client5.http.io.HttpClientConnectionManager
-import org.apache.hc.client5.http.ssl.TlsSocketStrategy
-import org.apache.hc.core5.http.io.SocketConfig
-import org.apache.hc.core5.util.Timeout
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.stereotype.Component
 
 /**
@@ -139,90 +127,10 @@ class ExternalHttpChannelRegistry(
         for (initializer in channelInitializers) {
             initializer.initialize(spec.id)
         }
-        val connectionManagers = listOf(
-            buildConnectionManager(spec, insecureTls = false),
-            buildConnectionManager(spec, insecureTls = true),
-        )
-        val requestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, connectionManagers[0], redirectsEnabled = true),
-        )
-        val noRedirectRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, connectionManagers[0], redirectsEnabled = false),
-        )
-        val insecureRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, connectionManagers[1], redirectsEnabled = true),
-        )
-        val insecureNoRedirectRequestFactory = HttpComponentsClientHttpRequestFactory(
-            buildHttpClient(spec, connectionManagers[1], redirectsEnabled = false),
-        )
         return ExternalHttpChannel(
             spec,
-            requestFactory,
-            noRedirectRequestFactory,
-            insecureRequestFactory,
-            insecureNoRedirectRequestFactory,
-            connectionManagers,
+            ExternalHttpChannelClientPool(spec, cookieStoreProvider, pinnedDnsRouting),
         )
-    }
-
-    private fun buildHttpClient(
-        spec: ExternalHttpChannelSpec,
-        connectionManager: HttpClientConnectionManager,
-        redirectsEnabled: Boolean,
-    ) = HttpClients.custom()
-        .disableAutomaticRetries()
-        .setConnectionManager(connectionManager)
-        .setConnectionManagerShared(true)
-        .setDefaultCookieStore(cookieStoreProvider.cookieStore(spec.id))
-        .setDefaultCredentialsProvider(buildCredentialsProvider(spec))
-        .apply {
-            val proxy = spec.proxy
-            if (proxy != null && !proxy.isSocks) {
-                setProxy(proxy.httpHost)
-            }
-        }
-        .setDefaultRequestConfig(
-            RequestConfig.custom()
-                .setConnectionRequestTimeout(Timeout.ofSeconds(10))
-                .setResponseTimeout(Timeout.ofSeconds(30))
-                .setRedirectsEnabled(redirectsEnabled)
-                .build(),
-        )
-        .build()
-
-    private fun buildConnectionManager(
-        spec: ExternalHttpChannelSpec,
-        insecureTls: Boolean,
-    ) = PoolingHttpClientConnectionManagerBuilder.create()
-        .apply {
-            if (spec.isDirect) {
-                setDnsResolver(pinnedDnsRouting)
-            }
-        }
-        .setTlsSocketStrategy(tlsSocketStrategy(insecureTls))
-        .apply {
-            val proxy = spec.proxy
-            if (proxy != null && proxy.isSocks) {
-                setDefaultSocketConfig(
-                    SocketConfig.custom()
-                        .setSocksProxyAddress(proxy.socksAddress)
-                        .build(),
-                )
-            }
-        }
-        .build()
-        .apply {
-            defaultMaxPerRoute = 10
-            maxTotal = 50
-        }
-
-    private fun buildCredentialsProvider(spec: ExternalHttpChannelSpec): BasicCredentialsProvider {
-        val provider = BasicCredentialsProvider()
-        val proxy = spec.proxy
-        if (proxy != null && proxy.hasCredentials && !proxy.isSocks) {
-            provider.setCredentials(AuthScope(proxy.hostName, proxy.port), proxy.credentials)
-        }
-        return provider
     }
 
     private fun insecureTlsHosts(): Set<String> {
@@ -241,9 +149,6 @@ class ExternalHttpChannelRegistry(
         }
         return hosts
     }
-
-    private fun tlsSocketStrategy(insecureTls: Boolean): TlsSocketStrategy =
-        BrowserTlsSocketStrategy(ChromeTlsProfile(), insecureTls)
 
     companion object {
         private val logger = LoggerFactory.getLogger(ExternalHttpChannelRegistry::class.java)
