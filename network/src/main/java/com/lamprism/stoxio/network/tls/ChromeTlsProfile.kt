@@ -1,5 +1,6 @@
 package com.lamprism.stoxio.network.tls
 
+import java.util.concurrent.ThreadLocalRandom
 import org.bouncycastle.tls.CipherSuite
 import org.bouncycastle.tls.ECPointFormat
 import org.bouncycastle.tls.ExtensionType
@@ -11,81 +12,225 @@ import org.bouncycastle.tls.SignatureScheme
 /**
  * Immutable Chrome-like TLS handshake profile.
  *
- * All arrays are ordered exactly as offered on the wire so the emitted ClientHello stays coherent.
- * The profile intentionally offers TLS 1.3 first and ALPN http/1.1 only, matching the transport
- * decision to avoid an HTTP/2 SETTINGS fingerprint.
+ * A base profile is cheap to share. Callers create a connection profile for each handshake so
+ * GREASE values and the extension permutation are not repeated across connections. The default
+ * profile follows the Chrome 151 desktop wire profile and offers the X25519-ML-KEM-768 hybrid
+ * group. Newer experimental wire features can be enabled explicitly.
  *
  * @author RollW
  */
-class ChromeTlsProfile {
+class ChromeTlsProfile private constructor(
+    private val grease: GreaseValues,
+    private val postQuantumKeyAgreement: Boolean,
+    private val greaseSignatureAlgorithms: Boolean,
+) {
 
-    fun protocolVersions(): Array<ProtocolVersion> =
-        PROTOCOL_VERSIONS.copyOf()
+    constructor() : this(GreaseValues.default(), true, false)
 
-    fun cipherSuites(): IntArray =
-        CIPHER_SUITES.copyOf()
+    private val protocolVersions = arrayOf(
+        ProtocolVersion.TLSv13,
+        ProtocolVersion.TLSv12,
+    )
 
-    fun supportedGroups(): IntArray =
-        SUPPORTED_GROUPS.copyOf()
+    private val cipherSuites = intArrayOf(
+        grease.cipherSuite,
+        CipherSuite.TLS_AES_128_GCM_SHA256,
+        CipherSuite.TLS_AES_256_GCM_SHA384,
+        CipherSuite.TLS_CHACHA20_POLY1305_SHA256,
+        CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+        CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+        CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+        CipherSuite.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+        CipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+        CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
+        CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+        CipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256,
+        CipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384,
+        CipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA,
+        CipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA,
+    )
 
-    fun earlyKeyShareGroups(): IntArray =
-        EARLY_KEY_SHARE_GROUPS.copyOf()
+    private val supportedGroups = if (postQuantumKeyAgreement) {
+        intArrayOf(
+            grease.group,
+            NamedGroup.X25519MLKEM768,
+            NamedGroup.x25519,
+            NamedGroup.secp256r1,
+            NamedGroup.secp384r1,
+        )
+    } else {
+        intArrayOf(
+            grease.group,
+            NamedGroup.x25519,
+            NamedGroup.secp256r1,
+            NamedGroup.secp384r1,
+        )
+    }
 
-    fun signatureSchemes(): IntArray =
-        SIGNATURE_SCHEMES.copyOf()
+    private val earlyKeyShareGroups = if (postQuantumKeyAgreement) {
+        intArrayOf(NamedGroup.X25519MLKEM768, NamedGroup.x25519)
+    } else {
+        intArrayOf(NamedGroup.x25519)
+    }
 
-    fun extensionOrder(): IntArray =
-        EXTENSION_ORDER.copyOf()
+    private val extensionOrder = intArrayOf(
+        grease.extension1,
+        ExtensionType.server_name,
+        ExtensionType.extended_master_secret,
+        ExtensionType.renegotiation_info,
+        ExtensionType.supported_groups,
+        ExtensionType.ec_point_formats,
+        ExtensionType.session_ticket,
+        ExtensionType.application_layer_protocol_negotiation,
+        ExtensionType.status_request,
+        ExtensionType.signature_algorithms,
+        ExtensionType.signed_certificate_timestamp,
+        ExtensionType.key_share,
+        ExtensionType.psk_key_exchange_modes,
+        ExtensionType.supported_versions,
+        ExtensionType.cookie,
+        ENCRYPTED_CLIENT_HELLO,
+        grease.extension2,
+    )
 
-    fun greaseValue(): Int = GREASE
+    /**
+     * Returns a profile with values scoped to one TLS connection.
+     */
+    fun forConnection(): ChromeTlsProfile =
+        ChromeTlsProfile(GreaseValues.random(), postQuantumKeyAgreement, greaseSignatureAlgorithms)
 
-    fun greaseValues(): IntArray =
-        intArrayOf(GREASE, GREASE_SECONDARY)
+    /**
+     * Returns a profile that uses the classical Chrome group set for legacy endpoints.
+     */
+    fun withoutPostQuantumKeyAgreement(): ChromeTlsProfile =
+        ChromeTlsProfile(grease, false, greaseSignatureAlgorithms)
 
-    fun pointFormats(): ShortArray =
-        POINT_FORMATS.copyOf()
+    /**
+     * Returns a profile with the newer BoringSSL signature-algorithm GREASE experiment enabled.
+     */
+    fun withGreaseSignatureAlgorithms(): ChromeTlsProfile =
+        ChromeTlsProfile(grease, postQuantumKeyAgreement, true)
 
-    fun pskKeyExchangeModes(): ShortArray =
-        PSK_KEY_EXCHANGE_MODES.copyOf()
+    /**
+     * Returns whether the profile offers the Chrome X25519-ML-KEM-768 hybrid group.
+     */
+    fun postQuantumKeyAgreementEnabled(): Boolean = postQuantumKeyAgreement
 
-    fun cipherSuiteNames(): Array<String> =
-        CIPHER_SUITE_NAMES.copyOf()
+    fun greaseSignatureAlgorithmsEnabled(): Boolean = greaseSignatureAlgorithms
+
+    fun protocolVersions(): Array<ProtocolVersion> = protocolVersions.copyOf()
+
+    fun cipherSuites(): IntArray = cipherSuites.copyOf()
+
+    fun supportedGroups(): IntArray = supportedGroups.copyOf()
+
+    fun earlyKeyShareGroups(): IntArray = earlyKeyShareGroups.copyOf()
+
+    fun signatureSchemes(): IntArray = SIGNATURE_SCHEMES.copyOf()
+
+    /**
+     * Returns signature schemes advertised on the wire but not used by BC's certificate verifier.
+     */
+    fun wireOnlySignatureSchemes(): IntArray = WIRE_ONLY_SIGNATURE_SCHEMES.copyOf()
+
+    fun extensionOrder(): IntArray = extensionOrder.copyOf()
+
+    fun greaseValue(): Int = grease.cipherSuite
+
+    fun greaseValues(): IntArray = intArrayOf(grease.extension1, grease.extension2)
+
+    fun greaseCipherSuite(): Int = grease.cipherSuite
+
+    fun greaseGroup(): Int = grease.group
+
+    fun greaseVersion(): Int = grease.version
+
+    fun greaseSignatureAlgorithm(): Int = grease.signatureAlgorithm
+
+    fun greaseExtension1(): Int = grease.extension1
+
+    fun greaseExtension2(): Int = grease.extension2
+
+    fun pointFormats(): ShortArray = POINT_FORMATS.copyOf()
+
+    fun pskKeyExchangeModes(): ShortArray = PSK_KEY_EXCHANGE_MODES.copyOf()
+
+    fun cipherSuiteNames(): Array<String> = CIPHER_SUITE_NAMES.copyOf()
 
     fun cipherSuiteName(cipherSuite: Int): String {
-        val index = CIPHER_SUITES.indexOfFirst { candidate -> candidate == cipherSuite }
+        val index = this.cipherSuites.indexOfFirst { candidate -> candidate == cipherSuite }
         return CIPHER_SUITE_NAMES.getOrElse(index) { "TLS_UNKNOWN" }
     }
 
+    private class GreaseValues(
+        val cipherSuite: Int,
+        val group: Int,
+        val version: Int,
+        val extension1: Int,
+        val extension2: Int,
+        val signatureAlgorithm: Int,
+    ) {
+
+        companion object {
+
+            fun default(): GreaseValues = GreaseValues(
+                GREASE,
+                GREASE,
+                GREASE,
+                GREASE,
+                GREASE_SECONDARY,
+                GREASE,
+            )
+
+            fun random(): GreaseValues {
+                val random = ThreadLocalRandom.current()
+                val extension1 = create(random)
+                var extension2 = create(random)
+                while (extension2 == extension1) {
+                    extension2 = create(random)
+                }
+                return GreaseValues(
+                    create(random),
+                    create(random),
+                    create(random),
+                    extension1,
+                    extension2,
+                    create(random),
+                )
+            }
+
+            private fun create(random: ThreadLocalRandom): Int {
+                val octet = (random.nextInt(GREASE_SLOT_COUNT) shl 4) or GREASE_NIBBLE
+                return (octet shl 8) or octet
+            }
+
+            private const val GREASE_NIBBLE = 0x0A
+            private const val GREASE_SLOT_COUNT = 16
+        }
+    }
+
     companion object {
+
         const val GREASE = 0x0A0A
         const val GREASE_SECONDARY = 0x2A2A
+        const val ENCRYPTED_CLIENT_HELLO = 0xFE0D
 
-        private val PROTOCOL_VERSIONS = arrayOf(
-            ProtocolVersion.TLSv13,
-            ProtocolVersion.TLSv12,
+        private val SIGNATURE_SCHEMES = intArrayOf(
+            SignatureScheme.ecdsa_secp256r1_sha256,
+            SignatureScheme.rsa_pss_rsae_sha256,
+            SignatureScheme.rsa_pkcs1_sha256,
+            SignatureScheme.ecdsa_secp384r1_sha384,
+            SignatureScheme.rsa_pss_rsae_sha384,
+            SignatureScheme.rsa_pkcs1_sha384,
+            SignatureScheme.rsa_pss_rsae_sha512,
+            SignatureScheme.rsa_pkcs1_sha512,
         )
 
-        /**
-         * Chrome 120 family order: AES GCM TLS 1.3 first, then ECDHE GCM/CBC TLS 1.2, then the RSA
-         * fallbacks a real Chrome binary still offers.
-         */
-        private val CIPHER_SUITES = intArrayOf(
-            GREASE,
-            CipherSuite.TLS_AES_128_GCM_SHA256,
-            CipherSuite.TLS_AES_256_GCM_SHA384,
-            CipherSuite.TLS_CHACHA20_POLY1305_SHA256,
-            CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-            CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-            CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-            CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-            CipherSuite.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-            CipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-            CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
-            CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
-            CipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256,
-            CipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384,
-            CipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA,
-            CipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA,
+        private val WIRE_ONLY_SIGNATURE_SCHEMES = intArrayOf(
+            SignatureScheme.DRAFT_mldsa44,
+            SignatureScheme.DRAFT_mldsa65,
+            SignatureScheme.DRAFT_mldsa87,
         )
 
         private val CIPHER_SUITE_NAMES = arrayOf(
@@ -105,52 +250,6 @@ class ChromeTlsProfile {
             "TLS_RSA_WITH_AES_256_GCM_SHA384",
             "TLS_RSA_WITH_AES_128_CBC_SHA",
             "TLS_RSA_WITH_AES_256_CBC_SHA",
-        )
-
-        private val SUPPORTED_GROUPS = intArrayOf(
-            GREASE,
-            NamedGroup.x25519,
-            NamedGroup.secp256r1,
-            NamedGroup.secp384r1,
-        )
-
-        private val EARLY_KEY_SHARE_GROUPS = intArrayOf(
-            NamedGroup.x25519,
-            NamedGroup.secp256r1,
-        )
-
-        private val SIGNATURE_SCHEMES = intArrayOf(
-            SignatureScheme.ecdsa_secp256r1_sha256,
-            SignatureScheme.rsa_pss_rsae_sha256,
-            SignatureScheme.rsa_pkcs1_sha256,
-            SignatureScheme.ecdsa_secp384r1_sha384,
-            SignatureScheme.rsa_pss_rsae_sha384,
-            SignatureScheme.rsa_pkcs1_sha384,
-            SignatureScheme.rsa_pss_rsae_sha512,
-            SignatureScheme.rsa_pkcs1_sha512,
-        )
-
-        /**
-         * Chrome 120 family extension sequence. Zero-length extensions are still written in this
-         * order by the custom protocol writer.
-         */
-        private val EXTENSION_ORDER = intArrayOf(
-            GREASE,
-            ExtensionType.server_name,
-            ExtensionType.extended_master_secret,
-            ExtensionType.renegotiation_info,
-            ExtensionType.supported_groups,
-            ExtensionType.ec_point_formats,
-            ExtensionType.session_ticket,
-            ExtensionType.application_layer_protocol_negotiation,
-            ExtensionType.status_request,
-            ExtensionType.signature_algorithms,
-            ExtensionType.signed_certificate_timestamp,
-            ExtensionType.psk_key_exchange_modes,
-            ExtensionType.key_share,
-            ExtensionType.supported_versions,
-            GREASE_SECONDARY,
-            ExtensionType.padding,
         )
 
         private val POINT_FORMATS = shortArrayOf(

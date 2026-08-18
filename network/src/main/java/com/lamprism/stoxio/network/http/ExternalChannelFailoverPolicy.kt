@@ -19,6 +19,6 @@ class ExternalChannelFailoverPolicy {
     }
 
     companion object {
-        private val FAILOVER_STATUSES = setOf(403, 418, 429, 451)
+        private val FAILOVER_STATUSES = setOf(403, 407, 408, 418, 429, 451, 502, 503, 504)
     }
 }

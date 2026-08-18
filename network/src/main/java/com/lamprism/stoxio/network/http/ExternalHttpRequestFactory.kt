@@ -70,12 +70,20 @@ class ExternalHttpRequestFactory(
                         return response
                     }
                     if (index == channels.lastIndex) {
+                        logger.warn(
+                            "Outbound HTTP request exhausted {} channel attempt(s) for {}; " +
+                                    "last channel='{}', status={}",
+                            channels.size,
+                            uri,
+                            channel.id,
+                            response.statusCode.value(),
+                        )
                         return response
                     }
                     runCatching { response.close() }
                     channel.recordBlocked()
                     logger.debug(
-                        "Outbound HTTP {} for {} on channel '{}' returned an anti-bot status; retrying via channel '{}'",
+                        "Outbound HTTP {} for {} on channel '{}' returned a retryable status; retrying via channel '{}'",
                         method,
                         uri,
                         channel.id,

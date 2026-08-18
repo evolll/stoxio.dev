@@ -23,8 +23,11 @@ class ExternalChannelFailoverPolicyTest {
     }
 
     @Test
-    fun `authentication status does not fail over`() {
+    fun `proxy and gateway statuses fail over`() {
         assertFalse(policy.shouldFailover(HttpMethod.GET, 401))
+        assertTrue(policy.shouldFailover(HttpMethod.GET, 407))
+        assertTrue(policy.shouldFailover(HttpMethod.GET, 502))
+        assertTrue(policy.shouldFailover(HttpMethod.GET, 504))
         assertFalse(policy.shouldFailover(HttpMethod.GET, 500))
     }
 
