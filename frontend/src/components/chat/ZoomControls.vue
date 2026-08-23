@@ -1,40 +1,43 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {Minus, Plus, RotateCcw} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import {Button} from '@/components/ui/button'
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
+import { computed } from "vue";
+import { Minus, Plus, RotateCcw } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-const props = withDefaults(defineProps<{
-  zoom: number
-  minZoom?: number
-  maxZoom?: number
-}>(), {
-  minZoom: 1,
-  maxZoom: 3,
-})
+const props = withDefaults(
+    defineProps<{
+        zoom: number;
+        minZoom?: number;
+        maxZoom?: number;
+    }>(),
+    {
+        minZoom: 1,
+        maxZoom: 3,
+    },
+);
 
 const emit = defineEmits<{
-  zoomIn: []
-  zoomOut: []
-  reset: []
-}>()
+    zoomIn: [];
+    zoomOut: [];
+    reset: [];
+}>();
 
-const {t} = useI18n()
-const zoomLabel = computed(() => `${Math.round(props.zoom * 100)}%`)
-const canZoomIn = computed(() => props.zoom < props.maxZoom)
-const canZoomOut = computed(() => props.zoom > props.minZoom)
+const { t } = useI18n();
+const zoomLabel = computed(() => `${Math.round(props.zoom * 100)}%`);
+const canZoomIn = computed(() => props.zoom < props.maxZoom);
+const canZoomOut = computed(() => props.zoom > props.minZoom);
 
 function emitZoomIn() {
-  if (canZoomIn.value) {
-    emit('zoomIn')
-  }
+    if (canZoomIn.value) {
+        emit("zoomIn");
+    }
 }
 
 function emitZoomOut() {
-  if (canZoomOut.value) {
-    emit('zoomOut')
-  }
+    if (canZoomOut.value) {
+        emit("zoomOut");
+    }
 }
 </script>
 
@@ -53,7 +56,7 @@ function emitZoomOut() {
           <Minus class="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{{ t('chat.zoomOut') }}</TooltipContent>
+      <TooltipContent>{{ t("chat.zoomOut") }}</TooltipContent>
     </Tooltip>
 
     <span class="min-w-10 text-center text-[11px] tabular-nums text-muted-foreground">
@@ -73,7 +76,7 @@ function emitZoomOut() {
           <Plus class="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{{ t('chat.zoomIn') }}</TooltipContent>
+      <TooltipContent>{{ t("chat.zoomIn") }}</TooltipContent>
     </Tooltip>
 
     <Tooltip>
@@ -88,7 +91,7 @@ function emitZoomOut() {
           <RotateCcw class="size-3.5" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{{ t('chat.resetZoom') }}</TooltipContent>
+      <TooltipContent>{{ t("chat.resetZoom") }}</TooltipContent>
     </Tooltip>
   </div>
 </template>

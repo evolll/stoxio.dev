@@ -1,4 +1,4 @@
-import {onBeforeUnmount, ref, type Ref, watch} from 'vue'
+import { onBeforeUnmount, ref, type Ref, watch } from "vue";
 
 /**
  * Drives scroll/load-more paging via an IntersectionObserver on a sentinel element placed at the
@@ -10,61 +10,61 @@ import {onBeforeUnmount, ref, type Ref, watch} from 'vue'
  * cursor yourself when the query changes.
  */
 export interface UseInfiniteScrollOptions {
-  /** Element observed at the end of the list; the next page loads when it becomes visible. */
-  sentinel: Ref<HTMLElement | null>
-  /** Whether more results may exist. When false, the observer stops asking. */
-  hasMore: Ref<boolean>
-  /** Loads the next page. May be async; overlapping calls are prevented. */
-  onLoadMore: () => void | Promise<void>
-  /** Root scroll container; defaults to the viewport when omitted. */
-  root?: Ref<HTMLElement | null>
-  /** Margin around the root that expands the trigger area, e.g. "200px". */
-  rootMargin?: string
+    /** Element observed at the end of the list; the next page loads when it becomes visible. */
+    sentinel: Ref<HTMLElement | null>;
+    /** Whether more results may exist. When false, the observer stops asking. */
+    hasMore: Ref<boolean>;
+    /** Loads the next page. May be async; overlapping calls are prevented. */
+    onLoadMore: () => void | Promise<void>;
+    /** Root scroll container; defaults to the viewport when omitted. */
+    root?: Ref<HTMLElement | null>;
+    /** Margin around the root that expands the trigger area, e.g. "200px". */
+    rootMargin?: string;
 }
 
 export function useInfiniteScroll(options: UseInfiniteScrollOptions) {
-  const { sentinel, hasMore, onLoadMore, root, rootMargin = '200px' } = options
-  const loading = ref(false)
-  let observer: IntersectionObserver | null = null
+    const { sentinel, hasMore, onLoadMore, root, rootMargin = "200px" } = options;
+    const loading = ref(false);
+    let observer: IntersectionObserver | null = null;
 
-  async function trigger() {
-    if (loading.value || !hasMore.value) {
-      return
-    }
-    loading.value = true
-    try {
-      await onLoadMore()
-    } finally {
-      loading.value = false
-    }
-  }
-
-  function disconnect() {
-    observer?.disconnect()
-    observer = null
-  }
-
-  function observe() {
-    disconnect()
-    const target = sentinel.value
-    if (!target) {
-      return
-    }
-    observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          trigger()
+    async function trigger() {
+        if (loading.value || !hasMore.value) {
+            return;
         }
-      },
-      { root: root?.value ?? null, rootMargin },
-    )
-    observer.observe(target)
-  }
+        loading.value = true;
+        try {
+            await onLoadMore();
+        } finally {
+            loading.value = false;
+        }
+    }
 
-  // Re-observe whenever the sentinel element is (re)mounted, e.g. after a v-if toggle.
-  watch(sentinel, observe, { flush: 'post' })
+    function disconnect() {
+        observer?.disconnect();
+        observer = null;
+    }
 
-  onBeforeUnmount(disconnect)
+    function observe() {
+        disconnect();
+        const target = sentinel.value;
+        if (!target) {
+            return;
+        }
+        observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                    trigger();
+                }
+            },
+            { root: root?.value ?? null, rootMargin },
+        );
+        observer.observe(target);
+    }
 
-  return { loading, observe, disconnect }
+    // Re-observe whenever the sentinel element is (re)mounted, e.g. after a v-if toggle.
+    watch(sentinel, observe, { flush: "post" });
+
+    onBeforeUnmount(disconnect);
+
+    return { loading, observe, disconnect };
 }

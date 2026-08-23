@@ -1,65 +1,70 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import type {ComponentPublicInstance} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Check, ChevronLeft, ChevronRight, Menu, MessageSquare, MessageSquarePlus, Pencil, X} from 'lucide-vue-next'
-import {useChatStore} from '@/stores/chat'
-import {useChatPanel} from '@/composables/useChatPanel'
-import ConversationList from '@/components/chat/ConversationList.vue'
-import EmptyState from '@/components/chat/EmptyState.vue'
-import ChatMessageBubble from '@/components/chat/ChatMessageBubble.vue'
-import DirectiveRenderer from '@/components/chat/DirectiveRenderer.vue'
-import AgentProcessGroup from '@/components/chat/AgentProcessGroup.vue'
-import AskForm from '@/components/chat/AskForm.vue'
+import { computed } from "vue";
+import type { ComponentPublicInstance } from "vue";
+import { useI18n } from "vue-i18n";
+import { Check, ChevronLeft, ChevronRight, Menu, MessageSquare, MessageSquarePlus, Pencil, X } from "lucide-vue-next";
+import { useChatStore } from "@/stores/chat";
+import { useChatPanel } from "@/composables/useChatPanel";
+import ConversationList from "@/components/chat/ConversationList.vue";
+import EmptyState from "@/components/chat/EmptyState.vue";
+import ChatMessageBubble from "@/components/chat/ChatMessageBubble.vue";
+import DirectiveRenderer from "@/components/chat/DirectiveRenderer.vue";
+import AgentProcessGroup from "@/components/chat/AgentProcessGroup.vue";
+import AskForm from "@/components/chat/AskForm.vue";
 
-const props = withDefaults(defineProps<{
-  mode?: 'main' | 'side'
-  embedded?: boolean
-}>(), {
-  mode: 'main',
-  embedded: false,
-})
+const props = withDefaults(
+    defineProps<{
+        mode?: "main" | "side";
+        embedded?: boolean;
+    }>(),
+    {
+        mode: "main",
+        embedded: false,
+    },
+);
 
-const { t } = useI18n()
-const chat = useChatStore()
-const panel = useChatPanel()
+const { t } = useI18n();
+const chat = useChatStore();
+const panel = useChatPanel();
 
-const isSideMode = computed(() => props.mode === 'side')
-const rootClasses = computed(() => isSideMode.value
-  ? 'relative flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30'
-  : 'flex min-h-0 min-w-0 flex-1 flex-col')
-const scrollClasses = computed(() => isSideMode.value
-  ? 'min-h-0 flex-1 overflow-y-auto px-3 py-3'
-  : 'min-h-0 flex-1 overflow-y-auto px-6 py-4 md:px-12 lg:px-16')
-const messageContainerClasses = computed(() => isSideMode.value
-  ? 'space-y-4 pb-24'
-  : 'space-y-4')
+const isSideMode = computed(() => props.mode === "side");
+const rootClasses = computed(() =>
+    isSideMode.value
+        ? "relative flex h-full w-full shrink-0 flex-col overflow-hidden border-r border-border/40 bg-card/30"
+        : "flex min-h-0 min-w-0 flex-1 flex-col",
+);
+const scrollClasses = computed(() =>
+    isSideMode.value
+        ? "min-h-0 flex-1 overflow-y-auto px-3 py-3"
+        : "min-h-0 flex-1 overflow-y-auto px-6 py-4 md:px-12 lg:px-16",
+);
+const messageContainerClasses = computed(() => (isSideMode.value ? "space-y-4 pb-24" : "space-y-4"));
 
-let boundHistoryInstance: InstanceType<typeof ConversationList> | null = null
-let boundScrollElement: HTMLElement | null = null
+let boundHistoryInstance: InstanceType<typeof ConversationList> | null = null;
+let boundScrollElement: HTMLElement | null = null;
 
 function bindHistoryRef(instance: Element | ComponentPublicInstance | null) {
-  if (instance) {
-    boundHistoryInstance = instance as InstanceType<typeof ConversationList>
-    panel.historyRef.value = boundHistoryInstance
-    return
-  }
-  if (panel.historyRef.value === boundHistoryInstance) {
-    panel.historyRef.value = null
-  }
-  boundHistoryInstance = null
+    if (instance) {
+        boundHistoryInstance = instance as InstanceType<typeof ConversationList>;
+        panel.historyRef.value = boundHistoryInstance;
+        return;
+    }
+    if (panel.historyRef.value === boundHistoryInstance) {
+        panel.historyRef.value = null;
+    }
+    boundHistoryInstance = null;
 }
 
 function bindScrollElement(element: Element | ComponentPublicInstance | null) {
-  if (element instanceof HTMLElement) {
-    boundScrollElement = element
-    panel.scrollEl.value = element
-    return
-  }
-  if (panel.scrollEl.value === boundScrollElement) {
-    panel.scrollEl.value = null
-  }
-  boundScrollElement = null
+    if (element instanceof HTMLElement) {
+        boundScrollElement = element;
+        panel.scrollEl.value = element;
+        return;
+    }
+    if (panel.scrollEl.value === boundScrollElement) {
+        panel.scrollEl.value = null;
+    }
+    boundScrollElement = null;
 }
 </script>
 
@@ -106,7 +111,13 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
       <div class="flex min-h-full w-full flex-1 flex-col">
         <Transition name="content-fade" mode="out-in">
           <div v-if="!panel.hasMessages.value" key="empty" class="flex min-h-full flex-1 items-center justify-center">
-            <EmptyState class="min-h-0 flex-1" @select="panel.input.value = $event; panel.send()">
+            <EmptyState
+              class="min-h-0 flex-1"
+              @select="
+                panel.input.value = $event;
+                panel.send();
+              "
+            >
               <button
                 v-if="panel.lastConversation.value"
                 class="mx-auto mt-6 mb-24 flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30"
@@ -117,9 +128,9 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-base font-medium text-foreground">
-                    {{ panel.lastConversation.value.title || t('chat.untitled') }}
+                    {{ panel.lastConversation.value.title || t("chat.untitled") }}
                   </p>
-                  <p class="mt-0.5 text-xs text-muted-foreground">{{ t('chat.continueConversation') }}</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">{{ t("chat.continueConversation") }}</p>
                 </div>
                 <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
               </button>
@@ -143,7 +154,7 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                       @click="panel.cancelEdit"
                     >
                       <X class="size-3" />
-                      {{ t('common.cancel') }}
+                      {{ t("common.cancel") }}
                     </button>
                     <button
                       class="flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
@@ -151,7 +162,7 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                       @click="panel.confirmEdit(turnIndex)"
                     >
                       <Check class="size-3" />
-                      {{ t('chat.saveAndResend') }}
+                      {{ t("chat.saveAndResend") }}
                     </button>
                   </div>
                 </div>
@@ -177,7 +188,7 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                         <ChevronLeft class="size-3.5" />
                       </button>
                       <span class="tabular-nums">
-                        {{ t('chat.versionIndicator', { current: turn.active + 1, total: turn.versions.length }) }}
+                        {{ t("chat.versionIndicator", { current: turn.active + 1, total: turn.versions.length }) }}
                       </span>
                       <button
                         class="hover-surface rounded p-0.5 disabled:opacity-30"
@@ -232,7 +243,7 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
                     v-if="panel.responseHasText(turn) && !(chat.sending && turnIndex === panel.turns.value.length - 1)"
                     class="mx-auto w-full max-w-[840px] text-xs text-muted-foreground"
                   >
-                    {{ t('chat.disclaimer') }}
+                    {{ t("chat.disclaimer") }}
                   </p>
                 </div>
               </div>
@@ -242,6 +253,5 @@ function bindScrollElement(element: Element | ComponentPublicInstance | null) {
         </Transition>
       </div>
     </div>
-
   </div>
 </template>

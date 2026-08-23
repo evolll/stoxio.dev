@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import {ref} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {RouterLink} from 'vue-router'
-import type {RouteLocationRaw} from 'vue-router'
-import {ChevronDown, ExternalLink} from 'lucide-vue-next'
-import type {NewsItem} from '@/lib/types'
+import { ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
+import type { RouteLocationRaw } from "vue-router";
+import { ChevronDown, ExternalLink } from "lucide-vue-next";
+import type { NewsItem } from "@/lib/types";
 
 const props = defineProps<{
-  items: NewsItem[]
-  title?: string
-  moreTo?: RouteLocationRaw
-  moreLabel?: string
-  emptyText?: string
-}>()
+    items: NewsItem[];
+    title?: string;
+    moreTo?: RouteLocationRaw;
+    moreLabel?: string;
+    emptyText?: string;
+}>();
 
-const { t } = useI18n()
-const expanded = ref<Set<number>>(new Set())
+const { t } = useI18n();
+const expanded = ref<Set<number>>(new Set());
 
 function toggle(i: number) {
-  if (expanded.value.has(i)) {
-    expanded.value.delete(i)
-  } else {
-    expanded.value.add(i)
-  }
+    if (expanded.value.has(i)) {
+        expanded.value.delete(i);
+    } else {
+        expanded.value.add(i);
+    }
 }
 </script>
 
@@ -31,14 +31,10 @@ function toggle(i: number) {
     <div class="mb-2">
       <div class="flex items-center justify-between gap-3">
         <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {{ title ?? t('instrument.recentNews') }}
+          {{ title ?? t("instrument.recentNews") }}
         </span>
-        <RouterLink
-          v-if="moreTo"
-          :to="moreTo"
-          class="text-xs font-medium text-primary hover:underline"
-        >
-          {{ moreLabel ?? t('common.viewMore') }}
+        <RouterLink v-if="moreTo" :to="moreTo" class="text-xs font-medium text-primary hover:underline">
+          {{ moreLabel ?? t("common.viewMore") }}
         </RouterLink>
       </div>
     </div>
@@ -62,10 +58,7 @@ function toggle(i: number) {
               <span>{{ n.publishedAt }}</span>
             </div>
           </component>
-          <button
-            class="hover-surface mt-1 shrink-0 rounded p-0.5"
-            @click="toggle(i)"
-          >
+          <button class="hover-surface mt-1 shrink-0 rounded p-0.5" @click="toggle(i)">
             <ChevronDown
               class="size-3.5 text-muted-foreground transition-transform"
               :class="{ 'rotate-180': expanded.has(i) }"
@@ -82,7 +75,7 @@ function toggle(i: number) {
                 :to="{ name: 'news-detail', params: { id: n.id } }"
                 class="text-xs font-medium text-primary hover:underline"
               >
-                {{ t('instrument.viewFullDetails') }} →
+                {{ t("instrument.viewFullDetails") }} →
               </RouterLink>
               <a
                 v-if="n.url"
@@ -92,7 +85,7 @@ function toggle(i: number) {
                 class="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                 @click.stop
               >
-                {{ t('news.source') }}
+                {{ t("news.source") }}
                 <ExternalLink class="size-3" />
               </a>
             </div>
@@ -100,7 +93,7 @@ function toggle(i: number) {
         </Transition>
       </div>
       <p v-if="!items.length" class="py-6 text-center text-sm text-muted-foreground">
-        {{ emptyText ?? t('news.empty') }}
+        {{ emptyText ?? t("news.empty") }}
       </p>
     </div>
   </div>

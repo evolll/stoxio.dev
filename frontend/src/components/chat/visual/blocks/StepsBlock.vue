@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import StepsCard from '@/components/chat/StepsCard.vue'
-import type {VisualStepsNode} from '@/lib/visuals/types'
+import StepsCard from "@/components/chat/StepsCard.vue";
+import type { VisualStepsNode } from "@/lib/visuals/types";
 
 defineProps<{
-  node: VisualStepsNode
-}>()
+    node: VisualStepsNode;
+}>();
 </script>
 
 <template>

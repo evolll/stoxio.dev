@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import TimelineCard from '@/components/chat/TimelineCard.vue'
-import type {VisualTimelineNode} from '@/lib/visuals/types'
+import TimelineCard from "@/components/chat/TimelineCard.vue";
+import type { VisualTimelineNode } from "@/lib/visuals/types";
 
 defineProps<{
-  node: VisualTimelineNode
-}>()
+    node: VisualTimelineNode;
+}>();
 </script>
 
 <template>

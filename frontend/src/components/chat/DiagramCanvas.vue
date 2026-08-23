@@ -1,100 +1,100 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {diagramTagTheme} from '@/lib/controlledDiagram'
-import type {DiagramLayout, DiagramLayoutEdge, DiagramLayoutNode} from '@/lib/controlledDiagram'
+import { computed } from "vue";
+import { diagramTagTheme } from "@/lib/controlledDiagram";
+import type { DiagramLayout, DiagramLayoutEdge, DiagramLayoutNode } from "@/lib/controlledDiagram";
 
 const props = defineProps<{
-  layout: DiagramLayout
-  zoom: number
-  title?: string
-}>()
+    layout: DiagramLayout;
+    zoom: number;
+    title?: string;
+}>();
 
-const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}`)
-const labeledEdges = computed(() => props.layout.edges.filter((edge) => edge.label))
+const viewBox = computed(() => `0 0 ${props.layout.width} ${props.layout.height}`);
+const labeledEdges = computed(() => props.layout.edges.filter((edge) => edge.label));
 
 function nodeThemeClass(node: DiagramLayoutNode): string {
-  return diagramTagTheme(node.tag).nodeClass
+    return diagramTagTheme(node.tag).nodeClass;
 }
 
 function titleLines(node: DiagramLayoutNode): string[] {
-  return linesFromText(node.label, 25, 2)
+    return linesFromText(node.label, 25, 2);
 }
 
 function detailLines(node: DiagramLayoutNode): string[] {
-  return node.detail ? linesFromText(node.detail, 28, 1) : []
+    return node.detail ? linesFromText(node.detail, 28, 1) : [];
 }
 
 function edgeLabelWidth(edge: DiagramLayoutEdge): number {
-  if (!edge.label) {
-    return 0
-  }
+    if (!edge.label) {
+        return 0;
+    }
 
-  return Math.max(44, Math.min(118, edge.label.length * 6 + 18))
+    return Math.max(44, Math.min(118, edge.label.length * 6 + 18));
 }
 
 function linesFromText(text: string, maxLineLength: number, maxLines: number): string[] {
-  const words = text.split(' ').filter((word) => word.length > 0)
-  const lines: string[] = []
+    const words = text.split(" ").filter((word) => word.length > 0);
+    const lines: string[] = [];
 
-  if (words.length === 0) {
-    return splitLongText(text, maxLineLength, maxLines)
-  }
-
-  let currentLine = ''
-
-  for (const word of words) {
-    if (word.length > maxLineLength) {
-      if (currentLine) {
-        lines.push(currentLine)
-        currentLine = ''
-      }
-
-      for (const chunk of splitLongText(word, maxLineLength, maxLines - lines.length)) {
-        lines.push(chunk)
-      }
-    } else if (!currentLine) {
-      currentLine = word
-    } else if (currentLine.length + word.length + 1 <= maxLineLength) {
-      currentLine = `${currentLine} ${word}`
-    } else {
-      lines.push(currentLine)
-      currentLine = word
+    if (words.length === 0) {
+        return splitLongText(text, maxLineLength, maxLines);
     }
 
-    if (lines.length >= maxLines) {
-      break
+    let currentLine = "";
+
+    for (const word of words) {
+        if (word.length > maxLineLength) {
+            if (currentLine) {
+                lines.push(currentLine);
+                currentLine = "";
+            }
+
+            for (const chunk of splitLongText(word, maxLineLength, maxLines - lines.length)) {
+                lines.push(chunk);
+            }
+        } else if (!currentLine) {
+            currentLine = word;
+        } else if (currentLine.length + word.length + 1 <= maxLineLength) {
+            currentLine = `${currentLine} ${word}`;
+        } else {
+            lines.push(currentLine);
+            currentLine = word;
+        }
+
+        if (lines.length >= maxLines) {
+            break;
+        }
     }
-  }
 
-  if (currentLine && lines.length < maxLines) {
-    lines.push(currentLine)
-  }
+    if (currentLine && lines.length < maxLines) {
+        lines.push(currentLine);
+    }
 
-  return lines.map((line, index) => index === maxLines - 1 ? ellipsize(line, maxLineLength) : line)
+    return lines.map((line, index) => (index === maxLines - 1 ? ellipsize(line, maxLineLength) : line));
 }
 
 function splitLongText(text: string, maxLineLength: number, maxLines: number): string[] {
-  const lines: string[] = []
-  let index = 0
+    const lines: string[] = [];
+    let index = 0;
 
-  while (index < text.length && lines.length < maxLines) {
-    lines.push(text.slice(index, index + maxLineLength))
-    index += maxLineLength
-  }
+    while (index < text.length && lines.length < maxLines) {
+        lines.push(text.slice(index, index + maxLineLength));
+        index += maxLineLength;
+    }
 
-  return lines.map((line, lineIndex) => lineIndex === maxLines - 1 ? ellipsize(line, maxLineLength) : line)
+    return lines.map((line, lineIndex) => (lineIndex === maxLines - 1 ? ellipsize(line, maxLineLength) : line));
 }
 
 function ellipsize(text: string, maxLength: number): string {
-  if (text.length <= maxLength) {
-    return text
-  }
+    if (text.length <= maxLength) {
+        return text;
+    }
 
-  if (maxLength <= 1) {
-    return text.slice(0, maxLength)
-  }
+    if (maxLength <= 1) {
+        return text.slice(0, maxLength);
+    }
 
-  return `${text.slice(0, maxLength - 1)}...`
+    return `${text.slice(0, maxLength - 1)}...`;
 }
 </script>
 
@@ -102,26 +102,17 @@ function ellipsize(text: string, maxLength: number): string {
   <div class="diagram-viewport">
     <svg
       class="diagram-svg"
-      :style="{width: `${Math.max(zoom, 1) * 100}%`}"
+      :style="{ width: `${Math.max(zoom, 1) * 100}%` }"
       :viewBox="viewBox"
       role="img"
       :aria-label="title || 'Diagram'"
     >
       <g class="diagram-edges">
-        <path
-          v-for="edge in layout.edges"
-          :key="edge.id"
-          class="diagram-edge"
-          :d="edge.path"
-        />
+        <path v-for="edge in layout.edges" :key="edge.id" class="diagram-edge" :d="edge.path" />
       </g>
 
       <g class="diagram-edge-labels">
-        <g
-          v-for="edge in labeledEdges"
-          :key="`${edge.id}-label`"
-          class="diagram-edge-label"
-        >
+        <g v-for="edge in labeledEdges" :key="`${edge.id}-label`" class="diagram-edge-label">
           <rect
             :x="edge.labelX - edgeLabelWidth(edge) / 2"
             :y="edge.labelY - 10"
@@ -129,11 +120,7 @@ function ellipsize(text: string, maxLength: number): string {
             height="20"
             rx="10"
           />
-          <text
-            :x="edge.labelX"
-            :y="edge.labelY + 3.5"
-            text-anchor="middle"
-          >
+          <text :x="edge.labelX" :y="edge.labelY + 3.5" text-anchor="middle">
             {{ edge.label }}
           </text>
         </g>
@@ -147,12 +134,7 @@ function ellipsize(text: string, maxLength: number): string {
           :class="nodeThemeClass(node)"
           :transform="`translate(${node.x} ${node.y})`"
         >
-          <rect
-            class="diagram-node-box"
-            :width="node.width"
-            :height="node.height"
-            rx="8"
-          />
+          <rect class="diagram-node-box" :width="node.width" :height="node.height" rx="8" />
           <text class="diagram-node-title" x="14" y="31">
             <tspan
               v-for="(line, index) in titleLines(node)"
@@ -164,11 +146,7 @@ function ellipsize(text: string, maxLength: number): string {
             </tspan>
           </text>
           <text v-if="detailLines(node).length" class="diagram-node-detail" x="14" y="65">
-            <tspan
-              v-for="(line, index) in detailLines(node)"
-              :key="`${node.id}-detail-${index}`"
-              x="14"
-            >
+            <tspan v-for="(line, index) in detailLines(node)" :key="`${node.id}-detail-${index}`" x="14">
               {{ line }}
             </tspan>
           </text>

@@ -1,36 +1,36 @@
 <script setup lang="ts">
-import type {HTMLAttributes} from "vue"
-import {computed} from "vue"
+import type { HTMLAttributes } from "vue";
+import { computed } from "vue";
 
 const props = withDefaults(
-  defineProps<{
-    class?: HTMLAttributes["class"]
-    modelValue?: number | null
-    max?: number
-    /** Ring thickness in px */
-    strokeWidth?: number
-    /** Outer size in px */
-    size?: number
-  }>(),
-  {
-    strokeWidth: 2,
-    size: 18,
-    max: 100,
-  },
-)
+    defineProps<{
+        class?: HTMLAttributes["class"];
+        modelValue?: number | null;
+        max?: number;
+        /** Ring thickness in px */
+        strokeWidth?: number;
+        /** Outer size in px */
+        size?: number;
+    }>(),
+    {
+        strokeWidth: 2,
+        size: 18,
+        max: 100,
+    },
+);
 
 const normalizedValue = computed(() => {
-  const max = props.max > 0 ? props.max : 100
-  const value = props.modelValue ?? 0
-  return Math.min(Math.max(value, 0), max)
-})
+    const max = props.max > 0 ? props.max : 100;
+    const value = props.modelValue ?? 0;
+    return Math.min(Math.max(value, 0), max);
+});
 
 const degrees = computed(() => {
-  const max = props.max > 0 ? props.max : 100
-  return (normalizedValue.value / max) * 360
-})
+    const max = props.max > 0 ? props.max : 100;
+    return (normalizedValue.value / max) * 360;
+});
 
-const inset = computed(() => `${props.strokeWidth}px`)
+const inset = computed(() => `${props.strokeWidth}px`);
 </script>
 
 <template>

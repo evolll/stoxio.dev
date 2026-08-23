@@ -1,54 +1,52 @@
 <script setup lang="ts">
-import {computed, type Component} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Info, TriangleAlert, Wrench} from 'lucide-vue-next'
-import type {AnnouncementType} from '@/lib/types'
-import MarkdownText from '@/components/MarkdownText.vue'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { computed, type Component } from "vue";
+import { useI18n } from "vue-i18n";
+import { Info, TriangleAlert, Wrench } from "lucide-vue-next";
+import type { AnnouncementType } from "@/lib/types";
+import MarkdownText from "@/components/MarkdownText.vue";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const {t} = useI18n()
+const { t } = useI18n();
 
-const props = withDefaults(defineProps<{
-  open: boolean
-  type?: AnnouncementType | string
-  title?: string
-  content?: string
-}>(), {
-  type: 'INFO',
-  title: '',
-  content: '',
-})
+const props = withDefaults(
+    defineProps<{
+        open: boolean;
+        type?: AnnouncementType | string;
+        title?: string;
+        content?: string;
+    }>(),
+    {
+        type: "INFO",
+        title: "",
+        content: "",
+    },
+);
 
 const emit = defineEmits<{
-  'update:open': [value: boolean]
-}>()
+    "update:open": [value: boolean];
+}>();
 
 const icon = computed<Component>(() => {
-  switch (props.type) {
-    case 'WARNING':
-      return TriangleAlert
-    case 'MAINTENANCE':
-      return Wrench
-    default:
-      return Info
-  }
-})
+    switch (props.type) {
+        case "WARNING":
+            return TriangleAlert;
+        case "MAINTENANCE":
+            return Wrench;
+        default:
+            return Info;
+    }
+});
 
 const colorClass = computed(() => {
-  switch (props.type) {
-    case 'WARNING':
-      return 'dialog-warning'
-    case 'MAINTENANCE':
-      return 'dialog-maintenance'
-    default:
-      return 'dialog-info'
-  }
-})
+    switch (props.type) {
+        case "WARNING":
+            return "dialog-warning";
+        case "MAINTENANCE":
+            return "dialog-maintenance";
+        default:
+            return "dialog-info";
+    }
+});
 </script>
 
 <template>
@@ -60,12 +58,9 @@ const colorClass = computed(() => {
           <span :style="{ color: 'var(--dialog-accent)' }">{{ title }}</span>
         </DialogTitle>
       </DialogHeader>
-      <MarkdownText
-        v-if="content"
-        :source="content"
-      />
+      <MarkdownText v-if="content" :source="content" />
       <p v-else class="text-sm text-muted-foreground">
-        {{ t('notification.banner.noContent') }}
+        {{ t("notification.banner.noContent") }}
       </p>
     </DialogContent>
   </Dialog>

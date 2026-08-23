@@ -1,108 +1,108 @@
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
-import {useRoute, useRouter} from 'vue-router'
-import {useI18n} from 'vue-i18n'
-import {adminApi} from '@/lib/services'
-import type {AdminConversationVo} from '@/lib/types'
-import {Badge} from '@/components/ui/badge'
-import {Button} from '@/components/ui/button'
-import {Input} from '@/components/ui/input'
-import {ArrowLeft, ChevronLeft, ChevronRight, Loader2, MessageSquare, Search, UserRound} from 'lucide-vue-next'
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { adminApi } from "@/lib/services";
+import type { AdminConversationVo } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, MessageSquare, Search, UserRound } from "lucide-vue-next";
 
-const { t, locale } = useI18n()
-const router = useRouter()
-const route = useRoute()
-const PAGE_SIZE = 25
+const { t, locale } = useI18n();
+const router = useRouter();
+const route = useRoute();
+const PAGE_SIZE = 25;
 
-const items = ref<AdminConversationVo[]>([])
-const loading = ref(false)
-const error = ref('')
-const page = ref(0)
-const total = ref(0)
-const totalPages = ref(0)
-const keyword = ref('')
+const items = ref<AdminConversationVo[]>([]);
+const loading = ref(false);
+const error = ref("");
+const page = ref(0);
+const total = ref(0);
+const totalPages = ref(0);
+const keyword = ref("");
 const userIdFilter = computed(() => {
-  const raw = route.params.userId
-  const parsed = typeof raw === 'string' ? Number(raw) : Number.NaN
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
-})
+    const raw = route.params.userId;
+    const parsed = typeof raw === "string" ? Number(raw) : Number.NaN;
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+});
 
 async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const result = await adminApi.conversations(
-      page.value,
-      PAGE_SIZE,
-      userIdFilter.value ?? undefined,
-      keyword.value.trim() || undefined,
-    )
-    items.value = result?.content ?? []
-    total.value = result?.total ?? 0
-    totalPages.value = result?.totalPages ?? Math.ceil((result?.total ?? 0) / PAGE_SIZE)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : t('admin.loadFailed')
-  } finally {
-    loading.value = false
-  }
+    loading.value = true;
+    error.value = "";
+    try {
+        const result = await adminApi.conversations(
+            page.value,
+            PAGE_SIZE,
+            userIdFilter.value ?? undefined,
+            keyword.value.trim() || undefined,
+        );
+        items.value = result?.content ?? [];
+        total.value = result?.total ?? 0;
+        totalPages.value = result?.totalPages ?? Math.ceil((result?.total ?? 0) / PAGE_SIZE);
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : t("admin.loadFailed");
+    } finally {
+        loading.value = false;
+    }
 }
 
 function search() {
-  page.value = 0
-  load()
+    page.value = 0;
+    load();
 }
 
 function clearSearch() {
-  keyword.value = ''
-  search()
+    keyword.value = "";
+    search();
 }
 
 function prevPage() {
-  if (page.value > 0) {
-    page.value--
-    load()
-  }
+    if (page.value > 0) {
+        page.value--;
+        load();
+    }
 }
 
 function nextPage() {
-  if (page.value < totalPages.value - 1) {
-    page.value++
-    load()
-  }
+    if (page.value < totalPages.value - 1) {
+        page.value++;
+        load();
+    }
 }
 
 function viewMessages(conversationId: string) {
-  router.push({ name: 'admin-conversation-messages', params: { id: conversationId } })
+    router.push({ name: "admin-conversation-messages", params: { id: conversationId } });
 }
 
 function openUser(userId: number) {
-  router.push({ name: 'admin-user-detail', params: { userId } })
+    router.push({ name: "admin-user-detail", params: { userId } });
 }
 
 function backToUserDetail() {
-  if (userIdFilter.value != null) {
-    router.push({ name: 'admin-user-detail', params: { userId: userIdFilter.value } })
-  }
+    if (userIdFilter.value != null) {
+        router.push({ name: "admin-user-detail", params: { userId: userIdFilter.value } });
+    }
 }
 
 async function clearUserFilter() {
-  page.value = 0
-  await router.replace({ name: 'admin-conversations' })
-  load()
+    page.value = 0;
+    await router.replace({ name: "admin-conversations" });
+    load();
 }
 
 function formatTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale.value, {dateStyle: 'medium', timeStyle: 'short'}).format(date)
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? value
+        : new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 function refresh() {
-  load()
+    load();
 }
 
-onMounted(load)
+onMounted(load);
 </script>
 
 <template>
@@ -110,30 +110,32 @@ onMounted(load)
     <div v-if="userIdFilter != null" class="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3 text-sm">
       <Button variant="ghost" size="sm" @click="backToUserDetail">
         <ArrowLeft class="size-3.5" />
-        {{ t('admin.backToUserDetail') }}
+        {{ t("admin.backToUserDetail") }}
       </Button>
-      <span class="text-muted-foreground">{{ t('admin.conversationUserFilter', { userId: userIdFilter }) }}</span>
+      <span class="text-muted-foreground">{{ t("admin.conversationUserFilter", { userId: userIdFilter }) }}</span>
       <Button variant="ghost" size="sm" @click="clearUserFilter">
-        {{ t('admin.clearFilter') }}
+        {{ t("admin.clearFilter") }}
       </Button>
     </div>
 
-    <div class="sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-sm sm:-mx-6 sm:px-6">
+    <div
+      class="sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/90 px-4 py-2.5 backdrop-blur-sm sm:-mx-6 sm:px-6"
+    >
       <form class="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md" @submit.prevent="search">
         <Input v-model="keyword" :placeholder="t('admin.conversationSearchPlaceholder')" />
         <Button type="submit" variant="outline" size="sm">
           <Search class="size-3.5" />
-          {{ t('admin.search') }}
+          {{ t("admin.search") }}
         </Button>
         <Button v-if="keyword" type="button" variant="ghost" size="sm" @click="clearSearch">
-          {{ t('admin.clearFilter') }}
+          {{ t("admin.clearFilter") }}
         </Button>
       </form>
       <div class="ml-auto flex items-center gap-3 text-sm text-muted-foreground">
-        <span>{{ t('admin.conversationCount', { count: total }) }}</span>
+        <span>{{ t("admin.conversationCount", { count: total }) }}</span>
         <Button variant="outline" size="sm" :disabled="loading" @click="refresh">
           <Loader2 v-if="loading" class="size-3.5 animate-spin" />
-          {{ t('common.refresh') }}
+          {{ t("common.refresh") }}
         </Button>
       </div>
     </div>
@@ -145,12 +147,14 @@ onMounted(load)
     </div>
 
     <div v-else-if="items.length">
-      <div class="hidden grid-cols-[minmax(0,1fr)_7rem_10rem_6rem_4rem] gap-3 border-b border-border/60 px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:grid">
-        <span>{{ t('admin.conversationColumnTitle') }}</span>
-        <span>{{ t('admin.conversationColumnUser') }}</span>
-        <span>{{ t('admin.conversationColumnUpdated') }}</span>
-        <span>{{ t('admin.conversationColumnPinned') }}</span>
-        <span class="text-right">{{ t('admin.actions') }}</span>
+      <div
+        class="hidden grid-cols-[minmax(0,1fr)_7rem_10rem_6rem_4rem] gap-3 border-b border-border/60 px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:grid"
+      >
+        <span>{{ t("admin.conversationColumnTitle") }}</span>
+        <span>{{ t("admin.conversationColumnUser") }}</span>
+        <span>{{ t("admin.conversationColumnUpdated") }}</span>
+        <span>{{ t("admin.conversationColumnPinned") }}</span>
+        <span class="text-right">{{ t("admin.actions") }}</span>
       </div>
 
       <div
@@ -176,7 +180,7 @@ onMounted(load)
         </button>
         <span class="text-sm text-muted-foreground">{{ formatTime(item.updatedAt) }}</span>
         <span>
-          <Badge v-if="item.pinned" variant="secondary" class="text-xs">{{ t('chat.pin') }}</Badge>
+          <Badge v-if="item.pinned" variant="secondary" class="text-xs">{{ t("chat.pin") }}</Badge>
           <span v-else class="text-xs text-muted-foreground">—</span>
         </span>
         <Button
@@ -185,13 +189,13 @@ onMounted(load)
           class="justify-self-start md:justify-self-end"
           @click.stop="viewMessages(item.id)"
         >
-          {{ t('admin.conversationView') }}
+          {{ t("admin.conversationView") }}
         </Button>
       </div>
     </div>
 
     <p v-else class="py-10 text-center text-sm text-muted-foreground">
-      {{ t('admin.conversationsEmpty') }}
+      {{ t("admin.conversationsEmpty") }}
     </p>
 
     <div v-if="total > PAGE_SIZE" class="flex items-center justify-between">

@@ -1,36 +1,36 @@
-import type {UserRole} from './common'
+import type { UserRole } from "./common";
 
 export interface AuthResult {
-  userId: number
-  username: string
-  role: UserRole
-  token: string
+    userId: number;
+    username: string;
+    role: UserRole;
+    token: string;
 }
 
 export interface LoginRequest {
-  username: string
-  password: string
+    username: string;
+    password: string;
 }
 
 export interface RegisterRequest {
-  username: string
-  email: string
-  password: string
-  invitationCode?: string
-  acceptedLegalDocuments?: string[]
-  language?: string
+    username: string;
+    email: string;
+    password: string;
+    invitationCode?: string;
+    acceptedLegalDocuments?: string[];
+    language?: string;
 }
 
 export interface ActivationRequest {
-  token: string
+    token: string;
 }
 
 export interface VerificationRequest {
-  email: string
+    email: string;
 }
 
 export interface RegisterPolicy {
-  registrationEnabled: boolean
-  invitationRequired: boolean
-  emailVerificationRequired: boolean
+    registrationEnabled: boolean;
+    invitationRequired: boolean;
+    emailVerificationRequired: boolean;
 }

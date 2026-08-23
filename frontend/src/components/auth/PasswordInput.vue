@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import {computed, shallowRef} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Eye, EyeOff} from 'lucide-vue-next'
-import {Input} from '@/components/ui/input'
+import { computed, shallowRef } from "vue";
+import { useI18n } from "vue-i18n";
+import { Eye, EyeOff } from "lucide-vue-next";
+import { Input } from "@/components/ui/input";
 
-defineOptions({inheritAttrs: false})
+defineOptions({ inheritAttrs: false });
 
-const model = defineModel<string>({required: true})
-const {t} = useI18n()
-const visible = shallowRef(false)
+const model = defineModel<string>({ required: true });
+const { t } = useI18n();
+const visible = shallowRef(false);
 
-const inputType = computed(() => visible.value ? 'text' : 'password')
-const visibilityLabel = computed(() =>
-  visible.value ? t('auth.hidePassword') : t('auth.showPassword')
-)
+const inputType = computed(() => (visible.value ? "text" : "password"));
+const visibilityLabel = computed(() => (visible.value ? t("auth.hidePassword") : t("auth.showPassword")));
 
 function toggleVisibility() {
-  visible.value = !visible.value
+    visible.value = !visible.value;
 }
 </script>
 

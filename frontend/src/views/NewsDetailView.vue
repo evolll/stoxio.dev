@@ -1,51 +1,50 @@
 <script setup lang="ts">
 // News detail page — renders full content (Markdown) as sanitized HTML.
-import {onMounted, ref, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
-import {ExternalLink} from 'lucide-vue-next'
-import {newsApi} from '@/lib/services'
-import MarkdownText from '@/components/MarkdownText.vue'
-import type {NewsItem} from '@/lib/types'
+import { onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { ExternalLink } from "lucide-vue-next";
+import { newsApi } from "@/lib/services";
+import MarkdownText from "@/components/MarkdownText.vue";
+import type { NewsItem } from "@/lib/types";
 
-const props = defineProps<{ id: string }>()
-const router = useRouter()
-const { t } = useI18n()
+const props = defineProps<{ id: string }>();
+const router = useRouter();
+const { t } = useI18n();
 
-const news = ref<NewsItem | null>(null)
-const loading = ref(false)
-const error = ref('')
+const news = ref<NewsItem | null>(null);
+const loading = ref(false);
+const error = ref("");
 
 async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    news.value = await newsApi.byId(props.id)
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Failed to load news'
-  } finally {
-    loading.value = false
-  }
+    loading.value = true;
+    error.value = "";
+    try {
+        news.value = await newsApi.byId(props.id);
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : "Failed to load news";
+    } finally {
+        loading.value = false;
+    }
 }
 
 function openInstrument(instrumentId: string) {
-  router.push({ name: 'instrument', params: { instrumentId } })
+    router.push({ name: "instrument", params: { instrumentId } });
 }
 
 function categoryText(category?: string): string {
-  if (!category) {
-    return ''
-  }
-  return t(`news.category.${category}`)
+    if (!category) {
+        return "";
+    }
+    return t(`news.category.${category}`);
 }
 
-watch(() => props.id, load)
-onMounted(load)
+watch(() => props.id, load);
+onMounted(load);
 </script>
 
 <template>
   <div class="h-full overflow-y-auto bg-background text-foreground">
-
     <!-- ═══ Content ═══ -->
     <main class="px-4 py-5 pb-32 sm:px-6 sm:py-6 sm:pb-24 lg:px-12">
       <div v-if="loading" class="space-y-4">
@@ -75,7 +74,9 @@ onMounted(load)
               {{ news.instrumentId }}
             </button>
             <span v-if="news.category">·</span>
-            <span v-if="news.category" class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ categoryText(news.category) }}</span>
+            <span v-if="news.category" class="rounded bg-muted px-1.5 py-0.5 text-xs">{{
+              categoryText(news.category)
+            }}</span>
           </div>
         </div>
 
@@ -85,10 +86,7 @@ onMounted(load)
         </div>
 
         <!-- Content (rendered from Markdown) -->
-        <MarkdownText
-          v-if="news.content"
-          :source="news.content"
-        />
+        <MarkdownText v-if="news.content" :source="news.content" />
 
         <!-- External link -->
         <div v-if="news.url" class="mt-8 border-t border-border/50 pt-4">
@@ -98,11 +96,10 @@ onMounted(load)
             rel="noopener"
             class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
-            {{ t('instrument.viewFullDetails') }}
+            {{ t("instrument.viewFullDetails") }}
             <ExternalLink class="size-3.5" />
           </a>
         </div>
-
       </template>
     </main>
   </div>

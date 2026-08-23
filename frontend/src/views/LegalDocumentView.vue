@@ -1,68 +1,62 @@
 <script setup lang="ts">
-import {onMounted, shallowRef, watch} from 'vue'
-import {useRoute} from 'vue-router'
-import {useI18n} from 'vue-i18n'
-import {ArrowLeft, Languages, Loader2} from 'lucide-vue-next'
-import type {AcceptableValue} from 'reka-ui'
-import {legalApi} from '@/lib/services'
-import type {LegalDocumentDetailVo} from '@/lib/types'
-import {usePrefsStore} from '@/stores/prefs'
-import MarkdownText from '@/components/MarkdownText.vue'
-import {Button} from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { onMounted, shallowRef, watch } from "vue";
+import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { ArrowLeft, Languages, Loader2 } from "lucide-vue-next";
+import type { AcceptableValue } from "reka-ui";
+import { legalApi } from "@/lib/services";
+import type { LegalDocumentDetailVo } from "@/lib/types";
+import { usePrefsStore } from "@/stores/prefs";
+import MarkdownText from "@/components/MarkdownText.vue";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const route = useRoute()
-const { t, locale } = useI18n()
-const prefs = usePrefsStore()
+const route = useRoute();
+const { t, locale } = useI18n();
+const prefs = usePrefsStore();
 
 const languageOptions = [
-  { value: 'zh-Hans', labelKey: 'legal.languages.zhHans' },
-  { value: 'en', labelKey: 'legal.languages.en' },
-] as const
+    { value: "zh-Hans", labelKey: "legal.languages.zhHans" },
+    { value: "en", labelKey: "legal.languages.en" },
+] as const;
 
 function switchLanguage(value: AcceptableValue) {
-  const language = typeof value === 'string' ? value : ''
-  if (language === 'zh-Hans' || language === 'en') {
-    prefs.setLocale(language)
-  }
+    const language = typeof value === "string" ? value : "";
+    if (language === "zh-Hans" || language === "en") {
+        prefs.setLocale(language);
+    }
 }
-const document = shallowRef<LegalDocumentDetailVo | null>(null)
-const loading = shallowRef(false)
-const missing = shallowRef(false)
+const document = shallowRef<LegalDocumentDetailVo | null>(null);
+const loading = shallowRef(false);
+const missing = shallowRef(false);
 
 async function load() {
-  const documentKey = String(route.params.documentKey ?? '')
-  if (!documentKey) {
-    missing.value = true
-    return
-  }
-  loading.value = true
-  missing.value = false
-  try {
-    document.value = await legalApi.document(documentKey, locale.value)
-  } catch {
-    document.value = null
-    missing.value = true
-  } finally {
-    loading.value = false
-  }
+    const documentKey = String(route.params.documentKey ?? "");
+    if (!documentKey) {
+        missing.value = true;
+        return;
+    }
+    loading.value = true;
+    missing.value = false;
+    try {
+        document.value = await legalApi.document(documentKey, locale.value);
+    } catch {
+        document.value = null;
+        missing.value = true;
+    } finally {
+        loading.value = false;
+    }
 }
 
 function goBack() {
-  window.close()
-  if (window.history.length > 1) {
-    window.history.back()
-  }
+    window.close();
+    if (window.history.length > 1) {
+        window.history.back();
+    }
 }
 
-watch([() => route.params.documentKey, locale], load)
-onMounted(load)
+watch([() => route.params.documentKey, locale], load);
+onMounted(load);
 </script>
 
 <template>
@@ -86,7 +80,7 @@ onMounted(load)
         </Select>
         <Button variant="ghost" size="sm" @click="goBack">
           <ArrowLeft class="size-4" />
-          {{ t('legal.back') }}
+          {{ t("legal.back") }}
         </Button>
       </div>
     </div>
@@ -102,8 +96,8 @@ onMounted(load)
       <MarkdownText :source="document.content" />
     </div>
     <div v-else-if="missing" class="py-16 text-center">
-      <p class="text-base font-medium">{{ t('legal.unavailable') }}</p>
-      <p class="mt-2 text-sm text-muted-foreground">{{ t('legal.unavailableHint') }}</p>
+      <p class="text-base font-medium">{{ t("legal.unavailable") }}</p>
+      <p class="mt-2 text-sm text-muted-foreground">{{ t("legal.unavailableHint") }}</p>
     </div>
   </main>
 </template>

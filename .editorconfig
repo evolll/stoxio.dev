@@ -1,0 +1,42 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{css,scss,less,html,htm,vue,json,json5,jsonc,yaml,yml}]
+indent_size = 2
+
+[*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}]
+indent_size = 4
+
+# Keep the default IntelliJ IDEA indentation model for JVM and Gradle source.
+[*.{java,kt,kts,gradle,gradle.kts}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+ij_smart_tabs = false
+ij_formatter_tags_enabled = true
+ij_formatter_off_tag = @formatter:off
+ij_formatter_on_tag = @formatter:on
+
+[*.java]
+ij_continuation_indent_size = 8
+ij_java_keep_indents_on_empty_lines = false
+
+[*.{kt,kts}]
+ij_continuation_indent_size = 4
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
+ij_kotlin_keep_indents_on_empty_lines = false
+
+[*.{xml,properties,sql,sh,bash}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+[*.md]
+trim_trailing_whitespace = false

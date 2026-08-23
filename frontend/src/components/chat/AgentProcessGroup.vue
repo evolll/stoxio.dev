@@ -4,55 +4,53 @@
 // expanded so the live steps are visible; once generation finishes it collapses to a one-line
 // summary the user can re-open. Each step inside still renders with the existing ThinkingBlock /
 // ToolCallChip components.
-import {ref, computed, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Brain, ChevronRight, Loader2} from 'lucide-vue-next'
-import ThinkingBlock from '@/components/chat/ThinkingBlock.vue'
-import ToolCallChip from '@/components/chat/ToolCallChip.vue'
+import { ref, computed, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { Brain, ChevronRight, Loader2 } from "lucide-vue-next";
+import ThinkingBlock from "@/components/chat/ThinkingBlock.vue";
+import ToolCallChip from "@/components/chat/ToolCallChip.vue";
 
 // Step shapes accepted by the group. Kept local (a <script setup> block cannot export types); the
 // parent passes structurally-compatible objects, so no shared import is needed.
 interface ThinkingStep {
-  type: 'thinking'
-  text: string
+    type: "thinking";
+    text: string;
 }
 
 interface ToolStep {
-  type: 'tool'
-  name: string
-  phase: 'start' | 'end'
-  args?: string
-  resultPreview?: string
+    type: "tool";
+    name: string;
+    phase: "start" | "end";
+    args?: string;
+    resultPreview?: string;
 }
 
-type ProcessStep = ThinkingStep | ToolStep
+type ProcessStep = ThinkingStep | ToolStep;
 
 const props = defineProps<{
-  steps: ProcessStep[]
-  /** True while this group's turn is still streaming; drives the spinner and auto-expand. */
-  running: boolean
-}>()
+    steps: ProcessStep[];
+    /** True while this group's turn is still streaming; drives the spinner and auto-expand. */
+    running: boolean;
+}>();
 
-const { t } = useI18n()
+const { t } = useI18n();
 
 // Expanded while running so live progress shows; user can still toggle. Collapses once the turn ends.
-const expanded = ref(props.running)
+const expanded = ref(props.running);
 watch(
-  () => props.running,
-  (running) => {
-    expanded.value = running
-  },
-)
+    () => props.running,
+    (running) => {
+        expanded.value = running;
+    },
+);
 
-const toolCount = computed(
-  () => props.steps.filter((s) => s.type === 'tool').length,
-)
+const toolCount = computed(() => props.steps.filter((s) => s.type === "tool").length);
 
 const summary = computed(() => {
-  if (props.running) return t('chat.usingTools')
-  const n = toolCount.value
-  return n > 0 ? t('chat.processSummary', { n }) : t('chat.processSummaryNone')
-})
+    if (props.running) return t("chat.usingTools");
+    const n = toolCount.value;
+    return n > 0 ? t("chat.processSummary", { n }) : t("chat.processSummaryNone");
+});
 </script>
 
 <template>

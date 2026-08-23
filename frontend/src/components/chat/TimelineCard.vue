@@ -2,17 +2,17 @@
 // Generic vertical timeline. By-value: the model transcribes events (time/title/detail/tag) straight
 // into the directive JSON, so this widget is domain-agnostic — it knows nothing about instruments.
 // An item with a `link` is clickable; the host decides how to open it (emit passes the raw link up).
-import {useI18n} from 'vue-i18n'
-import type {TimelineItem} from '@/lib/types'
-import {Badge} from '@/components/ui/badge'
+import { useI18n } from "vue-i18n";
+import type { TimelineItem } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
 
 defineProps<{
-  items: TimelineItem[]
-}>()
+    items: TimelineItem[];
+}>();
 
-const emit = defineEmits<{ openLink: [link: string] }>()
+const emit = defineEmits<{ openLink: [link: string] }>();
 
-const { t } = useI18n()
+const { t } = useI18n();
 </script>
 
 <template>
@@ -23,11 +23,7 @@ const { t } = useI18n()
         :key="i"
         class="relative rounded-md py-1.5 pr-2 pl-7 transition-colors hover:bg-muted/45 motion-reduce:transition-none"
       >
-        <span
-          v-if="i < items.length - 1"
-          class="absolute left-[11px] top-3 h-full w-px bg-border"
-          aria-hidden="true"
-        />
+        <span v-if="i < items.length - 1" class="absolute left-[11px] top-3 h-full w-px bg-border" aria-hidden="true" />
         <span
           class="absolute left-1.5 top-2.5 size-[11px] rounded-full border-2 border-primary bg-background"
           aria-hidden="true"
@@ -50,7 +46,7 @@ const { t } = useI18n()
       </li>
     </ol>
     <div v-else class="text-sm text-muted-foreground">
-      {{ t('chat.noTimeline') }}
+      {{ t("chat.noTimeline") }}
     </div>
   </div>
 </template>

@@ -1,124 +1,122 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {useI18n} from 'vue-i18n'
-import type {CSSProperties} from 'vue'
-import type {TechnicalAnalysis} from '@/lib/types'
-import {formatNumber} from '@/lib/format'
-import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import type { CSSProperties } from "vue";
+import type { TechnicalAnalysis } from "@/lib/types";
+import { formatNumber } from "@/lib/format";
+import MetricHelpLabel from "@/components/metrics/MetricHelpLabel.vue";
 
 interface SignalMarker {
-  label: string
-  value: number
-  position: number
+    label: string;
+    value: number;
+    position: number;
 }
 
 interface OscillatorGroup {
-  key: string
-  label: string
-  description: string
-  markers: SignalMarker[]
+    key: string;
+    label: string;
+    description: string;
+    markers: SignalMarker[];
 }
 
 interface MacdRow {
-  key: string
-  label: string
-  value: number
+    key: string;
+    label: string;
+    value: number;
 }
 
 const props = defineProps<{
-  analysis: TechnicalAnalysis
-  currentPrice?: number | null
-}>()
+    analysis: TechnicalAnalysis;
+    currentPrice?: number | null;
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 
 const oscillatorGroups = computed<OscillatorGroup[]>(() => {
-  const groups: OscillatorGroup[] = []
-  const rsiMarkers = Object.entries(props.analysis.rsi).map(([period, value]) => ({
-    label: `RSI${period}`,
-    value,
-    position: clamp(value, 0, 100),
-  }))
-  if (rsiMarkers.length > 0) {
-    groups.push({
-      key: 'rsi',
-      label: 'RSI',
-      description: t('analytics.technicalDescriptions.rsi'),
-      markers: rsiMarkers,
-    })
-  }
-  if (props.analysis.kdj != null) {
-    groups.push({
-      key: 'kdj',
-      label: 'KDJ',
-      description: t('analytics.technicalDescriptions.kdj'),
-      markers: [
-        marker('K', props.analysis.kdj.k),
-        marker('D', props.analysis.kdj.d),
-        marker('J', props.analysis.kdj.j),
-      ],
-    })
-  }
-  return groups
-})
+    const groups: OscillatorGroup[] = [];
+    const rsiMarkers = Object.entries(props.analysis.rsi).map(([period, value]) => ({
+        label: `RSI${period}`,
+        value,
+        position: clamp(value, 0, 100),
+    }));
+    if (rsiMarkers.length > 0) {
+        groups.push({
+            key: "rsi",
+            label: "RSI",
+            description: t("analytics.technicalDescriptions.rsi"),
+            markers: rsiMarkers,
+        });
+    }
+    if (props.analysis.kdj != null) {
+        groups.push({
+            key: "kdj",
+            label: "KDJ",
+            description: t("analytics.technicalDescriptions.kdj"),
+            markers: [
+                marker("K", props.analysis.kdj.k),
+                marker("D", props.analysis.kdj.d),
+                marker("J", props.analysis.kdj.j),
+            ],
+        });
+    }
+    return groups;
+});
 
 const macdRows = computed<MacdRow[]>(() => {
-  const macd = props.analysis.macd
-  if (macd == null) {
-    return []
-  }
-  return [
-    {key: 'line', label: t('instrument.macdLine'), value: macd.line.amount},
-    {key: 'signal', label: t('instrument.macdSignal'), value: macd.signal.amount},
-    {key: 'histogram', label: t('instrument.macdHistogram'), value: macd.histogram.amount},
-  ]
-})
+    const macd = props.analysis.macd;
+    if (macd == null) {
+        return [];
+    }
+    return [
+        { key: "line", label: t("instrument.macdLine"), value: macd.line.amount },
+        { key: "signal", label: t("instrument.macdSignal"), value: macd.signal.amount },
+        { key: "histogram", label: t("instrument.macdHistogram"), value: macd.histogram.amount },
+    ];
+});
 
 const macdScale = computed(() => {
-  return Math.max(...macdRows.value.map(row => Math.abs(row.value)), 0.000001)
-})
+    return Math.max(...macdRows.value.map((row) => Math.abs(row.value)), 0.000001);
+});
 
 const bollingerPosition = computed(() => {
-  const bands = props.analysis.bollingerBands
-  const currentPrice = props.currentPrice
-  if (bands == null || currentPrice == null || bands.upper.amount <= bands.lower.amount) {
-    return null
-  }
-  const range = bands.upper.amount - bands.lower.amount
-  return {
-    current: clamp(((currentPrice - bands.lower.amount) / range) * 100, 0, 100),
-    middle: clamp(((bands.middle.amount - bands.lower.amount) / range) * 100, 0, 100),
-    lower: bands.lower.amount,
-    middleValue: bands.middle.amount,
-    upper: bands.upper.amount,
-    currentValue: currentPrice,
-  }
-})
+    const bands = props.analysis.bollingerBands;
+    const currentPrice = props.currentPrice;
+    if (bands == null || currentPrice == null || bands.upper.amount <= bands.lower.amount) {
+        return null;
+    }
+    const range = bands.upper.amount - bands.lower.amount;
+    return {
+        current: clamp(((currentPrice - bands.lower.amount) / range) * 100, 0, 100),
+        middle: clamp(((bands.middle.amount - bands.lower.amount) / range) * 100, 0, 100),
+        lower: bands.lower.amount,
+        middleValue: bands.middle.amount,
+        upper: bands.upper.amount,
+        currentValue: currentPrice,
+    };
+});
 
 function marker(label: string, value: number): SignalMarker {
-  return {label, value, position: clamp(value, 0, 100)}
+    return { label, value, position: clamp(value, 0, 100) };
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(Math.max(value, minimum), maximum)
+    return Math.min(Math.max(value, minimum), maximum);
 }
 
 function markerStyle(markerValue: SignalMarker, index: number): CSSProperties {
-  return {
-    left: `${markerValue.position}%`,
-    backgroundColor: markerColor(index),
-  }
+    return {
+        left: `${markerValue.position}%`,
+        backgroundColor: markerColor(index),
+    };
 }
 
 function markerColor(index: number): string {
-  return ['var(--primary)', 'var(--foreground)', 'var(--muted-foreground)'][index % 3]
+    return ["var(--primary)", "var(--foreground)", "var(--muted-foreground)"][index % 3];
 }
 
 function macdBarStyle(value: number): CSSProperties {
-  const width = Math.max((Math.abs(value) / macdScale.value) * 50, 1)
-  return value >= 0
-    ? {left: '50%', width: `${width}%`}
-    : {right: '50%', width: `${width}%`}
+    const width = Math.max((Math.abs(value) / macdScale.value) * 50, 1);
+    return value >= 0 ? { left: "50%", width: `${width}%` } : { right: "50%", width: `${width}%` };
 }
 </script>
 
@@ -147,7 +145,7 @@ function macdBarStyle(value: number): CSSProperties {
           :key="`${signalMarker.label}-legend`"
           class="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground"
         >
-          <span class="size-1.5 rounded-full" :style="{backgroundColor: markerColor(index)}" />
+          <span class="size-1.5 rounded-full" :style="{ backgroundColor: markerColor(index) }" />
           {{ signalMarker.label }} {{ formatNumber(signalMarker.value, 2) }}
         </span>
       </div>
@@ -158,7 +156,11 @@ function macdBarStyle(value: number): CSSProperties {
         <MetricHelpLabel label="MACD" :description="t('analytics.technicalDescriptions.macd')" />
       </div>
       <div class="mt-2.5 space-y-2">
-        <div v-for="row in macdRows" :key="row.key" class="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-2">
+        <div
+          v-for="row in macdRows"
+          :key="row.key"
+          class="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-2"
+        >
           <span class="truncate text-xs text-muted-foreground">{{ row.label }}</span>
           <div class="relative h-2 bg-muted/45">
             <span class="absolute inset-y-[-2px] left-1/2 w-px bg-border" />
@@ -183,11 +185,11 @@ function macdBarStyle(value: number): CSSProperties {
       <div class="relative mt-3 h-2 bg-muted/50">
         <span
           class="absolute inset-y-[-3px] w-px bg-muted-foreground"
-          :style="{left: `${bollingerPosition.middle}%`}"
+          :style="{ left: `${bollingerPosition.middle}%` }"
         />
         <span
           class="absolute top-1 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary"
-          :style="{left: `${bollingerPosition.current}%`}"
+          :style="{ left: `${bollingerPosition.current}%` }"
         />
       </div>
       <div class="mt-2 grid grid-cols-3 gap-2 text-xs tabular-nums text-muted-foreground">
@@ -196,7 +198,7 @@ function macdBarStyle(value: number): CSSProperties {
         <span class="text-right">{{ formatNumber(bollingerPosition.upper, 2) }}</span>
       </div>
       <div class="mt-1 text-xs tabular-nums text-foreground">
-        {{ t('analytics.currentPrice') }} {{ formatNumber(bollingerPosition.currentValue, 2) }}
+        {{ t("analytics.currentPrice") }} {{ formatNumber(bollingerPosition.currentValue, 2) }}
       </div>
     </section>
   </div>

@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import type {VisualPlotNode} from '@/lib/visuals/types'
-import D3PlotCanvas from '../plots/D3PlotCanvas.vue'
-import VisualFallbackBlock from './VisualFallbackBlock.vue'
+import { computed } from "vue";
+import type { VisualPlotNode } from "@/lib/visuals/types";
+import D3PlotCanvas from "../plots/D3PlotCanvas.vue";
+import VisualFallbackBlock from "./VisualFallbackBlock.vue";
 
 const props = defineProps<{
-  node: VisualPlotNode
-}>()
+    node: VisualPlotNode;
+}>();
 
-const validLayerCount = computed(() => props.node.layers.filter((layer) => !('fallback' in layer)).length)
-const fallbackLayers = computed(() => validLayerCount.value === 0
-  ? []
-  : props.node.layers.filter((layer) => 'fallback' in layer))
+const validLayerCount = computed(() => props.node.layers.filter((layer) => !("fallback" in layer)).length);
+const fallbackLayers = computed(() =>
+    validLayerCount.value === 0 ? [] : props.node.layers.filter((layer) => "fallback" in layer),
+);
 </script>
 
 <template>
@@ -23,7 +23,7 @@ const fallbackLayers = computed(() => validLayerCount.value === 0
     <VisualFallbackBlock
       v-for="(layer, index) in fallbackLayers"
       :key="index"
-      :node="{type: 'fallback', ...(layer.label ? {title: layer.label} : {})}"
+      :node="{ type: 'fallback', ...(layer.label ? { title: layer.label } : {}) }"
       class="mt-3"
     />
   </section>

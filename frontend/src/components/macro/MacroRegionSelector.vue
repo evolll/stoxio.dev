@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import {Globe2} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import type {MacroRegion, MacroRegionOption} from '@/lib/macro'
+import { Globe2 } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import type { MacroRegion, MacroRegionOption } from "@/lib/macro";
 
 const props = defineProps<{
-  regions: MacroRegionOption[]
-  selectedRegion: MacroRegion
-}>()
+    regions: MacroRegionOption[];
+    selectedRegion: MacroRegion;
+}>();
 
 const emit = defineEmits<{
-  select: [region: MacroRegion]
-}>()
+    select: [region: MacroRegion];
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 </script>
 
 <template>
@@ -20,7 +20,7 @@ const {t} = useI18n()
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="flex min-w-0 items-center gap-2">
         <Globe2 class="size-4 shrink-0 text-primary" />
-        <span class="text-sm font-medium text-foreground">{{ t('macro.regionSelect') }}</span>
+        <span class="text-sm font-medium text-foreground">{{ t("macro.regionSelect") }}</span>
       </div>
 
       <div
@@ -34,9 +34,11 @@ const {t} = useI18n()
           type="button"
           role="tab"
           class="min-w-24 rounded px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          :class="props.selectedRegion === region.key
-            ? 'bg-primary text-primary-foreground'
-            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'"
+          :class="
+            props.selectedRegion === region.key
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+          "
           :aria-selected="props.selectedRegion === region.key"
           @click="emit('select', region.key)"
         >

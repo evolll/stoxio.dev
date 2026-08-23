@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "pnpm run generate:logo && vue-tsc -b && vite build",
     "generate:logo": "node scripts/generate-email-logo.mjs",
+    "format": "prettier --write . --ignore-path ../.prettierignore && node ../scripts/format-vue.mjs --write",
+    "format:check": "prettier --check . --ignore-path ../.prettierignore && node ../scripts/format-vue.mjs --check",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -57,6 +59,7 @@
     "@types/node": "^24.12.3",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vue/tsconfig": "^0.9.1",
+    "prettier": "^3.9.6",
     "typescript": "~6.0.2",
     "vite": "^8.0.12",
     "vue-tsc": "^3.2.8"

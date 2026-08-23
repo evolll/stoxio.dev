@@ -1,14 +1,14 @@
-export { authApi } from './auth.service'
-export { userApi } from './user.service'
-export { marketApi } from './market.service'
-export { newsApi } from './news.service'
-export { portfolioApi } from './portfolio.service'
-export { advisorApi } from './advisor.service'
-export { macroApi } from './macro.service'
-export { adminApi } from './admin.service'
-export { invitationApi } from './invitation.service'
-export { adminAnnouncementApi, notificationApi } from './notification.service'
-export { scheduleApi } from './schedule.service'
-export { recommendationApi } from './recommendation.service'
-export { legalApi } from './legal.service'
-export { creditApi } from './credit.service'
+export { authApi } from "./auth.service";
+export { userApi } from "./user.service";
+export { marketApi } from "./market.service";
+export { newsApi } from "./news.service";
+export { portfolioApi } from "./portfolio.service";
+export { advisorApi } from "./advisor.service";
+export { macroApi } from "./macro.service";
+export { adminApi } from "./admin.service";
+export { invitationApi } from "./invitation.service";
+export { adminAnnouncementApi, notificationApi } from "./notification.service";
+export { scheduleApi } from "./schedule.service";
+export { recommendationApi } from "./recommendation.service";
+export { legalApi } from "./legal.service";
+export { creditApi } from "./credit.service";

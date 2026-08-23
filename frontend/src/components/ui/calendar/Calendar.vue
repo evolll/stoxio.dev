@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import type {CalendarRootEmits, CalendarRootProps, DateValue} from "reka-ui"
-import {CalendarRoot, useDateFormatter, useForwardPropsEmits} from "reka-ui"
-import type {HTMLAttributes, Ref} from "vue"
-import {computed, toRaw} from "vue"
-import type {LayoutTypes} from "."
+import type { CalendarRootEmits, CalendarRootProps, DateValue } from "reka-ui";
+import { CalendarRoot, useDateFormatter, useForwardPropsEmits } from "reka-ui";
+import type { HTMLAttributes, Ref } from "vue";
+import { computed, toRaw } from "vue";
+import type { LayoutTypes } from ".";
 import {
     CalendarCell,
     CalendarCellTrigger,
@@ -15,50 +15,60 @@ import {
     CalendarHeader,
     CalendarHeading,
     CalendarNextButton,
-    CalendarPrevButton
-} from "."
-import {getLocalTimeZone, today} from "@internationalized/date"
-import {createReusableTemplate, reactiveOmit, useVModel} from "@vueuse/core"
-import {createYear, createYearRange, toDate} from "reka-ui/date"
-import {cn} from "@/lib/utils"
-import {NativeSelect, NativeSelectOption} from '@/components/ui/native-select'
+    CalendarPrevButton,
+} from ".";
+import { getLocalTimeZone, today } from "@internationalized/date";
+import { createReusableTemplate, reactiveOmit, useVModel } from "@vueuse/core";
+import { createYear, createYearRange, toDate } from "reka-ui/date";
+import { cn } from "@/lib/utils";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
-const props = withDefaults(defineProps<CalendarRootProps & { class?: HTMLAttributes["class"], layout?: LayoutTypes, yearRange?: DateValue[] }>(), {
-  modelValue: undefined,
-  layout: undefined,
-})
-const emits = defineEmits<CalendarRootEmits>()
+const props = withDefaults(
+    defineProps<
+        CalendarRootProps & { class?: HTMLAttributes["class"]; layout?: LayoutTypes; yearRange?: DateValue[] }
+    >(),
+    {
+        modelValue: undefined,
+        layout: undefined,
+    },
+);
+const emits = defineEmits<CalendarRootEmits>();
 
-const delegatedProps = reactiveOmit(props, "class", "layout", "placeholder")
+const delegatedProps = reactiveOmit(props, "class", "layout", "placeholder");
 
 const placeholder = useVModel(props, "placeholder", emits, {
-  passive: true,
-  defaultValue: props.defaultPlaceholder ?? today(getLocalTimeZone()),
-}) as Ref<DateValue>
+    passive: true,
+    defaultValue: props.defaultPlaceholder ?? today(getLocalTimeZone()),
+}) as Ref<DateValue>;
 
-const formatter = useDateFormatter(props.locale ?? "en")
+const formatter = useDateFormatter(props.locale ?? "en");
 
 const yearRange = computed(() => {
-  return props.yearRange ?? createYearRange({
-    start: props?.minValue ?? (toRaw(props.placeholder) ?? props.defaultPlaceholder ?? today(getLocalTimeZone()))
-      .cycle("year", -100),
+    return (
+        props.yearRange ??
+        createYearRange({
+            start:
+                props?.minValue ??
+                (toRaw(props.placeholder) ?? props.defaultPlaceholder ?? today(getLocalTimeZone())).cycle("year", -100),
 
-    end: props?.maxValue ?? (toRaw(props.placeholder) ?? props.defaultPlaceholder ?? today(getLocalTimeZone()))
-      .cycle("year", 10),
-  })
-})
+            end:
+                props?.maxValue ??
+                (toRaw(props.placeholder) ?? props.defaultPlaceholder ?? today(getLocalTimeZone())).cycle("year", 10),
+        })
+    );
+});
 
-const [DefineMonthTemplate, ReuseMonthTemplate] = createReusableTemplate<{ date: DateValue }>()
-const [DefineYearTemplate, ReuseYearTemplate] = createReusableTemplate<{ date: DateValue }>()
+const [DefineMonthTemplate, ReuseMonthTemplate] = createReusableTemplate<{ date: DateValue }>();
+const [DefineYearTemplate, ReuseYearTemplate] = createReusableTemplate<{ date: DateValue }>();
 
-const forwarded = useForwardPropsEmits(delegatedProps, emits)
+const forwarded = useForwardPropsEmits(delegatedProps, emits);
 
 function selectedNumber(event: Event): number {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) {
-    return 0
-  }
-  return Number(target.value)
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement)) {
+        return 0;
+    }
+    return Number(target.value);
 }
 </script>
 
@@ -67,19 +77,26 @@ function selectedNumber(event: Event): number {
     <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
-          {{ formatter.custom(toDate(date), { month: 'short' }) }}
+          {{ formatter.custom(toDate(date), { month: "short" }) }}
         </div>
         <NativeSelect
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           :model-value="date.month"
-          @change="(e: Event) => {
-            placeholder = placeholder.set({
-              month: selectedNumber(e),
-            })
-          }"
+          @change="
+            (e: Event) => {
+              placeholder = placeholder.set({
+                month: selectedNumber(e),
+              });
+            }
+          "
         >
-          <NativeSelectOption v-for="(month) in createYear({ dateObj: date })" :key="month.toString()" :value="month.month" :selected="date.month === month.month">
-            {{ formatter.custom(toDate(month), { month: 'short' }) }}
+          <NativeSelectOption
+            v-for="month in createYear({ dateObj: date })"
+            :key="month.toString()"
+            :value="month.month"
+            :selected="date.month === month.month"
+          >
+            {{ formatter.custom(toDate(month), { month: "short" }) }}
           </NativeSelectOption>
         </NativeSelect>
       </div>
@@ -90,19 +107,26 @@ function selectedNumber(event: Event): number {
     <div class="**:data-[slot=native-select-icon]:right-1">
       <div class="relative">
         <div class="absolute inset-0 flex h-full items-center text-sm pl-2 pointer-events-none">
-          {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
+          {{ formatter.custom(toDate(date), { year: "numeric" }) }}
         </div>
         <NativeSelect
           class="text-xs h-8 pr-6 pl-2 text-transparent relative"
           :model-value="date.year"
-          @change="(e: Event) => {
-            placeholder = placeholder.set({
-              year: selectedNumber(e),
-            })
-          }"
+          @change="
+            (e: Event) => {
+              placeholder = placeholder.set({
+                year: selectedNumber(e),
+              });
+            }
+          "
         >
-          <NativeSelectOption v-for="(year) in yearRange" :key="year.toString()" :value="year.year" :selected="date.year === year.year">
-            {{ formatter.custom(toDate(year), { year: 'numeric' }) }}
+          <NativeSelectOption
+            v-for="year in yearRange"
+            :key="year.toString()"
+            :value="year.year"
+            :selected="date.year === year.year"
+          >
+            {{ formatter.custom(toDate(year), { year: "numeric" }) }}
           </NativeSelectOption>
         </NativeSelect>
       </div>
@@ -136,12 +160,12 @@ function selectedNumber(event: Event): number {
         <template v-else-if="layout === 'month-only'">
           <div class="flex items-center justify-center gap-1">
             <ReuseMonthTemplate :date="date" />
-            {{ formatter.custom(toDate(date), { year: 'numeric' }) }}
+            {{ formatter.custom(toDate(date), { year: "numeric" }) }}
           </div>
         </template>
         <template v-else-if="layout === 'year-only'">
           <div class="flex items-center justify-center gap-1">
-            {{ formatter.custom(toDate(date), { month: 'short' }) }}
+            {{ formatter.custom(toDate(date), { month: "short" }) }}
             <ReuseYearTemplate :date="date" />
           </div>
         </template>
@@ -155,24 +179,15 @@ function selectedNumber(event: Event): number {
       <CalendarGrid v-for="month in grid" :key="month.value.toString()">
         <CalendarGridHead>
           <CalendarGridRow>
-            <CalendarHeadCell
-              v-for="day in weekDays" :key="day"
-            >
+            <CalendarHeadCell v-for="day in weekDays" :key="day">
               {{ day }}
             </CalendarHeadCell>
           </CalendarGridRow>
         </CalendarGridHead>
         <CalendarGridBody>
           <CalendarGridRow v-for="(weekDates, index) in month.rows" :key="`weekDate-${index}`" class="mt-2 w-full">
-            <CalendarCell
-              v-for="weekDate in weekDates"
-              :key="weekDate.toString()"
-              :date="weekDate"
-            >
-              <CalendarCellTrigger
-                :day="weekDate"
-                :month="month.value"
-              />
+            <CalendarCell v-for="weekDate in weekDates" :key="weekDate.toString()" :date="weekDate">
+              <CalendarCellTrigger :day="weekDate" :month="month.value" />
             </CalendarCell>
           </CalendarGridRow>
         </CalendarGridBody>

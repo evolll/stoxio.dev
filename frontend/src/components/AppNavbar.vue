@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import {onMounted, onUnmounted, shallowRef} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {useRouter} from 'vue-router'
+import { onMounted, onUnmounted, shallowRef } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import {
     ArrowUpDown,
     ChartNoAxesCombined,
@@ -15,15 +15,15 @@ import {
     Settings,
     Sun,
     UserCog,
-} from 'lucide-vue-next'
-import {usePrefsStore} from '@/stores/prefs'
-import {useAuthStore} from '@/stores/auth'
-import {userApi} from '@/lib/services'
-import type {AppLocale} from '@/i18n'
-import type {AcceptableValue} from 'reka-ui'
-import MarketMarquee from '@/components/MarketMarquee.vue'
-import NotificationBell from '@/components/notification/NotificationBell.vue'
-import {Button} from '@/components/ui/button'
+} from "lucide-vue-next";
+import { usePrefsStore } from "@/stores/prefs";
+import { useAuthStore } from "@/stores/auth";
+import { userApi } from "@/lib/services";
+import type { AppLocale } from "@/i18n";
+import type { AcceptableValue } from "reka-ui";
+import MarketMarquee from "@/components/MarketMarquee.vue";
+import NotificationBell from "@/components/notification/NotificationBell.vue";
+import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,75 +33,79 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue,} from '@/components/ui/select'
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
+} from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-const router = useRouter()
-const { t } = useI18n()
-const prefs = usePrefsStore()
-const auth = useAuthStore()
+const router = useRouter();
+const { t } = useI18n();
+const prefs = usePrefsStore();
+const auth = useAuthStore();
 
 const localeOptions: { value: AppLocale; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'zh-Hans', label: '简体中文' },
-]
+    { value: "en", label: "English" },
+    { value: "zh-Hans", label: "简体中文" },
+];
 
-const CURRENCY_OPTIONS = ['USD', 'CNY', 'HKD', 'EUR', 'JPY', 'GBP']
-const updatingCurrency = shallowRef(false)
-const showDesktopMarquee = shallowRef(false)
-const showMobileMarquee = shallowRef(false)
+const CURRENCY_OPTIONS = ["USD", "CNY", "HKD", "EUR", "JPY", "GBP"];
+const updatingCurrency = shallowRef(false);
+const showDesktopMarquee = shallowRef(false);
+const showMobileMarquee = shallowRef(false);
 
 function updateMarqueeViewport() {
-  showDesktopMarquee.value = window.matchMedia('(min-width: 768px)').matches
-  showMobileMarquee.value = !showDesktopMarquee.value
+    showDesktopMarquee.value = window.matchMedia("(min-width: 768px)").matches;
+    showMobileMarquee.value = !showDesktopMarquee.value;
 }
 
 onMounted(async () => {
-  updateMarqueeViewport()
-  window.addEventListener('resize', updateMarqueeViewport)
-  try {
-    const p = await userApi.getPreferences()
-    if (p?.currency) {
-        prefs.setDisplayCurrency(p.currency)
+    updateMarqueeViewport();
+    window.addEventListener("resize", updateMarqueeViewport);
+    try {
+        const p = await userApi.getPreferences();
+        if (p?.currency) {
+            prefs.setDisplayCurrency(p.currency);
+        }
+    } catch {
+        /* Non-fatal */
     }
-  } catch { /* Non-fatal */ }
-})
+});
 
 onUnmounted(() => {
-  window.removeEventListener('resize', updateMarqueeViewport)
-})
+    window.removeEventListener("resize", updateMarqueeViewport);
+});
 
 async function changeCurrency(value: AcceptableValue) {
-  const currency = typeof value === 'string' ? value : ''
-  if (!currency || currency === prefs.displayCurrency) {
-      return
-  }
-  updatingCurrency.value = true
-  const previous = prefs.displayCurrency
-  prefs.setDisplayCurrency(currency)
-  try {
-    const p = await userApi.updatePreferences({ currency })
-    prefs.setDisplayCurrency(p.currency ?? currency)
-  } catch {
-    prefs.setDisplayCurrency(previous)
-  } finally {
-    updatingCurrency.value = false
-  }
+    const currency = typeof value === "string" ? value : "";
+    if (!currency || currency === prefs.displayCurrency) {
+        return;
+    }
+    updatingCurrency.value = true;
+    const previous = prefs.displayCurrency;
+    prefs.setDisplayCurrency(currency);
+    try {
+        const p = await userApi.updatePreferences({ currency });
+        prefs.setDisplayCurrency(p.currency ?? currency);
+    } catch {
+        prefs.setDisplayCurrency(previous);
+    } finally {
+        updatingCurrency.value = false;
+    }
 }
 
 function openSearch() {
-  window.dispatchEvent(new Event('stoxio:open-search'))
+    window.dispatchEvent(new Event("stoxio:open-search"));
 }
 
 function logout() {
-  auth.logout()
-  router.push({ name: 'login' })
+    auth.logout();
+    router.push({ name: "login" });
 }
 </script>
 
 <template>
-  <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 px-3 backdrop-blur-sm sm:gap-3 sm:px-4">
+  <header
+    class="flex h-14 shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
+  >
     <!-- Logo -->
     <RouterLink :to="{ name: 'agent' }" class="flex shrink-0 items-center gap-2">
       <img src="/logo-icon.svg" alt="Stoxio" class="size-7" />
@@ -115,8 +119,11 @@ function logout() {
       @click="openSearch"
     >
       <Search class="size-3.5" />
-      <span class="hidden sm:inline">{{ t('market.searchPlaceholder') }}</span>
-      <kbd class="ml-2 hidden rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">⌘K</kbd>
+      <span class="hidden sm:inline">{{ t("market.searchPlaceholder") }}</span>
+      <kbd
+        class="ml-2 hidden rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline"
+        >⌘K</kbd
+      >
     </button>
 
     <!-- Market marquee ticker -->
@@ -146,12 +153,12 @@ function logout() {
             size="icon-sm"
             class="size-10 sm:size-8"
             :aria-label="t('nav.recommendations')"
-            @click="router.push({name: 'recommendations'})"
+            @click="router.push({ name: 'recommendations' })"
           >
             <ChartNoAxesCombined class="size-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{{ t('nav.recommendations') }}</TooltipContent>
+        <TooltipContent>{{ t("nav.recommendations") }}</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -161,12 +168,12 @@ function logout() {
             size="icon-sm"
             class="size-10 sm:size-8"
             :aria-label="t('nav.credits')"
-            @click="router.push({name: 'credits'})"
+            @click="router.push({ name: 'credits' })"
           >
             <Coins class="size-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{{ t('nav.credits') }}</TooltipContent>
+        <TooltipContent>{{ t("nav.credits") }}</TooltipContent>
       </Tooltip>
 
       <!-- Notification bell + center -->
@@ -181,12 +188,8 @@ function logout() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-48">
           <!-- Language -->
-          <DropdownMenuLabel>{{ t('common.language') }}</DropdownMenuLabel>
-          <DropdownMenuItem
-            v-for="opt in localeOptions"
-            :key="opt.value"
-            @select="prefs.setLocale(opt.value)"
-          >
+          <DropdownMenuLabel>{{ t("common.language") }}</DropdownMenuLabel>
+          <DropdownMenuItem v-for="opt in localeOptions" :key="opt.value" @select="prefs.setLocale(opt.value)">
             <Check class="size-4" :class="prefs.locale === opt.value ? 'opacity-100' : 'opacity-0'" />
             <Languages class="size-4" />
             {{ opt.label }}
@@ -194,7 +197,7 @@ function logout() {
 
           <DropdownMenuSeparator class="sm:hidden" />
 
-          <DropdownMenuLabel class="sm:hidden">{{ t('portfolio.displayCurrency') }}</DropdownMenuLabel>
+          <DropdownMenuLabel class="sm:hidden">{{ t("portfolio.displayCurrency") }}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             class="sm:hidden"
             :model-value="prefs.displayCurrency"
@@ -208,17 +211,17 @@ function logout() {
           <DropdownMenuSeparator />
 
           <!-- Trend style -->
-          <DropdownMenuLabel>{{ t('common.theme') }}</DropdownMenuLabel>
+          <DropdownMenuLabel>{{ t("common.theme") }}</DropdownMenuLabel>
           <DropdownMenuItem @select="prefs.toggleTrend()">
             <ArrowUpDown class="size-4" />
-            {{ prefs.trendStyle === 'red-up' ? t('common.trendRedUp') : t('common.trendGreenUp') }}
+            {{ prefs.trendStyle === "red-up" ? t("common.trendRedUp") : t("common.trendGreenUp") }}
           </DropdownMenuItem>
 
           <!-- Theme toggle -->
           <DropdownMenuItem @select="prefs.toggleDark()">
             <Moon v-if="!prefs.darkMode" class="size-4" />
             <Sun v-else class="size-4" />
-            {{ t('common.toggleTheme') }}
+            {{ t("common.toggleTheme") }}
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
@@ -226,18 +229,18 @@ function logout() {
           <!-- Settings -->
           <DropdownMenuItem @select="router.push({ name: 'settings' })">
             <UserCog class="size-4" />
-            {{ t('nav.settings') }}
+            {{ t("nav.settings") }}
           </DropdownMenuItem>
 
           <DropdownMenuItem @select="router.push({ name: 'credits' })">
             <Coins class="size-4" />
-            {{ t('nav.credits') }}
+            {{ t("nav.credits") }}
           </DropdownMenuItem>
 
           <!-- Admin (conditional) -->
           <DropdownMenuItem v-if="auth.isAdmin" @select="router.push({ name: 'admin-overview' })">
             <Settings class="size-4" />
-            {{ t('nav.admin') }}
+            {{ t("nav.admin") }}
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
@@ -245,7 +248,7 @@ function logout() {
           <!-- Logout -->
           <DropdownMenuItem @select="logout" variant="destructive">
             <LogOut class="size-4" />
-            {{ t('nav.logout') }}
+            {{ t("nav.logout") }}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

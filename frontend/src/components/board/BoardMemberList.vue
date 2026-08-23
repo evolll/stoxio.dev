@@ -1,35 +1,35 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {ChevronLeft, ChevronRight} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import type {BoardMember, Page} from '@/lib/types'
-import StockListItem from '@/components/StockListItem.vue'
-import {Button} from '@/components/ui/button'
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
+import { computed } from "vue";
+import { ChevronLeft, ChevronRight } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import type { BoardMember, Page } from "@/lib/types";
+import StockListItem from "@/components/StockListItem.vue";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const props = defineProps<{
-  result: Page<BoardMember> | null
-  loading: boolean
-}>()
+    result: Page<BoardMember> | null;
+    loading: boolean;
+}>();
 
 const emit = defineEmits<{
-  open: [instrumentId: string]
-  selectPage: [page: number]
-}>()
+    open: [instrumentId: string];
+    selectPage: [page: number];
+}>();
 
-const {t} = useI18n()
-const members = computed(() => props.result?.content ?? [])
-const currentPage = computed(() => props.result?.page ?? 0)
-const totalPages = computed(() => props.result?.totalPages ?? 0)
-const hasPreviousPage = computed(() => currentPage.value > 0)
-const hasNextPage = computed(() => currentPage.value + 1 < totalPages.value)
+const { t } = useI18n();
+const members = computed(() => props.result?.content ?? []);
+const currentPage = computed(() => props.result?.page ?? 0);
+const totalPages = computed(() => props.result?.totalPages ?? 0);
+const hasPreviousPage = computed(() => currentPage.value > 0);
+const hasNextPage = computed(() => currentPage.value + 1 < totalPages.value);
 </script>
 
 <template>
   <section>
     <div class="mb-2 flex min-h-8 items-center justify-between gap-3">
       <span class="text-[11px] font-semibold uppercase text-muted-foreground">
-        {{ t('board.members') }}
+        {{ t("board.members") }}
       </span>
       <span v-if="result" class="text-xs tabular-nums text-muted-foreground">
         {{ result.total }}
@@ -61,35 +61,30 @@ const hasNextPage = computed(() => currentPage.value + 1 < totalPages.value)
               @click="emit('selectPage', currentPage - 1)"
             >
               <ChevronLeft class="size-4" />
-              <span class="sr-only">{{ t('common.previousPage') }}</span>
+              <span class="sr-only">{{ t("common.previousPage") }}</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{{ t('common.previousPage') }}</TooltipContent>
+          <TooltipContent>{{ t("common.previousPage") }}</TooltipContent>
         </Tooltip>
 
         <span class="min-w-24 text-center text-xs tabular-nums text-muted-foreground">
-          {{ t('common.pageInfo', {page: currentPage + 1, total: totalPages}) }}
+          {{ t("common.pageInfo", { page: currentPage + 1, total: totalPages }) }}
         </span>
 
         <Tooltip>
           <TooltipTrigger as-child>
-            <Button
-              variant="ghost"
-              size="icon"
-              :disabled="!hasNextPage"
-              @click="emit('selectPage', currentPage + 1)"
-            >
+            <Button variant="ghost" size="icon" :disabled="!hasNextPage" @click="emit('selectPage', currentPage + 1)">
               <ChevronRight class="size-4" />
-              <span class="sr-only">{{ t('common.nextPage') }}</span>
+              <span class="sr-only">{{ t("common.nextPage") }}</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{{ t('common.nextPage') }}</TooltipContent>
+          <TooltipContent>{{ t("common.nextPage") }}</TooltipContent>
         </Tooltip>
       </div>
     </template>
 
     <p v-else class="py-8 text-center text-sm text-muted-foreground">
-      {{ t('board.noMembers') }}
+      {{ t("board.noMembers") }}
     </p>
   </section>
 </template>

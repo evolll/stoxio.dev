@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import {Loader2} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import type {RecommendationCandidate} from '@/lib/types'
-import RecommendationRow from '@/components/recommendation/RecommendationRow.vue'
+import { Loader2 } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import type { RecommendationCandidate } from "@/lib/types";
+import RecommendationRow from "@/components/recommendation/RecommendationRow.vue";
 
 defineProps<{
-  candidates: RecommendationCandidate[]
-  loading: boolean
-}>()
+    candidates: RecommendationCandidate[];
+    loading: boolean;
+}>();
 
 const emit = defineEmits<{
-  open: [candidate: RecommendationCandidate]
-  ask: [candidate: RecommendationCandidate]
-}>()
+    open: [candidate: RecommendationCandidate];
+    ask: [candidate: RecommendationCandidate];
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 </script>
 
 <template>
@@ -32,7 +32,7 @@ const {t} = useI18n()
       />
     </div>
     <div v-else class="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
-      {{ t('recommendation.empty') }}
+      {{ t("recommendation.empty") }}
     </div>
   </div>
 </template>

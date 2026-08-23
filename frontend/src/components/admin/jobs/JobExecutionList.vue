@@ -1,39 +1,39 @@
 <script setup lang="ts">
-import {useI18n} from 'vue-i18n'
-import {Loader2, RotateCcw} from 'lucide-vue-next'
-import type {AdminJobExecutionVo} from '@/lib/types'
-import {Button} from '@/components/ui/button'
+import { useI18n } from "vue-i18n";
+import { Loader2, RotateCcw } from "lucide-vue-next";
+import type { AdminJobExecutionVo } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 
-const {executions, retryingIds} = defineProps<{
-  executions: readonly AdminJobExecutionVo[]
-  retryingIds: readonly string[]
-}>()
+const { executions, retryingIds } = defineProps<{
+    executions: readonly AdminJobExecutionVo[];
+    retryingIds: readonly string[];
+}>();
 
 const emit = defineEmits<{
-  retry: [executionId: string]
-}>()
+    retry: [executionId: string];
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 
 function formatTime(value: string | null): string {
-  if (!value) {
-    return '-'
-  }
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+    if (!value) {
+        return "-";
+    }
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-function statusClass(status: AdminJobExecutionVo['status']): string {
-  if (status === 'SUCCEEDED') {
-    return 'text-emerald-600 dark:text-emerald-400'
-  }
-  if (status === 'FAILED') {
-    return 'text-destructive'
-  }
-  if (status === 'RUNNING') {
-    return 'text-primary'
-  }
-  return 'text-muted-foreground'
+function statusClass(status: AdminJobExecutionVo["status"]): string {
+    if (status === "SUCCEEDED") {
+        return "text-emerald-600 dark:text-emerald-400";
+    }
+    if (status === "FAILED") {
+        return "text-destructive";
+    }
+    if (status === "RUNNING") {
+        return "text-primary";
+    }
+    return "text-muted-foreground";
 }
 </script>
 
@@ -53,7 +53,7 @@ function statusClass(status: AdminJobExecutionVo['status']): string {
           <span class="text-xs text-muted-foreground">#{{ execution.attempt }}</span>
         </div>
         <p class="mt-1 truncate text-sm text-muted-foreground">
-          {{ execution.result?.error?.message || execution.result?.summary || t('admin.jobs.noSummary') }}
+          {{ execution.result?.error?.message || execution.result?.summary || t("admin.jobs.noSummary") }}
         </p>
       </div>
       <div class="flex items-center justify-end gap-2 text-xs tabular-nums text-muted-foreground">
@@ -76,5 +76,5 @@ function statusClass(status: AdminJobExecutionVo['status']): string {
       </div>
     </div>
   </div>
-  <p v-else class="py-10 text-center text-sm text-muted-foreground">{{ t('admin.jobs.noExecutions') }}</p>
+  <p v-else class="py-10 text-center text-sm text-muted-foreground">{{ t("admin.jobs.noExecutions") }}</p>
 </template>

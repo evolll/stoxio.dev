@@ -1,76 +1,76 @@
 <script setup lang="ts">
-import {onMounted, onUnmounted, shallowRef} from 'vue'
-import type {ComponentPublicInstance} from 'vue'
-import {PanelLeftOpen} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import {useChatStore} from '@/stores/chat'
-import {useChatPanel} from '@/composables/useChatPanel'
-import ConversationList from '@/components/chat/ConversationList.vue'
-import SidebarModeSwitch from '@/components/chat/SidebarModeSwitch.vue'
-import ChatPanel from '@/components/chat/ChatPanel.vue'
-import PortfolioSidebar from '@/components/chat/PortfolioSidebar.vue'
-import PortfolioSummaryTrigger from '@/components/chat/PortfolioSummaryTrigger.vue'
+import { onMounted, onUnmounted, shallowRef } from "vue";
+import type { ComponentPublicInstance } from "vue";
+import { PanelLeftOpen } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import { useChatStore } from "@/stores/chat";
+import { useChatPanel } from "@/composables/useChatPanel";
+import ConversationList from "@/components/chat/ConversationList.vue";
+import SidebarModeSwitch from "@/components/chat/SidebarModeSwitch.vue";
+import ChatPanel from "@/components/chat/ChatPanel.vue";
+import PortfolioSidebar from "@/components/chat/PortfolioSidebar.vue";
+import PortfolioSummaryTrigger from "@/components/chat/PortfolioSummaryTrigger.vue";
 
-defineOptions({ name: 'AgentChatView' })
+defineOptions({ name: "AgentChatView" });
 
-const chat = useChatStore()
-const panel = useChatPanel({ lifecycle: false })
-const { t } = useI18n()
-const showSidebarHistory = shallowRef(false)
-const showDesktopHistory = shallowRef(false)
-const showDesktopPortfolio = shallowRef(false)
-const viewportReady = shallowRef(false)
-const mobileHistoryOpen = shallowRef(false)
-const mobilePortfolioOpen = shallowRef(false)
+const chat = useChatStore();
+const panel = useChatPanel({ lifecycle: false });
+const { t } = useI18n();
+const showSidebarHistory = shallowRef(false);
+const showDesktopHistory = shallowRef(false);
+const showDesktopPortfolio = shallowRef(false);
+const viewportReady = shallowRef(false);
+const mobileHistoryOpen = shallowRef(false);
+const mobilePortfolioOpen = shallowRef(false);
 
 function updateViewport() {
-  showDesktopHistory.value = window.matchMedia('(min-width: 768px)').matches
-  showDesktopPortfolio.value = window.matchMedia('(min-width: 1024px)').matches
-  if (showDesktopHistory.value) {
-    mobileHistoryOpen.value = false
-  }
-  if (showDesktopPortfolio.value) {
-    mobilePortfolioOpen.value = false
-  }
+    showDesktopHistory.value = window.matchMedia("(min-width: 768px)").matches;
+    showDesktopPortfolio.value = window.matchMedia("(min-width: 1024px)").matches;
+    if (showDesktopHistory.value) {
+        mobileHistoryOpen.value = false;
+    }
+    if (showDesktopPortfolio.value) {
+        mobilePortfolioOpen.value = false;
+    }
 }
 
 function openMobileHistory() {
-  mobilePortfolioOpen.value = false
-  mobileHistoryOpen.value = true
+    mobilePortfolioOpen.value = false;
+    mobileHistoryOpen.value = true;
 }
 
 function toggleMobilePortfolio() {
-  mobileHistoryOpen.value = false
-  mobilePortfolioOpen.value = !mobilePortfolioOpen.value
+    mobileHistoryOpen.value = false;
+    mobilePortfolioOpen.value = !mobilePortfolioOpen.value;
 }
 
 function closeMobileHistory() {
-  mobileHistoryOpen.value = false
+    mobileHistoryOpen.value = false;
 }
 
 function startMobileChat() {
-  panel.newChat()
-  mobileHistoryOpen.value = false
+    panel.newChat();
+    mobileHistoryOpen.value = false;
 }
 
 async function selectMobileConversation(id: string) {
-  await panel.selectConversation(id)
-  mobileHistoryOpen.value = false
+    await panel.selectConversation(id);
+    mobileHistoryOpen.value = false;
 }
 
 function bindHistoryRef(instance: Element | ComponentPublicInstance | null) {
-  panel.historyRef.value = instance as InstanceType<typeof ConversationList> | null
+    panel.historyRef.value = instance as InstanceType<typeof ConversationList> | null;
 }
 
 onMounted(() => {
-  updateViewport()
-  viewportReady.value = true
-  window.addEventListener('resize', updateViewport)
-})
+    updateViewport();
+    viewportReady.value = true;
+    window.addEventListener("resize", updateViewport);
+});
 
 onUnmounted(() => {
-  window.removeEventListener('resize', updateViewport)
-})
+    window.removeEventListener("resize", updateViewport);
+});
 </script>
 
 <template>
@@ -165,8 +165,9 @@ onUnmounted(() => {
 .mobile-history-drawer-leave-active,
 .mobile-portfolio-panel-enter-active,
 .mobile-portfolio-panel-leave-active {
-  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .mobile-history-drawer-enter-from,

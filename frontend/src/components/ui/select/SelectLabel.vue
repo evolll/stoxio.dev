@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type {SelectLabelProps} from "reka-ui"
-import {SelectLabel, useForwardProps} from "reka-ui"
-import type {HTMLAttributes} from "vue"
-import {cn} from "@/lib/utils"
+import type { SelectLabelProps } from "reka-ui";
+import { SelectLabel, useForwardProps } from "reka-ui";
+import type { HTMLAttributes } from "vue";
+import { cn } from "@/lib/utils";
 
-const props = defineProps<SelectLabelProps & { class?: HTMLAttributes["class"] }>()
+const props = defineProps<SelectLabelProps & { class?: HTMLAttributes["class"] }>();
 
-const forwarded = useForwardProps(props)
+const forwarded = useForwardProps(props);
 </script>
 
 <template>

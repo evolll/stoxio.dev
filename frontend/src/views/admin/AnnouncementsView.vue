@@ -1,152 +1,140 @@
 <script setup lang="ts">
-import {onMounted, reactive, ref} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {toast} from 'vue-sonner'
-import {adminAnnouncementApi} from '@/lib/services'
-import type {AnnouncementType, AnnouncementVisibility, AnnouncementVo} from '@/lib/types'
-import {Button} from '@/components/ui/button'
-import {Badge} from '@/components/ui/badge'
-import {Input} from '@/components/ui/input'
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select'
-import {Loader2, Pencil, Plus, Trash2} from 'lucide-vue-next'
+import { onMounted, reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
+import { adminAnnouncementApi } from "@/lib/services";
+import type { AnnouncementType, AnnouncementVisibility, AnnouncementVo } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-vue-next";
 
-const { t } = useI18n()
+const { t } = useI18n();
 
-const TYPE_OPTIONS: AnnouncementType[] = ['INFO', 'WARNING', 'MAINTENANCE']
-const VISIBILITY_OPTIONS: AnnouncementVisibility[] = ['NONE', 'FEED', 'BANNER', 'ALL']
+const TYPE_OPTIONS: AnnouncementType[] = ["INFO", "WARNING", "MAINTENANCE"];
+const VISIBILITY_OPTIONS: AnnouncementVisibility[] = ["NONE", "FEED", "BANNER", "ALL"];
 
-const items = ref<AnnouncementVo[]>([])
-const loading = ref(false)
-const error = ref('')
+const items = ref<AnnouncementVo[]>([]);
+const loading = ref(false);
+const error = ref("");
 
-const dialogOpen = ref(false)
-const saving = ref(false)
+const dialogOpen = ref(false);
+const saving = ref(false);
 const form = reactive<{
-  id: string | null
-  type: AnnouncementType
-  title: string
-  content: string
-  visibility: AnnouncementVisibility
+    id: string | null;
+    type: AnnouncementType;
+    title: string;
+    content: string;
+    visibility: AnnouncementVisibility;
 }>({
-  id: null,
-  type: 'INFO',
-  title: '',
-  content: '',
-  visibility: 'ALL',
-})
+    id: null,
+    type: "INFO",
+    title: "",
+    content: "",
+    visibility: "ALL",
+});
 
 async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    items.value = (await adminAnnouncementApi.list()) ?? []
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : t('admin.loadFailed')
-  } finally {
-    loading.value = false
-  }
+    loading.value = true;
+    error.value = "";
+    try {
+        items.value = (await adminAnnouncementApi.list()) ?? [];
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : t("admin.loadFailed");
+    } finally {
+        loading.value = false;
+    }
 }
 
 function openCreate() {
-  form.id = null
-  form.type = 'INFO'
-  form.title = ''
-  form.content = ''
-  form.visibility = 'ALL'
-  dialogOpen.value = true
+    form.id = null;
+    form.type = "INFO";
+    form.title = "";
+    form.content = "";
+    form.visibility = "ALL";
+    dialogOpen.value = true;
 }
 
 function openEdit(item: AnnouncementVo) {
-  form.id = item.id
-  form.type = item.type
-  form.title = item.title
-  form.content = item.content
-  form.visibility = item.visibility
-  dialogOpen.value = true
+    form.id = item.id;
+    form.type = item.type;
+    form.title = item.title;
+    form.content = item.content;
+    form.visibility = item.visibility;
+    dialogOpen.value = true;
 }
 
 async function save() {
-  if (!form.title.trim()) {
-    return
-  }
-  saving.value = true
-  try {
-    const body = {
-      type: form.type,
-      title: form.title,
-      content: form.content,
-      visibility: form.visibility,
+    if (!form.title.trim()) {
+        return;
     }
-    if (form.id) {
-      await adminAnnouncementApi.update(form.id, body)
-    } else {
-      await adminAnnouncementApi.create(body)
+    saving.value = true;
+    try {
+        const body = {
+            type: form.type,
+            title: form.title,
+            content: form.content,
+            visibility: form.visibility,
+        };
+        if (form.id) {
+            await adminAnnouncementApi.update(form.id, body);
+        } else {
+            await adminAnnouncementApi.create(body);
+        }
+        dialogOpen.value = false;
+        toast.success(t("admin.announcement.saved"));
+        await load();
+    } catch (e) {
+        toast.error(e instanceof Error ? e.message : t("admin.updateFailed"));
+    } finally {
+        saving.value = false;
     }
-    dialogOpen.value = false
-    toast.success(t('admin.announcement.saved'))
-    await load()
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : t('admin.updateFailed'))
-  } finally {
-    saving.value = false
-  }
 }
 
 async function changeVisibility(item: AnnouncementVo, visibility: AnnouncementVisibility) {
-  if (visibility === item.visibility) {
-    return
-  }
-  try {
-    const updated = await adminAnnouncementApi.setVisibility(item.id, visibility)
-    Object.assign(item, updated)
-    toast.success(t('admin.announcement.saved'))
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : t('admin.updateFailed'))
-  }
+    if (visibility === item.visibility) {
+        return;
+    }
+    try {
+        const updated = await adminAnnouncementApi.setVisibility(item.id, visibility);
+        Object.assign(item, updated);
+        toast.success(t("admin.announcement.saved"));
+    } catch (e) {
+        toast.error(e instanceof Error ? e.message : t("admin.updateFailed"));
+    }
 }
 
 async function remove(item: AnnouncementVo) {
-  if (!confirm(t('admin.announcement.confirmDelete'))) {
-    return
-  }
-  try {
-    await adminAnnouncementApi.remove(item.id)
-    items.value = items.value.filter((it) => it.id !== item.id)
-    toast.success(t('admin.announcement.deleted'))
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : t('admin.updateFailed'))
-  }
+    if (!confirm(t("admin.announcement.confirmDelete"))) {
+        return;
+    }
+    try {
+        await adminAnnouncementApi.remove(item.id);
+        items.value = items.value.filter((it) => it.id !== item.id);
+        toast.success(t("admin.announcement.deleted"));
+    } catch (e) {
+        toast.error(e instanceof Error ? e.message : t("admin.updateFailed"));
+    }
 }
 
-function typeVariant(type: AnnouncementType): 'default' | 'secondary' | 'destructive' | 'outline' {
-  switch (type) {
-    case 'WARNING':
-      return 'destructive'
-    case 'MAINTENANCE':
-      return 'outline'
-    default:
-      return 'secondary'
-  }
+function typeVariant(type: AnnouncementType): "default" | "secondary" | "destructive" | "outline" {
+    switch (type) {
+        case "WARNING":
+            return "destructive";
+        case "MAINTENANCE":
+            return "outline";
+        default:
+            return "secondary";
+    }
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleString()
+    return new Date(dateStr).toLocaleString();
 }
 
-onMounted(load)
+onMounted(load);
 </script>
 
 <template>
@@ -155,7 +143,7 @@ onMounted(load)
       <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
       <Button size="sm" class="ml-auto" @click="openCreate">
         <Plus class="size-3.5" />
-        <span class="ml-1">{{ t('admin.announcement.create') }}</span>
+        <span class="ml-1">{{ t("admin.announcement.create") }}</span>
       </Button>
     </div>
 
@@ -204,7 +192,7 @@ onMounted(load)
       </div>
 
       <p v-if="!items.length" class="py-8 text-center text-muted-foreground">
-        {{ t('admin.announcement.empty') }}
+        {{ t("admin.announcement.empty") }}
       </p>
     </div>
 
@@ -213,13 +201,13 @@ onMounted(load)
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {{ form.id ? t('admin.announcement.editTitle') : t('admin.announcement.createTitle') }}
+            {{ form.id ? t("admin.announcement.editTitle") : t("admin.announcement.createTitle") }}
           </DialogTitle>
         </DialogHeader>
 
         <div class="space-y-3">
           <div>
-            <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldType') }}</label>
+            <label class="mb-1 block text-sm text-muted-foreground">{{ t("admin.announcement.fieldType") }}</label>
             <Select v-model="form.type">
               <SelectTrigger>
                 <SelectValue />
@@ -232,11 +220,11 @@ onMounted(load)
             </Select>
           </div>
           <div>
-            <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldTitle') }}</label>
+            <label class="mb-1 block text-sm text-muted-foreground">{{ t("admin.announcement.fieldTitle") }}</label>
             <Input v-model="form.title" :placeholder="t('admin.announcement.fieldTitle')" />
           </div>
           <div>
-            <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldContent') }}</label>
+            <label class="mb-1 block text-sm text-muted-foreground">{{ t("admin.announcement.fieldContent") }}</label>
             <textarea
               v-model="form.content"
               rows="4"
@@ -245,7 +233,9 @@ onMounted(load)
             />
           </div>
           <div>
-            <label class="mb-1 block text-sm text-muted-foreground">{{ t('admin.announcement.fieldVisibility') }}</label>
+            <label class="mb-1 block text-sm text-muted-foreground">{{
+              t("admin.announcement.fieldVisibility")
+            }}</label>
             <Select v-model="form.visibility">
               <SelectTrigger>
                 <SelectValue />
@@ -260,10 +250,10 @@ onMounted(load)
         </div>
 
         <DialogFooter>
-          <Button variant="outline" @click="dialogOpen = false">{{ t('common.cancel') }}</Button>
+          <Button variant="outline" @click="dialogOpen = false">{{ t("common.cancel") }}</Button>
           <Button :disabled="saving || !form.title.trim()" @click="save">
             <Loader2 v-if="saving" class="size-3.5 animate-spin" />
-            <span :class="saving ? 'ml-1' : ''">{{ t('common.save') }}</span>
+            <span :class="saving ? 'ml-1' : ''">{{ t("common.save") }}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

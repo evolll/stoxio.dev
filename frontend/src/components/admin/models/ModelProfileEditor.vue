@@ -1,220 +1,232 @@
 <script setup lang="ts">
-import {computed, reactive, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {toast} from 'vue-sonner'
-import {Languages, Plus, X} from 'lucide-vue-next'
-import {APP_LOCALES} from '@/i18n'
-import type {AdminAiModelRequest, AdminAiModelVo} from '@/lib/types'
-import {Button} from '@/components/ui/button'
-import {Checkbox} from '@/components/ui/checkbox'
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
-import {Input} from '@/components/ui/input'
+import { computed, reactive, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
+import { Languages, Plus, X } from "lucide-vue-next";
+import { APP_LOCALES } from "@/i18n";
+import type { AdminAiModelRequest, AdminAiModelVo } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 interface LabelEntry {
-  locale: string
-  value: string
+    locale: string;
+    value: string;
 }
 
 interface ModelProfileForm {
-  labels: LabelEntry[]
-  provider: string
-  baseUrl: string
-  apiKey: string
-  modelName: string
-  contextWindow: number
-  maximumOutputTokens: number
-  reasoningEffort: string
-  inputCreditsPer1k: string
-  outputCreditsPer1k: string
-  enabled: boolean
+    labels: LabelEntry[];
+    provider: string;
+    baseUrl: string;
+    apiKey: string;
+    modelName: string;
+    contextWindow: number;
+    maximumOutputTokens: number;
+    reasoningEffort: string;
+    inputCreditsPer1k: string;
+    outputCreditsPer1k: string;
+    enabled: boolean;
 }
 
 const props = defineProps<{
-  open: boolean
-  model: AdminAiModelVo | null
-  saving: boolean
-}>()
+    open: boolean;
+    model: AdminAiModelVo | null;
+    saving: boolean;
+}>();
 
 const emit = defineEmits<{
-  close: []
-  save: [request: AdminAiModelRequest]
-}>()
+    close: [];
+    save: [request: AdminAiModelRequest];
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 
-const form = reactive<ModelProfileForm>(emptyForm())
-const isEditing = computed(() => props.model !== null)
-const title = computed(() => isEditing.value ? t('admin.edit') : t('admin.modelsNew'))
+const form = reactive<ModelProfileForm>(emptyForm());
+const isEditing = computed(() => props.model !== null);
+const title = computed(() => (isEditing.value ? t("admin.edit") : t("admin.modelsNew")));
 
 function emptyForm(): ModelProfileForm {
-  return {
-    labels: APP_LOCALES.map((locale) => ({locale, value: ''})),
-    provider: 'openai',
-    baseUrl: '',
-    apiKey: '',
-    modelName: '',
-    contextWindow: 128000,
-    maximumOutputTokens: 4096,
-    reasoningEffort: '',
-    inputCreditsPer1k: '0.000000',
-    outputCreditsPer1k: '0.000000',
-    enabled: false,
-  }
+    return {
+        labels: APP_LOCALES.map((locale) => ({ locale, value: "" })),
+        provider: "openai",
+        baseUrl: "",
+        apiKey: "",
+        modelName: "",
+        contextWindow: 128000,
+        maximumOutputTokens: 4096,
+        reasoningEffort: "",
+        inputCreditsPer1k: "0.000000",
+        outputCreditsPer1k: "0.000000",
+        enabled: false,
+    };
 }
 
 function resetForm(model: AdminAiModelVo | null) {
-  const next = model ? formFor(model) : emptyForm()
-  form.labels = next.labels
-  form.provider = next.provider
-  form.baseUrl = next.baseUrl
-  form.apiKey = next.apiKey
-  form.modelName = next.modelName
-  form.contextWindow = next.contextWindow
-  form.maximumOutputTokens = next.maximumOutputTokens
-  form.reasoningEffort = next.reasoningEffort
-  form.inputCreditsPer1k = next.inputCreditsPer1k
-  form.outputCreditsPer1k = next.outputCreditsPer1k
-  form.enabled = next.enabled
+    const next = model ? formFor(model) : emptyForm();
+    form.labels = next.labels;
+    form.provider = next.provider;
+    form.baseUrl = next.baseUrl;
+    form.apiKey = next.apiKey;
+    form.modelName = next.modelName;
+    form.contextWindow = next.contextWindow;
+    form.maximumOutputTokens = next.maximumOutputTokens;
+    form.reasoningEffort = next.reasoningEffort;
+    form.inputCreditsPer1k = next.inputCreditsPer1k;
+    form.outputCreditsPer1k = next.outputCreditsPer1k;
+    form.enabled = next.enabled;
 }
 
 function labelEntriesFor(labels: Record<string, string>): LabelEntry[] {
-  const entries = new Map<string, string>()
-  for (const locale of APP_LOCALES) {
-    entries.set(locale, labels[locale] ?? '')
-  }
-  for (const [locale, value] of Object.entries(labels)) {
-    entries.set(locale, value)
-  }
-  return Array.from(entries, ([locale, value]) => ({locale, value}))
+    const entries = new Map<string, string>();
+    for (const locale of APP_LOCALES) {
+        entries.set(locale, labels[locale] ?? "");
+    }
+    for (const [locale, value] of Object.entries(labels)) {
+        entries.set(locale, value);
+    }
+    return Array.from(entries, ([locale, value]) => ({ locale, value }));
 }
 
 function formFor(model: AdminAiModelVo): ModelProfileForm {
-  return {
-    labels: labelEntriesFor(model.labels),
-    provider: model.connection.provider,
-    baseUrl: model.connection.baseUrl,
-    apiKey: '',
-    modelName: model.connection.modelName,
-    contextWindow: model.execution.contextWindow,
-    maximumOutputTokens: model.execution.maximumOutputTokens,
-    reasoningEffort: model.execution.reasoningEffort ?? '',
-    inputCreditsPer1k: model.pricing.inputCreditsPer1k,
-    outputCreditsPer1k: model.pricing.outputCreditsPer1k,
-    enabled: model.enabled,
-  }
+    return {
+        labels: labelEntriesFor(model.labels),
+        provider: model.connection.provider,
+        baseUrl: model.connection.baseUrl,
+        apiKey: "",
+        modelName: model.connection.modelName,
+        contextWindow: model.execution.contextWindow,
+        maximumOutputTokens: model.execution.maximumOutputTokens,
+        reasoningEffort: model.execution.reasoningEffort ?? "",
+        inputCreditsPer1k: model.pricing.inputCreditsPer1k,
+        outputCreditsPer1k: model.pricing.outputCreditsPer1k,
+        enabled: model.enabled,
+    };
 }
 
-watch(() => props.open, (open) => {
-  if (open) {
-    resetForm(props.model)
-  }
-})
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            resetForm(props.model);
+        }
+    },
+);
 
-watch(() => props.model, (model) => {
-  if (props.open) {
-    resetForm(model)
-  }
-})
+watch(
+    () => props.model,
+    (model) => {
+        if (props.open) {
+            resetForm(model);
+        }
+    },
+);
 
 function close() {
-  if (!props.saving) {
-    emit('close')
-  }
+    if (!props.saving) {
+        emit("close");
+    }
 }
 
 function localeLabel(locale: string): string {
-  const labels: Record<string, string> = {
-    'zh-Hans': t('admin.modelsLocaleZhHans'),
-    en: t('admin.modelsLocaleEn'),
-  }
-  return labels[locale] ?? locale
+    const labels: Record<string, string> = {
+        "zh-Hans": t("admin.modelsLocaleZhHans"),
+        en: t("admin.modelsLocaleEn"),
+    };
+    return labels[locale] ?? locale;
 }
 
 function addLabel() {
-  form.labels.push({locale: '', value: ''})
+    form.labels.push({ locale: "", value: "" });
 }
 
 function removeLabel(entry: LabelEntry) {
-  form.labels = form.labels.filter((candidate) => candidate !== entry)
+    form.labels = form.labels.filter((candidate) => candidate !== entry);
 }
 
 function submit() {
-  const labels = labelsForRequest()
-  if (!labels || !isValid()) {
-    toast.error(t('admin.modelsValidationFailed'))
-    return
-  }
-  emit('save', {
-    labels,
-    connection: {
-      provider: form.provider.trim(),
-      baseUrl: form.baseUrl.trim(),
-      apiKey: form.apiKey.trim() || undefined,
-      modelName: form.modelName.trim(),
-    },
-    execution: {
-      contextWindow: form.contextWindow,
-      maximumOutputTokens: form.maximumOutputTokens,
-      reasoningEffort: form.reasoningEffort.trim() || null,
-    },
-    pricing: {
-      inputCreditsPer1k: form.inputCreditsPer1k.trim(),
-      outputCreditsPer1k: form.outputCreditsPer1k.trim(),
-    },
-    enabled: isEditing.value && form.enabled,
-  })
+    const labels = labelsForRequest();
+    if (!labels || !isValid()) {
+        toast.error(t("admin.modelsValidationFailed"));
+        return;
+    }
+    emit("save", {
+        labels,
+        connection: {
+            provider: form.provider.trim(),
+            baseUrl: form.baseUrl.trim(),
+            apiKey: form.apiKey.trim() || undefined,
+            modelName: form.modelName.trim(),
+        },
+        execution: {
+            contextWindow: form.contextWindow,
+            maximumOutputTokens: form.maximumOutputTokens,
+            reasoningEffort: form.reasoningEffort.trim() || null,
+        },
+        pricing: {
+            inputCreditsPer1k: form.inputCreditsPer1k.trim(),
+            outputCreditsPer1k: form.outputCreditsPer1k.trim(),
+        },
+        enabled: isEditing.value && form.enabled,
+    });
 }
 
 function labelsForRequest(): Record<string, string> | null {
-  const labels: Record<string, string> = {}
-  for (const entry of form.labels) {
-    const locale = entry.locale.trim()
-    const value = entry.value.trim()
-    if (!locale || !value || Object.hasOwn(labels, locale)) {
-      return null
+    const labels: Record<string, string> = {};
+    for (const entry of form.labels) {
+        const locale = entry.locale.trim();
+        const value = entry.value.trim();
+        if (!locale || !value || Object.hasOwn(labels, locale)) {
+            return null;
+        }
+        labels[locale] = value;
     }
-    labels[locale] = value
-  }
-  return Object.keys(labels).length > 0 ? labels : null
+    return Object.keys(labels).length > 0 ? labels : null;
 }
 
 function isValid(): boolean {
-  return Boolean(form.provider.trim()) &&
-    Boolean(form.baseUrl.trim()) &&
-    Boolean(form.modelName.trim()) &&
-    Number.isFinite(form.contextWindow) && form.contextWindow > 0 &&
-    Number.isFinite(form.maximumOutputTokens) && form.maximumOutputTokens > 0 &&
-    form.maximumOutputTokens < form.contextWindow &&
-    isNonNegativeCredit(form.inputCreditsPer1k) &&
-    isNonNegativeCredit(form.outputCreditsPer1k)
+    return (
+        Boolean(form.provider.trim()) &&
+        Boolean(form.baseUrl.trim()) &&
+        Boolean(form.modelName.trim()) &&
+        Number.isFinite(form.contextWindow) &&
+        form.contextWindow > 0 &&
+        Number.isFinite(form.maximumOutputTokens) &&
+        form.maximumOutputTokens > 0 &&
+        form.maximumOutputTokens < form.contextWindow &&
+        isNonNegativeCredit(form.inputCreditsPer1k) &&
+        isNonNegativeCredit(form.outputCreditsPer1k)
+    );
 }
 
 function isNonNegativeCredit(value: string): boolean {
-  const text = value.trim()
-  let decimalPoint = false
-  let digits = 0
-  let fractionalDigits = 0
-  for (const character of text) {
-    if (character >= '0' && character <= '9') {
-      digits += 1
-      if (decimalPoint) {
-        fractionalDigits += 1
-      }
-      continue
+    const text = value.trim();
+    let decimalPoint = false;
+    let digits = 0;
+    let fractionalDigits = 0;
+    for (const character of text) {
+        if (character >= "0" && character <= "9") {
+            digits += 1;
+            if (decimalPoint) {
+                fractionalDigits += 1;
+            }
+            continue;
+        }
+        if (character === "." && !decimalPoint) {
+            decimalPoint = true;
+            continue;
+        }
+        return false;
     }
-    if (character === '.' && !decimalPoint) {
-      decimalPoint = true
-      continue
-    }
-    return false
-  }
-  return digits > 0 && fractionalDigits <= 6
+    return digits > 0 && fractionalDigits <= 6;
 }
 </script>
 
 <template>
   <Dialog :open="open" @update:open="(value) => !value && close()">
-    <DialogContent class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto p-4 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:p-6">
+    <DialogContent
+      class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto p-4 sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:p-6"
+    >
       <DialogHeader>
         <DialogTitle>{{ title }}</DialogTitle>
       </DialogHeader>
@@ -222,16 +234,30 @@ function isNonNegativeCredit(value: string): boolean {
       <form class="space-y-5" @submit.prevent="submit">
         <section class="space-y-3">
           <div>
-            <div class="text-sm font-medium text-foreground">{{ t('admin.modelsDisplayName') }}</div>
-            <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.modelsDisplayNameHint') }}</p>
+            <div class="text-sm font-medium text-foreground">{{ t("admin.modelsDisplayName") }}</div>
+            <p class="mt-1 text-xs text-muted-foreground">{{ t("admin.modelsDisplayNameHint") }}</p>
           </div>
           <div class="space-y-3">
-            <div v-for="(label, index) in form.labels" :key="index" class="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center">
-              <div class="flex h-9 items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 text-sm text-muted-foreground">
+            <div
+              v-for="(label, index) in form.labels"
+              :key="index"
+              class="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center"
+            >
+              <div
+                class="flex h-9 items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 text-sm text-muted-foreground"
+              >
                 <Languages class="size-4 shrink-0" />
-                <Input v-model="label.locale" class="h-7 border-0 bg-transparent px-0 focus-visible:ring-0" :aria-label="t('admin.modelsLocaleCode')" />
+                <Input
+                  v-model="label.locale"
+                  class="h-7 border-0 bg-transparent px-0 focus-visible:ring-0"
+                  :aria-label="t('admin.modelsLocaleCode')"
+                />
               </div>
-              <Input v-model="label.value" :aria-label="localeLabel(label.locale)" :placeholder="t('admin.modelsDisplayNamePlaceholder')" />
+              <Input
+                v-model="label.value"
+                :aria-label="localeLabel(label.locale)"
+                :placeholder="t('admin.modelsDisplayNamePlaceholder')"
+              />
               <Button
                 type="button"
                 variant="ghost"
@@ -246,64 +272,70 @@ function isNonNegativeCredit(value: string): boolean {
             </div>
             <Button type="button" variant="outline" size="sm" @click="addLabel">
               <Plus class="size-3.5" />
-              {{ t('admin.modelsAddLocale') }}
+              {{ t("admin.modelsAddLocale") }}
             </Button>
           </div>
         </section>
 
         <section class="grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsProvider') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsProvider") }}</label>
             <Input v-model="form.provider" class="mt-1" />
           </div>
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsModelName') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsModelName") }}</label>
             <Input v-model="form.modelName" class="mt-1" />
           </div>
           <div class="sm:col-span-2">
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsBaseUrl') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsBaseUrl") }}</label>
             <Input v-model="form.baseUrl" class="mt-1" type="url" />
           </div>
           <div class="sm:col-span-2">
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsApiKey') }}</label>
-            <Input v-model="form.apiKey" class="mt-1" type="password" autocomplete="new-password" :placeholder="isEditing ? t('admin.modelsApiKeyUnchanged') : undefined" />
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsApiKey") }}</label>
+            <Input
+              v-model="form.apiKey"
+              class="mt-1"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="isEditing ? t('admin.modelsApiKeyUnchanged') : undefined"
+            />
           </div>
         </section>
 
         <section class="grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsContextWindow') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsContextWindow") }}</label>
             <Input v-model.number="form.contextWindow" class="mt-1" type="number" min="1" step="1" />
           </div>
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsMaximumOutputTokens') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsMaximumOutputTokens") }}</label>
             <Input v-model.number="form.maximumOutputTokens" class="mt-1" type="number" min="1" step="1" />
           </div>
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsReasoningEffort') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsReasoningEffort") }}</label>
             <Input v-model="form.reasoningEffort" class="mt-1" :placeholder="t('admin.modelsProviderDefault')" />
           </div>
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsInputCredit') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsInputCredit") }}</label>
             <Input v-model="form.inputCreditsPer1k" class="mt-1" inputmode="decimal" />
           </div>
           <div>
-            <label class="text-sm font-medium text-foreground">{{ t('admin.modelsOutputCredit') }}</label>
+            <label class="text-sm font-medium text-foreground">{{ t("admin.modelsOutputCredit") }}</label>
             <Input v-model="form.outputCreditsPer1k" class="mt-1" inputmode="decimal" />
           </div>
         </section>
 
         <label v-if="isEditing" class="flex items-center gap-2 text-sm text-foreground">
           <Checkbox v-model="form.enabled" />
-          {{ t('admin.announcement.fieldEnabled') }}
+          {{ t("admin.announcement.fieldEnabled") }}
         </label>
 
         <DialogFooter>
           <Button type="button" variant="outline" :disabled="saving" @click="close">
-            {{ t('common.cancel') }}
+            {{ t("common.cancel") }}
           </Button>
           <Button type="submit" :disabled="saving">
-            {{ saving ? t('common.loading') : t('admin.save') }}
+            {{ saving ? t("common.loading") : t("admin.save") }}
           </Button>
         </DialogFooter>
       </form>

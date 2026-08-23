@@ -1,79 +1,82 @@
 <script setup lang="ts">
-import {computed, shallowRef, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {CalendarDays, X} from 'lucide-vue-next'
-import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover'
-import {Button} from '@/components/ui/button'
-import DatePanel from '@/components/DatePanel.vue'
+import { computed, shallowRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { CalendarDays, X } from "lucide-vue-next";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import DatePanel from "@/components/DatePanel.vue";
 
-const props = withDefaults(defineProps<{
-  modelValue?: string | null
-  placeholder?: string
-  minDate?: string
-  clearable?: boolean
-  disabled?: boolean
-}>(), {
-  modelValue: null,
-  placeholder: '',
-  minDate: undefined,
-  clearable: false,
-  disabled: false,
-})
+const props = withDefaults(
+    defineProps<{
+        modelValue?: string | null;
+        placeholder?: string;
+        minDate?: string;
+        clearable?: boolean;
+        disabled?: boolean;
+    }>(),
+    {
+        modelValue: null,
+        placeholder: "",
+        minDate: undefined,
+        clearable: false,
+        disabled: false,
+    },
+);
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string | null]
-}>()
+    "update:modelValue": [value: string | null];
+}>();
 
-const { t } = useI18n()
-const open = shallowRef(false)
-const today = new Date()
-const panelYear = shallowRef(today.getFullYear())
-const panelMonth = shallowRef(today.getMonth())
-const panelViewMode = shallowRef<'days' | 'months' | 'years'>('days')
+const { t } = useI18n();
+const open = shallowRef(false);
+const today = new Date();
+const panelYear = shallowRef(today.getFullYear());
+const panelMonth = shallowRef(today.getMonth());
+const panelViewMode = shallowRef<"days" | "months" | "years">("days");
 
-const latestYear = computed(() => today.getFullYear() + 20)
-const selectedDate = computed(() => props.modelValue || undefined)
-const displayText = computed(() => props.modelValue || props.placeholder || t('portfolioPlans.selectDate'))
+const latestYear = computed(() => today.getFullYear() + 20);
+const selectedDate = computed(() => props.modelValue || undefined);
+const displayText = computed(() => props.modelValue || props.placeholder || t("portfolioPlans.selectDate"));
 
 watch(open, (isOpen) => {
-  if (!isOpen) {
-    return
-  }
-  panelViewMode.value = 'days'
-  const date = parseDate(props.modelValue) ?? new Date()
-  panelYear.value = date.getFullYear()
-  panelMonth.value = date.getMonth()
-})
+    if (!isOpen) {
+        return;
+    }
+    panelViewMode.value = "days";
+    const date = parseDate(props.modelValue) ?? new Date();
+    panelYear.value = date.getFullYear();
+    panelMonth.value = date.getMonth();
+});
 
 function parseDate(value: string | null | undefined): Date | null {
-  if (!value) {
-    return null
-  }
-  const [year, month, day] = value.split('-').map(Number)
-  if (!year || !month || !day) {
-    return null
-  }
-  return new Date(year, month - 1, day)
+    if (!value) {
+        return null;
+    }
+    const [year, month, day] = value.split("-").map(Number);
+    if (!year || !month || !day) {
+        return null;
+    }
+    return new Date(year, month - 1, day);
 }
 
 function isBlocked(date: string): boolean {
-  return Boolean(props.minDate && date < props.minDate)
+    return Boolean(props.minDate && date < props.minDate);
 }
 
 function dayClass(date: string): string {
-  return isBlocked(date) ? 'pointer-events-none opacity-30' : ''
+    return isBlocked(date) ? "pointer-events-none opacity-30" : "";
 }
 
 function onDaySelect(date: string) {
-  if (isBlocked(date)) {
-    return
-  }
-  emit('update:modelValue', date)
-  open.value = false
+    if (isBlocked(date)) {
+        return;
+    }
+    emit("update:modelValue", date);
+    open.value = false;
 }
 
 function clear() {
-  emit('update:modelValue', null)
+    emit("update:modelValue", null);
 }
 </script>
 

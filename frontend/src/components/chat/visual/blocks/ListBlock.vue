@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import {Check} from 'lucide-vue-next'
-import type {VisualListNode} from '@/lib/visuals/types'
+import { Check } from "lucide-vue-next";
+import type { VisualListNode } from "@/lib/visuals/types";
 
 defineProps<{
-  node: VisualListNode
-}>()
+    node: VisualListNode;
+}>();
 
-function markerClass(tone: VisualListNode['items'][number]['tone']): string {
-  if (tone === 'primary') {
-    return 'text-primary'
-  }
-  if (tone === 'info') {
-    return 'text-chart-2'
-  }
-  if (tone === 'success') {
-    return 'text-chart-3'
-  }
-  if (tone === 'warning') {
-    return 'text-chart-4'
-  }
-  if (tone === 'danger') {
-    return 'text-destructive'
-  }
-  return 'text-muted-foreground'
+function markerClass(tone: VisualListNode["items"][number]["tone"]): string {
+    if (tone === "primary") {
+        return "text-primary";
+    }
+    if (tone === "info") {
+        return "text-chart-2";
+    }
+    if (tone === "success") {
+        return "text-chart-3";
+    }
+    if (tone === "warning") {
+        return "text-chart-4";
+    }
+    if (tone === "danger") {
+        return "text-destructive";
+    }
+    return "text-muted-foreground";
 }
 </script>
 
@@ -48,9 +48,13 @@ function markerClass(tone: VisualListNode['items'][number]['tone']): string {
         </span>
         <span class="min-w-0">
           <strong class="block text-sm leading-relaxed font-medium text-foreground">{{ item.label }}</strong>
-          <small v-if="item.detail" class="mt-0.5 block text-[0.78rem] leading-relaxed text-muted-foreground">{{ item.detail }}</small>
+          <small v-if="item.detail" class="mt-0.5 block text-[0.78rem] leading-relaxed text-muted-foreground">{{
+            item.detail
+          }}</small>
         </span>
-        <b v-if="item.value" class="font-mono text-[0.8rem] font-medium tabular-nums text-foreground">{{ item.value }}</b>
+        <b v-if="item.value" class="font-mono text-[0.8rem] font-medium tabular-nums text-foreground">{{
+          item.value
+        }}</b>
       </li>
     </ol>
   </section>

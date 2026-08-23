@@ -3,30 +3,30 @@
 // Each step's status drives its marker: done (check), active (filled), pending (hollow). When items
 // omit status, `current` selects the active one (earlier = done, later = pending) so the model can
 // describe progress with a single index instead of tagging every step.
-import {computed} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Check} from 'lucide-vue-next'
-import type {StepItem} from '@/lib/types'
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { Check } from "lucide-vue-next";
+import type { StepItem } from "@/lib/types";
 
 const props = defineProps<{
-  items: StepItem[]
-  current?: number
-}>()
+    items: StepItem[];
+    current?: number;
+}>();
 
-const { t } = useI18n()
+const { t } = useI18n();
 
-type Status = 'done' | 'active' | 'pending'
+type Status = "done" | "active" | "pending";
 
 // Resolve each step's effective status: explicit status wins; otherwise derive from `current`.
 const resolved = computed<{ step: StepItem; status: Status }[]>(() =>
-  props.items.map((step, i) => {
-    let status: Status = step.status ?? 'pending'
-    if (!step.status && props.current != null) {
-      status = i < props.current ? 'done' : i === props.current ? 'active' : 'pending'
-    }
-    return { step, status }
-  }),
-)
+    props.items.map((step, i) => {
+        let status: Status = step.status ?? "pending";
+        if (!step.status && props.current != null) {
+            status = i < props.current ? "done" : i === props.current ? "active" : "pending";
+        }
+        return { step, status };
+    }),
+);
 </script>
 
 <template>
@@ -67,7 +67,7 @@ const resolved = computed<{ step: StepItem; status: Status }[]>(() =>
       </li>
     </ol>
     <div v-else class="text-sm text-muted-foreground">
-      {{ t('chat.noSteps') }}
+      {{ t("chat.noSteps") }}
     </div>
   </div>
 </template>

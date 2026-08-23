@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import {Info} from 'lucide-vue-next'
-import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
+import { Info } from "lucide-vue-next";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 defineProps<{
-  label: string
-  description: string
-}>()
+    label: string;
+    description: string;
+}>();
 </script>
 
 <template>

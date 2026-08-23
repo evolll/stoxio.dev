@@ -1,123 +1,123 @@
 <script setup lang="ts">
-import {useI18n} from 'vue-i18n'
+import { useI18n } from "vue-i18n";
 
-type TimelineTone = 'default' | 'positive' | 'warning' | 'danger' | 'muted'
+type TimelineTone = "default" | "positive" | "warning" | "danger" | "muted";
 
 interface AxisMarker {
-  key: string
-  label: string
-  value: string
-  caption?: string
-  tone: TimelineTone
-  position: number
+    key: string;
+    label: string;
+    value: string;
+    caption?: string;
+    tone: TimelineTone;
+    position: number;
 }
 
 interface AxisSegment {
-  key: string
-  label: string
-  value: string
-  caption: string
-  tone: TimelineTone
-  start: number
-  end: number
+    key: string;
+    label: string;
+    value: string;
+    caption: string;
+    tone: TimelineTone;
+    start: number;
+    end: number;
 }
 
 defineProps<{
-  markers: AxisMarker[]
-  segments: AxisSegment[]
-}>()
+    markers: AxisMarker[];
+    segments: AxisSegment[];
+}>();
 
-const { t } = useI18n()
+const { t } = useI18n();
 
 function markerStyle(marker: AxisMarker): Record<string, string> {
-  const position = clampPosition(marker.position)
-  return {
-    left: `${position}%`,
-    transform: markerTransform(position),
-  }
+    const position = clampPosition(marker.position);
+    return {
+        left: `${position}%`,
+        transform: markerTransform(position),
+    };
 }
 
 function markerTransform(position: number): string {
-  if (position <= 5) {
-    return 'translateX(0)'
-  }
-  if (position >= 95) {
-    return 'translateX(-100%)'
-  }
-  return 'translateX(-50%)'
+    if (position <= 5) {
+        return "translateX(0)";
+    }
+    if (position >= 95) {
+        return "translateX(-100%)";
+    }
+    return "translateX(-50%)";
 }
 
 function markerTextClass(position: number): string {
-  if (position <= 5) {
-    return 'text-left'
-  }
-  if (position >= 95) {
-    return 'text-right'
-  }
-  return 'text-center'
+    if (position <= 5) {
+        return "text-left";
+    }
+    if (position >= 95) {
+        return "text-right";
+    }
+    return "text-center";
 }
 
 function markerAnchorClass(position: number): string {
-  if (position <= 5) {
-    return 'items-start'
-  }
-  if (position >= 95) {
-    return 'items-end'
-  }
-  return 'items-center'
+    if (position <= 5) {
+        return "items-start";
+    }
+    if (position >= 95) {
+        return "items-end";
+    }
+    return "items-center";
 }
 
 function segmentStyle(segment: AxisSegment): Record<string, string> {
-  const start = clampPosition(Math.min(segment.start, segment.end))
-  const end = clampPosition(Math.max(segment.start, segment.end))
-  const width = Math.max(end - start, 4)
-  return {
-    left: `${Math.min(start, 100 - width)}%`,
-    width: `${width}%`,
-  }
+    const start = clampPosition(Math.min(segment.start, segment.end));
+    const end = clampPosition(Math.max(segment.start, segment.end));
+    const width = Math.max(end - start, 4);
+    return {
+        left: `${Math.min(start, 100 - width)}%`,
+        width: `${width}%`,
+    };
 }
 
 function clampPosition(position: number): number {
-  return Math.max(0, Math.min(100, position))
+    return Math.max(0, Math.min(100, position));
 }
 
 function dotClass(tone: TimelineTone): string {
-  if (tone === 'positive') {
-    return 'bg-[var(--trend-up)]'
-  }
-  if (tone === 'warning') {
-    return 'bg-amber-500'
-  }
-  if (tone === 'danger') {
-    return 'bg-[var(--trend-down)]'
-  }
-  if (tone === 'muted') {
-    return 'bg-muted-foreground/50'
-  }
-  return 'bg-primary'
+    if (tone === "positive") {
+        return "bg-[var(--trend-up)]";
+    }
+    if (tone === "warning") {
+        return "bg-amber-500";
+    }
+    if (tone === "danger") {
+        return "bg-[var(--trend-down)]";
+    }
+    if (tone === "muted") {
+        return "bg-muted-foreground/50";
+    }
+    return "bg-primary";
 }
 
 function segmentClass(tone: TimelineTone): string {
-  if (tone === 'positive') {
-    return 'bg-[var(--trend-up)]'
-  }
-  if (tone === 'warning') {
-    return 'bg-amber-500'
-  }
-  if (tone === 'danger') {
-    return 'bg-[var(--trend-down)]'
-  }
-  if (tone === 'muted') {
-    return 'bg-muted-foreground/50'
-  }
-  return 'bg-primary'
+    if (tone === "positive") {
+        return "bg-[var(--trend-up)]";
+    }
+    if (tone === "warning") {
+        return "bg-amber-500";
+    }
+    if (tone === "danger") {
+        return "bg-[var(--trend-down)]";
+    }
+    if (tone === "muted") {
+        return "bg-muted-foreground/50";
+    }
+    return "bg-primary";
 }
 </script>
 
 <template>
   <div v-if="markers.length || segments.length" class="space-y-3">
     <div class="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-      {{ t('instrument.profile.rulesAndFees') }}
+      {{ t("instrument.profile.rulesAndFees") }}
     </div>
     <div v-if="markers.length" class="relative h-20 px-1">
       <div class="absolute left-1 right-1 top-10 h-px bg-border/80" />
@@ -141,10 +141,7 @@ function segmentClass(tone: TimelineTone): string {
             {{ marker.caption }}
           </div>
         </div>
-        <span
-          class="mt-1 block size-2.5 rounded-full ring-4 ring-background"
-          :class="dotClass(marker.tone)"
-        />
+        <span class="mt-1 block size-2.5 rounded-full ring-4 ring-background" :class="dotClass(marker.tone)" />
       </div>
     </div>
 

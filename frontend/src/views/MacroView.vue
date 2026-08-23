@@ -1,111 +1,108 @@
 <script setup lang="ts">
-import {computed, ref, shallowRef, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {macroApi} from '@/lib/services'
-import type {MacroDataPoint} from '@/lib/types'
-import {
-  MACRO_REGIONS,
-  formatMacroValue,
-  type MacroIndicatorKey,
-  type MacroRegion,
-} from '@/lib/macro'
-import MacroHistoryPanel from '@/components/macro/MacroHistoryPanel.vue'
-import MacroIndicatorTable from '@/components/macro/MacroIndicatorTable.vue'
-import MacroRegionSelector from '@/components/macro/MacroRegionSelector.vue'
-import MacroYieldCurve from '@/components/macro/MacroYieldCurve.vue'
+import { computed, ref, shallowRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { macroApi } from "@/lib/services";
+import type { MacroDataPoint } from "@/lib/types";
+import { MACRO_REGIONS, formatMacroValue, type MacroIndicatorKey, type MacroRegion } from "@/lib/macro";
+import MacroHistoryPanel from "@/components/macro/MacroHistoryPanel.vue";
+import MacroIndicatorTable from "@/components/macro/MacroIndicatorTable.vue";
+import MacroRegionSelector from "@/components/macro/MacroRegionSelector.vue";
+import MacroYieldCurve from "@/components/macro/MacroYieldCurve.vue";
 
-const {t} = useI18n()
+const { t } = useI18n();
 
-const selectedRegion = shallowRef<MacroRegion>('CN')
-const selectedIndicator = shallowRef<MacroIndicatorKey>('GDP')
-const latest = ref<MacroDataPoint[]>([])
-const history = ref<MacroDataPoint[]>([])
-const loading = shallowRef(false)
-const historyLoading = shallowRef(false)
-const error = shallowRef('')
-let regionRequest = 0
-let historyRequest = 0
+const selectedRegion = shallowRef<MacroRegion>("CN");
+const selectedIndicator = shallowRef<MacroIndicatorKey>("GDP");
+const latest = ref<MacroDataPoint[]>([]);
+const history = ref<MacroDataPoint[]>([]);
+const loading = shallowRef(false);
+const historyLoading = shallowRef(false);
+const error = shallowRef("");
+let regionRequest = 0;
+let historyRequest = 0;
 
-const selectedRegionName = computed(() => t(`macro.regions.${selectedRegion.value}`))
-const selectedPoint = computed(() =>
-  latest.value.find((point) => point.indicator === selectedIndicator.value) ?? null,
-)
+const selectedRegionName = computed(() => t(`macro.regions.${selectedRegion.value}`));
+const selectedPoint = computed(() => latest.value.find((point) => point.indicator === selectedIndicator.value) ?? null);
 const latestDate = computed(() =>
-  latest.value.reduce((latestValue, point) => point.date > latestValue ? point.date : latestValue, ''),
-)
+    latest.value.reduce((latestValue, point) => (point.date > latestValue ? point.date : latestValue), ""),
+);
 
 async function loadRegion() {
-  const token = ++regionRequest
-  loading.value = true
-  error.value = ''
-  latest.value = []
-  history.value = []
-  try {
-    const points = await macroApi.latest(selectedRegion.value)
-    if (token !== regionRequest) {
-      return
+    const token = ++regionRequest;
+    loading.value = true;
+    error.value = "";
+    latest.value = [];
+    history.value = [];
+    try {
+        const points = await macroApi.latest(selectedRegion.value);
+        if (token !== regionRequest) {
+            return;
+        }
+        latest.value = points ?? [];
+    } catch {
+        if (token === regionRequest) {
+            error.value = t("macro.loadFailed");
+            latest.value = [];
+        }
+    } finally {
+        if (token === regionRequest) {
+            loading.value = false;
+        }
     }
-    latest.value = points ?? []
-  } catch {
-    if (token === regionRequest) {
-      error.value = t('macro.loadFailed')
-      latest.value = []
-    }
-  } finally {
-    if (token === regionRequest) {
-      loading.value = false
-    }
-  }
 }
 
 async function loadHistory() {
-  const token = ++historyRequest
-  historyLoading.value = false
-  history.value = []
-  const point = selectedPoint.value
-  if (!point) {
-    return
-  }
-  historyLoading.value = true
-  try {
-    const points = await macroApi.indicatorHistory(
-      selectedRegion.value,
-      selectedIndicator.value,
-      60,
-    )
-    if (token === historyRequest) {
-      history.value = points ?? []
+    const token = ++historyRequest;
+    historyLoading.value = false;
+    history.value = [];
+    const point = selectedPoint.value;
+    if (!point) {
+        return;
     }
-  } catch {
-    if (token === historyRequest) {
-      history.value = []
+    historyLoading.value = true;
+    try {
+        const points = await macroApi.indicatorHistory(selectedRegion.value, selectedIndicator.value, 60);
+        if (token === historyRequest) {
+            history.value = points ?? [];
+        }
+    } catch {
+        if (token === historyRequest) {
+            history.value = [];
+        }
+    } finally {
+        if (token === historyRequest) {
+            historyLoading.value = false;
+        }
     }
-  } finally {
-    if (token === historyRequest) {
-      historyLoading.value = false
-    }
-  }
 }
 
 function selectRegion(region: MacroRegion) {
-  if (selectedRegion.value === region) {
-    return
-  }
-  selectedRegion.value = region
+    if (selectedRegion.value === region) {
+        return;
+    }
+    selectedRegion.value = region;
 }
 
 function selectIndicator(indicator: MacroIndicatorKey) {
-  selectedIndicator.value = indicator
+    selectedIndicator.value = indicator;
 }
 
-watch(selectedRegion, () => {
-  selectedIndicator.value = 'GDP'
-  void loadRegion()
-}, {immediate: true})
+watch(
+    selectedRegion,
+    () => {
+        selectedIndicator.value = "GDP";
+        void loadRegion();
+    },
+    { immediate: true },
+);
 
-watch([selectedIndicator, selectedPoint], () => {
-  void loadHistory()
-}, {immediate: true})
+watch(
+    [selectedIndicator, selectedPoint],
+    () => {
+        void loadHistory();
+    },
+    { immediate: true },
+);
 </script>
 
 <template>
@@ -115,9 +112,9 @@ watch([selectedIndicator, selectedPoint], () => {
         <header>
           <div>
             <h1 class="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {{ t('macro.title') }}
+              {{ t("macro.title") }}
             </h1>
-            <p class="mt-2 max-w-2xl text-sm text-muted-foreground">{{ t('macro.subtitle') }}</p>
+            <p class="mt-2 max-w-2xl text-sm text-muted-foreground">{{ t("macro.subtitle") }}</p>
           </div>
         </header>
 
@@ -132,14 +129,16 @@ watch([selectedIndicator, selectedPoint], () => {
           <div>
             <div class="flex items-baseline gap-2">
               <h2 class="font-display text-xl font-semibold">{{ selectedRegionName }}</h2>
-              <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ selectedRegion }}</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{
+                selectedRegion
+              }}</span>
             </div>
             <div class="mt-1 text-xs text-muted-foreground">
-              {{ latestDate ? t('macro.latestDate', {date: latestDate}) : t('macro.noLatestDate') }}
+              {{ latestDate ? t("macro.latestDate", { date: latestDate }) : t("macro.noLatestDate") }}
             </div>
           </div>
           <div>
-            <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t('macro.selected') }}</div>
+            <div class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ t("macro.selected") }}</div>
             <div class="mt-1 text-xl font-semibold tabular-nums">{{ formatMacroValue(selectedPoint) }}</div>
           </div>
         </section>

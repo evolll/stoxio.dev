@@ -3,57 +3,50 @@
 // ```directive fenced YAML documents; we split the text into ordered markdown / directive segments and
 // render each in place, so a chart lands exactly where the model put it. Streaming-safe: an unclosed
 // trailing fence is withheld by the parser until it completes.
-import {computed} from 'vue'
-import {parseMessageSegments} from '@/lib/directives'
-import type {DirectiveSnapshot} from '@/lib/types'
-import MarkdownText from '@/components/MarkdownText.vue'
-import DirectiveFallback from '@/components/chat/DirectiveFallback.vue'
-import ChartCard from '@/components/chat/ChartCard.vue'
-import InstrumentCard from '@/components/chat/InstrumentCard.vue'
-import PortfolioCard from '@/components/chat/PortfolioCard.vue'
-import CalendarCard from '@/components/chat/CalendarCard.vue'
-import CompareCard from '@/components/chat/CompareCard.vue'
-import TimelineCard from '@/components/chat/TimelineCard.vue'
-import StepsCard from '@/components/chat/StepsCard.vue'
-import DiagramCard from '@/components/chat/DiagramCard.vue'
-import VisualRenderer from '@/components/chat/visual/VisualRenderer.vue'
+import { computed } from "vue";
+import { parseMessageSegments } from "@/lib/directives";
+import type { DirectiveSnapshot } from "@/lib/types";
+import MarkdownText from "@/components/MarkdownText.vue";
+import DirectiveFallback from "@/components/chat/DirectiveFallback.vue";
+import ChartCard from "@/components/chat/ChartCard.vue";
+import InstrumentCard from "@/components/chat/InstrumentCard.vue";
+import PortfolioCard from "@/components/chat/PortfolioCard.vue";
+import CalendarCard from "@/components/chat/CalendarCard.vue";
+import CompareCard from "@/components/chat/CompareCard.vue";
+import TimelineCard from "@/components/chat/TimelineCard.vue";
+import StepsCard from "@/components/chat/StepsCard.vue";
+import DiagramCard from "@/components/chat/DiagramCard.vue";
+import VisualRenderer from "@/components/chat/visual/VisualRenderer.vue";
 
 const props = defineProps<{
-  text: string
-  snapshots?: Map<number, DirectiveSnapshot>
-}>()
+    text: string;
+    snapshots?: Map<number, DirectiveSnapshot>;
+}>();
 
 const emit = defineEmits<{
-  open: [instrumentId: string]
-  openPortfolio: []
-  openLink: [link: string]
-}>()
+    open: [instrumentId: string];
+    openPortfolio: [];
+    openLink: [link: string];
+}>();
 
-const segments = computed(() => parseMessageSegments(props.text))
+const segments = computed(() => parseMessageSegments(props.text));
 
 function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
-  let directiveIndex = -1
-  for (let i = 0; i <= segmentIndex; i += 1) {
-    if (segments.value[i]?.kind === 'directive') {
-      directiveIndex += 1
+    let directiveIndex = -1;
+    for (let i = 0; i <= segmentIndex; i += 1) {
+        if (segments.value[i]?.kind === "directive") {
+            directiveIndex += 1;
+        }
     }
-  }
-  return props.snapshots?.get(directiveIndex)
+    return props.snapshots?.get(directiveIndex);
 }
 </script>
 
 <template>
   <div class="space-y-3">
     <template v-for="(seg, i) in segments" :key="i">
-      <MarkdownText
-        v-if="seg.kind === 'markdown'"
-        :source="seg.text"
-        class="assistant-prose w-full"
-      />
-      <DirectiveFallback
-        v-else-if="seg.kind === 'invalid-directive'"
-        :title="seg.title"
-      />
+      <MarkdownText v-if="seg.kind === 'markdown'" :source="seg.text" class="assistant-prose w-full" />
+      <DirectiveFallback v-else-if="seg.kind === 'invalid-directive'" :title="seg.title" />
       <template v-else>
         <ChartCard
           v-if="seg.directive.type === 'chart'"
@@ -101,10 +94,7 @@ function snapshotAt(segmentIndex: number): DirectiveSnapshot | undefined {
           :nodes="seg.directive.nodes"
           :edges="seg.directive.edges"
         />
-        <VisualRenderer
-          v-else-if="seg.directive.type === 'visual'"
-          :directive="seg.directive"
-        />
+        <VisualRenderer v-else-if="seg.directive.type === 'visual'" :directive="seg.directive" />
       </template>
     </template>
   </div>

@@ -1,86 +1,92 @@
 <script setup lang="ts">
-import {ref, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {Loader2, Pencil, Plus, Save, Trash2} from 'lucide-vue-next'
-import type {AiCreditStrategy, AiCreditStrategyOffer, AiCreditStrategyPromotion} from '@/lib/types'
-import CreditOfferEditorDialog from './CreditOfferEditorDialog.vue'
-import CreditPromotionEditorDialog from './CreditPromotionEditorDialog.vue'
-import {Button} from '@/components/ui/button'
-import {Checkbox} from '@/components/ui/checkbox'
+import { ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { Loader2, Pencil, Plus, Save, Trash2 } from "lucide-vue-next";
+import type { AiCreditStrategy, AiCreditStrategyOffer, AiCreditStrategyPromotion } from "@/lib/types";
+import CreditOfferEditorDialog from "./CreditOfferEditorDialog.vue";
+import CreditPromotionEditorDialog from "./CreditPromotionEditorDialog.vue";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const props = defineProps<{
-  strategy: AiCreditStrategy
-  saving: boolean
-}>()
+    strategy: AiCreditStrategy;
+    saving: boolean;
+}>();
 
 const emit = defineEmits<{
-  save: [strategy: AiCreditStrategy]
-}>()
+    save: [strategy: AiCreditStrategy];
+}>();
 
-const { t } = useI18n()
-const draft = ref<AiCreditStrategy>(JSON.parse(JSON.stringify(props.strategy)))
-const offerDialogOpen = ref(false)
-const promotionDialogOpen = ref(false)
-const editingOffer = ref<AiCreditStrategyOffer | null>(null)
-const editingPromotion = ref<AiCreditStrategyPromotion | null>(null)
+const { t } = useI18n();
+const draft = ref<AiCreditStrategy>(JSON.parse(JSON.stringify(props.strategy)));
+const offerDialogOpen = ref(false);
+const promotionDialogOpen = ref(false);
+const editingOffer = ref<AiCreditStrategyOffer | null>(null);
+const editingPromotion = ref<AiCreditStrategyPromotion | null>(null);
 
-watch(() => props.strategy, (strategy) => {
-  draft.value = JSON.parse(JSON.stringify(strategy))
-}, { deep: true })
+watch(
+    () => props.strategy,
+    (strategy) => {
+        draft.value = JSON.parse(JSON.stringify(strategy));
+    },
+    { deep: true },
+);
 
 function openOfferEditor(offer: AiCreditStrategyOffer | null) {
-  editingOffer.value = offer
-  offerDialogOpen.value = true
+    editingOffer.value = offer;
+    offerDialogOpen.value = true;
 }
 
 function openPromotionEditor(promotion: AiCreditStrategyPromotion | null) {
-  editingPromotion.value = promotion
-  promotionDialogOpen.value = true
+    editingPromotion.value = promotion;
+    promotionDialogOpen.value = true;
 }
 
 function saveOffer(offer: AiCreditStrategyOffer) {
-  const index = draft.value.offers.findIndex((candidate) => candidate.resourceId === offer.resourceId)
-  if (index >= 0) {
-    draft.value.offers[index] = offer
-  } else {
-    draft.value.offers.push(offer)
-  }
-  offerDialogOpen.value = false
+    const index = draft.value.offers.findIndex((candidate) => candidate.resourceId === offer.resourceId);
+    if (index >= 0) {
+        draft.value.offers[index] = offer;
+    } else {
+        draft.value.offers.push(offer);
+    }
+    offerDialogOpen.value = false;
 }
 
 function savePromotion(promotion: AiCreditStrategyPromotion) {
-  const index = draft.value.promotions.findIndex((candidate) => candidate.resourceId === promotion.resourceId)
-  if (index >= 0) {
-    draft.value.promotions[index] = promotion
-  } else {
-    draft.value.promotions.push(promotion)
-  }
-  promotionDialogOpen.value = false
+    const index = draft.value.promotions.findIndex((candidate) => candidate.resourceId === promotion.resourceId);
+    if (index >= 0) {
+        draft.value.promotions[index] = promotion;
+    } else {
+        draft.value.promotions.push(promotion);
+    }
+    promotionDialogOpen.value = false;
 }
 
 function removeOffer(offer: AiCreditStrategyOffer) {
-  draft.value.offers = draft.value.offers.filter((candidate) => candidate.resourceId !== offer.resourceId)
+    draft.value.offers = draft.value.offers.filter((candidate) => candidate.resourceId !== offer.resourceId);
 }
 
 function removePromotion(promotion: AiCreditStrategyPromotion) {
-  draft.value.promotions = draft.value.promotions.filter((candidate) => candidate.resourceId !== promotion.resourceId)
+    draft.value.promotions = draft.value.promotions.filter(
+        (candidate) => candidate.resourceId !== promotion.resourceId,
+    );
 }
 
 function save() {
-  emit('save', JSON.parse(JSON.stringify(draft.value)))
+    emit("save", JSON.parse(JSON.stringify(draft.value)));
 }
 
 function formatMicros(micros: number): string {
-  return (micros / 1_000_000).toFixed(6)
+    return (micros / 1_000_000).toFixed(6);
 }
 
 function offerTypeLabel(type: string): string {
-  return t(`admin.credit.offerTypes.${type}`)
+    return t(`admin.credit.offerTypes.${type}`);
 }
 
-function conditionLabel(condition: AiCreditStrategyPromotion['condition']): string {
-  const label = t(`admin.credit.promotionConditions.${condition.type}`)
-  return condition.value ? `${label}: ${condition.value}` : label
+function conditionLabel(condition: AiCreditStrategyPromotion["condition"]): string {
+    const label = t(`admin.credit.promotionConditions.${condition.type}`);
+    return condition.value ? `${label}: ${condition.value}` : label;
 }
 </script>
 
@@ -89,24 +95,24 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
     <div class="flex flex-wrap items-center justify-between gap-3">
       <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
         <Checkbox v-model="draft.enabled" />
-        {{ t('admin.credit.strategyEnabled') }}
+        {{ t("admin.credit.strategyEnabled") }}
       </label>
       <Button size="sm" :disabled="saving" @click="save">
         <Loader2 v-if="saving" class="size-3.5 animate-spin" />
         <Save v-else class="size-3.5" />
-        {{ t('common.save') }}
+        {{ t("common.save") }}
       </Button>
     </div>
 
     <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-semibold">{{ t('admin.credit.offers.title') }}</h3>
-          <p class="mt-1 text-sm text-muted-foreground">{{ t('admin.credit.offers.hint') }}</p>
+          <h3 class="text-base font-semibold">{{ t("admin.credit.offers.title") }}</h3>
+          <p class="mt-1 text-sm text-muted-foreground">{{ t("admin.credit.offers.hint") }}</p>
         </div>
         <Button size="sm" variant="outline" @click="openOfferEditor(null)">
           <Plus class="size-3.5" />
-          {{ t('admin.credit.offers.add') }}
+          {{ t("admin.credit.offers.add") }}
         </Button>
       </div>
 
@@ -124,8 +130,7 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
               <span class="text-xs text-muted-foreground">#{{ offer.displayOrder }}</span>
             </div>
             <p class="mt-1 text-sm text-muted-foreground">
-              {{ offer.price.amount }} {{ offer.price.currency }} ·
-              {{ formatMicros(offer.baseCreditsMicros) }} Credit
+              {{ offer.price.amount }} {{ offer.price.currency }} · {{ formatMicros(offer.baseCreditsMicros) }} Credit
             </p>
           </div>
           <div class="flex items-center gap-1">
@@ -138,18 +143,18 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
           </div>
         </div>
       </div>
-      <p v-else class="text-sm text-muted-foreground">{{ t('admin.credit.offers.empty') }}</p>
+      <p v-else class="text-sm text-muted-foreground">{{ t("admin.credit.offers.empty") }}</p>
     </section>
 
     <section class="space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-semibold">{{ t('admin.credit.promotions.title') }}</h3>
-          <p class="mt-1 text-sm text-muted-foreground">{{ t('admin.credit.promotions.hint') }}</p>
+          <h3 class="text-base font-semibold">{{ t("admin.credit.promotions.title") }}</h3>
+          <p class="mt-1 text-sm text-muted-foreground">{{ t("admin.credit.promotions.hint") }}</p>
         </div>
         <Button size="sm" variant="outline" @click="openPromotionEditor(null)">
           <Plus class="size-3.5" />
-          {{ t('admin.credit.promotions.add') }}
+          {{ t("admin.credit.promotions.add") }}
         </Button>
       </div>
 
@@ -163,7 +168,9 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium">{{ promotion.resourceId }}</span>
-              <span class="text-xs text-muted-foreground">{{ t('admin.credit.promotions.priority') }} {{ promotion.priority }}</span>
+              <span class="text-xs text-muted-foreground"
+                >{{ t("admin.credit.promotions.priority") }} {{ promotion.priority }}</span
+              >
             </div>
             <p class="mt-1 text-sm text-muted-foreground">{{ conditionLabel(promotion.condition) }}</p>
             <p class="mt-0.5 text-xs text-muted-foreground">
@@ -181,7 +188,7 @@ function conditionLabel(condition: AiCreditStrategyPromotion['condition']): stri
           </div>
         </div>
       </div>
-      <p v-else class="text-sm text-muted-foreground">{{ t('admin.credit.promotions.empty') }}</p>
+      <p v-else class="text-sm text-muted-foreground">{{ t("admin.credit.promotions.empty") }}</p>
     </section>
 
     <CreditOfferEditorDialog

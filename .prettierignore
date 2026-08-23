@@ -1,0 +1,14 @@
+**/.git
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.gradle
+**/.tmp
+**/pnpm-lock.yaml
+**/*.md
+**/*.vue
+frontend/public/logo.png
+frontend/src/**/*.vue.js
+frontend/**/*.tsbuildinfo
+server/src/main/resources/email_templates

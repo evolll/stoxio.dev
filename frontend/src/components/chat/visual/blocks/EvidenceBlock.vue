@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import type {VisualEvidenceItem, VisualEvidenceNode} from '@/lib/visuals/types'
+import type { VisualEvidenceItem, VisualEvidenceNode } from "@/lib/visuals/types";
 
 defineProps<{
-  node: VisualEvidenceNode
-}>()
+    node: VisualEvidenceNode;
+}>();
 
-function strengthDotClass(strength: VisualEvidenceItem['strength']): string {
-  if (strength === 'strong') {
-    return 'bg-chart-3'
-  }
-  if (strength === 'moderate') {
-    return 'bg-chart-2'
-  }
-  if (strength === 'open') {
-    return 'border border-chart-4 bg-transparent'
-  }
-  return 'bg-muted-foreground'
+function strengthDotClass(strength: VisualEvidenceItem["strength"]): string {
+    if (strength === "strong") {
+        return "bg-chart-3";
+    }
+    if (strength === "moderate") {
+        return "bg-chart-2";
+    }
+    if (strength === "open") {
+        return "border border-chart-4 bg-transparent";
+    }
+    return "bg-muted-foreground";
 }
 </script>
 
@@ -34,7 +34,9 @@ function strengthDotClass(strength: VisualEvidenceItem['strength']): string {
         </header>
         <div>
           <strong class="block text-sm leading-[1.55] font-medium text-foreground">{{ item.fact }}</strong>
-          <p v-if="item.interpretation" class="mt-1 text-[0.8rem] leading-relaxed text-muted-foreground">{{ item.interpretation }}</p>
+          <p v-if="item.interpretation" class="mt-1 text-[0.8rem] leading-relaxed text-muted-foreground">
+            {{ item.interpretation }}
+          </p>
         </div>
       </article>
     </div>

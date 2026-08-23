@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Admin backoffice shell: sidebar-based navigation, separate from the main app.
-import {computed, shallowRef} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router'
+import { computed, shallowRef } from "vue";
+import { useI18n } from "vue-i18n";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import {
     Activity,
     ArrowLeft,
@@ -27,11 +27,11 @@ import {
     UserCog,
     Users,
     X,
-} from 'lucide-vue-next'
-import {usePrefsStore} from '@/stores/prefs'
-import {useAuthStore} from '@/stores/auth'
-import type {AppLocale} from '@/i18n'
-import {Button} from '@/components/ui/button'
+} from "lucide-vue-next";
+import { usePrefsStore } from "@/stores/prefs";
+import { useAuthStore } from "@/stores/auth";
+import type { AppLocale } from "@/i18n";
+import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -39,78 +39,76 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from "@/components/ui/dropdown-menu";
 
-const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
-const prefs = usePrefsStore()
-const auth = useAuthStore()
-const mobileNavigationOpen = shallowRef(false)
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const prefs = usePrefsStore();
+const auth = useAuthStore();
+const mobileNavigationOpen = shallowRef(false);
 
 const navSections = [
-  {
-    labelKey: 'admin.sectionOverview',
-    items: [
-      { name: 'admin-overview', labelKey: 'admin.overview', icon: LayoutGrid },
-    ],
-  },
-  {
-    labelKey: 'admin.sectionOperations',
-    items: [
-      { name: 'admin-users', labelKey: 'admin.users', icon: Users },
-      { name: 'admin-invitation-codes', labelKey: 'admin.invitationCodes', icon: Ticket },
-      { name: 'admin-announcements', labelKey: 'admin.announcements', icon: Megaphone },
-      { name: 'admin-conversations', labelKey: 'admin.conversations', icon: MessageSquare },
-      { name: 'admin-models', labelKey: 'admin.models', icon: Bot },
-    ],
-  },
-  {
-    labelKey: 'admin.sectionSystem',
-    items: [
-      { name: 'admin-config', labelKey: 'admin.config', icon: Settings },
-      { name: 'admin-source-health', labelKey: 'admin.sourceHealth', icon: Activity },
-      { name: 'admin-jobs', labelKey: 'admin.jobs.title', icon: ListChecks },
-      { name: 'admin-data', labelKey: 'admin.data', icon: Database },
-    ],
-  },
-  {
-    labelKey: 'admin.sectionCommercial',
-    items: [
-      { name: 'admin-credits', labelKey: 'admin.credit.title', icon: Coins },
-      { name: 'admin-legal-documents', labelKey: 'admin.legal.title', icon: FileText },
-    ],
-  },
-]
+    {
+        labelKey: "admin.sectionOverview",
+        items: [{ name: "admin-overview", labelKey: "admin.overview", icon: LayoutGrid }],
+    },
+    {
+        labelKey: "admin.sectionOperations",
+        items: [
+            { name: "admin-users", labelKey: "admin.users", icon: Users },
+            { name: "admin-invitation-codes", labelKey: "admin.invitationCodes", icon: Ticket },
+            { name: "admin-announcements", labelKey: "admin.announcements", icon: Megaphone },
+            { name: "admin-conversations", labelKey: "admin.conversations", icon: MessageSquare },
+            { name: "admin-models", labelKey: "admin.models", icon: Bot },
+        ],
+    },
+    {
+        labelKey: "admin.sectionSystem",
+        items: [
+            { name: "admin-config", labelKey: "admin.config", icon: Settings },
+            { name: "admin-source-health", labelKey: "admin.sourceHealth", icon: Activity },
+            { name: "admin-jobs", labelKey: "admin.jobs.title", icon: ListChecks },
+            { name: "admin-data", labelKey: "admin.data", icon: Database },
+        ],
+    },
+    {
+        labelKey: "admin.sectionCommercial",
+        items: [
+            { name: "admin-credits", labelKey: "admin.credit.title", icon: Coins },
+            { name: "admin-legal-documents", labelKey: "admin.legal.title", icon: FileText },
+        ],
+    },
+];
 
-const allNavItems = computed(() => navSections.flatMap((section) => section.items))
+const allNavItems = computed(() => navSections.flatMap((section) => section.items));
 
 const detailTitleKeys: Record<string, string> = {
-  'admin-user-detail': 'admin.userDetailTitle',
-  'admin-user-conversations': 'admin.userConversationsTitle',
-  'admin-user-holdings': 'admin.userHoldingsTitle',
-  'admin-user-watchlist': 'admin.userWatchlistTitle',
-  'admin-user-memory': 'admin.userMemoryTitle',
-  'admin-user-preferences': 'admin.userPreferencesTitle',
-}
+    "admin-user-detail": "admin.userDetailTitle",
+    "admin-user-conversations": "admin.userConversationsTitle",
+    "admin-user-holdings": "admin.userHoldingsTitle",
+    "admin-user-watchlist": "admin.userWatchlistTitle",
+    "admin-user-memory": "admin.userMemoryTitle",
+    "admin-user-preferences": "admin.userPreferencesTitle",
+};
 
 const pageTitle = computed(() => {
-  const current = allNavItems.value.find((item) => item.name === route.name)
-  if (current) {
-    return t(current.labelKey)
-  }
-  const detailKey = detailTitleKeys[String(route.name)]
-  return detailKey ? t(detailKey) : t('admin.title')
-})
+    const current = allNavItems.value.find((item) => item.name === route.name);
+    if (current) {
+        return t(current.labelKey);
+    }
+    const detailKey = detailTitleKeys[String(route.name)];
+    return detailKey ? t(detailKey) : t("admin.title");
+});
 
 const localeOptions: { value: AppLocale; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'zh-Hans', label: '简体中文' },
-]
+    { value: "en", label: "English" },
+    { value: "zh-Hans", label: "简体中文" },
+];
 
 function logout() {
-  auth.logout()
-  router.push({ name: 'login' })
+    auth.logout();
+    router.push({ name: "login" });
 }
 </script>
 
@@ -123,7 +121,7 @@ function logout() {
         <div class="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <Shield class="size-4" />
         </div>
-        <span class="font-semibold tracking-tight">{{ t('admin.title') }}</span>
+        <span class="font-semibold tracking-tight">{{ t("admin.title") }}</span>
       </div>
 
       <!-- Nav items -->
@@ -152,7 +150,7 @@ function logout() {
           class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
           <ArrowLeft class="size-4" />
-          <span>{{ t('admin.backToApp') }}</span>
+          <span>{{ t("admin.backToApp") }}</span>
         </RouterLink>
       </div>
     </aside>
@@ -160,7 +158,9 @@ function logout() {
     <!-- Main content area -->
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Top bar -->
-      <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm sm:px-6">
+      <header
+        class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/50 bg-background/80 px-4 backdrop-blur-sm sm:px-6"
+      >
         <div class="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
@@ -183,36 +183,32 @@ function logout() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" class="w-48">
-              <DropdownMenuLabel>{{ t('common.language') }}</DropdownMenuLabel>
-              <DropdownMenuItem
-                v-for="opt in localeOptions"
-                :key="opt.value"
-                @select="prefs.setLocale(opt.value)"
-              >
+              <DropdownMenuLabel>{{ t("common.language") }}</DropdownMenuLabel>
+              <DropdownMenuItem v-for="opt in localeOptions" :key="opt.value" @select="prefs.setLocale(opt.value)">
                 <Check class="size-4" :class="prefs.locale === opt.value ? 'opacity-100' : 'opacity-0'" />
                 <Languages class="size-4" />
                 {{ opt.label }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{{ t('common.theme') }}</DropdownMenuLabel>
+              <DropdownMenuLabel>{{ t("common.theme") }}</DropdownMenuLabel>
               <DropdownMenuItem @select="prefs.toggleTrend()">
                 <ArrowUpDown class="size-4" />
-                {{ prefs.trendStyle === 'red-up' ? t('common.trendRedUp') : t('common.trendGreenUp') }}
+                {{ prefs.trendStyle === "red-up" ? t("common.trendRedUp") : t("common.trendGreenUp") }}
               </DropdownMenuItem>
               <DropdownMenuItem @select="prefs.toggleDark()">
                 <Moon v-if="!prefs.darkMode" class="size-4" />
                 <Sun v-else class="size-4" />
-                {{ t('common.toggleTheme') }}
+                {{ t("common.toggleTheme") }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem @select="router.push({ name: 'settings' })">
                 <UserCog class="size-4" />
-                {{ t('nav.settings') }}
+                {{ t("nav.settings") }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem @select="logout" variant="destructive">
                 <LogOut class="size-4" />
-                {{ t('nav.logout') }}
+                {{ t("nav.logout") }}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -244,7 +240,7 @@ function logout() {
             <div class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Shield class="size-4" />
             </div>
-            <span class="truncate font-semibold tracking-tight">{{ t('admin.title') }}</span>
+            <span class="truncate font-semibold tracking-tight">{{ t("admin.title") }}</span>
           </div>
           <button
             type="button"
@@ -283,7 +279,7 @@ function logout() {
             @click="mobileNavigationOpen = false"
           >
             <ArrowLeft class="size-4" />
-            <span>{{ t('admin.backToApp') }}</span>
+            <span>{{ t("admin.backToApp") }}</span>
           </RouterLink>
         </div>
       </aside>
@@ -304,8 +300,9 @@ function logout() {
 
 .admin-navigation-drawer-enter-active,
 .admin-navigation-drawer-leave-active {
-  transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-              transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .admin-navigation-drawer-enter-from,

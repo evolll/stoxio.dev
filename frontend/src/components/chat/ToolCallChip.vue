@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
-import {CheckCircle2, ChevronRight, Loader2, Wrench} from 'lucide-vue-next'
+import { computed, ref } from "vue";
+import { CheckCircle2, ChevronRight, Loader2, Wrench } from "lucide-vue-next";
 
 const props = defineProps<{
-  name: string
-  phase: 'start' | 'end'
-  args?: string
-  resultPreview?: string
-}>()
+    name: string;
+    phase: "start" | "end";
+    args?: string;
+    resultPreview?: string;
+}>();
 
-const expanded = ref(false)
+const expanded = ref(false);
 // Computed, not a one-shot const: the chip is created at phase 'start' (no result yet) and updated
 // to 'end' in place as the stream completes, so a plain const would never see the result arrive.
-const hasResult = computed(() => props.phase === 'end' && !!props.resultPreview)
+const hasResult = computed(() => props.phase === "end" && !!props.resultPreview);
 </script>
 
 <template>
@@ -36,7 +36,9 @@ const hasResult = computed(() => props.phase === 'end' && !!props.resultPreview)
     <!-- grid-rows 0fr->1fr: animates open to the result's natural height, no clipping. -->
     <div class="result-collapse grid" :class="expanded && resultPreview ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
       <div class="min-h-0 overflow-hidden">
-        <div class="border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap break-all">
+        <div
+          class="border-t border-border/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap break-all"
+        >
           {{ resultPreview }}
         </div>
       </div>

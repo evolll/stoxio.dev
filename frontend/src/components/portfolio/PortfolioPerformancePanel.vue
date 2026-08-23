@@ -1,108 +1,112 @@
 <script setup lang="ts">
-import {computed, shallowRef, watch} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {marketApi} from '@/lib/services'
+import { computed, shallowRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { marketApi } from "@/lib/services";
 import type {
-  PerformanceMetric,
-  PortfolioPerformance,
-  PortfolioPerformanceWindow,
-  PortfolioRiskContributor,
-  PortfolioRiskContributorRole,
-} from '@/lib/types'
-import {trendClass} from '@/lib/format'
-import {instrumentNameOrCode, splitInstrumentId} from '@/lib/instrument'
-import MetricHelpLabel from '@/components/metrics/MetricHelpLabel.vue'
-import PerformanceProfile from '@/components/performance/PerformanceProfile.vue'
-import CorrelationHeatmap from '@/components/portfolio/CorrelationHeatmap.vue'
-import PortfolioValueChart from '@/components/portfolio/PortfolioValueChart.vue'
+    PerformanceMetric,
+    PortfolioPerformance,
+    PortfolioPerformanceWindow,
+    PortfolioRiskContributor,
+    PortfolioRiskContributorRole,
+} from "@/lib/types";
+import { trendClass } from "@/lib/format";
+import { instrumentNameOrCode, splitInstrumentId } from "@/lib/instrument";
+import MetricHelpLabel from "@/components/metrics/MetricHelpLabel.vue";
+import PerformanceProfile from "@/components/performance/PerformanceProfile.vue";
+import CorrelationHeatmap from "@/components/portfolio/CorrelationHeatmap.vue";
+import PortfolioValueChart from "@/components/portfolio/PortfolioValueChart.vue";
 
 const props = defineProps<{
-  result: PortfolioPerformance | null
-  selectedWindow: PortfolioPerformanceWindow
-  loading: boolean
-  failed: boolean
-}>()
+    result: PortfolioPerformance | null;
+    selectedWindow: PortfolioPerformanceWindow;
+    loading: boolean;
+    failed: boolean;
+}>();
 
 const emit = defineEmits<{
-  selectWindow: [window: PortfolioPerformanceWindow]
-}>()
+    selectWindow: [window: PortfolioPerformanceWindow];
+}>();
 
-const {t} = useI18n()
-const windows: PortfolioPerformanceWindow[] = ['ONE_YEAR', 'THREE_YEARS', 'ALL']
-const instrumentNames = shallowRef(new Map<string, string>())
-let instrumentMetadataRequest = 0
+const { t } = useI18n();
+const windows: PortfolioPerformanceWindow[] = ["ONE_YEAR", "THREE_YEARS", "ALL"];
+const instrumentNames = shallowRef(new Map<string, string>());
+let instrumentMetadataRequest = 0;
 
 function formatRatio(metric: PerformanceMetric): string {
-  return metric.value == null ? '--' : metric.value.toFixed(2)
+    return metric.value == null ? "--" : metric.value.toFixed(2);
 }
 
 function formatPercentage(metric: PerformanceMetric, signed = false): string {
-  return formatValuePercentage(metric.value, signed)
+    return formatValuePercentage(metric.value, signed);
 }
 
 function formatValuePercentage(value: number | null, signed = false): string {
-  if (value == null) {
-    return '--'
-  }
-  const percentage = value * 100
-  const sign = signed && percentage > 0 ? '+' : ''
-  return `${sign}${percentage.toFixed(2)}%`
+    if (value == null) {
+        return "--";
+    }
+    const percentage = value * 100;
+    const sign = signed && percentage > 0 ? "+" : "";
+    return `${sign}${percentage.toFixed(2)}%`;
 }
 
 function contributors(role: PortfolioRiskContributorRole): PortfolioRiskContributor[] {
-  return props.result?.riskContributors.filter(contributor => contributor.role === role) ?? []
+    return props.result?.riskContributors.filter((contributor) => contributor.role === role) ?? [];
 }
 
 function instrumentCode(instrumentId: string): string {
-  return splitInstrumentId(instrumentId).code
+    return splitInstrumentId(instrumentId).code;
 }
 
 const riskInstrumentIds = computed(() => {
-  const ids = new Set<string>()
-  for (const contributor of props.result?.riskContributors ?? []) {
-    ids.add(contributor.instrumentId)
-  }
-  for (const correlation of props.result?.correlations ?? []) {
-    ids.add(correlation.firstInstrumentId)
-    ids.add(correlation.secondInstrumentId)
-  }
-  return [...ids]
-})
+    const ids = new Set<string>();
+    for (const contributor of props.result?.riskContributors ?? []) {
+        ids.add(contributor.instrumentId);
+    }
+    for (const correlation of props.result?.correlations ?? []) {
+        ids.add(correlation.firstInstrumentId);
+        ids.add(correlation.secondInstrumentId);
+    }
+    return [...ids];
+});
 
 function instrumentName(instrumentId: string): string {
-  return instrumentNameOrCode(instrumentId, instrumentNames.value.get(instrumentId))
+    return instrumentNameOrCode(instrumentId, instrumentNames.value.get(instrumentId));
 }
 
-watch(riskInstrumentIds, async (ids) => {
-  const request = ++instrumentMetadataRequest
-  instrumentNames.value = new Map()
-  if (!ids.length) {
-    return
-  }
-  const instruments = await marketApi.instruments(ids).catch(() => [])
-  if (request !== instrumentMetadataRequest) {
-    return
-  }
-  instrumentNames.value = new Map(
-    instruments
-      .filter((instrument) => instrument.name.trim())
-      .map((instrument) => [instrument.id, instrument.name]),
-  )
-}, {immediate: true})
+watch(
+    riskInstrumentIds,
+    async (ids) => {
+        const request = ++instrumentMetadataRequest;
+        instrumentNames.value = new Map();
+        if (!ids.length) {
+            return;
+        }
+        const instruments = await marketApi.instruments(ids).catch(() => []);
+        if (request !== instrumentMetadataRequest) {
+            return;
+        }
+        instrumentNames.value = new Map(
+            instruments
+                .filter((instrument) => instrument.name.trim())
+                .map((instrument) => [instrument.id, instrument.name]),
+        );
+    },
+    { immediate: true },
+);
 
 function contributorWidth(role: PortfolioRiskContributorRole, valuePercent: number): string {
-  const maximum = Math.max(...contributors(role).map(contributor => Math.abs(contributor.valuePercent)), 0.01)
-  return `${Math.max((Math.abs(valuePercent) / maximum) * 100, 2)}%`
+    const maximum = Math.max(...contributors(role).map((contributor) => Math.abs(contributor.valuePercent)), 0.01);
+    return `${Math.max((Math.abs(valuePercent) / maximum) * 100, 2)}%`;
 }
 
 function contributorBarClass(role: PortfolioRiskContributorRole): string {
-  if (role === 'DRAWDOWN') {
-    return 'bg-destructive/75'
-  }
-  if (role === 'VOLATILITY') {
-    return 'bg-amber-500/70'
-  }
-  return 'bg-primary/70'
+    if (role === "DRAWDOWN") {
+        return "bg-destructive/75";
+    }
+    if (role === "VOLATILITY") {
+        return "bg-amber-500/70";
+    }
+    return "bg-primary/70";
 }
 </script>
 
@@ -111,12 +115,14 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-[11px] font-semibold uppercase text-muted-foreground">
-          {{ t('portfolio.performance.title') }}
+          {{ t("portfolio.performance.title") }}
         </h2>
         <p v-if="props.result?.dataDate" class="mt-1 text-xs text-muted-foreground">
-          {{ t('portfolio.performance.asOf', {
-            date: props.result.dataDate,
-          }) }}
+          {{
+            t("portfolio.performance.asOf", {
+              date: props.result.dataDate,
+            })
+          }}
         </p>
       </div>
 
@@ -130,9 +136,11 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
           :key="window"
           type="button"
           class="min-w-16 rounded px-2.5 py-1.5 text-xs font-medium transition-colors"
-          :class="props.selectedWindow === window
-            ? 'bg-background text-foreground'
-            : 'text-muted-foreground hover:text-foreground'"
+          :class="
+            props.selectedWindow === window
+              ? 'bg-background text-foreground'
+              : 'text-muted-foreground hover:text-foreground'
+          "
           :aria-selected="props.selectedWindow === window"
           role="tab"
           @click="emit('selectWindow', window)"
@@ -227,7 +235,10 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         </div>
         <div>
           <div class="text-xs text-muted-foreground">
-            <MetricHelpLabel :label="t('portfolio.performance.sharpe')" :description="t('analytics.descriptions.sharpe')" />
+            <MetricHelpLabel
+              :label="t('portfolio.performance.sharpe')"
+              :description="t('analytics.descriptions.sharpe')"
+            />
           </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.sharpeRatio) }}
@@ -235,7 +246,10 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         </div>
         <div>
           <div class="text-xs text-muted-foreground">
-            <MetricHelpLabel :label="t('portfolio.performance.sortino')" :description="t('analytics.descriptions.sortino')" />
+            <MetricHelpLabel
+              :label="t('portfolio.performance.sortino')"
+              :description="t('analytics.descriptions.sortino')"
+            />
           </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.sortinoRatio) }}
@@ -243,7 +257,10 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         </div>
         <div>
           <div class="text-xs text-muted-foreground">
-            <MetricHelpLabel :label="t('portfolio.performance.calmar')" :description="t('analytics.descriptions.calmar')" />
+            <MetricHelpLabel
+              :label="t('portfolio.performance.calmar')"
+              :description="t('analytics.descriptions.calmar')"
+            />
           </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatRatio(props.result.performance.calmarRatio) }}
@@ -251,7 +268,10 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         </div>
         <div>
           <div class="text-xs text-muted-foreground">
-            <MetricHelpLabel :label="t('portfolio.performance.cvar95')" :description="t('analytics.descriptions.cvar95')" />
+            <MetricHelpLabel
+              :label="t('portfolio.performance.cvar95')"
+              :description="t('analytics.descriptions.cvar95')"
+            />
           </div>
           <div class="mt-0.5 text-base font-semibold tabular-nums">
             {{ formatPercentage(props.result.performance.conditionalValueAtRisk95) }}
@@ -263,7 +283,7 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
         <span :class="props.result.status === 'AVAILABLE' ? '' : 'text-destructive'">
           {{ t(`portfolio.performance.status.${props.result.status}`) }}
         </span>
-        <span>{{ t('portfolio.performance.method.MODIFIED_DIETZ_DAILY') }}</span>
+        <span>{{ t("portfolio.performance.method.MODIFIED_DIETZ_DAILY") }}</span>
         <span>{{ t(`instrument.performance.riskFree.${props.result.performance.riskFreeRateStatus}`) }}</span>
         <span v-if="props.result.moneyWeightedReturn.status !== 'AVAILABLE'">
           {{ t(`portfolio.performance.xirrStatus.${props.result.moneyWeightedReturn.status}`) }}
@@ -282,7 +302,10 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
             />
           </h3>
           <div class="mt-3 space-y-4">
-            <template v-for="role in (['CONCENTRATION', 'VOLATILITY', 'DRAWDOWN'] as PortfolioRiskContributorRole[])" :key="role">
+            <template
+              v-for="role in ['CONCENTRATION', 'VOLATILITY', 'DRAWDOWN'] as PortfolioRiskContributorRole[]"
+              :key="role"
+            >
               <div v-if="contributors(role).length">
                 <div class="text-xs text-muted-foreground">
                   {{ t(`portfolio.performance.contributorRole.${role}`) }}
@@ -295,13 +318,15 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
                   >
                     <div class="min-w-0">
                       <div class="truncate text-xs text-foreground">{{ instrumentName(contributor.instrumentId) }}</div>
-                      <div class="truncate font-mono text-[10px] text-muted-foreground">{{ instrumentCode(contributor.instrumentId) }}</div>
+                      <div class="truncate font-mono text-[10px] text-muted-foreground">
+                        {{ instrumentCode(contributor.instrumentId) }}
+                      </div>
                     </div>
                     <span class="h-1.5 bg-muted/55">
                       <span
                         class="block h-full"
                         :class="contributorBarClass(role)"
-                        :style="{width: contributorWidth(role, contributor.valuePercent)}"
+                        :style="{ width: contributorWidth(role, contributor.valuePercent) }"
                       />
                     </span>
                     <span class="text-right text-xs tabular-nums text-muted-foreground">
@@ -323,7 +348,7 @@ function contributorBarClass(role: PortfolioRiskContributorRole): string {
     </template>
 
     <p v-else-if="props.failed" class="mt-5 text-sm text-muted-foreground">
-      {{ t('portfolio.performance.loadFailed') }}
+      {{ t("portfolio.performance.loadFailed") }}
     </p>
   </section>
 </template>

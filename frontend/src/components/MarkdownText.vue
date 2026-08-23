@@ -3,14 +3,14 @@
 // bodies). Centralizes the single MarkdownIt config and the .md-prose design-system styling so the
 // three call sites no longer each carry their own instance and duplicated CSS. Line height and
 // spacing come from .md-prose; the base text size and color are set here so call sites stay clean.
-import {computed} from 'vue'
-import {renderMarkdown} from '@/lib/markdown'
+import { computed } from "vue";
+import { renderMarkdown } from "@/lib/markdown";
 
 const props = defineProps<{
-  source: string | null | undefined
-}>()
+    source: string | null | undefined;
+}>();
 
-const html = computed(() => renderMarkdown(props.source))
+const html = computed(() => renderMarkdown(props.source));
 </script>
 
 <template>

@@ -1,51 +1,51 @@
 <script setup lang="ts">
-import {Loader2, Play} from 'lucide-vue-next'
-import {useI18n} from 'vue-i18n'
-import type {AdminJobScheduleVo} from '@/lib/types'
-import {Button} from '@/components/ui/button'
-import {Checkbox} from '@/components/ui/checkbox'
+import { Loader2, Play } from "lucide-vue-next";
+import { useI18n } from "vue-i18n";
+import type { AdminJobScheduleVo } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
-const {schedules, launchingIds, updatingIds} = defineProps<{
-  schedules: readonly AdminJobScheduleVo[]
-  launchingIds: readonly string[]
-  updatingIds: readonly string[]
-}>()
+const { schedules, launchingIds, updatingIds } = defineProps<{
+    schedules: readonly AdminJobScheduleVo[];
+    launchingIds: readonly string[];
+    updatingIds: readonly string[];
+}>();
 
 const emit = defineEmits<{
-  run: [scheduleId: string]
-  setEnabled: [scheduleId: string, enabled: boolean]
-}>()
+    run: [scheduleId: string];
+    setEnabled: [scheduleId: string, enabled: boolean];
+}>();
 
-const {t} = useI18n()
+const { t } = useI18n();
 
 function formatTime(value: string | null): string {
-  if (!value) {
-    return t('admin.jobs.never')
-  }
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+    if (!value) {
+        return t("admin.jobs.never");
+    }
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 function triggerLabel(schedule: AdminJobScheduleVo): string {
-  const trigger = schedule.trigger
-  if (trigger.type === 'CRON') {
-    return `${trigger.cron ?? '-'} · ${trigger.zone ?? '-'}`
-  }
-  if (trigger.type === 'INTERVAL') {
-    return t('admin.jobs.interval', {seconds: trigger.intervalSeconds ?? 0})
-  }
-  if (trigger.type === 'ONCE') {
-    return formatTime(trigger.fireAt ?? null)
-  }
-  return trigger.eventType ?? trigger.eventKey ?? trigger.type
+    const trigger = schedule.trigger;
+    if (trigger.type === "CRON") {
+        return `${trigger.cron ?? "-"} · ${trigger.zone ?? "-"}`;
+    }
+    if (trigger.type === "INTERVAL") {
+        return t("admin.jobs.interval", { seconds: trigger.intervalSeconds ?? 0 });
+    }
+    if (trigger.type === "ONCE") {
+        return formatTime(trigger.fireAt ?? null);
+    }
+    return trigger.eventType ?? trigger.eventKey ?? trigger.type;
 }
 
 function isLaunching(scheduleId: string): boolean {
-  return launchingIds.includes(scheduleId)
+    return launchingIds.includes(scheduleId);
 }
 
 function isUpdating(scheduleId: string): boolean {
-  return updatingIds.includes(scheduleId)
+    return updatingIds.includes(scheduleId);
 }
 </script>
 
@@ -70,11 +70,11 @@ function isUpdating(scheduleId: string): boolean {
 
       <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-1">
         <div class="min-w-0">
-          <dt class="text-xs text-muted-foreground">{{ t('admin.jobs.trigger') }}</dt>
+          <dt class="text-xs text-muted-foreground">{{ t("admin.jobs.trigger") }}</dt>
           <dd class="truncate font-mono text-xs">{{ triggerLabel(schedule) }}</dd>
         </div>
         <div>
-          <dt class="text-xs text-muted-foreground">{{ t('admin.jobs.lastRun') }}</dt>
+          <dt class="text-xs text-muted-foreground">{{ t("admin.jobs.lastRun") }}</dt>
           <dd class="tabular-nums">{{ formatTime(schedule.lastFiredAt) }}</dd>
         </div>
       </dl>
@@ -86,7 +86,7 @@ function isUpdating(scheduleId: string): boolean {
             :disabled="isUpdating(schedule.id) || schedule.status === 'RUNNING'"
             @update:model-value="emit('setEnabled', schedule.id, $event === true)"
           />
-          {{ t('admin.jobs.enabled') }}
+          {{ t("admin.jobs.enabled") }}
         </label>
         <Button
           size="sm"
@@ -95,10 +95,10 @@ function isUpdating(scheduleId: string): boolean {
         >
           <Loader2 v-if="isLaunching(schedule.id)" class="size-4 animate-spin" />
           <Play v-else class="size-4" />
-          {{ t('admin.jobs.run') }}
+          {{ t("admin.jobs.run") }}
         </Button>
       </div>
     </div>
   </div>
-  <p v-else class="py-10 text-center text-sm text-muted-foreground">{{ t('admin.jobs.noSchedules') }}</p>
+  <p v-else class="py-10 text-center text-sm text-muted-foreground">{{ t("admin.jobs.noSchedules") }}</p>
 </template>

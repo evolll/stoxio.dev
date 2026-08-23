@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import type {FundValuation} from '@/lib/types'
-import {formatMoney, formatNumber, formatPercent, trendClass} from '@/lib/format'
+import type { FundValuation } from "@/lib/types";
+import { formatMoney, formatNumber, formatPercent, trendClass } from "@/lib/format";
 
-const props = withDefaults(defineProps<{
-  valuation: FundValuation | null
-  loading?: boolean
-}>(), {
-  loading: false,
-})
+const props = withDefaults(
+    defineProps<{
+        valuation: FundValuation | null;
+        loading?: boolean;
+    }>(),
+    {
+        loading: false,
+    },
+);
 </script>
 
 <template>
   <section>
     <div class="mb-2">
       <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {{ $t('instrument.fund.valuation') }}
+        {{ $t("instrument.fund.valuation") }}
       </span>
     </div>
 
@@ -27,7 +30,8 @@ const props = withDefaults(defineProps<{
     <div v-else-if="props.valuation" class="space-y-1.5 rounded-xl bg-muted/40 px-4 py-3">
       <div class="flex items-baseline justify-between gap-4">
         <span class="text-sm text-muted-foreground">
-          {{ $t('instrument.fund.nav') }}<template v-if="props.valuation.navDate"> · {{ props.valuation.navDate }}</template>
+          {{ $t("instrument.fund.nav")
+          }}<template v-if="props.valuation.navDate"> · {{ props.valuation.navDate }}</template>
         </span>
         <span class="text-sm font-semibold tabular-nums text-foreground">
           {{ formatMoney(props.valuation.publishedNav) }}
@@ -35,7 +39,7 @@ const props = withDefaults(defineProps<{
       </div>
 
       <div v-if="props.valuation.upstreamEstimate != null" class="flex items-baseline justify-between gap-4">
-        <span class="text-sm text-muted-foreground">{{ $t('instrument.fund.upstreamEstimate') }}</span>
+        <span class="text-sm text-muted-foreground">{{ $t("instrument.fund.upstreamEstimate") }}</span>
         <div class="flex items-baseline gap-2">
           <span class="text-sm font-semibold tabular-nums text-foreground">
             {{ formatMoney(props.valuation.upstreamEstimate) }}
@@ -47,7 +51,7 @@ const props = withDefaults(defineProps<{
       </div>
 
       <div v-if="props.valuation.selfEstimate != null" class="flex items-baseline justify-between gap-4">
-        <span class="text-sm text-muted-foreground">{{ $t('instrument.fund.selfEstimate') }}</span>
+        <span class="text-sm text-muted-foreground">{{ $t("instrument.fund.selfEstimate") }}</span>
         <div class="flex items-baseline gap-2">
           <span class="text-sm font-semibold tabular-nums text-foreground">
             {{ formatMoney(props.valuation.selfEstimate) }}
@@ -59,12 +63,12 @@ const props = withDefaults(defineProps<{
       </div>
 
       <p v-if="props.valuation.selfEstimate != null" class="text-[10px] text-muted-foreground">
-        {{ $t('instrument.fund.coverage', {percent: formatNumber(props.valuation.constituentCoverage, 1)}) }}
+        {{ $t("instrument.fund.coverage", { percent: formatNumber(props.valuation.constituentCoverage, 1) }) }}
       </p>
     </div>
 
     <p v-else class="rounded-xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-      {{ $t('instrument.fund.noValuation') }}
+      {{ $t("instrument.fund.noValuation") }}
     </p>
   </section>
 </template>

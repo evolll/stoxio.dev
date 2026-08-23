@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {useI18n} from 'vue-i18n'
-import {AlertTriangle, ChevronDown, Sparkles} from 'lucide-vue-next'
-import {useChatStore} from '@/stores/chat'
-import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select'
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { AlertTriangle, ChevronDown, Sparkles } from "lucide-vue-next";
+import { useChatStore } from "@/stores/chat";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
-const chat = useChatStore()
-const {locale, t} = useI18n()
+const chat = useChatStore();
+const { locale, t } = useI18n();
 
 const currentLabel = computed(() => {
-  if (chat.modelUnavailable) {
-    return t('model.unavailable')
-  }
-  return chat.selectedModel ? labelFor(chat.selectedModel.labels) : t('model.selectorLabel')
-})
+    if (chat.modelUnavailable) {
+        return t("model.unavailable");
+    }
+    return chat.selectedModel ? labelFor(chat.selectedModel.labels) : t("model.selectorLabel");
+});
 
 function labelFor(labels: Record<string, string>): string {
-  return labels[locale.value] ?? labels.en ?? Object.values(labels)[0] ?? t('model.selectorLabel')
+    return labels[locale.value] ?? labels.en ?? Object.values(labels)[0] ?? t("model.selectorLabel");
 }
 
 function selectProfile(value: unknown) {
-  if (typeof value === 'string') {
-    chat.setModelResourceId(value)
-  }
+    if (typeof value === "string") {
+        chat.setModelResourceId(value);
+    }
 }
 </script>
 
@@ -35,26 +35,32 @@ function selectProfile(value: unknown) {
       <span class="flex min-w-0 items-center gap-1 sm:gap-2">
         <span
           class="flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
-          :class="chat.modelUnavailable ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary group-hover:bg-primary/15'"
+          :class="
+            chat.modelUnavailable
+              ? 'bg-destructive/10 text-destructive'
+              : 'bg-primary/10 text-primary group-hover:bg-primary/15'
+          "
         >
           <AlertTriangle v-if="chat.modelUnavailable" class="size-3.5" />
           <Sparkles v-else class="size-3.5" />
         </span>
         <span class="hidden min-w-0 flex-col leading-none sm:flex">
           <span class="text-[9px] font-medium uppercase tracking-wide text-muted-foreground/70">
-            {{ t('model.selectorLabel') }}
+            {{ t("model.selectorLabel") }}
           </span>
           <span class="mt-0.5 truncate text-xs font-semibold text-foreground">{{ currentLabel }}</span>
         </span>
         <span class="max-w-8 truncate text-xs font-semibold text-foreground sm:hidden">{{ currentLabel }}</span>
-        <ChevronDown class="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+        <ChevronDown
+          class="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+        />
       </span>
     </SelectTrigger>
     <SelectContent class="min-w-52">
       <SelectItem v-if="chat.modelUnavailable && chat.modelResourceId" :value="chat.modelResourceId" disabled>
         <span class="flex items-center gap-2 text-destructive">
           <AlertTriangle class="size-3.5" />
-          <span class="text-sm font-medium">{{ t('model.unavailable') }}</span>
+          <span class="text-sm font-medium">{{ t("model.unavailable") }}</span>
         </span>
       </SelectItem>
       <SelectItem v-for="profile in chat.models" :key="profile.resourceId" :value="profile.resourceId">
