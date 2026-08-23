@@ -41,7 +41,7 @@ class AdminSourceHealthController(
         @PathVariable name: String,
         @PathVariable channelId: String,
     ): HttpResponse<Boolean> {
-        val accepted = sourceDefenseAdminQuery.requestUnblock(name, channelId)
+        val accepted = sourceDefenseAdminQuery.requestUnblock(scope, name, channelId)
         return HttpResponse.success(accepted)
     }
 }

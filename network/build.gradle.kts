@@ -13,3 +13,12 @@ dependencies {
     implementation(libs.bouncycastle.tls)
     implementation("org.apache.httpcomponents.client5:httpclient5")
 }
+
+tasks.register<JavaExec>("tlsProbe") {
+    group = "verification"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.lamprism.stoxio.network.tls.ExternalHttpTlsProbeMain")
+    args(providers.gradleProperty("tlsProbeTarget").getOrElse("https://example.com/"))
+    providers.gradleProperty("tlsProbeProxy").orNull?.let { proxy -> args(proxy) }
+    systemProperty("tlsProbeInsecure", providers.gradleProperty("tlsProbeInsecure").getOrElse("false"))
+}

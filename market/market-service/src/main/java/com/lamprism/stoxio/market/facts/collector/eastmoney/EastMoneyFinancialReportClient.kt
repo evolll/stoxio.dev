@@ -33,7 +33,8 @@ class EastMoneyFinancialReportClient(
             .queryParam("sortTypes", -1)
             .queryParam("source", "WEB")
             .queryParam("client", "WEB")
-            .build(true)
+            .build()
+            .encode()
             .toUri()
         return sourceDefenseChain.execute(
             OutboundHttpRequests.get(
@@ -52,7 +53,8 @@ class EastMoneyFinancialReportClient(
             .queryParam("pageSize", 1)
             .queryParam("source", "WEB")
             .queryParam("client", "WEB")
-            .build(true)
+            .build()
+            .encode()
             .toUri()
         return sourceDefenseChain.execute(
             OutboundHttpRequests.get(

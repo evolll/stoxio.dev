@@ -12,6 +12,6 @@ class SourceUnblockRequesterImpl(
     private val coordinator: SiteUnblockCoordinator,
 ) : SourceUnblockRequester {
 
-    override fun requestUnblock(sourceName: String, channelId: String): Boolean =
-        coordinator.requestUnblock(sourceName, channelId)
+    override fun requestUnblock(scope: String, sourceName: String, channelId: String): Boolean =
+        coordinator.requestUnblock(scope, sourceName, channelId)
 }

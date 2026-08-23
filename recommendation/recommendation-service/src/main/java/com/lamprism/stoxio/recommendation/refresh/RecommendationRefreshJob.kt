@@ -105,7 +105,10 @@ class RecommendationRefreshJob(
         }
         val dataDate = tradingCalendar.lastTradingDay(Region.CN, LocalDate.now(clock.withZone(CN_ZONE)))
         val benchmarkSeries = runCatching { loadBenchmarkSeries(dataDate) }.getOrElse { cause ->
-            logger.error("Recommendation benchmark provisioning failed", cause)
+            logger.error(
+                "Recommendation benchmark provisioning failed: {}",
+                cause.message ?: cause.javaClass.simpleName,
+            )
             return JobResult(
                 summary = "Recommendation refresh skipped because the benchmark is unavailable.",
                 metrics = mapOf(
@@ -128,7 +131,11 @@ class RecommendationRefreshJob(
                 .onSuccess(results::add)
                 .onFailure { cause ->
                     failures[instrumentType.name] = cause.message ?: cause::class.java.simpleName
-                    logger.error("Recommendation refresh failed for {}", instrumentType, cause)
+                    logger.error(
+                        "Recommendation refresh failed for {}: {}",
+                        instrumentType,
+                        cause.message ?: cause.javaClass.simpleName,
+                    )
                 }
         }
         return JobResult(

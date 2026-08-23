@@ -6,8 +6,6 @@ import com.lamprism.stoxio.agent.credit.order.AiCreditOrderStatus
 import com.lamprism.stoxio.agent.credit.order.AiCreditPaymentSettler
 import com.lamprism.stoxio.agent.credit.order.AiCreditRefundSettler
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditAccountCreator
-import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferQuote
-import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferType
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditAccountEntity
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditAccountRepository
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditLedgerEntity
@@ -17,6 +15,8 @@ import com.lamprism.stoxio.agent.credit.persistence.AiCreditOrderRepository
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditReservationEntity
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditReservationRepository
 import com.lamprism.stoxio.agent.credit.persistence.AiCreditReservationState
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferQuote
+import com.lamprism.stoxio.agent.credit.strategy.AiCreditOfferType
 import com.lamprism.stoxio.common.Money
 import com.lamprism.stoxio.common.id.IdentifierGenerator
 import java.math.RoundingMode
@@ -254,7 +254,7 @@ class AiCreditAccountingImpl(
             return existing.toReservation()
         }
         if (policy.accountingMode == AiCreditAccountingMode.OBSERVE) {
-            return saveReservation(request, maximumChargeMicros, 0L)
+            return saveReservation(request, 0L, 0L)
         }
 
         val account = accountRepository.findByUserIdForUpdate(request.userId)
@@ -295,10 +295,26 @@ class AiCreditAccountingImpl(
             if (locked.state != AiCreditReservationState.HELD) {
                 return
             }
+            val actualCharge = actualCharge(locked, inputTokens, outputTokens)
             locked.actualInputTokens = inputTokens
             locked.actualOutputTokens = outputTokens
             locked.state = AiCreditReservationState.SETTLED
             locked.settledAt = now()
+            if (actualCharge > 0L) {
+                appendLedger(
+                    userId = locked.userId,
+                    type = AiCreditLedgerEntryType.MODEL_USAGE,
+                    amountMicros = -actualCharge,
+                    operationReference = "reservation:${locked.id}",
+                    description = "AI model usage",
+                    source = locked.source,
+                    modelResourceId = locked.modelResourceId,
+                    inputCreditMicrosPer1k = locked.inputCreditMicrosPer1k,
+                    outputCreditMicrosPer1k = locked.outputCreditMicrosPer1k,
+                    inputTokens = inputTokens,
+                    outputTokens = outputTokens,
+                )
+            }
             return
         }
 
@@ -383,7 +399,10 @@ class AiCreditAccountingImpl(
             return
         }
         val account = accountRepository.findByUserIdForUpdate(current.userId)
-            ?: throw IllegalStateException("AI credit account disappeared during release.")
+        if (account == null) {
+            finalizeReservationWithoutAccount(current, id, terminalState)
+            return
+        }
         val locked = reservationRepository.findByIdForUpdate(id) ?: return
         if (locked.state != AiCreditReservationState.HELD) {
             return
@@ -395,6 +414,27 @@ class AiCreditAccountingImpl(
             locked.refundableReservedMicros,
         )
         validateBalance(account)
+        locked.state = terminalState
+        locked.settledAt = now()
+    }
+
+    private fun finalizeReservationWithoutAccount(
+        current: AiCreditReservationEntity,
+        id: Long,
+        terminalState: AiCreditReservationState,
+    ) {
+        val locked = reservationRepository.findByIdForUpdate(id) ?: return
+        if (locked.state != AiCreditReservationState.HELD) {
+            return
+        }
+        logger.error(
+            "AI credit account missing; finalized reservation without balance restoration: " +
+                "reservationId={}, userId={}, reservedMicros={}, terminalState={}",
+            current.id,
+            current.userId,
+            current.reservedMicros,
+            terminalState,
+        )
         locked.state = terminalState
         locked.settledAt = now()
     }

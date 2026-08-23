@@ -61,7 +61,11 @@ class BoardDailyRefreshCoordinator(
             leader.complete(Unit)
         } catch (cause: RuntimeException) {
             leader.completeExceptionally(cause)
-            logger.warn("On-demand board daily refresh failed for {}", key, cause)
+            logger.warn(
+                "On-demand board daily refresh failed for {}: {}",
+                key,
+                cause.message ?: cause.javaClass.simpleName,
+            )
         } finally {
             if (refreshed) {
                 recentRefreshes.put(key, true)

@@ -18,9 +18,17 @@ class AiCreditReservationReaper(
 
     @Scheduled(fixedDelay = REAPER_INTERVAL_MILLIS)
     fun releaseExpired() {
-        val released = recovery.releaseExpired(REAPER_BATCH_SIZE)
-        if (released > 0) {
-            logger.info("Released {} expired AI credit reservations", released)
+        try {
+            val released = recovery.releaseExpired(REAPER_BATCH_SIZE)
+            if (released > 0) {
+                logger.info("Released {} expired AI credit reservations", released)
+            }
+        } catch (cause: RuntimeException) {
+            logger.error(
+                "Failed to release expired AI credit reservations: {}",
+                cause.message?.let { message -> "${cause.javaClass.simpleName}: $message" }
+                    ?: cause.javaClass.simpleName,
+            )
         }
     }
 

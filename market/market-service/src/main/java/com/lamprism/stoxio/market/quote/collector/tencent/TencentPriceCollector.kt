@@ -14,6 +14,7 @@ import com.lamprism.stoxio.market.quote.PriceDataCollector
 import com.lamprism.stoxio.market.quote.Quote
 import com.lamprism.stoxio.network.health.SourceRequestPermit
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
@@ -90,7 +91,12 @@ class TencentPriceCollector(
         val currency = InstrumentCurrency.of(id.type, id.region)
         val permit = healthMonitor.tryAcquire(SOURCE_NAME) ?: unavailable()
         val body = runCatching {
-            klineClient.getDailyKline(tencentSymbol, adjustmentBasis, DAILY_LIMIT, permit.requestContext)
+            klineClient.getDailyKline(
+                tencentSymbol,
+                adjustmentBasis,
+                dailyLimit(startDate, endDate),
+                permit.requestContext,
+            )
         }.getOrElse { cause ->
             fail(permit, cause)
         }
@@ -129,9 +135,15 @@ class TencentPriceCollector(
         throw StoxioException(MarketErrorCode.ERROR_SOURCE_UNAVAILABLE)
     }
 
+    private fun dailyLimit(startDate: LocalDate, endDate: LocalDate): Int {
+        val requestedDays = ChronoUnit.DAYS.between(startDate, endDate) + 1L
+        return requestedDays.coerceIn(DAILY_LIMIT.toLong(), MAX_DAILY_LIMIT.toLong()).toInt()
+    }
+
     companion object {
         private const val SOURCE_NAME = "tencent"
         private const val DAILY_LIMIT = 120
+        private const val MAX_DAILY_LIMIT = 5_000
         private val SUPPORTED_CANDLE_BASES = setOf(
             CandleAdjustmentBasis.FORWARD_ADJUSTED,
             CandleAdjustmentBasis.RAW,

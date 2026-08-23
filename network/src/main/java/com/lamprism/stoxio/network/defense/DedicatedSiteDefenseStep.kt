@@ -62,10 +62,10 @@ class DedicatedSiteDefenseStep(
                     defense.unblock(channelId, host)
                 }.onFailure { cause ->
                     logger.warn(
-                        "Site defense unblock failed: host={}, channel={}",
+                        "Site defense unblock failed: host={}, channel={}, reason={}",
                         host,
                         channelId,
-                        cause,
+                        cause.message ?: cause.javaClass.simpleName,
                     )
                 }
             } finally {

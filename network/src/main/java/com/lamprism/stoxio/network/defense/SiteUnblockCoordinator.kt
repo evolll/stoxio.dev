@@ -1,10 +1,10 @@
 package com.lamprism.stoxio.network.defense
 
 import com.lamprism.stoxio.network.health.SourceFailureKind
+import com.lamprism.stoxio.network.health.SourceFailureListener
 import com.lamprism.stoxio.network.health.SourceHealthKey
 import com.lamprism.stoxio.network.health.SourceHealthMonitor
 import com.lamprism.stoxio.network.health.SourceHealthStatus
-import com.lamprism.stoxio.network.health.SourceFailureListener
 import java.time.Clock
 import java.time.Duration
 import java.util.concurrent.Executor
@@ -32,19 +32,20 @@ class SiteUnblockCoordinator(
 
     private val attemptGuard = ChannelAttemptGuard(clock, DEFAULT_COOLDOWN_MILLIS)
 
-    fun requestUnblock(sourceName: String, channelId: String): Boolean {
+    fun requestUnblock(scope: String, sourceName: String, channelId: String): Boolean {
         val defenses = siteDefenseRegistry.matchingSource(sourceName)
         if (defenses.isEmpty()) {
             return false
         }
-        val guardKey = guardKeyOf(sourceName, channelId)
+        val healthKey = SourceHealthKey(scope, sourceName, channelId)
+        val guardKey = guardKeyOf(healthKey)
         val cooldownMillis = defenses.maxOfOrNull { defense -> defense.cooldownMillis() }
             ?: SiteDefense.DEFAULT_COOLDOWN_MILLIS
         if (!attemptGuard.tryStart(guardKey, cooldownMillis)) {
             return false
         }
         executor.execute {
-            runUnblock(sourceName, channelId, defenses, guardKey, null)
+            runUnblock(sourceName, channelId, defenses, guardKey, healthKey)
         }
         return true
     }
@@ -59,7 +60,7 @@ class SiteUnblockCoordinator(
         if (defenses.isEmpty()) {
             return
         }
-        val guardKey = guardKeyOf(key.name, channelId)
+        val guardKey = guardKeyOf(key)
         val cooldownMillis = defenses.maxOfOrNull { defense -> defense.cooldownMillis() }
             ?: SiteDefense.DEFAULT_COOLDOWN_MILLIS
         if (!attemptGuard.tryStart(guardKey, cooldownMillis)) {
@@ -83,14 +84,16 @@ class SiteUnblockCoordinator(
                     defense.unblock(channelId, sourceName)
                 }.onFailure { cause ->
                     logger.warn(
-                        "Site unblock failed: source={}, channel={}, defense={}",
+                        "Site unblock failed: source={}, channel={}, defense={}, reason={}",
                         sourceName,
                         channelId,
                         defense.javaClass.simpleName,
-                        cause,
+                        cause.message ?: cause.javaClass.simpleName,
                     )
                 }.getOrDefault(SiteDefenseUnblockResult.FAILED)
-                if (result == SiteDefenseUnblockResult.PASSED) {
+                if (result == SiteDefenseUnblockResult.PASSED ||
+                    result == SiteDefenseUnblockResult.NOT_BLOCKED
+                ) {
                     if (healthKey != null) {
                         healthMonitorProvider.getObject().recordSuccess(healthKey)
                     }
@@ -102,8 +105,8 @@ class SiteUnblockCoordinator(
         }
     }
 
-    private fun guardKeyOf(sourceName: String, channelId: String): String =
-        "$sourceName:$channelId"
+    private fun guardKeyOf(key: SourceHealthKey): String =
+        "${key.scope}:${key.name}:${key.channelId}"
 
     companion object {
         private val logger = LoggerFactory.getLogger(SiteUnblockCoordinator::class.java)

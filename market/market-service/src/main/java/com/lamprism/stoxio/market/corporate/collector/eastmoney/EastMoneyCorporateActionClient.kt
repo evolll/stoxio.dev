@@ -27,7 +27,8 @@ class EastMoneyCorporateActionClient(
             .queryParam("source", "WEB")
             .queryParam("client", "WEB")
             .queryParam("filter", "(SECURITY_CODE=\"$code\")")
-            .build(true)
+            .build()
+            .encode()
             .toUri()
         return sourceDefenseChain.execute(OutboundHttpRequests.get(uri)).requireResponse().body
     }

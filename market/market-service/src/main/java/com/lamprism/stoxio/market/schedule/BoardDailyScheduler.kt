@@ -164,7 +164,11 @@ class BoardDailyScheduler(
         for (collector in dailySnapshotCollectors) {
             val snapshots = runCatching { collector.fetch(date) }
                 .onFailure { exception ->
-                    logger.warn("Board daily snapshot collector {} failed", collector.provider, exception)
+                    logger.warn(
+                        "Board daily snapshot collector {} failed: {}",
+                        collector.provider,
+                        exception.message ?: exception.javaClass.simpleName,
+                    )
                 }
                 .getOrDefault(emptyList())
             if (snapshots.isEmpty()) {
