@@ -1,20 +1,19 @@
 package com.lamprism.stoxio.agent.config
 
 import com.lamprism.stoxio.agent.model.AiModelProvider
+import com.lamprism.stoxio.agent.model.AiModelRuntimeConfiguration
 import dev.langchain4j.model.ModelProvider
 import dev.langchain4j.model.chat.Capability
 import dev.langchain4j.model.chat.ChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.request.ChatRequestParameters
 import dev.langchain4j.model.chat.response.ChatResponse
-import dev.langchain4j.model.openai.OpenAiChatModel
 import java.util.concurrent.locks.ReentrantLock
 
 /**
- * A [ChatModel] whose provider, endpoint, key and model name are resolved from the model catalog on
- * each call. It caches the delegate until the profile configuration changes, so admin edits take
- * effect on the next turn without a restart. Missing connection details
- * are rejected locally instead of sending placeholder credentials to the provider.
+ * A [ChatModel] whose profile is resolved from the model catalog on each call.
+ * It caches the delegate until the complete effective configuration changes, so
+ * admin edits take effect on the next turn without a restart.
  *
  * @author RollW
  */
@@ -23,18 +22,10 @@ class DynamicChatModel(
     private val modelResourceId: String,
 ) : ChatModel {
 
-    private data class ModelKey(
-        val baseUrl: String,
-        val apiKey: String,
-        val modelName: String,
-        val maximumOutputTokens: Int,
-        val reasoningEffort: String?,
-    )
-
     private val lock = ReentrantLock()
 
     @Volatile
-    private var cachedKey: ModelKey? = null
+    private var cachedConfiguration: AiModelRuntimeConfiguration? = null
 
     @Volatile
     private var delegate: ChatModel? = null
@@ -48,16 +39,16 @@ class DynamicChatModel(
     override fun supportedCapabilities(): Set<Capability> = resolve().supportedCapabilities()
 
     private fun resolve(): ChatModel {
-        val key = currentKey()
+        val configuration = currentConfiguration()
         val current = delegate
-        if (current != null && key == cachedKey) {
+        if (current != null && configuration == cachedConfiguration) {
             return current
         }
         lock.lock()
         return try {
-            if (delegate == null || key != cachedKey) {
-                delegate = build(key)
-                cachedKey = key
+            if (delegate == null || configuration != cachedConfiguration) {
+                delegate = AiModelAdapterRegistry.chatModel(configuration)
+                cachedConfiguration = configuration
             }
             delegate!!
         } finally {
@@ -65,35 +56,9 @@ class DynamicChatModel(
         }
     }
 
-    private fun currentKey(): ModelKey {
+    private fun currentConfiguration(): AiModelRuntimeConfiguration {
         val configuration = provider.resolve(modelResourceId)
             ?: throw IllegalStateException("No enabled AI model configured for resource ID $modelResourceId.")
-        val conn = configuration.connection
-        if (conn.baseUrl.isBlank()) {
-            throw IllegalStateException("AI model '$modelResourceId' has no base URL configured.")
-        }
-        val apiKey = conn.apiKey?.trim()?.ifEmpty { null }
-            ?: throw IllegalStateException("AI model '${conn.modelName}' has no API key configured.")
-        return ModelKey(
-            baseUrl = conn.baseUrl.trim(),
-            apiKey = apiKey,
-            modelName = conn.modelName.trim(),
-            maximumOutputTokens = configuration.execution.maximumOutputTokens,
-            reasoningEffort = configuration.execution.reasoningEffort?.trim()?.ifEmpty { null },
-        )
-    }
-
-    private fun build(key: ModelKey): ChatModel {
-        val builder = OpenAiChatModel.builder()
-            .baseUrl(key.baseUrl)
-            .apiKey(key.apiKey)
-            .modelName(key.modelName)
-            .maxTokens(key.maximumOutputTokens)
-            .returnThinking(true)
-            .sendThinking(true)
-        if (key.reasoningEffort != null) {
-            builder.reasoningEffort(key.reasoningEffort)
-        }
-        return builder.build()
+        return configuration
     }
 }

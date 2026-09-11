@@ -59,7 +59,7 @@ class AiModelEntity : DataEntity<Long> {
 
     @Convert(converter = AiModelConnectionConverter::class)
     @Column(name = "connection", nullable = false, columnDefinition = "text")
-    var connection: AiModelConnection = AiModelConnection()
+    var connection: AiModelConnection = AiModelConnection.OpenAiCompatible()
 
     @Convert(converter = AiModelExecutionConverter::class)
     @Column(name = "execution", nullable = false, columnDefinition = "text")

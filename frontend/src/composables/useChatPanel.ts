@@ -1,6 +1,7 @@
 import {
     computed,
     effectScope,
+    type EffectScope,
     nextTick,
     onActivated,
     onMounted,
@@ -8,16 +9,15 @@ import {
     shallowRef,
     watch,
     watchEffect,
-    type EffectScope,
 } from "vue";
-import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
-import { toast } from "vue-sonner";
-import { advisorApi } from "@/lib/services";
-import type { AskAnswer, AskEvent, AskQuestion, ToolEvent } from "@/lib/services/advisor.service";
-import { useChatStore } from "@/stores/chat";
-import { buildTurnsFromHistory } from "@/lib/chatHistoryModel";
-import type { ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot } from "@/lib/types";
+import {useI18n} from "vue-i18n";
+import {useRoute, useRouter} from "vue-router";
+import {toast} from "vue-sonner";
+import {advisorApi} from "@/lib/services";
+import type {AskAnswer, AskEvent, AskQuestion, ToolEvent} from "@/lib/services/advisor.service";
+import {useChatStore} from "@/stores/chat";
+import {buildTurnsFromHistory} from "@/lib/chatHistoryModel";
+import type {ChatMessageView, ContextUsage, ConversationView, DirectiveSnapshot} from "@/lib/types";
 import type ConversationList from "@/components/chat/ConversationList.vue";
 
 interface TextMessage {
@@ -590,6 +590,7 @@ export function useChatPanel(options: UseChatPanelOptions = {}) {
                 abortController = null;
                 chat.clearStopHandler();
                 chat.clearActiveStream();
+                historyRef.value?.refreshCreditOverview();
                 if (chat.conversationId) {
                     scheduleContextUsageRefresh(chat.conversationId);
                 }

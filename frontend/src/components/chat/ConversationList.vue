@@ -1,35 +1,30 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef } from "vue";
-import { useI18n } from "vue-i18n";
+import {computed, nextTick, onMounted, ref, shallowRef} from "vue";
+import {useI18n} from "vue-i18n";
 import {
-    Loader2,
-    MessageSquarePlus,
-    MoreHorizontal,
-    PanelLeftClose,
-    PanelLeftOpen,
-    Pencil,
-    Pin,
-    PinOff,
-    Trash2,
-    X,
+  Loader2,
+  MessageSquarePlus,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Pin,
+  PinOff,
+  Trash2,
+  X,
 } from "lucide-vue-next";
-import { advisorApi, creditApi } from "@/lib/services";
-import type { AiCreditUserOverview, ConversationView, Page } from "@/lib/types";
+import {advisorApi, creditApi} from "@/lib/services";
+import type {AiCreditUserOverview, ConversationView, Page} from "@/lib/types";
 import CreditBalanceIndicator from "@/components/chat/CreditBalanceIndicator.vue";
-import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+import {useInfiniteScroll} from "@/lib/useInfiniteScroll";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,} from "@/components/ui/dropdown-menu";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 defineOptions({ inheritAttrs: false });
@@ -332,7 +327,7 @@ onMounted(() => {
     loadCreditOverview();
 });
 
-defineExpose({ load, applyTitleHint, lastConversation });
+defineExpose({load, applyTitleHint, lastConversation, refreshCreditOverview: loadCreditOverview});
 </script>
 
 <template>

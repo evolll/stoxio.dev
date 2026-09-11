@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { toast } from "vue-sonner";
-import { Languages, Plus, X } from "lucide-vue-next";
-import { APP_LOCALES } from "@/i18n";
-import type { AdminAiModelRequest, AdminAiModelVo } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import {computed, reactive, watch} from "vue";
+import {useI18n} from "vue-i18n";
+import {toast} from "vue-sonner";
+import {Languages, Plus, X} from "lucide-vue-next";
+import {APP_LOCALES} from "@/i18n";
+import type {AdminAiModelMockConnection, AdminAiModelRequest, AdminAiModelVo} from "@/lib/types";
+import {Button} from "@/components/ui/button";
+import {Checkbox} from "@/components/ui/checkbox";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
+import {Input} from "@/components/ui/input";
 
 interface LabelEntry {
     locale: string;
@@ -26,8 +26,15 @@ interface ModelProfileForm {
     reasoningEffort: string;
     inputCreditsPer1k: string;
     outputCreditsPer1k: string;
+  mock: Omit<AdminAiModelMockConnection, "provider" | "modelName">;
     enabled: boolean;
 }
+
+const DEFAULT_MOCK_INPUT_TOKENS = 32;
+const DEFAULT_MOCK_OUTPUT_TOKENS = 16;
+const DEFAULT_MOCK_RESPONSE_DELAY_MILLIS = 0;
+const MAX_MOCK_RESPONSE_TEXT_LENGTH = 20000;
+const MAX_MOCK_RESPONSE_DELAY_MILLIS = 60000;
 
 const props = defineProps<{
     open: boolean;
@@ -44,6 +51,7 @@ const { t } = useI18n();
 
 const form = reactive<ModelProfileForm>(emptyForm());
 const isEditing = computed(() => props.model !== null);
+const isMockProvider = computed(() => form.provider.trim().toLowerCase() === "mock");
 const title = computed(() => (isEditing.value ? t("admin.edit") : t("admin.modelsNew")));
 
 function emptyForm(): ModelProfileForm {
@@ -58,6 +66,12 @@ function emptyForm(): ModelProfileForm {
         reasoningEffort: "",
         inputCreditsPer1k: "0.000000",
         outputCreditsPer1k: "0.000000",
+      mock: {
+        inputTokens: DEFAULT_MOCK_INPUT_TOKENS,
+        outputTokens: DEFAULT_MOCK_OUTPUT_TOKENS,
+        responseText: "",
+        responseDelayMillis: DEFAULT_MOCK_RESPONSE_DELAY_MILLIS,
+      },
         enabled: false,
     };
 }
@@ -74,6 +88,7 @@ function resetForm(model: AdminAiModelVo | null) {
     form.reasoningEffort = next.reasoningEffort;
     form.inputCreditsPer1k = next.inputCreditsPer1k;
     form.outputCreditsPer1k = next.outputCreditsPer1k;
+  form.mock = next.mock;
     form.enabled = next.enabled;
 }
 
@@ -89,17 +104,25 @@ function labelEntriesFor(labels: Record<string, string>): LabelEntry[] {
 }
 
 function formFor(model: AdminAiModelVo): ModelProfileForm {
+  const connection = model.connection;
+  const mock = "inputTokens" in connection ? connection : null;
     return {
         labels: labelEntriesFor(model.labels),
-        provider: model.connection.provider,
-        baseUrl: model.connection.baseUrl,
+      provider: connection.provider,
+      baseUrl: "baseUrl" in connection ? connection.baseUrl : "",
         apiKey: "",
-        modelName: model.connection.modelName,
+      modelName: connection.modelName,
         contextWindow: model.execution.contextWindow,
         maximumOutputTokens: model.execution.maximumOutputTokens,
         reasoningEffort: model.execution.reasoningEffort ?? "",
         inputCreditsPer1k: model.pricing.inputCreditsPer1k,
         outputCreditsPer1k: model.pricing.outputCreditsPer1k,
+      mock: {
+        inputTokens: mock?.inputTokens ?? DEFAULT_MOCK_INPUT_TOKENS,
+        outputTokens: mock?.outputTokens ?? DEFAULT_MOCK_OUTPUT_TOKENS,
+        responseText: mock?.responseText ?? "",
+        responseDelayMillis: mock?.responseDelayMillis ?? DEFAULT_MOCK_RESPONSE_DELAY_MILLIS,
+      },
         enabled: model.enabled,
     };
 }
@@ -150,14 +173,23 @@ function submit() {
         toast.error(t("admin.modelsValidationFailed"));
         return;
     }
-    emit("save", {
-        labels,
-        connection: {
-            provider: form.provider.trim(),
-            baseUrl: form.baseUrl.trim(),
-            apiKey: form.apiKey.trim() || undefined,
-            modelName: form.modelName.trim(),
-        },
+  const provider = isMockProvider.value ? "mock" : form.provider.trim();
+  const connection: AdminAiModelRequest["connection"] = isMockProvider.value
+    ? {
+      provider: "mock",
+      modelName: form.modelName.trim(),
+      ...form.mock,
+      responseText: form.mock.responseText || null,
+    }
+    : {
+      provider,
+      baseUrl: form.baseUrl.trim(),
+      apiKey: form.apiKey.trim() || undefined,
+      modelName: form.modelName.trim(),
+    };
+  emit("save", {
+    labels,
+    connection,
         execution: {
             contextWindow: form.contextWindow,
             maximumOutputTokens: form.maximumOutputTokens,
@@ -185,9 +217,19 @@ function labelsForRequest(): Record<string, string> | null {
 }
 
 function isValid(): boolean {
+  const mockValid =
+    !isMockProvider.value ||
+    (Number.isInteger(form.mock.inputTokens) &&
+      form.mock.inputTokens >= 0 &&
+      Number.isInteger(form.mock.outputTokens) &&
+      form.mock.outputTokens >= 0 &&
+      Number.isInteger(form.mock.responseDelayMillis) &&
+      form.mock.responseDelayMillis >= 0 &&
+      form.mock.responseDelayMillis <= MAX_MOCK_RESPONSE_DELAY_MILLIS &&
+      (form.mock.responseText ?? "").length <= MAX_MOCK_RESPONSE_TEXT_LENGTH);
     return (
         Boolean(form.provider.trim()) &&
-        Boolean(form.baseUrl.trim()) &&
+        (isMockProvider.value || Boolean(form.baseUrl.trim())) &&
         Boolean(form.modelName.trim()) &&
         Number.isFinite(form.contextWindow) &&
         form.contextWindow > 0 &&
@@ -195,7 +237,8 @@ function isValid(): boolean {
         form.maximumOutputTokens > 0 &&
         form.maximumOutputTokens < form.contextWindow &&
         isNonNegativeCredit(form.inputCreditsPer1k) &&
-        isNonNegativeCredit(form.outputCreditsPer1k)
+        isNonNegativeCredit(form.outputCreditsPer1k) &&
+        mockValid
     );
 }
 
@@ -281,16 +324,17 @@ function isNonNegativeCredit(value: string): boolean {
           <div>
             <label class="text-sm font-medium text-foreground">{{ t("admin.modelsProvider") }}</label>
             <Input v-model="form.provider" class="mt-1" />
+            <p class="mt-1 text-xs text-muted-foreground">{{ t("admin.modelsProviderHint") }}</p>
           </div>
           <div>
             <label class="text-sm font-medium text-foreground">{{ t("admin.modelsModelName") }}</label>
             <Input v-model="form.modelName" class="mt-1" />
           </div>
-          <div class="sm:col-span-2">
+          <div v-if="!isMockProvider" class="sm:col-span-2">
             <label class="text-sm font-medium text-foreground">{{ t("admin.modelsBaseUrl") }}</label>
             <Input v-model="form.baseUrl" class="mt-1" type="url" />
           </div>
-          <div class="sm:col-span-2">
+          <div v-if="!isMockProvider" class="sm:col-span-2">
             <label class="text-sm font-medium text-foreground">{{ t("admin.modelsApiKey") }}</label>
             <Input
               v-model="form.apiKey"
@@ -322,6 +366,45 @@ function isNonNegativeCredit(value: string): boolean {
           <div>
             <label class="text-sm font-medium text-foreground">{{ t("admin.modelsOutputCredit") }}</label>
             <Input v-model="form.outputCreditsPer1k" class="mt-1" inputmode="decimal" />
+          </div>
+          <p class="text-xs text-muted-foreground sm:col-span-2">{{ t("admin.modelsPricingHint") }}</p>
+        </section>
+
+        <section v-if="isMockProvider" class="space-y-3 rounded-lg border border-border/60 p-3">
+          <div>
+            <div class="text-sm font-medium text-foreground">{{ t("admin.modelsMockTitle") }}</div>
+            <p class="mt-1 text-xs text-muted-foreground">{{ t("admin.modelsMockHint") }}</p>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label class="text-sm font-medium text-foreground">{{ t("admin.modelsMockInputTokens") }}</label>
+              <Input v-model.number="form.mock.inputTokens" class="mt-1" type="number" min="0" step="1"/>
+            </div>
+            <div>
+              <label class="text-sm font-medium text-foreground">{{ t("admin.modelsMockOutputTokens") }}</label>
+              <Input v-model.number="form.mock.outputTokens" class="mt-1" type="number" min="0" step="1"/>
+            </div>
+            <div>
+              <label class="text-sm font-medium text-foreground">{{ t("admin.modelsMockResponseDelay") }}</label>
+              <Input
+                v-model.number="form.mock.responseDelayMillis"
+                class="mt-1"
+                type="number"
+                min="0"
+                :max="MAX_MOCK_RESPONSE_DELAY_MILLIS"
+                step="1"
+              />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="text-sm font-medium text-foreground">{{ t("admin.modelsMockResponseText") }}</label>
+              <textarea
+                v-model="form.mock.responseText"
+                class="mt-1 flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                :placeholder="t('admin.modelsMockResponseTextPlaceholder')"
+                :maxlength="MAX_MOCK_RESPONSE_TEXT_LENGTH"
+                rows="4"
+              />
+            </div>
           </div>
         </section>
 

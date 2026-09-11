@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from "./common";
+import type {UserRole, UserStatus} from "./common";
 
 export type ConfigSource = "NONE" | "LOCAL" | "PROPERTIES" | "ENVIRONMENT" | "COMMAND_LINE" | "DATABASE";
 
@@ -107,11 +107,22 @@ export interface GenerateInvitationCodeRequest {
     note?: string | null;
 }
 
-export interface AdminAiModelConnection {
+export interface AdminAiModelMockConnection {
+    provider: "mock";
+    modelName: string;
+    inputTokens: number;
+    outputTokens: number;
+    responseText?: string | null;
+    responseDelayMillis: number;
+}
+
+export interface AdminAiModelOpenAiConnection {
     provider: string;
     baseUrl: string;
     modelName: string;
 }
+
+export type AdminAiModelConnection = AdminAiModelOpenAiConnection | AdminAiModelMockConnection;
 
 export interface AdminAiModelExecution {
     contextWindow: number;

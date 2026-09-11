@@ -2,6 +2,7 @@ package com.lamprism.stoxio.agent.runtime
 
 import com.lamprism.stoxio.agent.config.AgentSkillCatalog
 import com.lamprism.stoxio.agent.tools.AdvisorTool
+import com.lamprism.stoxio.agent.tools.HeadlessAdvisorTool
 import dev.langchain4j.data.message.ChatMessage
 import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.invocation.InvocationContext
@@ -18,23 +19,34 @@ import org.springframework.stereotype.Component
 @Component
 class AdvisorToolRegistry(
     tools: List<AdvisorTool>,
+    headlessTools: List<HeadlessAdvisorTool>,
     agentSkillCatalog: AgentSkillCatalog,
 ) {
 
     private val staticTools: List<AiServiceTool>
+    private val headlessStaticTools: List<AiServiceTool>
     private val skillToolProvider = agentSkillCatalog.toolProvider()
 
     init {
         val aiServiceTools = tools.flatMap { tool -> ToolService.findTools(tool) }
+        val headlessAiServiceTools = headlessTools.flatMap { tool -> ToolService.findTools(tool) }
         validateUniqueNames(aiServiceTools)
+        validateUniqueNames(headlessAiServiceTools)
         staticTools = aiServiceTools
+        headlessStaticTools = headlessAiServiceTools
         validateNoCollisions(staticTools, skillTools("startup"))
+        validateNoCollisions(headlessStaticTools, skillTools("startup"))
     }
 
-    internal fun snapshot(conversationId: String, messages: List<ChatMessage>): AdvisorToolSnapshot {
+    internal fun snapshot(
+        conversationId: String,
+        messages: List<ChatMessage>,
+        headless: Boolean = false,
+    ): AdvisorToolSnapshot {
         val dynamicTools = skillTools(conversationId, messages)
-        validateNoCollisions(staticTools, dynamicTools)
-        val allTools = staticTools + dynamicTools
+        val selectedStaticTools = if (headless) headlessStaticTools else staticTools
+        validateNoCollisions(selectedStaticTools, dynamicTools)
+        val allTools = selectedStaticTools + dynamicTools
         return AdvisorToolSnapshot(
             specifications = allTools.map { it.toolSpecification() },
             executors = allTools.associate { it.name() to it.toolExecutor() },

@@ -45,12 +45,12 @@ class AiModelSeeder(
             order = 0
             isDefault = true
             enabled = true
-            labels = mapOf("zh-Hans" to "\u9ed8\u8ba4\u6a21\u578b", "en" to "Default model")
-            connection = AiModelConnection(
+            labels = mapOf("zh-Hans" to "默认模型", "en" to "Default model")
+            connection = AiModelConnection.OpenAiCompatible(
                 provider = DEFAULT_PROVIDER,
                 baseUrl = DEFAULT_BASE_URL,
                 apiKey = DEFAULT_API_KEY,
-                modelName = "gpt-4o-mini",
+                modelName = "model-name-here",
             )
             execution = AiModelExecution(contextWindow = DEFAULT_CONTEXT_WINDOW)
             pricing = AiModelPricing()

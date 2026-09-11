@@ -118,12 +118,7 @@ class AiModelProviderImpl(
 
     private fun apply(entity: AiModelEntity, configuration: AiModelConfiguration) {
         entity.labels = configuration.labels.toMap()
-        entity.connection = AiModelConnection(
-            provider = configuration.connection.provider.trim(),
-            baseUrl = configuration.connection.baseUrl.trim(),
-            apiKey = configuration.connection.apiKey ?: entity.connection.apiKey,
-            modelName = configuration.connection.modelName.trim(),
-        )
+        entity.connection = normalizedConnection(configuration.connection, entity.connection)
         entity.execution = AiModelExecution(
             contextWindow = configuration.execution.contextWindow,
             maximumOutputTokens = configuration.execution.maximumOutputTokens,
@@ -137,17 +132,18 @@ class AiModelProviderImpl(
     }
 
     private fun validate(configuration: AiModelConfiguration) {
+        val connection = configuration.connection
         if (configuration.labels.keys != REQUIRED_LABEL_LOCALES || configuration.labels.values.any { it.isBlank() }) {
             throw IllegalArgumentException("AI model labels must contain non-empty zh-Hans and en values.")
         }
-        if (configuration.connection.provider.isBlank()) {
+        if (connection.provider.isBlank()) {
             throw IllegalArgumentException("AI model provider is required.")
         }
-        if (configuration.connection.baseUrl.isBlank()) {
-            throw IllegalArgumentException("AI model base URL is required.")
-        }
-        if (configuration.connection.modelName.isBlank()) {
+        if (connection.modelName.isBlank()) {
             throw IllegalArgumentException("AI model name is required.")
+        }
+        if (connection is AiModelConnection.OpenAiCompatible && connection.baseUrl.isBlank()) {
+            throw IllegalArgumentException("AI model base URL is required.")
         }
         if (configuration.execution.contextWindow <= 0) {
             throw IllegalArgumentException("AI model context window must be positive.")
@@ -186,14 +182,33 @@ class AiModelProviderImpl(
         isDefault = isDefault,
         enabled = enabled,
         labels = labels,
-        connection = AiModelConnectionInfo(
-            provider = connection.provider,
-            baseUrl = connection.baseUrl,
-            modelName = connection.modelName,
-        ),
+        connection = AiModelConnectionInfo.from(connection),
         execution = execution,
         pricing = pricing,
     )
+
+    private fun normalizedConnection(
+        requested: AiModelConnection,
+        existing: AiModelConnection,
+    ): AiModelConnection {
+        return when (requested) {
+            is AiModelConnection.OpenAiCompatible -> requested.copy(
+                provider = requested.provider.trim(),
+                baseUrl = requested.baseUrl.trim(),
+                apiKey = requested.apiKey ?: existing.apiKey(),
+                modelName = requested.modelName.trim(),
+            )
+
+            is AiModelConnection.Mock -> requested.copy(
+                provider = AiModelConnection.Mock.PROVIDER_NAME,
+                modelName = requested.modelName.trim(),
+            )
+        }
+    }
+
+    private fun AiModelConnection.apiKey(): String? {
+        return (this as? AiModelConnection.OpenAiCompatible)?.apiKey
+    }
 
     companion object {
         private val REQUIRED_LABEL_LOCALES = setOf("zh-Hans", "en")

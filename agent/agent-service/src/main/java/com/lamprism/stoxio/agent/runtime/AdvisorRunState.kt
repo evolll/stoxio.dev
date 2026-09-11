@@ -18,6 +18,7 @@ internal class AdvisorRunState(
     val modelConfiguration: AiModelRuntimeConfiguration,
     val parentUserMessageId: String?,
     val userMessageOverride: String?,
+    val headless: Boolean,
     var assistantStarted: Boolean,
 ) {
 

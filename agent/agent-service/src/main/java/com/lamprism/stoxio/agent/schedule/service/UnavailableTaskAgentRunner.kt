@@ -5,8 +5,9 @@ import com.lamprism.stoxio.agent.schedule.TaskAgentRunner
 import com.lamprism.stoxio.agent.schedule.TaskAgentUnavailableException
 
 /**
- * Fallback [TaskAgentRunner] used until the headless advisor (workflow item H) lands. Reports the
- * capability as unavailable with a domain exception, so the executor can fail the task cleanly.
+ * Fallback [TaskAgentRunner] used when the headless advisor is not available in a standalone
+ * scheduling deployment. Reports the capability as unavailable with a domain exception, so the
+ * executor can fail the task cleanly.
  *
  * @author RollW
  */

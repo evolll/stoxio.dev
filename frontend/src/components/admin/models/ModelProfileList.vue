@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
-import { useI18n } from "vue-i18n";
-import { ArrowDown, ArrowUp, Brain, GripVertical, Pencil, Power, Sparkles, Star, Trash2 } from "lucide-vue-next";
-import type { AdminAiModelVo } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {computed, shallowRef} from "vue";
+import {useI18n} from "vue-i18n";
+import {ArrowDown, ArrowUp, Brain, GripVertical, Pencil, Power, Sparkles, Star, Trash2} from "lucide-vue-next";
+import type {AdminAiModelVo} from "@/lib/types";
+import {Badge} from "@/components/ui/badge";
+import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 
 const props = defineProps<{
     models: AdminAiModelVo[];
@@ -33,6 +33,10 @@ function labelFor(model: AdminAiModelVo): string {
 
 function reasoningLabel(model: AdminAiModelVo): string {
     return model.execution.reasoningEffort || t("admin.modelsProviderDefault");
+}
+
+function connectionDetail(model: AdminAiModelVo): string {
+  return "baseUrl" in model.connection ? model.connection.baseUrl : t("admin.modelsMockTitle");
 }
 
 function onDragStart(event: DragEvent, model: AdminAiModelVo) {
@@ -141,7 +145,7 @@ function resetDragState() {
         </div>
         <div class="mt-1 grid gap-x-4 gap-y-1 text-sm text-muted-foreground sm:grid-cols-3">
           <span class="truncate">{{ model.connection.modelName }} / {{ model.connection.provider }}</span>
-          <span class="truncate">{{ model.connection.baseUrl }}</span>
+          <span class="truncate">{{ connectionDetail(model) }}</span>
           <span class="flex items-center gap-1 tabular-nums">
             <Brain class="size-3.5 shrink-0" />
             {{ model.execution.contextWindow.toLocaleString() }} / {{ reasoningLabel(model) }}

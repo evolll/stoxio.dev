@@ -3,9 +3,9 @@ package com.lamprism.stoxio.agent.runtime
 import com.lamprism.stoxio.agent.config.DynamicAdvisorFactory
 import com.lamprism.stoxio.agent.credit.AiCreditInsufficientException
 import com.lamprism.stoxio.agent.credit.AiCreditInvocationSource
-import com.lamprism.stoxio.agent.credit.AiCreditReservation
 import com.lamprism.stoxio.agent.credit.AiCreditRequest
 import com.lamprism.stoxio.agent.credit.AiCreditRequestAccounting
+import com.lamprism.stoxio.agent.credit.AiCreditReservation
 import com.lamprism.stoxio.agent.history.ChatMessageContent
 import com.lamprism.stoxio.agent.history.ChatMessageMetadata
 import com.lamprism.stoxio.agent.history.ChatMessageStatus
@@ -58,6 +58,7 @@ class AdvisorRuntime internal constructor(
         modelResourceId: String,
         invocationSource: AiCreditInvocationSource,
         callbacks: AdvisorRunCallbacks,
+        headless: Boolean = false,
     ) {
         val configuration = aiModelProvider.resolve(modelResourceId)
             ?: throw IllegalArgumentException("AI model '$modelResourceId' is not available.")
@@ -70,6 +71,7 @@ class AdvisorRuntime internal constructor(
             modelConfiguration = configuration,
             parentUserMessageId = parentUserMessageId,
             userMessageOverride = userMessageOverride,
+            headless = headless,
             assistantStarted = parentUserMessageId == null,
         )
         requestNext(conversationId, model, state, callbacks)
@@ -85,7 +87,11 @@ class AdvisorRuntime internal constructor(
             handleCancellation(conversationId, state, emptyList(), callbacks)
             return
         }
-        val context = requestContextBuilder.build(conversationId, state.userMessageOverride)
+        val context = if (state.headless) {
+            requestContextBuilder.buildHeadless(conversationId, state.userMessageOverride)
+        } else {
+            requestContextBuilder.build(conversationId, state.userMessageOverride)
+        }
         val request = ChatRequest.builder()
             .messages(context.messages)
             .toolSpecifications(context.tools.specifications)

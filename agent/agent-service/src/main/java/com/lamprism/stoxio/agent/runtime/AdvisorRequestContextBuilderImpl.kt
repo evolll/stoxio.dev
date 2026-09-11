@@ -26,18 +26,31 @@ internal class AdvisorRequestContextBuilderImpl(
         conversationId = conversationId,
         history = chatMemoryStore.getMessages(conversationId),
         userMessageOverride = userMessageOverride,
+        headless = false,
+    )
+
+    override fun buildHeadless(
+        conversationId: String,
+        userMessageOverride: String?,
+    ): AdvisorRequestContext = build(
+        conversationId = conversationId,
+        history = chatMemoryStore.getMessages(conversationId),
+        userMessageOverride = userMessageOverride,
+        headless = true,
     )
 
     override fun buildProjected(conversationId: String): AdvisorRequestContext = build(
         conversationId = conversationId,
         history = chatMemoryStore.getProjectedMessages(conversationId),
         userMessageOverride = null,
+        headless = false,
     )
 
     private fun build(
         conversationId: String,
         history: List<ChatMessage>,
         userMessageOverride: String?,
+        headless: Boolean,
     ): AdvisorRequestContext {
         val messages = if (userMessageOverride.isNullOrBlank()) {
             history
@@ -47,7 +60,7 @@ internal class AdvisorRequestContextBuilderImpl(
         val fullMessages = listOf(SystemMessage.from(systemPromptProvider.apply(conversationId))) + messages
         return AdvisorRequestContext(
             messages = fullMessages,
-            tools = toolRegistry.snapshot(conversationId, fullMessages),
+            tools = toolRegistry.snapshot(conversationId, fullMessages, headless),
         )
     }
 }

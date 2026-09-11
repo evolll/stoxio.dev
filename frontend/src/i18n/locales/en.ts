@@ -1219,6 +1219,16 @@ export default {
         modelsAddLocale: "Add language",
         modelsRemoveLocale: "Remove language",
         modelsProvider: "Provider",
+        modelsProviderHint:
+            "For development tests, use provider=mock. No Base URL or API key is required; it makes no external request, and its simulation settings can be adjusted below.",
+        modelsMockTitle: "Mock simulation settings",
+        modelsMockHint:
+            "Only applies when provider=mock. Simulate token usage, a fixed response, and response delay without calling an external model.",
+        modelsMockInputTokens: "Simulated input tokens",
+        modelsMockOutputTokens: "Simulated output tokens",
+        modelsMockResponseDelay: "Response delay (milliseconds)",
+        modelsMockResponseText: "Simulated response text",
+        modelsMockResponseTextPlaceholder: "Leave blank to use the default mock response",
         modelsModelName: "Model name",
         modelsBaseUrl: "Base URL",
         modelsApiKey: "API key",
@@ -1229,13 +1239,14 @@ export default {
         modelsProviderDefault: "Provider default",
         modelsInputCredit: "Input credits / 1K tokens",
         modelsOutputCredit: "Output credits / 1K tokens",
+        modelsPricingHint: "A zero rate produces no usage ledger entry; OBSERVE records usage without changing the balance.",
         modelsValidationFailed: "Complete every required model field.",
         credit: {
             title: "Credit management",
             subtitle: "Manage credit policy, offers, promotions, and user accounts.",
             policyTitle: "Runtime policy",
             policyHint:
-                "All switches are off by default. OBSERVE only records usage and never blocks requests; ENFORCED checks and blocks insufficient balances before requests.",
+                "All switches are off by default. OBSERVE writes usage without changing the balance; ENFORCED checks and charges the balance before requests.",
             accountingMode: "Accounting mode",
             accountingModes: {
                 DISABLED: "Disabled",

@@ -12,5 +12,10 @@ internal interface AdvisorRequestContextBuilder {
         userMessageOverride: String? = null,
     ): AdvisorRequestContext
 
+    fun buildHeadless(
+        conversationId: String,
+        userMessageOverride: String? = null,
+    ): AdvisorRequestContext
+
     fun buildProjected(conversationId: String): AdvisorRequestContext
 }

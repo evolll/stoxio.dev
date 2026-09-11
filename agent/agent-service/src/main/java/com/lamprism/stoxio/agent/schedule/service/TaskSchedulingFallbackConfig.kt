@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration
 /**
  * Registers the scheduling seams' fallback implementations, each only when no real one is present, so
  * the scheduling core compiles and runs standalone. The server module supplies a push-backed
- * [TaskNotifier], and workflow item H supplies a headless [TaskAgentRunner]; either, when present,
+ * [TaskNotifier], and the agent service supplies a headless [TaskAgentRunner]; either, when present,
  * wins over these.
  *
  * @author RollW
