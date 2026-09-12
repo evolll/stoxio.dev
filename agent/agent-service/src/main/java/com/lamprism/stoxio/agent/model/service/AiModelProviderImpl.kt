@@ -200,7 +200,6 @@ class AiModelProviderImpl(
             )
 
             is AiModelConnection.Mock -> requested.copy(
-                provider = AiModelConnection.Mock.PROVIDER_NAME,
                 modelName = requested.modelName.trim(),
             )
         }

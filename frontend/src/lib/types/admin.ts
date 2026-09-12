@@ -26,6 +26,15 @@ export interface AdminSourceHealthVo {
     suspendedUntil: string | null;
 }
 
+export interface AdminChannelInfoVo {
+    id: string;
+    direct: boolean;
+    scheme: string | null;
+    host: string | null;
+    port: number | null;
+    hasCredentials: boolean;
+}
+
 export interface ConfigItemVo {
     key: string;
     description: string;

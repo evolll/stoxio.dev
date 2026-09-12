@@ -17,7 +17,7 @@ class ExternalHttpChannelRegistry(
     private val cookieStoreProvider: ExternalHttpCookieStoreProvider,
     private val channelInitializers: List<ExternalHttpChannelInitializer>,
     private val pinnedDnsRouting: PinnedDnsRoutingImpl,
-) : DisposableBean {
+) : DisposableBean, ExternalHttpChannelQuery {
 
     private val channels = ConcurrentHashMap<String, ExternalHttpChannel>()
 
@@ -47,6 +47,24 @@ class ExternalHttpChannelRegistry(
 
     fun direct(): ExternalHttpChannel {
         return channel(ExternalHttpChannelSpec.direct())
+    }
+
+    override fun listAll(): List<ExternalHttpChannelInfo> {
+        val specs = ExternalHttpChannelSpec.configured(configProvider).toMutableList()
+        if (fallbackToDirect() && specs.none(ExternalHttpChannelSpec::isDirect)) {
+            specs.add(ExternalHttpChannelSpec.direct())
+        }
+        return specs.map { spec ->
+            val proxy = spec.proxy
+            ExternalHttpChannelInfo(
+                id = spec.id,
+                direct = spec.isDirect,
+                scheme = proxy?.scheme?.uriScheme,
+                host = proxy?.hostName,
+                port = proxy?.port,
+                hasCredentials = proxy?.hasCredentials == true,
+            )
+        }
     }
 
     fun fallbackToDirect(): Boolean {

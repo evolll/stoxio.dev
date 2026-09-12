@@ -1,17 +1,29 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "../api";
-import type { ChatMessageView } from "../types";
+import {apiDelete, apiGet, apiPost, apiPut} from "../api";
 import type {
+    AdminAiCreditPolicy,
+    AdminAiCreditStrategyJson,
     AdminAiModelRequest,
     AdminAiModelVo,
+    AdminChannelInfoVo,
     AdminConversationVo,
     AdminCreateUserRequest,
-    AdminUpdateUserRequest,
-    AdminSourceHealthVo,
     AdminJobExecutionVo,
     AdminJobScheduleVo,
+    AdminSourceHealthVo,
+    AdminUpdateUserRequest,
+    AiCreditBalance,
+    AiCreditLedgerPage,
+    AiCreditStrategy,
+    ChatMessageView,
     CollectionStatusVo,
     ConfigItemVo,
+    DataInstrumentVo,
+    DataMacroVo,
+    DataNewsVo,
+    DataQuoteVo,
     HoldingLotVo,
+    LegalDocumentBundleVo,
+    LegalDocumentUpdateRequest,
     OverviewVo,
     Page,
     UserDetailVo,
@@ -20,18 +32,7 @@ import type {
     UserRole,
     UserStatus,
     UserVo,
-    WatchlistItemVo,
-    DataInstrumentVo,
-    DataQuoteVo,
-    DataNewsVo,
-    DataMacroVo,
-    LegalDocumentBundleVo,
-    LegalDocumentUpdateRequest,
-    AdminAiCreditPolicy,
-    AdminAiCreditStrategyJson,
-    AiCreditBalance,
-    AiCreditLedgerPage,
-    AiCreditStrategy,
+    WatchlistItemVo
 } from "../types";
 
 export const adminApi = {
@@ -59,6 +60,7 @@ export const adminApi = {
     dataMacro: (page = 0, size = 25) => apiGet<Page<DataMacroVo>>("/admin/data/macro", { page, size }),
     collectionStatus: () => apiGet<CollectionStatusVo>("/admin/collection/status"),
     sourceHealth: () => apiGet<AdminSourceHealthVo[]>("/admin/collection/source-health"),
+    channels: () => apiGet<AdminChannelInfoVo[]>("/admin/collection/channels"),
     resetSourceHealth: (scope: string, name: string, channelId: string) =>
         apiPut<void>(
             `/admin/collection/source-health/${encodeURIComponent(scope)}/${encodeURIComponent(name)}/channels/${encodeURIComponent(channelId)}/reset`,
