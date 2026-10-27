@@ -2,7 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: investment-plan
       author: stoxio
-      context: incremental
+      context: baseline,incremental
       objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
       changes:
         - createTable:
