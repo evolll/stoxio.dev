@@ -1,4 +1,6 @@
 HELP.md
+deploy/.env
+deploy/backups/
 logs/
 /data/
 **/.kotlin/

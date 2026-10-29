@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+.aws
+.idea
+**/node_modules
+**/build
+**/.gradle
+**/.kotlin
+**/dist
+data
+logs
+deploy
+conf/stoxio.toml
+**/*.log

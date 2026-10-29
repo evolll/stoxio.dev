@@ -1,0 +1,22 @@
+[logging]
+level = ['com.lamprism.stoxio:info']
+
+[logging.file]
+path = 'logs'
+format = 'text'
+max-size = 10485760
+max-history = 7
+total-size-cap = 1073741824
+
+[database]
+type = 'postgresql'
+target = 'database:5432'
+name = 'stoxio'
+username = 'stoxio'
+
+[server]
+port = 8080
+
+[server.http.external]
+api-address = 'inherited'
+web-address = 'inherited'
